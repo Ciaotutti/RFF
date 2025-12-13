@@ -16,6 +16,77 @@ import {
 import { Link } from "wouter";
 import { format, parseISO, isToday, isFuture, isPast } from "date-fns";
 
+const EventCard = ({ event }: { event: MarketEvent }) => {
+  const isLive = isToday(parseISO(event.date));
+
+  return (
+    <Card className={`overflow-hidden transition-all hover:shadow-md ${isLive ? 'border-emerald-500 border-2' : ''}`}>
+      <div className="flex flex-col md:flex-row">
+        {/* Date Column */}
+        <div className={`
+          p-6 flex flex-col items-center justify-center min-w-[120px]
+          ${isLive ? 'bg-emerald-50 text-emerald-700' : 'bg-muted/30 text-muted-foreground'}
+        `}>
+          <span className="text-3xl font-bold">{format(parseISO(event.date), 'dd')}</span>
+          <span className="text-sm font-medium uppercase tracking-wider">{format(parseISO(event.date), 'MMM')}</span>
+          <span className="text-xs opacity-75 mt-1">{format(parseISO(event.date), 'yyyy')}</span>
+          
+          {isLive && (
+            <Badge className="mt-3 bg-emerald-600 hover:bg-emerald-700 animate-pulse shadow-sm">
+              LIVE NOW
+            </Badge>
+          )}
+        </div>
+
+        {/* Details Column */}
+        <div className="flex-1 p-6 flex flex-col justify-between gap-4">
+          <div>
+            <div className="flex flex-col md:flex-row md:items-start justify-between gap-2 mb-2">
+              <h3 className="text-xl font-bold text-foreground">{event.name}</h3>
+              {event.status === 'completed' && (
+                <Badge variant="secondary" className="w-fit flex items-center gap-1">
+                  <CheckCircle2 className="h-3 w-3" /> Completed
+                </Badge>
+              )}
+            </div>
+            
+            <div className="space-y-2 text-sm text-muted-foreground">
+              <div className="flex items-center gap-2">
+                <MapPin className="h-4 w-4 text-primary" />
+                {event.location}
+              </div>
+              <div className="flex items-center gap-2">
+                <Clock className="h-4 w-4 text-primary" />
+                {event.startTime} - {event.endTime}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 pt-2">
+             {isLive ? (
+               <Link href={`/market/${event.marketId}`}>
+                 <Button className="w-full md:w-auto bg-emerald-600 hover:bg-emerald-700">
+                   Check-in Staff <ArrowRight className="ml-2 h-4 w-4" />
+                 </Button>
+               </Link>
+             ) : event.status === 'scheduled' ? (
+               <Link href={`/market/${event.marketId}`}>
+                  <Button variant="outline" className="w-full md:w-auto">
+                    View Details
+                  </Button>
+               </Link>
+             ) : (
+               <Button variant="ghost" className="w-full md:w-auto text-muted-foreground" disabled>
+                 View Summary
+               </Button>
+             )}
+          </div>
+        </div>
+      </div>
+    </Card>
+  );
+};
+
 export default function Schedule() {
   // Sort events by date
   const sortedEvents = [...mockEvents].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
@@ -27,77 +98,6 @@ export default function Schedule() {
   const pastEvents = sortedEvents.filter(event => 
     isPast(parseISO(event.date)) && !isToday(parseISO(event.date))
   ).reverse(); // Most recent past event first
-
-  const EventCard = ({ event }: { event: MarketEvent }) => {
-    const isLive = isToday(parseISO(event.date));
-
-    return (
-      <Card className={`overflow-hidden transition-all hover:shadow-md ${isLive ? 'border-emerald-500 border-2' : ''}`}>
-        <div className="flex flex-col md:flex-row">
-          {/* Date Column */}
-          <div className={`
-            p-6 flex flex-col items-center justify-center min-w-[120px]
-            ${isLive ? 'bg-emerald-50 text-emerald-700' : 'bg-muted/30 text-muted-foreground'}
-          `}>
-            <span className="text-3xl font-bold">{format(parseISO(event.date), 'dd')}</span>
-            <span className="text-sm font-medium uppercase tracking-wider">{format(parseISO(event.date), 'MMM')}</span>
-            <span className="text-xs opacity-75 mt-1">{format(parseISO(event.date), 'yyyy')}</span>
-            
-            {isLive && (
-              <Badge className="mt-3 bg-emerald-600 hover:bg-emerald-700 animate-pulse shadow-sm">
-                LIVE NOW
-              </Badge>
-            )}
-          </div>
-
-          {/* Details Column */}
-          <div className="flex-1 p-6 flex flex-col justify-between gap-4">
-            <div>
-              <div className="flex flex-col md:flex-row md:items-start justify-between gap-2 mb-2">
-                <h3 className="text-xl font-bold text-foreground">{event.name}</h3>
-                {event.status === 'completed' && (
-                  <Badge variant="secondary" className="w-fit flex items-center gap-1">
-                    <CheckCircle2 className="h-3 w-3" /> Completed
-                  </Badge>
-                )}
-              </div>
-              
-              <div className="space-y-2 text-sm text-muted-foreground">
-                <div className="flex items-center gap-2">
-                  <MapPin className="h-4 w-4 text-primary" />
-                  {event.location}
-                </div>
-                <div className="flex items-center gap-2">
-                  <Clock className="h-4 w-4 text-primary" />
-                  {event.startTime} - {event.endTime}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3 pt-2">
-               {isLive ? (
-                 <Link href={`/market/${event.marketId}`}>
-                   <Button className="w-full md:w-auto bg-emerald-600 hover:bg-emerald-700">
-                     Check-in Staff <ArrowRight className="ml-2 h-4 w-4" />
-                   </Button>
-                 </Link>
-               ) : event.status === 'scheduled' ? (
-                 <Link href={`/market/${event.marketId}`}>
-                    <Button variant="outline" className="w-full md:w-auto">
-                      View Details
-                    </Button>
-                 </Link>
-               ) : (
-                 <Button variant="ghost" className="w-full md:w-auto text-muted-foreground" disabled>
-                   View Summary
-                 </Button>
-               )}
-            </div>
-          </div>
-        </div>
-      </Card>
-    );
-  };
 
   return (
     <Layout>
