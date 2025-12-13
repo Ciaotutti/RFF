@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import Login from "@/pages/Login";
 import Register from "@/pages/Register";
+import Showcase from "@/pages/Showcase";
 import Dashboard from "@/pages/Dashboard";
 import StaffInductions from "@/pages/StaffInductions";
 import Schedule from "@/pages/Schedule";
@@ -23,6 +24,7 @@ function Router() {
       <Route path="/" component={Login} />
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
+      <Route path="/showcase" component={Showcase} />
       
       {/* Trader Routes */}
       <Route path="/dashboard" component={Dashboard} />

@@ -122,6 +122,12 @@ export default function Login() {
                   Register Interest
                 </Button>
               </Link>
+              
+              <div className="mt-4 text-center">
+                <Link href="/showcase" className="text-xs text-muted-foreground hover:text-primary underline">
+                  View App Features (PDF Mode)
+                </Link>
+              </div>
             </>
           )}
         </div>
