@@ -119,8 +119,8 @@ export default function OrganiserTraders() {
               {filteredTraders.map((trader) => (
                 <TableRow key={trader.id} className="hover:bg-muted/50">
                   <TableCell className="font-medium">
-                    <Link href={`/organiser/traders/${trader.id}`}>
-                      <a className="hover:underline text-primary">{trader.businessName}</a>
+                    <Link href={`/organiser/traders/${trader.id}`} className="hover:underline text-primary">
+                      {trader.businessName}
                     </Link>
                   </TableCell>
                   <TableCell>

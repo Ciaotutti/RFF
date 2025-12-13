@@ -64,19 +64,17 @@ export default function OrganiserLayout({ children }: LayoutProps) {
           {navItems.map((item) => {
             const isActive = location.startsWith(item.href);
             return (
-              <Link key={item.href} href={item.href}>
-                <a className={cn(
-                  "flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-all duration-200",
-                  isActive 
-                    ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm" 
-                    : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-white"
-                )}>
+              <Link key={item.href} href={item.href} className={cn(
+                "flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-all duration-200",
+                isActive 
+                  ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm" 
+                  : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-white"
+              )}>
                   <item.icon className="h-5 w-5" />
                   {item.label}
                   {item.label === "Approvals" && (
                     <Badge className="ml-auto bg-amber-500 hover:bg-amber-600 text-white border-0">3</Badge>
                   )}
-                </a>
               </Link>
             );
           })}
