@@ -1,0 +1,154 @@
+import Layout from "@/components/Layout";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useToast } from "@/hooks/use-toast";
+import { mockMarkets } from "@/lib/mockData";
+import { useLocation, useRoute } from "wouter";
+import { useState } from "react";
+import { Plus, Trash2, ArrowLeft, Loader2 } from "lucide-react";
+
+export default function MarketDetails() {
+  const [match, params] = useRoute("/market/:id");
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
+  const [isLoading, setIsLoading] = useState(false);
+  
+  const marketId = params?.id;
+  const market = mockMarkets.find(m => m.id === marketId) || mockMarkets[0];
+
+  const [staff, setStaff] = useState([{ name: "", role: "" }]);
+
+  const addStaff = () => {
+    setStaff([...staff, { name: "", role: "" }]);
+  };
+
+  const removeStaff = (index: number) => {
+    setStaff(staff.filter((_, i) => i !== index));
+  };
+
+  const updateStaff = (index: number, field: 'name' | 'role', value: string) => {
+    const newStaff = [...staff];
+    newStaff[index][field] = value;
+    setStaff(newStaff);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+    
+    // Simulate API
+    setTimeout(() => {
+      toast({
+        title: "Details Updated",
+        description: "Your operational details for the upcoming market have been saved.",
+      });
+      setLocation("/dashboard");
+    }, 1000);
+  };
+
+  return (
+    <Layout>
+      <div className="max-w-3xl mx-auto space-y-6">
+        <div className="flex items-center gap-4">
+          <Button variant="outline" size="icon" onClick={() => setLocation("/dashboard")}>
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <div>
+            <h1 className="text-2xl font-serif font-bold">Market Logistics</h1>
+            <p className="text-muted-foreground">Confirm details for {market.name} on {market.nextDate}</p>
+          </div>
+        </div>
+
+        <form onSubmit={handleSubmit}>
+          <Card>
+            <CardHeader>
+              <CardTitle>Operational Details</CardTitle>
+              <CardDescription>Please provide accurate information for our logistics team.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              
+              <div className="space-y-4">
+                <Label>Staff On Site</Label>
+                <div className="space-y-3">
+                  {staff.map((member, index) => (
+                    <div key={index} className="flex gap-3 animate-in fade-in slide-in-from-top-2">
+                      <div className="flex-1">
+                        <Input 
+                          placeholder="Full Name" 
+                          value={member.name}
+                          onChange={(e) => updateStaff(index, 'name', e.target.value)}
+                          required
+                        />
+                      </div>
+                      <div className="flex-1">
+                        <Input 
+                          placeholder="Role (e.g. Manager, Server)" 
+                          value={member.role}
+                          onChange={(e) => updateStaff(index, 'role', e.target.value)}
+                        />
+                      </div>
+                      {staff.length > 1 && (
+                        <Button type="button" variant="ghost" size="icon" onClick={() => removeStaff(index)} className="text-destructive hover:text-destructive/90">
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                  <Button type="button" variant="outline" size="sm" onClick={addStaff} className="w-full border-dashed">
+                    <Plus className="h-4 w-4 mr-2" /> Add Staff Member
+                  </Button>
+                </div>
+              </div>
+
+              <div className="grid md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="arrival">Arrival Time</Label>
+                  <select 
+                    id="arrival" 
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                    required
+                  >
+                    <option value="">Select time...</option>
+                    <option>07:00 AM</option>
+                    <option>07:30 AM</option>
+                    <option>08:00 AM</option>
+                    <option>08:30 AM</option>
+                    <option>09:00 AM</option>
+                  </select>
+                  <p className="text-xs text-muted-foreground">Market opens at 10:00 AM. Setup must be complete by 09:45 AM.</p>
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="vehicle">Vehicle Registration</Label>
+                  <Input id="vehicle" placeholder="Registration Plate" />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="equipment">Equipment List</Label>
+                <Textarea 
+                  id="equipment" 
+                  placeholder="List any large equipment you are bringing (e.g. Fridge, Oven, Display unit)..." 
+                  className="min-h-[100px]"
+                />
+                <p className="text-xs text-muted-foreground">We need this to ensure you have adequate space and power.</p>
+              </div>
+
+              <div className="pt-4 flex justify-end gap-3">
+                <Button type="button" variant="ghost" onClick={() => setLocation("/dashboard")}>Cancel</Button>
+                <Button type="submit" disabled={isLoading}>
+                  {isLoading ? <Loader2 className="animate-spin mr-2 h-4 w-4" /> : null}
+                  Submit Details
+                </Button>
+              </div>
+
+            </CardContent>
+          </Card>
+        </form>
+      </div>
+    </Layout>
+  );
+}
