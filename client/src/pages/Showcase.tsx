@@ -25,20 +25,20 @@ const images = {
 
 const ScreenshotCard = ({ src, title, description }: { src: string, title: string, description: string }) => (
   <div className="break-inside-avoid print:mb-4 mb-8">
-    <div className="rounded-xl overflow-hidden border shadow-lg bg-white mb-3 print:shadow-none print:border-slate-300">
+    <div className="rounded-xl overflow-hidden border shadow-lg bg-white mb-3 print:shadow-none print:border-slate-300 print:mb-1">
       {/* Browser Chrome */}
-      <div className="bg-muted/50 border-b p-2 flex items-center gap-2 print:bg-slate-100">
+      <div className="bg-muted/50 border-b p-2 flex items-center gap-2 print:bg-slate-100 print:p-1">
         <div className="flex gap-1">
-          <div className="w-2.5 h-2.5 rounded-full bg-slate-300" />
-          <div className="w-2.5 h-2.5 rounded-full bg-slate-300" />
-          <div className="w-2.5 h-2.5 rounded-full bg-slate-300" />
+          <div className="w-2.5 h-2.5 rounded-full bg-slate-300 print:w-1.5 print:h-1.5" />
+          <div className="w-2.5 h-2.5 rounded-full bg-slate-300 print:w-1.5 print:h-1.5" />
+          <div className="w-2.5 h-2.5 rounded-full bg-slate-300 print:w-1.5 print:h-1.5" />
         </div>
       </div>
       <img src={src} alt={title} className="w-full h-auto block" />
     </div>
     <div className="px-1">
-      <h3 className="font-bold text-lg text-slate-900 leading-tight">{title}</h3>
-      <p className="text-sm text-slate-500 mt-1 leading-snug">{description}</p>
+      <h3 className="font-bold text-lg text-slate-900 leading-tight print:text-sm">{title}</h3>
+      <p className="text-sm text-slate-500 mt-1 leading-snug print:text-xs print:mt-0.5">{description}</p>
     </div>
   </div>
 );
@@ -78,7 +78,7 @@ export default function Showcase() {
             A specialized platform to streamline operations, automate compliance, and enhance safety for Real Food Festival markets.
           </p>
 
-          <div className="grid grid-cols-3 gap-6 max-w-4xl mx-auto mt-12 text-left print:mt-6 print:gap-4">
+          <div className="grid grid-cols-3 gap-6 max-w-4xl mx-auto mt-12 text-left print:mt-6 print:gap-3">
             <div className="p-6 rounded-2xl bg-slate-50 border border-slate-100 print:p-3 print:border-slate-200">
               <ShieldCheck className="h-8 w-8 text-emerald-600 mb-4 print:h-5 print:w-5 print:mb-1" />
               <h3 className="font-bold text-lg mb-2 print:text-base print:mb-1">Automated Compliance</h3>
@@ -102,8 +102,8 @@ export default function Showcase() {
         </section>
 
         {/* PAGE 2: TRADER EXPERIENCE */}
-        <section className="break-after-page py-8 print:py-2 print:block print:h-auto">
-          <div className="mb-8 border-b pb-4 print:mb-4 print:pb-2">
+        <section className="break-after-page py-8 print:py-1 print:block print:h-auto">
+          <div className="mb-8 border-b pb-4 print:mb-2 print:pb-2">
             <div className="flex items-center justify-between">
               <h2 className="text-3xl font-serif font-bold print:text-xl">The Trader Experience</h2>
               <Badge variant="outline" className="text-blue-600 border-blue-200 bg-blue-50 print:scale-90">Frontend Portal</Badge>
@@ -113,7 +113,7 @@ export default function Showcase() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 print:grid-cols-3 print:gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 print:grid-cols-3 print:gap-3">
             <ScreenshotCard 
               src={images.login} 
               title="Professional Login" 
@@ -133,8 +133,8 @@ export default function Showcase() {
         </section>
 
         {/* PAGE 3: COMPLIANCE & SAFETY */}
-        <section className="break-after-page py-8 print:py-2 print:block print:h-auto">
-          <div className="mb-8 border-b pb-4 print:mb-4 print:pb-2">
+        <section className="break-after-page py-8 print:py-1 print:block print:h-auto">
+          <div className="mb-8 border-b pb-4 print:mb-2 print:pb-2">
             <div className="flex items-center justify-between">
               <h2 className="text-3xl font-serif font-bold print:text-xl">Compliance & Safety</h2>
               <Badge variant="outline" className="text-emerald-600 border-emerald-200 bg-emerald-50 print:scale-90">Risk Management</Badge>
@@ -144,7 +144,7 @@ export default function Showcase() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 print:grid-cols-3 print:gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 print:grid-cols-3 print:gap-3">
             <ScreenshotCard 
               src={images.complianceDocs} 
               title="Self-Service Compliance" 
@@ -164,8 +164,8 @@ export default function Showcase() {
         </section>
 
         {/* PAGE 4: ORGANISER CONTROL */}
-        <section className="break-after-page py-8 print:py-2 print:block print:h-auto">
-          <div className="mb-8 border-b pb-4 print:mb-4 print:pb-2">
+        <section className="break-after-page py-8 print:py-1 print:block print:h-auto">
+          <div className="mb-8 border-b pb-4 print:mb-2 print:pb-2">
             <div className="flex items-center justify-between">
               <h2 className="text-3xl font-serif font-bold print:text-xl">Organiser Command Center</h2>
               <Badge variant="outline" className="text-amber-600 border-amber-200 bg-amber-50 print:scale-90">Admin Tools</Badge>
@@ -175,7 +175,7 @@ export default function Showcase() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 print:grid-cols-3 print:gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 print:grid-cols-3 print:gap-3">
             <ScreenshotCard 
               src={images.organiserDashboard} 
               title="Operations Dashboard" 
@@ -195,8 +195,8 @@ export default function Showcase() {
         </section>
 
         {/* PAGE 5: DEEP DIVE */}
-        <section className="py-8 print:py-2 print:block print:h-auto">
-          <div className="mb-8 border-b pb-4 print:mb-4 print:pb-2">
+        <section className="py-8 print:py-1 print:block print:h-auto">
+          <div className="mb-8 border-b pb-4 print:mb-2 print:pb-2">
             <div className="flex items-center justify-between">
               <h2 className="text-3xl font-serif font-bold print:text-xl">Detailed Management</h2>
               <Badge variant="outline" className="text-purple-600 border-purple-200 bg-purple-50 print:scale-90">Data & Records</Badge>
@@ -206,7 +206,7 @@ export default function Showcase() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 print:grid-cols-3 print:gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 print:grid-cols-3 print:gap-3">
             <ScreenshotCard 
               src={images.organiserTraderList} 
               title="Trader Database" 
@@ -232,7 +232,7 @@ export default function Showcase() {
         @media print {
           @page { margin: 0.5cm; size: A4 landscape; }
           body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-          .break-after-page { page-break-after: always; break-after: page; min-height: 95vh; }
+          .break-after-page { page-break-after: always; break-after: page; }
           .break-inside-avoid { page-break-inside: avoid; break-inside: avoid; }
         }
       `}</style>
