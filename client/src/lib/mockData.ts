@@ -26,8 +26,21 @@ export interface Trader {
     pliExpiry: string;
     pliStatus: 'pending' | 'valid' | 'expired' | 'rejected';
   };
+  employees: {
+    id: string;
+    name: string;
+    inductions: Record<string, boolean>;
+  }[];
   notes?: string;
 }
+
+export const VENUES = [
+  "King's Cross",
+  "Euston Station",
+  "Canopy Market",
+  "Elephant Park",
+  "Duke of York Sq"
+];
 
 export const mockMarkets: Market[] = [
   {
@@ -79,7 +92,34 @@ export const mockTraders: Trader[] = [
       pli: true,
       pliExpiry: "2025-06-01", // Warning soon
       pliStatus: 'valid'
-    }
+    },
+    employees: [
+      { 
+        id: 'e1', 
+        name: "John Dough", 
+        inductions: { "King's Cross": true, "Euston Station": true, "Canopy Market": false, "Elephant Park": true, "Duke of York Sq": false }
+      },
+      { 
+        id: 'e2', 
+        name: "Jane Smith", 
+        inductions: { "King's Cross": true, "Euston Station": false, "Canopy Market": true, "Elephant Park": false, "Duke of York Sq": false }
+      },
+      { 
+        id: 'e3', 
+        name: "Bob Baker", 
+        inductions: { "King's Cross": false, "Euston Station": false, "Canopy Market": false, "Elephant Park": false, "Duke of York Sq": false }
+      },
+      { 
+        id: 'e4', 
+        name: "Alice Cook", 
+        inductions: { "King's Cross": true, "Euston Station": true, "Canopy Market": true, "Elephant Park": true, "Duke of York Sq": true }
+      },
+      { 
+        id: 'e5', 
+        name: "Tom Chef", 
+        inductions: { "King's Cross": false, "Euston Station": true, "Canopy Market": false, "Elephant Park": false, "Duke of York Sq": true }
+      }
+    ]
   },
   {
     id: 't-124',
@@ -97,7 +137,8 @@ export const mockTraders: Trader[] = [
       pli: true,
       pliExpiry: "2025-12-01",
       pliStatus: 'valid'
-    }
+    },
+    employees: []
   },
   {
     id: 't-125',
@@ -115,7 +156,8 @@ export const mockTraders: Trader[] = [
       pli: false,
       pliExpiry: "",
       pliStatus: 'pending'
-    }
+    },
+    employees: []
   },
   {
     id: 't-126',
@@ -133,7 +175,8 @@ export const mockTraders: Trader[] = [
       pli: true,
       pliExpiry: "2024-01-01", // Expired
       pliStatus: 'expired'
-    }
+    },
+    employees: []
   }
 ];
 
