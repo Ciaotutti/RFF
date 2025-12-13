@@ -21,8 +21,8 @@ export default function Dashboard() {
   const upcomingMarket = mockMarkets[0];
   
   // Calculate completion percentage
-  const docs = Object.values(mockTrader.documents).filter(Boolean).length;
-  const totalDocs = 4; // Induction, H&S, RAMS, PLI
+  const docs = Object.values(mockTrader.documents).filter(val => typeof val === 'boolean' && val === true).length;
+  const totalDocs = 7; // As requested
   const progress = (docs / totalDocs) * 100;
 
   return (
