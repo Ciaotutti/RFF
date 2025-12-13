@@ -127,7 +127,7 @@ export default function Showcase() {
             <ScreenshotCard 
               src={images.traderDashboard} 
               title="Action-Oriented Dashboard" 
-              description="Traders immediately see 'Action Required' alerts for expiring documents." 
+              description="" 
             />
           </div>
         </section>
