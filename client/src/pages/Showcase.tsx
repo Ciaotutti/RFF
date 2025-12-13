@@ -24,10 +24,10 @@ const images = {
 };
 
 const ScreenshotCard = ({ src, title, description }: { src: string, title: string, description: string }) => (
-  <div className="break-inside-avoid mb-8">
-    <div className="rounded-xl overflow-hidden border shadow-lg bg-white mb-3">
+  <div className="break-inside-avoid print:mb-4 mb-8">
+    <div className="rounded-xl overflow-hidden border shadow-lg bg-white mb-3 print:shadow-none print:border-slate-300">
       {/* Browser Chrome */}
-      <div className="bg-muted/50 border-b p-2 flex items-center gap-2">
+      <div className="bg-muted/50 border-b p-2 flex items-center gap-2 print:bg-slate-100">
         <div className="flex gap-1">
           <div className="w-2.5 h-2.5 rounded-full bg-slate-300" />
           <div className="w-2.5 h-2.5 rounded-full bg-slate-300" />
@@ -57,11 +57,11 @@ export default function Showcase() {
         </Button>
       </div>
 
-      <div className="max-w-[1100px] mx-auto p-12 print:p-0">
+      <div className="max-w-[1100px] mx-auto p-12 print:p-0 print:max-w-none">
         
         {/* COVER PAGE */}
-        <section className="min-h-screen flex flex-col justify-center text-center space-y-8 break-after-page">
-          <div className="w-24 h-24 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-6">
+        <section className="min-h-screen flex flex-col justify-center text-center space-y-8 break-after-page print:h-screen print:justify-center">
+          <div className="w-24 h-24 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-6 print:mb-4">
             <img 
               src="https://www.realfoodfestival.co.uk/wp-content/uploads/2021/02/logo.svg" 
               alt="Real Food Festival" 
@@ -69,51 +69,51 @@ export default function Showcase() {
             />
           </div>
           
-          <h1 className="text-6xl font-serif font-bold text-slate-900 tracking-tight">
+          <h1 className="text-6xl font-serif font-bold text-slate-900 tracking-tight print:text-5xl">
             Trader Portal & <br/>
             Compliance System
           </h1>
           
-          <p className="text-2xl text-slate-500 max-w-2xl mx-auto font-light leading-relaxed">
+          <p className="text-2xl text-slate-500 max-w-2xl mx-auto font-light leading-relaxed print:text-xl">
             A specialized platform to streamline operations, automate compliance, and enhance safety for Real Food Festival markets.
           </p>
 
-          <div className="grid grid-cols-3 gap-6 max-w-4xl mx-auto mt-12 text-left">
-            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-100">
-              <ShieldCheck className="h-8 w-8 text-emerald-600 mb-4" />
-              <h3 className="font-bold text-lg mb-2">Automated Compliance</h3>
-              <p className="text-slate-600">Self-service document uploads with automated expiry tracking.</p>
+          <div className="grid grid-cols-3 gap-6 max-w-4xl mx-auto mt-12 text-left print:mt-8">
+            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-100 print:p-4">
+              <ShieldCheck className="h-8 w-8 text-emerald-600 mb-4 print:h-6 print:w-6 print:mb-2" />
+              <h3 className="font-bold text-lg mb-2 print:text-base">Automated Compliance</h3>
+              <p className="text-slate-600 print:text-sm">Self-service document uploads with automated expiry tracking.</p>
             </div>
-            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-100">
-              <Users className="h-8 w-8 text-blue-600 mb-4" />
-              <h3 className="font-bold text-lg mb-2">Staff Inductions</h3>
-              <p className="text-slate-600">Venue-specific induction matrix ensuring site safety.</p>
+            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-100 print:p-4">
+              <Users className="h-8 w-8 text-blue-600 mb-4 print:h-6 print:w-6 print:mb-2" />
+              <h3 className="font-bold text-lg mb-2 print:text-base">Staff Inductions</h3>
+              <p className="text-slate-600 print:text-sm">Venue-specific induction matrix ensuring site safety.</p>
             </div>
-            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-100">
-              <LayoutDashboard className="h-8 w-8 text-purple-600 mb-4" />
-              <h3 className="font-bold text-lg mb-2">Live Ops Center</h3>
-              <p className="text-slate-600">Real-time visibility of market days and check-ins.</p>
+            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-100 print:p-4">
+              <LayoutDashboard className="h-8 w-8 text-purple-600 mb-4 print:h-6 print:w-6 print:mb-2" />
+              <h3 className="font-bold text-lg mb-2 print:text-base">Live Ops Center</h3>
+              <p className="text-slate-600 print:text-sm">Real-time visibility of market days and check-ins.</p>
             </div>
           </div>
           
-          <div className="mt-auto pt-12 pb-12 text-sm text-slate-400 uppercase tracking-widest font-semibold">
+          <div className="mt-auto pt-12 pb-12 text-sm text-slate-400 uppercase tracking-widest font-semibold print:absolute print:bottom-8 print:left-0 print:right-0">
             Proposal for Real Food Festival
           </div>
         </section>
 
         {/* PAGE 2: TRADER EXPERIENCE */}
-        <section className="break-after-page py-8">
-          <div className="mb-8 border-b pb-4">
+        <section className="break-after-page py-8 print:py-4 print:h-screen print:flex print:flex-col">
+          <div className="mb-8 border-b pb-4 print:mb-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-3xl font-serif font-bold">The Trader Experience</h2>
+              <h2 className="text-3xl font-serif font-bold print:text-2xl">The Trader Experience</h2>
               <Badge variant="outline" className="text-blue-600 border-blue-200 bg-blue-50">Frontend Portal</Badge>
             </div>
-            <p className="text-lg text-slate-500 mt-2">
+            <p className="text-lg text-slate-500 mt-2 print:text-base">
               A professional, branded interface for traders to manage their business and compliance obligations.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 print:grid-cols-3 print:gap-4">
             <ScreenshotCard 
               src={images.login} 
               title="Professional Login" 
@@ -133,18 +133,18 @@ export default function Showcase() {
         </section>
 
         {/* PAGE 3: COMPLIANCE & SAFETY */}
-        <section className="break-after-page py-8">
-          <div className="mb-8 border-b pb-4">
+        <section className="break-after-page py-8 print:py-4 print:h-screen print:flex print:flex-col">
+          <div className="mb-8 border-b pb-4 print:mb-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-3xl font-serif font-bold">Compliance & Safety</h2>
+              <h2 className="text-3xl font-serif font-bold print:text-2xl">Compliance & Safety</h2>
               <Badge variant="outline" className="text-emerald-600 border-emerald-200 bg-emerald-50">Risk Management</Badge>
             </div>
-            <p className="text-lg text-slate-500 mt-2">
+            <p className="text-lg text-slate-500 mt-2 print:text-base">
               Tools to ensure every trader and staff member is compliant, inducted, and safe to work.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 print:grid-cols-3 print:gap-4">
             <ScreenshotCard 
               src={images.complianceDocs} 
               title="Self-Service Compliance" 
@@ -153,7 +153,7 @@ export default function Showcase() {
             <ScreenshotCard 
               src={images.inductions} 
               title="Staff Induction Matrix" 
-              description="Venue-specific tracking ensures staff are inducted for the right locations (e.g., King's Cross)." 
+              description="Venue-specific tracking ensures staff are inducted for the right locations." 
             />
             <ScreenshotCard 
               src={images.schedule} 
@@ -164,18 +164,18 @@ export default function Showcase() {
         </section>
 
         {/* PAGE 4: ORGANISER CONTROL */}
-        <section className="break-after-page py-8">
-          <div className="mb-8 border-b pb-4">
+        <section className="break-after-page py-8 print:py-4 print:h-screen print:flex print:flex-col">
+          <div className="mb-8 border-b pb-4 print:mb-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-3xl font-serif font-bold">Organiser Command Center</h2>
+              <h2 className="text-3xl font-serif font-bold print:text-2xl">Organiser Command Center</h2>
               <Badge variant="outline" className="text-amber-600 border-amber-200 bg-amber-50">Admin Tools</Badge>
             </div>
-            <p className="text-lg text-slate-500 mt-2">
+            <p className="text-lg text-slate-500 mt-2 print:text-base">
               A powerful dashboard for your team to oversee operations, approve docs, and manage events.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 print:grid-cols-3 print:gap-4">
             <ScreenshotCard 
               src={images.organiserDashboard} 
               title="Operations Dashboard" 
@@ -195,18 +195,18 @@ export default function Showcase() {
         </section>
 
         {/* PAGE 5: DEEP DIVE */}
-        <section className="py-8">
-          <div className="mb-8 border-b pb-4">
+        <section className="py-8 print:py-4 print:h-screen print:flex print:flex-col">
+          <div className="mb-8 border-b pb-4 print:mb-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-3xl font-serif font-bold">Detailed Management</h2>
+              <h2 className="text-3xl font-serif font-bold print:text-2xl">Detailed Management</h2>
               <Badge variant="outline" className="text-purple-600 border-purple-200 bg-purple-50">Data & Records</Badge>
             </div>
-            <p className="text-lg text-slate-500 mt-2">
+            <p className="text-lg text-slate-500 mt-2 print:text-base">
               Comprehensive records for every trader, document, and interaction.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 print:grid-cols-3 print:gap-4">
             <ScreenshotCard 
               src={images.organiserTraderList} 
               title="Trader Database" 
@@ -230,10 +230,10 @@ export default function Showcase() {
       {/* Print Styles */}
       <style>{`
         @media print {
-          @page { margin: 0.5cm; size: A4 landscape; }
+          @page { margin: 1cm; size: A4 landscape; }
           body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-          .break-after-page { page-break-after: always; }
-          .break-inside-avoid { break-inside: avoid; }
+          .break-after-page { page-break-after: always; break-after: page; }
+          .break-inside-avoid { page-break-inside: avoid; break-inside: avoid; }
         }
       `}</style>
     </div>
