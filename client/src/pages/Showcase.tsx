@@ -1,41 +1,44 @@
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { 
   Download, 
-  CheckCircle2, 
   ShieldCheck, 
-  LayoutDashboard, 
-  CalendarDays,
-  Users
+  Users, 
+  LayoutDashboard,
 } from "lucide-react";
-import Dashboard from "@/pages/Dashboard";
-import OrganiserDashboard from "@/pages/organiser/OrganiserDashboard";
-import StaffInductions from "@/pages/StaffInductions";
-import Schedule from "@/pages/Schedule";
-import { useRef } from "react";
 
-const BrowserFrame = ({ children, url, title }: { children: React.ReactNode, url: string, title: string }) => (
-  <div className="rounded-xl overflow-hidden border shadow-2xl bg-white my-8 break-inside-avoid">
-    {/* Browser Chrome */}
-    <div className="bg-muted/50 border-b p-3 flex items-center gap-4">
-      <div className="flex gap-1.5">
-        <div className="w-3 h-3 rounded-full bg-red-400/80" />
-        <div className="w-3 h-3 rounded-full bg-amber-400/80" />
-        <div className="w-3 h-3 rounded-full bg-emerald-400/80" />
+// Image Assets
+const images = {
+  login: "/showcase_images/login.png",
+  registration: "/showcase_images/registration.png",
+  traderDashboard: "/showcase_images/trader-dashboard-full.png",
+  complianceDocs: "/showcase_images/compliance-docs.png",
+  schedule: "/showcase_images/schedule.png",
+  inductions: "/showcase_images/inductions.png",
+  organiserDashboard: "/showcase_images/organiser-dashboard.png",
+  organiserApprovals: "/showcase_images/organiser-approvals.png",
+  organiserEvents: "/showcase_images/organiser-events.png",
+  organiserTraderList: "/showcase_images/organiser-trader-list.png",
+  organiserTraderDetail: "/showcase_images/organiser-trader-detail.png",
+  organiserDocReview: "/showcase_images/organiser-doc-review.png",
+};
+
+const ScreenshotCard = ({ src, title, description }: { src: string, title: string, description: string }) => (
+  <div className="break-inside-avoid mb-8">
+    <div className="rounded-xl overflow-hidden border shadow-lg bg-white mb-3">
+      {/* Browser Chrome */}
+      <div className="bg-muted/50 border-b p-2 flex items-center gap-2">
+        <div className="flex gap-1">
+          <div className="w-2.5 h-2.5 rounded-full bg-slate-300" />
+          <div className="w-2.5 h-2.5 rounded-full bg-slate-300" />
+          <div className="w-2.5 h-2.5 rounded-full bg-slate-300" />
+        </div>
       </div>
-      <div className="flex-1 bg-white border rounded-md px-3 py-1 text-xs text-muted-foreground font-mono truncate flex items-center justify-center max-w-md mx-auto shadow-sm">
-        <span className="opacity-50 mr-2">🔒</span> realfoodfestival.portal.com{url}
-      </div>
+      <img src={src} alt={title} className="w-full h-auto block" />
     </div>
-    {/* Content viewport - scaled to fit if needed */}
-    <div className="relative h-[600px] overflow-hidden bg-background">
-      <div className="absolute inset-0 origin-top transform scale-[0.65] w-[153.8%] h-[153.8%] overflow-hidden pointer-events-none">
-        {children}
-      </div>
-    </div>
-    <div className="p-4 bg-muted/10 border-t">
-      <h3 className="font-bold text-lg">{title}</h3>
+    <div className="px-1">
+      <h3 className="font-bold text-lg text-slate-900 leading-tight">{title}</h3>
+      <p className="text-sm text-slate-500 mt-1 leading-snug">{description}</p>
     </div>
   </div>
 );
@@ -54,10 +57,10 @@ export default function Showcase() {
         </Button>
       </div>
 
-      <div className="max-w-[1100px] mx-auto p-12 space-y-24 print:p-0 print:space-y-12">
+      <div className="max-w-[1100px] mx-auto p-12 print:p-0">
         
         {/* COVER PAGE */}
-        <section className="min-h-[80vh] flex flex-col justify-center text-center space-y-8 print:min-h-screen print:justify-center">
+        <section className="min-h-screen flex flex-col justify-center text-center space-y-8 break-after-page">
           <div className="w-24 h-24 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-6">
             <img 
               src="https://www.realfoodfestival.co.uk/wp-content/uploads/2021/02/logo.svg" 
@@ -75,133 +78,151 @@ export default function Showcase() {
             A specialized platform to streamline operations, automate compliance, and enhance safety for Real Food Festival markets.
           </p>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-4xl mx-auto mt-12 text-left">
+          <div className="grid grid-cols-3 gap-6 max-w-4xl mx-auto mt-12 text-left">
             <div className="p-6 rounded-2xl bg-slate-50 border border-slate-100">
               <ShieldCheck className="h-8 w-8 text-emerald-600 mb-4" />
               <h3 className="font-bold text-lg mb-2">Automated Compliance</h3>
-              <p className="text-slate-600">Self-service document uploads with automated expiry tracking for PLI and RAMS.</p>
+              <p className="text-slate-600">Self-service document uploads with automated expiry tracking.</p>
             </div>
             <div className="p-6 rounded-2xl bg-slate-50 border border-slate-100">
               <Users className="h-8 w-8 text-blue-600 mb-4" />
               <h3 className="font-bold text-lg mb-2">Staff Inductions</h3>
-              <p className="text-slate-600">Venue-specific induction matrix ensuring only cleared staff work at sensitive locations.</p>
+              <p className="text-slate-600">Venue-specific induction matrix ensuring site safety.</p>
             </div>
             <div className="p-6 rounded-2xl bg-slate-50 border border-slate-100">
               <LayoutDashboard className="h-8 w-8 text-purple-600 mb-4" />
               <h3 className="font-bold text-lg mb-2">Live Ops Center</h3>
-              <p className="text-slate-600">Real-time visibility of market days, check-ins, and trader status.</p>
+              <p className="text-slate-600">Real-time visibility of market days and check-ins.</p>
             </div>
           </div>
           
-          <div className="pt-12 text-sm text-slate-400 uppercase tracking-widest font-semibold print:absolute print:bottom-12 print:left-0 print:right-0">
+          <div className="mt-auto pt-12 pb-12 text-sm text-slate-400 uppercase tracking-widest font-semibold">
             Proposal for Real Food Festival
           </div>
         </section>
 
-        {/* SECTION 1: TRADER EXPERIENCE */}
-        <section className="break-before-page">
-          <div className="mb-8">
-            <Badge className="mb-4 bg-blue-100 text-blue-700 hover:bg-blue-100 border-none px-3 py-1">Trader Experience</Badge>
-            <h2 className="text-4xl font-serif font-bold mb-4">The Trader Dashboard</h2>
-            <p className="text-xl text-slate-600 max-w-3xl">
-              A central hub for traders to manage their business. The "Action Required" banner immediately highlights expiring documents, reducing the need for manual chasing.
+        {/* PAGE 2: TRADER EXPERIENCE */}
+        <section className="break-after-page py-8">
+          <div className="mb-8 border-b pb-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-3xl font-serif font-bold">The Trader Experience</h2>
+              <Badge variant="outline" className="text-blue-600 border-blue-200 bg-blue-50">Frontend Portal</Badge>
+            </div>
+            <p className="text-lg text-slate-500 mt-2">
+              A professional, branded interface for traders to manage their business and compliance obligations.
             </p>
           </div>
 
-          <BrowserFrame url="/dashboard" title="Trader Dashboard: Compliance alerts & quick actions">
-            <Dashboard />
-          </BrowserFrame>
-          
-          <div className="grid grid-cols-2 gap-8 mt-8">
-            <div className="flex gap-4 items-start">
-              <div className="h-8 w-8 rounded-full bg-emerald-100 flex items-center justify-center shrink-0 text-emerald-700 font-bold">1</div>
-              <div>
-                <h4 className="font-bold text-lg">Self-Service Compliance</h4>
-                <p className="text-slate-600">Traders can see exactly what's missing and upload it directly. The progress bar gamifies completion.</p>
-              </div>
-            </div>
-            <div className="flex gap-4 items-start">
-              <div className="h-8 w-8 rounded-full bg-emerald-100 flex items-center justify-center shrink-0 text-emerald-700 font-bold">2</div>
-              <div>
-                <h4 className="font-bold text-lg">Next Market Info</h4>
-                <p className="text-slate-600">Critical information for the upcoming market day is front-and-center, with one click to submit staff details.</p>
-              </div>
-            </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <ScreenshotCard 
+              src={images.login} 
+              title="Professional Login" 
+              description="Secure access for traders and staff, reinforcing your brand identity." 
+            />
+            <ScreenshotCard 
+              src={images.registration} 
+              title="Streamlined Onboarding" 
+              description="Digital application forms replace messy email chains for new traders." 
+            />
+            <ScreenshotCard 
+              src={images.traderDashboard} 
+              title="Action-Oriented Dashboard" 
+              description="Traders immediately see 'Action Required' alerts for expiring documents." 
+            />
           </div>
         </section>
 
-        {/* SECTION 2: STAFF INDUCTIONS */}
-        <section className="break-before-page">
-          <div className="mb-8">
-            <Badge className="mb-4 bg-purple-100 text-purple-700 hover:bg-purple-100 border-none px-3 py-1">Safety & Liability</Badge>
-            <h2 className="text-4xl font-serif font-bold mb-4">Staff Induction Matrix</h2>
-            <p className="text-xl text-slate-600 max-w-3xl">
-              Eliminate liability risks by ensuring every staff member is inducted for the specific venue they are working at (e.g., King's Cross vs. Euston).
+        {/* PAGE 3: COMPLIANCE & SAFETY */}
+        <section className="break-after-page py-8">
+          <div className="mb-8 border-b pb-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-3xl font-serif font-bold">Compliance & Safety</h2>
+              <Badge variant="outline" className="text-emerald-600 border-emerald-200 bg-emerald-50">Risk Management</Badge>
+            </div>
+            <p className="text-lg text-slate-500 mt-2">
+              Tools to ensure every trader and staff member is compliant, inducted, and safe to work.
             </p>
           </div>
 
-          <BrowserFrame url="/staff-inductions" title="Induction Management: Venue-specific tracking">
-            <StaffInductions />
-          </BrowserFrame>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <ScreenshotCard 
+              src={images.complianceDocs} 
+              title="Self-Service Compliance" 
+              description="Traders upload their own PLI and RAMS. The system tracks expiry dates automatically." 
+            />
+            <ScreenshotCard 
+              src={images.inductions} 
+              title="Staff Induction Matrix" 
+              description="Venue-specific tracking ensures staff are inducted for the right locations (e.g., King's Cross)." 
+            />
+            <ScreenshotCard 
+              src={images.schedule} 
+              title="Live Event Schedule" 
+              description="Real-time 'Live Now' status and check-in tools for market days." 
+            />
+          </div>
         </section>
 
-        {/* SECTION 3: ORGANISER CONTROL */}
-        <section className="break-before-page">
-          <div className="mb-8">
-            <Badge className="mb-4 bg-amber-100 text-amber-700 hover:bg-amber-100 border-none px-3 py-1">Organiser Tools</Badge>
-            <h2 className="text-4xl font-serif font-bold mb-4">Organiser Command Center</h2>
-            <p className="text-xl text-slate-600 max-w-3xl">
-              Your "morning coffee" view. See everything that needs attention—approvals, expiring docs, and market capacity—in one glance.
+        {/* PAGE 4: ORGANISER CONTROL */}
+        <section className="break-after-page py-8">
+          <div className="mb-8 border-b pb-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-3xl font-serif font-bold">Organiser Command Center</h2>
+              <Badge variant="outline" className="text-amber-600 border-amber-200 bg-amber-50">Admin Tools</Badge>
+            </div>
+            <p className="text-lg text-slate-500 mt-2">
+              A powerful dashboard for your team to oversee operations, approve docs, and manage events.
             </p>
           </div>
 
-          <BrowserFrame url="/organiser/dashboard" title="Admin Dashboard: Overview of all operations">
-            <OrganiserDashboard />
-          </BrowserFrame>
-
-           <div className="grid grid-cols-3 gap-6 mt-8">
-            <div className="p-4 border rounded-lg bg-slate-50">
-              <h4 className="font-bold mb-2">1-Click Approvals</h4>
-              <p className="text-sm text-slate-600">Review and approve RAMS/PLI directly from the dashboard without opening emails.</p>
-            </div>
-            <div className="p-4 border rounded-lg bg-slate-50">
-              <h4 className="font-bold mb-2">Live Capacity</h4>
-              <p className="text-sm text-slate-600">See real-time booking numbers for upcoming markets to manage space effectively.</p>
-            </div>
-            <div className="p-4 border rounded-lg bg-slate-50">
-              <h4 className="font-bold mb-2">Compliance Alerts</h4>
-              <p className="text-sm text-slate-600">The red "Compliance Alert" box shows exactly how many traders are at risk.</p>
-            </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <ScreenshotCard 
+              src={images.organiserDashboard} 
+              title="Operations Dashboard" 
+              description="High-level overview of compliance status, pending approvals, and upcoming markets." 
+            />
+            <ScreenshotCard 
+              src={images.organiserApprovals} 
+              title="1-Click Approvals" 
+              description="Review and approve RAMS/PLI documents directly from the dashboard." 
+            />
+            <ScreenshotCard 
+              src={images.organiserEvents} 
+              title="Capacity Management" 
+              description="Track bookings and capacity for every market location in real-time." 
+            />
           </div>
         </section>
 
-         {/* SECTION 4: SCHEDULE & LIVE OPS */}
-         <section className="break-before-page">
-          <div className="mb-8">
-            <Badge className="mb-4 bg-pink-100 text-pink-700 hover:bg-pink-100 border-none px-3 py-1">Live Operations</Badge>
-            <h2 className="text-4xl font-serif font-bold mb-4">Live Event Management</h2>
-            <p className="text-xl text-slate-600 max-w-3xl">
-              Clear distinction between upcoming, past, and "Live Now" events helps traders and staff stay synchronized on market day.
+        {/* PAGE 5: DEEP DIVE */}
+        <section className="py-8">
+          <div className="mb-8 border-b pb-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-3xl font-serif font-bold">Detailed Management</h2>
+              <Badge variant="outline" className="text-purple-600 border-purple-200 bg-purple-50">Data & Records</Badge>
+            </div>
+            <p className="text-lg text-slate-500 mt-2">
+              Comprehensive records for every trader, document, and interaction.
             </p>
           </div>
 
-          <BrowserFrame url="/schedule" title="Full Schedule: Live event tracking">
-            <Schedule />
-          </BrowserFrame>
-        </section>
-
-        <section className="break-before-page min-h-[50vh] flex flex-col items-center justify-center text-center">
-           <h2 className="text-3xl font-serif font-bold mb-6">Ready to streamline your operations?</h2>
-           <p className="text-xl text-slate-600 max-w-2xl mb-12">
-             This system is designed to grow with Real Food Festival, ensuring safety and compliance without the administrative burden.
-           </p>
-           
-           <div className="p-8 border-2 border-dashed border-slate-200 rounded-xl bg-slate-50 max-w-md w-full">
-             <div className="text-sm uppercase tracking-widest text-slate-400 font-bold mb-2">Contact</div>
-             <div className="font-bold text-lg">[Your Name]</div>
-             <div className="text-slate-600">[Your Email]</div>
-             <div className="text-slate-600">[Your Phone]</div>
-           </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <ScreenshotCard 
+              src={images.organiserTraderList} 
+              title="Trader Database" 
+              description="Searchable database of all active, pending, and incomplete trader applications." 
+            />
+            <ScreenshotCard 
+              src={images.organiserTraderDetail} 
+              title="Detailed Profiles" 
+              description="Full history of bookings, documents, and communication for each business." 
+            />
+            <ScreenshotCard 
+              src={images.organiserDocReview} 
+              title="Document Review" 
+              description="Detailed view for inspecting certificates before approval." 
+            />
+          </div>
         </section>
 
       </div>
@@ -209,9 +230,9 @@ export default function Showcase() {
       {/* Print Styles */}
       <style>{`
         @media print {
-          @page { margin: 0; size: auto; }
+          @page { margin: 0.5cm; size: A4 landscape; }
           body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-          .break-before-page { page-break-before: always; }
+          .break-after-page { page-break-after: always; }
           .break-inside-avoid { break-inside: avoid; }
         }
       `}</style>
