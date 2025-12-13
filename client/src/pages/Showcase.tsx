@@ -230,9 +230,9 @@ export default function Showcase() {
       {/* Print Styles */}
       <style>{`
         @media print {
-          @page { margin: 1cm; size: A4 landscape; }
+          @page { margin: 0.5cm; size: A4 landscape; }
           body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-          .break-after-page { page-break-after: always; break-after: page; }
+          .break-after-page { page-break-after: always; break-after: page; min-height: 95vh; }
           .break-inside-avoid { page-break-inside: avoid; break-inside: avoid; }
         }
       `}</style>
