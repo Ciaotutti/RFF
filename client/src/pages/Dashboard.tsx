@@ -79,9 +79,8 @@ export default function Dashboard() {
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                <div className="flex items-end justify-between text-sm">
+                <div className="text-sm">
                   <span>{docs} of {totalDocs} completed</span>
-                  <span className="font-bold">{progress}%</span>
                 </div>
                 <Progress value={progress} className="h-2" />
                 <div className="space-y-2 text-sm">
