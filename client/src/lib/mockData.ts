@@ -34,12 +34,99 @@ export interface Trader {
   notes?: string;
 }
 
+export interface MarketEvent {
+  id: string;
+  marketId: string;
+  name: string;
+  location: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  status: 'scheduled' | 'live' | 'completed' | 'cancelled';
+}
+
 export const VENUES = [
   "King's Cross",
   "Euston Station",
   "Canopy Market",
   "Elephant Park",
   "Duke of York Sq"
+];
+
+export const mockEvents: MarketEvent[] = [
+    // Today (Live)
+    {
+        id: 'evt-today-1',
+        marketId: 'kx-real-food',
+        name: "Real Food Market, King's Cross",
+        location: "King's Cross Square, London",
+        date: "2025-12-13", // Today
+        startTime: "11:00",
+        endTime: "19:00",
+        status: 'live'
+    },
+    // Future
+    {
+        id: 'evt-future-1',
+        marketId: 'canopy',
+        name: "Canopy Market",
+        location: "West Handyside Canopy, London",
+        date: "2025-12-14", // Tomorrow
+        startTime: "11:00",
+        endTime: "18:00",
+        status: 'scheduled'
+    },
+    {
+        id: 'evt-future-2',
+        marketId: 'euston',
+        name: "Real Food Market, Euston Station",
+        location: "Euston Station Piazza",
+        date: "2025-12-18",
+        startTime: "11:30",
+        endTime: "19:30",
+        status: 'scheduled'
+    },
+    {
+        id: 'evt-future-3',
+        marketId: 'elephant',
+        name: "Elephant Park Market",
+        location: "Elephant Park, London",
+        date: "2025-12-20",
+        startTime: "10:00",
+        endTime: "17:00",
+        status: 'scheduled'
+    },
+    // Past
+    {
+        id: 'evt-past-1',
+        marketId: 'kx-real-food',
+        name: "Real Food Market, King's Cross",
+        location: "King's Cross Square, London",
+        date: "2025-12-06",
+        startTime: "11:00",
+        endTime: "19:00",
+        status: 'completed'
+    },
+    {
+        id: 'evt-past-2',
+        marketId: 'chelsea',
+        name: "Duke of York Square Food Market",
+        location: "Duke of York Square, Chelsea",
+        date: "2025-12-07",
+        startTime: "10:00",
+        endTime: "16:00",
+        status: 'completed'
+    },
+     {
+        id: 'evt-past-3',
+        marketId: 'euston',
+        name: "Real Food Market, Euston Station",
+        location: "Euston Station Piazza",
+        date: "2025-12-04",
+        startTime: "11:30",
+        endTime: "19:30",
+        status: 'completed'
+    }
 ];
 
 export const mockMarkets: Market[] = [

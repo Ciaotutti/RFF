@@ -8,6 +8,7 @@ import Login from "@/pages/Login";
 import Register from "@/pages/Register";
 import Dashboard from "@/pages/Dashboard";
 import StaffInductions from "@/pages/StaffInductions";
+import Schedule from "@/pages/Schedule";
 import MarketDetails from "@/pages/MarketDetails";
 import Documents from "@/pages/Documents";
 // Organiser Pages
@@ -27,7 +28,7 @@ function Router() {
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/market/:id" component={MarketDetails} />
       <Route path="/documents" component={Documents} />
-      <Route path="/schedule" component={Dashboard} />
+      <Route path="/schedule" component={Schedule} />
       <Route path="/staff-inductions" component={StaffInductions} />
       <Route path="/profile" component={Dashboard} />
 
