@@ -5,17 +5,23 @@ import { Label } from "@/components/ui/label";
 import { Link, useLocation } from "wouter";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export default function Login() {
   const [, setLocation] = useLocation();
   const [isLoading, setIsLoading] = useState(false);
+  const [role, setRole] = useState("trader");
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     // Simulate API call
     setTimeout(() => {
-      setLocation("/dashboard");
+      if (role === "organiser") {
+        setLocation("/organiser/dashboard");
+      } else {
+        setLocation("/dashboard");
+      }
     }, 1000);
   };
 
@@ -45,63 +51,74 @@ export default function Login() {
       <div className="flex items-center justify-center p-8 bg-background">
         <div className="w-full max-w-md space-y-8 animate-in slide-in-from-right-10 duration-500">
           <div className="text-center lg:text-left">
-            <h2 className="text-3xl font-serif font-bold text-foreground">Trader Portal</h2>
-            <p className="text-muted-foreground mt-2">Sign in to manage your bookings and documents.</p>
+            <h2 className="text-3xl font-serif font-bold text-foreground">Welcome Back</h2>
+            <p className="text-muted-foreground mt-2">Sign in to your account.</p>
           </div>
 
-          <form onSubmit={handleLogin} className="space-y-6">
-            <div className="space-y-2">
-              <Label htmlFor="email">Email Address</Label>
-              <Input 
-                id="email" 
-                type="email" 
-                placeholder="you@yourbusiness.com" 
-                className="h-11"
-                required 
-              />
-            </div>
+          <Tabs defaultValue="trader" onValueChange={setRole} className="w-full">
+            <TabsList className="grid w-full grid-cols-2 mb-6">
+              <TabsTrigger value="trader">Trader</TabsTrigger>
+              <TabsTrigger value="organiser">Organiser</TabsTrigger>
+            </TabsList>
             
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="password">Password</Label>
-                <a href="#" className="text-sm text-primary hover:underline font-medium">Forgot password?</a>
+            <form onSubmit={handleLogin} className="space-y-6">
+              <div className="space-y-2">
+                <Label htmlFor="email">Email Address</Label>
+                <Input 
+                  id="email" 
+                  type="email" 
+                  placeholder={role === "trader" ? "you@yourbusiness.com" : "admin@realfoodfestival.co.uk"}
+                  className="h-11"
+                  required 
+                />
               </div>
-              <Input 
-                id="password" 
-                type="password" 
-                className="h-11"
-                required 
-              />
-            </div>
+              
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="password">Password</Label>
+                  <a href="#" className="text-sm text-primary hover:underline font-medium">Forgot password?</a>
+                </div>
+                <Input 
+                  id="password" 
+                  type="password" 
+                  className="h-11"
+                  required 
+                />
+              </div>
 
-            <Button 
-              type="submit" 
-              className="w-full h-11 text-base shadow-md hover:shadow-lg transition-all" 
-              disabled={isLoading}
-            >
-              {isLoading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Signing in...
-                </>
-              ) : "Sign In"}
-            </Button>
-          </form>
+              <Button 
+                type="submit" 
+                className="w-full h-11 text-base shadow-md hover:shadow-lg transition-all" 
+                disabled={isLoading}
+              >
+                {isLoading ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Signing in...
+                  </>
+                ) : (role === "organiser" ? "Sign In to Admin Panel" : "Sign In to Trader Portal")}
+              </Button>
+            </form>
+          </Tabs>
 
-          <div className="relative">
-            <div className="absolute inset-0 flex items-center">
-              <span className="w-full border-t border-muted"></span>
-            </div>
-            <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-background px-2 text-muted-foreground">New Trader?</span>
-            </div>
-          </div>
+          {role === "trader" && (
+            <>
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                  <span className="w-full border-t border-muted"></span>
+                </div>
+                <div className="relative flex justify-center text-xs uppercase">
+                  <span className="bg-background px-2 text-muted-foreground">New Trader?</span>
+                </div>
+              </div>
 
-          <Link href="/register">
-            <Button variant="outline" className="w-full h-11 border-primary/20 hover:bg-primary/5 text-primary">
-              Register Interest
-            </Button>
-          </Link>
+              <Link href="/register">
+                <Button variant="outline" className="w-full h-11 border-primary/20 hover:bg-primary/5 text-primary">
+                  Register Interest
+                </Button>
+              </Link>
+            </>
+          )}
         </div>
       </div>
     </div>

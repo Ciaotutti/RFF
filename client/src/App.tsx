@@ -9,6 +9,11 @@ import Register from "@/pages/Register";
 import Dashboard from "@/pages/Dashboard";
 import MarketDetails from "@/pages/MarketDetails";
 import Documents from "@/pages/Documents";
+// Organiser Pages
+import OrganiserDashboard from "@/pages/organiser/OrganiserDashboard";
+import OrganiserTraders from "@/pages/organiser/OrganiserTraders";
+import OrganiserEvents from "@/pages/organiser/OrganiserEvents";
+import OrganiserTraderDetail from "@/pages/organiser/OrganiserTraderDetail";
 
 function Router() {
   return (
@@ -17,13 +22,20 @@ function Router() {
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
       
+      {/* Trader Routes */}
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/market/:id" component={MarketDetails} />
       <Route path="/documents" component={Documents} />
-      
-      {/* Fallback for other sidebar links */}
       <Route path="/schedule" component={Dashboard} />
       <Route path="/profile" component={Dashboard} />
+
+      {/* Organiser Routes */}
+      <Route path="/organiser/dashboard" component={OrganiserDashboard} />
+      <Route path="/organiser/traders" component={OrganiserTraders} />
+      <Route path="/organiser/traders/:id" component={OrganiserTraderDetail} />
+      <Route path="/organiser/events" component={OrganiserEvents} />
+      <Route path="/organiser/approvals" component={OrganiserDashboard} />
+      <Route path="/organiser/settings" component={OrganiserDashboard} />
 
       <Route component={NotFound} />
     </Switch>
