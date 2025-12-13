@@ -51,6 +51,11 @@ export default function Login() {
       <div className="flex items-center justify-center p-8 bg-background">
         <div className="w-full max-w-md space-y-8 animate-in slide-in-from-right-10 duration-500">
           <div className="text-center lg:text-left">
+            <img 
+              src="https://www.realfoodfestival.co.uk/wp-content/uploads/2021/02/logo.svg" 
+              alt="Real Food Festival" 
+              className="h-12 mb-6 mx-auto lg:mx-0 lg:hidden" 
+            />
             <h2 className="text-3xl font-serif font-bold text-foreground">Welcome Back</h2>
             <p className="text-muted-foreground mt-2">Sign in to your account.</p>
           </div>
