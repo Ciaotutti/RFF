@@ -72,7 +72,9 @@ export default function OrganiserEvents() {
 
                   <div className="pt-2 flex gap-2">
                     <Button variant="outline" size="sm" className="w-full">Floorplan</Button>
-                    <Button size="sm" className="w-full">Manage</Button>
+                    <Link href={`/organiser/market/${market.id}`} className="w-full">
+                      <Button size="sm" className="w-full">Manage</Button>
+                    </Link>
                   </div>
                 </div>
               </CardContent>

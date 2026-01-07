@@ -17,6 +17,7 @@ import OrganiserDashboard from "@/pages/organiser/OrganiserDashboard";
 import OrganiserTraders from "@/pages/organiser/OrganiserTraders";
 import OrganiserEvents from "@/pages/organiser/OrganiserEvents";
 import OrganiserTraderDetail from "@/pages/organiser/OrganiserTraderDetail";
+import ManageMarket from "@/pages/organiser/ManageMarket";
 
 function Router() {
   return (
@@ -39,6 +40,7 @@ function Router() {
       <Route path="/organiser/traders" component={OrganiserTraders} />
       <Route path="/organiser/traders/:id" component={OrganiserTraderDetail} />
       <Route path="/organiser/events" component={OrganiserEvents} />
+      <Route path="/organiser/market/:id" component={ManageMarket} />
       <Route path="/organiser/approvals" component={OrganiserDashboard} />
       <Route path="/organiser/settings" component={OrganiserDashboard} />
 
