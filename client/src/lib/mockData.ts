@@ -264,6 +264,101 @@ export const mockTraders: Trader[] = [
       pliStatus: 'expired'
     },
     employees: []
+  },
+  {
+    id: 't-127',
+    businessName: "Mama's Dumplings",
+    contactName: "Li Wei",
+    email: "li@mamasdumplings.com",
+    phone: "07700 900555",
+    category: "Hot Food",
+    status: 'active',
+    documents: {
+      induction: true,
+      healthSafety: true,
+      rams: true,
+      ramsStatus: 'approved',
+      pli: true,
+      pliExpiry: "2026-03-15",
+      pliStatus: 'valid'
+    },
+    employees: []
+  },
+  {
+    id: 't-128',
+    businessName: "Crafty Candles",
+    contactName: "Emma Wood",
+    email: "emma@craftycandles.co.uk",
+    phone: "07700 900888",
+    category: "Crafts",
+    status: 'active',
+    documents: {
+      induction: true,
+      healthSafety: true,
+      rams: true,
+      ramsStatus: 'approved',
+      pli: true,
+      pliExpiry: "2025-11-20",
+      pliStatus: 'valid'
+    },
+    employees: []
+  },
+  {
+    id: 't-129',
+    businessName: "Retro Records",
+    contactName: "Dave Spin",
+    email: "dave@retrorecords.com",
+    phone: "07700 900222",
+    category: "Retail",
+    status: 'pending',
+    documents: {
+      induction: false,
+      healthSafety: false,
+      rams: true,
+      ramsStatus: 'pending',
+      pli: true,
+      pliExpiry: "2025-09-01",
+      pliStatus: 'valid'
+    },
+    employees: []
+  },
+  {
+    id: 't-130',
+    businessName: "The Vegan Vibe",
+    contactName: "Zoe Plant",
+    email: "zoe@veganvibe.com",
+    phone: "07700 900999",
+    category: "Hot Food",
+    status: 'active',
+    documents: {
+      induction: true,
+      healthSafety: true,
+      rams: true,
+      ramsStatus: 'approved',
+      pli: true,
+      pliExpiry: "2025-05-10", // Expiring soon
+      pliStatus: 'valid'
+    },
+    employees: []
+  },
+  {
+    id: 't-131',
+    businessName: "Silver & Stone",
+    contactName: "James Gem",
+    email: "james@silverstone.com",
+    phone: "07700 900111",
+    category: "Jewellery",
+    status: 'suspended',
+    documents: {
+      induction: true,
+      healthSafety: true,
+      rams: true,
+      ramsStatus: 'rejected',
+      pli: false,
+      pliExpiry: "2023-12-31",
+      pliStatus: 'expired'
+    },
+    employees: []
   }
 ];
 

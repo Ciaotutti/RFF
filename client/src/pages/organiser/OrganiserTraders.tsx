@@ -4,20 +4,25 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { mockTraders, Trader } from "@/lib/mockData";
-import { Search, Filter, MoreHorizontal, FileText, CheckCircle2, AlertTriangle, XCircle, Clock } from "lucide-react";
+import { Search, Filter, MoreHorizontal, FileText, CheckCircle2, AlertTriangle, XCircle, Clock, BarChart3 } from "lucide-react";
 import { Link } from "wouter";
 import { useState } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export default function OrganiserTraders() {
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+
+  const uniqueCategories = Array.from(new Set(mockTraders.map(t => t.category)));
 
   const filteredTraders = mockTraders.filter(t => {
     const matchesSearch = t.businessName.toLowerCase().includes(search.toLowerCase()) || 
                           t.contactName.toLowerCase().includes(search.toLowerCase());
-    const matchesFilter = filter === "all" || t.status === filter;
-    return matchesSearch && matchesFilter;
+    const matchesStatus = statusFilter === "all" || t.status === statusFilter;
+    const matchesCategory = categoryFilter === "all" || t.category === categoryFilter;
+    return matchesSearch && matchesStatus && matchesCategory;
   });
 
   const getStatusBadge = (status: Trader['status']) => {
@@ -43,63 +48,68 @@ export default function OrganiserTraders() {
     return <CheckCircle2 className="h-5 w-5 text-emerald-500" />;
   };
 
+  // Mock function to generate random market counts for the matrix
+  const getMarketCount = (id: string) => {
+    const counts: {[key: string]: number} = {
+      't-123': 45, 't-124': 12, 't-125': 0, 't-126': 8, 't-127': 22, 't-128': 15, 't-129': 0, 't-130': 30, 't-131': 5
+    };
+    return counts[id] || 0;
+  };
+
   return (
     <OrganiserLayout>
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-serif font-bold text-foreground">Traders</h1>
-            <p className="text-muted-foreground mt-1">Manage all registered traders and their compliance.</p>
+            <h1 className="text-3xl font-serif font-bold text-foreground">Trader Matrix</h1>
+            <p className="text-muted-foreground mt-1">Comprehensive database of all traders, compliance, and history.</p>
           </div>
           <div className="flex gap-2">
             <Button variant="outline">
-              <Filter className="mr-2 h-4 w-4" /> Filter
+              <BarChart3 className="mr-2 h-4 w-4" /> Reports
             </Button>
             <Button>
-              Export CSV
+              Export Matrix CSV
             </Button>
           </div>
         </div>
 
-        <div className="flex items-center gap-4 bg-white p-4 rounded-lg border shadow-sm">
-          <div className="relative flex-1">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 bg-white p-4 rounded-lg border shadow-sm">
+          <div className="relative md:col-span-2">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input 
-              placeholder="Search by business name or contact..." 
+              placeholder="Search by business, contact, or email..." 
               className="pl-9"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <div className="flex gap-2">
-            <Button 
-              variant={filter === "all" ? "default" : "ghost"} 
-              size="sm" 
-              onClick={() => setFilter("all")}
-            >
-              All
-            </Button>
-            <Button 
-              variant={filter === "active" ? "default" : "ghost"} 
-              size="sm" 
-              onClick={() => setFilter("active")}
-            >
-              Active
-            </Button>
-            <Button 
-              variant={filter === "pending" ? "default" : "ghost"} 
-              size="sm" 
-              onClick={() => setFilter("pending")}
-            >
-              Pending
-            </Button>
-            <Button 
-              variant={filter === "incomplete" ? "default" : "ghost"} 
-              size="sm" 
-              onClick={() => setFilter("incomplete")}
-            >
-              Incomplete
-            </Button>
+          <div>
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger>
+                <SelectValue placeholder="Filter by Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Statuses</SelectItem>
+                <SelectItem value="active">Active</SelectItem>
+                <SelectItem value="pending">Pending</SelectItem>
+                <SelectItem value="incomplete">Incomplete</SelectItem>
+                <SelectItem value="suspended">Suspended</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+              <SelectTrigger>
+                <SelectValue placeholder="Filter by Category" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Categories</SelectItem>
+                {uniqueCategories.map(cat => (
+                  <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
 
@@ -108,8 +118,9 @@ export default function OrganiserTraders() {
             <TableHeader>
               <TableRow>
                 <TableHead>Business Name</TableHead>
-                <TableHead>Contact</TableHead>
                 <TableHead>Category</TableHead>
+                <TableHead>Contact</TableHead>
+                <TableHead className="text-center">Markets Attended</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-center">Compliance</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
@@ -124,12 +135,17 @@ export default function OrganiserTraders() {
                     </Link>
                   </TableCell>
                   <TableCell>
+                    <Badge variant="outline" className="bg-slate-50">{trader.category}</Badge>
+                  </TableCell>
+                  <TableCell>
                     <div className="flex flex-col">
-                      <span>{trader.contactName}</span>
+                      <span className="text-sm">{trader.contactName}</span>
                       <span className="text-xs text-muted-foreground">{trader.email}</span>
                     </div>
                   </TableCell>
-                  <TableCell>{trader.category}</TableCell>
+                  <TableCell className="text-center">
+                    <span className="font-mono font-medium">{getMarketCount(trader.id)}</span>
+                  </TableCell>
                   <TableCell>{getStatusBadge(trader.status)}</TableCell>
                   <TableCell className="text-center">
                     <div className="flex justify-center" title="Compliance Status">
@@ -147,10 +163,10 @@ export default function OrganiserTraders() {
                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
                         <DropdownMenuSeparator />
                         <Link href={`/organiser/traders/${trader.id}`}>
-                           <DropdownMenuItem>View Profile</DropdownMenuItem>
+                           <DropdownMenuItem>View Full Profile</DropdownMenuItem>
                         </Link>
                         <DropdownMenuItem>View Documents</DropdownMenuItem>
-                        <DropdownMenuItem>Send Message</DropdownMenuItem>
+                        <DropdownMenuItem>History Log</DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem className="text-destructive">Suspend Trader</DropdownMenuItem>
                       </DropdownMenuContent>
@@ -160,8 +176,14 @@ export default function OrganiserTraders() {
               ))}
               {filteredTraders.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                    No traders found matching your search.
+                  <TableCell colSpan={7} className="text-center py-12 text-muted-foreground">
+                    <div className="flex flex-col items-center gap-2">
+                      <Search className="h-8 w-8 text-slate-300" />
+                      <p>No traders found matching your criteria.</p>
+                      <Button variant="link" onClick={() => {setSearch(""); setStatusFilter("all"); setCategoryFilter("all");}}>
+                        Clear all filters
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               )}
