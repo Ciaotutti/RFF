@@ -44,6 +44,13 @@ export default function OrganiserTraderDetail() {
     });
   };
 
+  const getMarketCount = (id: string) => {
+    const counts: {[key: string]: number} = {
+      't-123': 45, 't-124': 12, 't-125': 0, 't-126': 8, 't-127': 22, 't-128': 15, 't-129': 0, 't-130': 30, 't-131': 5
+    };
+    return counts[id] || 0;
+  };
+
   return (
     <OrganiserLayout>
       <div className="space-y-6">
@@ -104,6 +111,34 @@ export default function OrganiserTraderDetail() {
                    <p className="text-sm font-medium mb-2">Category</p>
                    <Badge variant="secondary">{trader.category}</Badge>
                 </div>
+                <Separator />
+                <div>
+                   <p className="text-sm font-medium mb-2">Market History</p>
+                   <div className="flex items-center gap-2">
+                     <span className="text-2xl font-bold">{getMarketCount(trader.id)}</span>
+                     <span className="text-sm text-muted-foreground">markets attended</span>
+                   </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Market Access</CardTitle>
+              </CardHeader>
+              <CardContent>
+                 {trader.markets && trader.markets.includes("all") ? (
+                   <div className="flex items-center gap-2 text-emerald-600 font-medium">
+                     <CheckCircle2 className="h-4 w-4" /> Approved for all markets
+                   </div>
+                 ) : (
+                   <div className="flex flex-wrap gap-2">
+                     {trader.markets?.map(m => (
+                       <Badge key={m} variant="outline" className="text-sm py-1">{m}</Badge>
+                     ))}
+                     {!trader.markets && <p className="text-sm text-muted-foreground">No market access assigned.</p>}
+                   </div>
+                 )}
               </CardContent>
             </Card>
 
