@@ -3,8 +3,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { mockTraders, Trader } from "@/lib/mockData";
-import { Search, Filter, MoreHorizontal, FileText, CheckCircle2, AlertTriangle, XCircle, Clock, BarChart3 } from "lucide-react";
+import { mockTraders, Trader, VENUES } from "@/lib/mockData";
+import { Search, Filter, MoreHorizontal, FileText, CheckCircle2, AlertTriangle, XCircle, Clock, BarChart3, Store } from "lucide-react";
 import { Link } from "wouter";
 import { useState } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -14,6 +14,7 @@ export default function OrganiserTraders() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [marketFilter, setMarketFilter] = useState<string>("all");
 
   const uniqueCategories = Array.from(new Set(mockTraders.map(t => t.category)));
 
@@ -22,7 +23,9 @@ export default function OrganiserTraders() {
                           t.contactName.toLowerCase().includes(search.toLowerCase());
     const matchesStatus = statusFilter === "all" || t.status === statusFilter;
     const matchesCategory = categoryFilter === "all" || t.category === categoryFilter;
-    return matchesSearch && matchesStatus && matchesCategory;
+    const matchesMarket = marketFilter === "all" || (t.markets && (t.markets.includes("all") || t.markets.includes(marketFilter)));
+    
+    return matchesSearch && matchesStatus && matchesCategory && matchesMarket;
   });
 
   const getStatusBadge = (status: Trader['status']) => {
@@ -75,26 +78,25 @@ export default function OrganiserTraders() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 bg-white p-4 rounded-lg border shadow-sm">
-          <div className="relative md:col-span-2">
+          <div className="relative">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input 
-              placeholder="Search by business, contact, or email..." 
+              placeholder="Search traders..." 
               className="pl-9"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
           <div>
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <Select value={marketFilter} onValueChange={setMarketFilter}>
               <SelectTrigger>
-                <SelectValue placeholder="Filter by Status" />
+                <SelectValue placeholder="Filter by Market" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Statuses</SelectItem>
-                <SelectItem value="active">Active</SelectItem>
-                <SelectItem value="pending">Pending</SelectItem>
-                <SelectItem value="incomplete">Incomplete</SelectItem>
-                <SelectItem value="suspended">Suspended</SelectItem>
+                <SelectItem value="all">All Markets</SelectItem>
+                {VENUES.map(venue => (
+                  <SelectItem key={venue} value={venue}>{venue}</SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
@@ -111,6 +113,20 @@ export default function OrganiserTraders() {
               </SelectContent>
             </Select>
           </div>
+          <div>
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger>
+                <SelectValue placeholder="Filter by Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Statuses</SelectItem>
+                <SelectItem value="active">Active</SelectItem>
+                <SelectItem value="pending">Pending</SelectItem>
+                <SelectItem value="incomplete">Incomplete</SelectItem>
+                <SelectItem value="suspended">Suspended</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
 
         <div className="border rounded-lg bg-white shadow-sm overflow-hidden">
@@ -118,6 +134,7 @@ export default function OrganiserTraders() {
             <TableHeader>
               <TableRow>
                 <TableHead>Business Name</TableHead>
+                <TableHead>Market Access</TableHead>
                 <TableHead>Category</TableHead>
                 <TableHead>Contact</TableHead>
                 <TableHead className="text-center">Markets Attended</TableHead>
@@ -133,6 +150,17 @@ export default function OrganiserTraders() {
                     <Link href={`/organiser/traders/${trader.id}`} className="hover:underline text-primary">
                       {trader.businessName}
                     </Link>
+                  </TableCell>
+                  <TableCell>
+                     {trader.markets && trader.markets.includes("all") ? (
+                       <Badge variant="secondary" className="bg-purple-50 text-purple-700 border-purple-200">All Markets</Badge>
+                     ) : (
+                       <div className="flex flex-wrap gap-1">
+                         {trader.markets?.map(m => (
+                           <Badge key={m} variant="outline" className="text-[10px] px-1 py-0 h-5">{m}</Badge>
+                         ))}
+                       </div>
+                     )}
                   </TableCell>
                   <TableCell>
                     <Badge variant="outline" className="bg-slate-50">{trader.category}</Badge>

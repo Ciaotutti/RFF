@@ -17,6 +17,7 @@ export interface Trader {
   phone: string;
   category: string;
   status: 'pending' | 'active' | 'incomplete' | 'suspended';
+  markets: string[];
   documents: {
     induction: boolean;
     healthSafety: boolean;
@@ -171,6 +172,7 @@ export const mockTraders: Trader[] = [
     phone: "07700 900123",
     category: "Bakery",
     status: 'active',
+    markets: ["all"],
     documents: {
       induction: true,
       healthSafety: true,
@@ -216,6 +218,7 @@ export const mockTraders: Trader[] = [
     phone: "07700 900456",
     category: "Hot Food",
     status: 'incomplete',
+    markets: ["Canopy Market", "Elephant Park"],
     documents: {
       induction: true,
       healthSafety: false,
@@ -235,6 +238,7 @@ export const mockTraders: Trader[] = [
     phone: "07700 900789",
     category: "Produce",
     status: 'pending',
+    markets: ["King's Cross", "Euston Station"],
     documents: {
       induction: false,
       healthSafety: false,
@@ -254,6 +258,7 @@ export const mockTraders: Trader[] = [
     phone: "07700 900321",
     category: "Hot Food",
     status: 'active',
+    markets: ["Canopy Market"],
     documents: {
       induction: true,
       healthSafety: true,
@@ -273,6 +278,7 @@ export const mockTraders: Trader[] = [
     phone: "07700 900555",
     category: "Hot Food",
     status: 'active',
+    markets: ["all"],
     documents: {
       induction: true,
       healthSafety: true,
@@ -292,6 +298,7 @@ export const mockTraders: Trader[] = [
     phone: "07700 900888",
     category: "Crafts",
     status: 'active',
+    markets: ["Canopy Market", "King's Cross"],
     documents: {
       induction: true,
       healthSafety: true,
@@ -311,6 +318,7 @@ export const mockTraders: Trader[] = [
     phone: "07700 900222",
     category: "Retail",
     status: 'pending',
+    markets: ["King's Cross"],
     documents: {
       induction: false,
       healthSafety: false,
@@ -330,6 +338,7 @@ export const mockTraders: Trader[] = [
     phone: "07700 900999",
     category: "Hot Food",
     status: 'active',
+    markets: ["Elephant Park"],
     documents: {
       induction: true,
       healthSafety: true,
@@ -349,6 +358,7 @@ export const mockTraders: Trader[] = [
     phone: "07700 900111",
     category: "Jewellery",
     status: 'suspended',
+    markets: ["Duke of York Sq"],
     documents: {
       induction: true,
       healthSafety: true,
