@@ -25,6 +25,12 @@ import ManageMarket from "@/pages/organiser/ManageMarket";
 import StallMap from "@/pages/organiser/StallMap";
 import Waitlist from "@/pages/organiser/Waitlist";
 import BulkMessaging from "@/pages/organiser/BulkMessaging";
+import MarketManagerDashboard from "@/pages/market-manager/Dashboard";
+import OpeningChecks from "@/pages/market-manager/OpeningChecks";
+import ClosingChecks from "@/pages/market-manager/ClosingChecks";
+import TraderCheckIn from "@/pages/market-manager/TraderCheckIn";
+import SitePhotos from "@/pages/market-manager/SitePhotos";
+import SiteDiary from "@/pages/market-manager/SiteDiary";
 
 function Router() {
   return (
@@ -58,6 +64,14 @@ function Router() {
       <Route path="/organiser/stall-map" component={StallMap} />
       <Route path="/organiser/waitlist" component={Waitlist} />
       <Route path="/organiser/messaging" component={BulkMessaging} />
+
+      {/* Market Manager Routes */}
+      <Route path="/market-manager" component={MarketManagerDashboard} />
+      <Route path="/market-manager/opening" component={OpeningChecks} />
+      <Route path="/market-manager/closing" component={ClosingChecks} />
+      <Route path="/market-manager/traders" component={TraderCheckIn} />
+      <Route path="/market-manager/photos" component={SitePhotos} />
+      <Route path="/market-manager/diary" component={SiteDiary} />
 
       <Route component={NotFound} />
     </Switch>
