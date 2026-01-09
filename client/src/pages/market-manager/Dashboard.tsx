@@ -48,19 +48,19 @@ export default function MarketManagerDashboard() {
         {/* Header */}
         <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-slate-900 tracking-tight" data-testid="text-page-title">
+            <h1 className="text-3xl font-serif font-bold text-foreground" data-testid="text-page-title">
               Good morning, Jamie
             </h1>
-            <p className="text-slate-500 mt-1">Here's what's happening at today's market</p>
+            <p className="text-muted-foreground mt-1">Here's what's happening at today's market</p>
           </div>
           <div className="flex items-center gap-3 text-sm">
-            <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-50 text-blue-700">
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-blue-50 text-blue-700 border border-blue-100">
               <Cloud className="h-4 w-4" />
               <span>18°C</span>
               <Wind className="h-4 w-4 ml-1" />
               <span>Light breeze</span>
             </div>
-            <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 text-slate-700">
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-muted text-muted-foreground border">
               <MapPin className="h-4 w-4" />
               <span>Camden Lock</span>
             </div>
@@ -69,72 +69,72 @@ export default function MarketManagerDashboard() {
 
         {/* Quick Stats */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card className="border-0 shadow-lg shadow-slate-200/50 bg-white/80 backdrop-blur">
+          <Card>
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-slate-500">Traders Today</p>
-                  <p className="text-3xl font-bold text-slate-900 mt-1" data-testid="text-traders-count">
+                  <p className="text-sm font-medium text-muted-foreground">Traders Today</p>
+                  <p className="text-3xl font-bold text-foreground mt-1" data-testid="text-traders-count">
                     {stats.tradersCheckedIn}/{stats.totalTraders}
                   </p>
-                  <p className="text-sm text-emerald-600 mt-1 flex items-center gap-1">
+                  <p className="text-sm text-primary mt-1 flex items-center gap-1">
                     <TrendingUp className="h-3 w-3" />
                     75% checked in
                   </p>
                 </div>
-                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-500/30">
-                  <Users className="h-7 w-7 text-white" />
+                <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center">
+                  <Users className="h-6 w-6 text-primary" />
                 </div>
               </div>
             </CardContent>
           </Card>
 
-          <Card className="border-0 shadow-lg shadow-slate-200/50 bg-white/80 backdrop-blur">
+          <Card>
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-slate-500">Opening Checks</p>
-                  <p className="text-3xl font-bold text-slate-900 mt-1" data-testid="text-opening-status">
+                  <p className="text-sm font-medium text-muted-foreground">Opening Checks</p>
+                  <p className="text-3xl font-bold text-foreground mt-1" data-testid="text-opening-status">
                     {stats.openingComplete ? "Done" : "Pending"}
                   </p>
-                  <p className="text-sm text-emerald-600 mt-1 flex items-center gap-1">
+                  <p className="text-sm text-primary mt-1 flex items-center gap-1">
                     <CheckCircle2 className="h-3 w-3" />
                     Completed at 9:15
                   </p>
                 </div>
-                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-400 to-indigo-500 flex items-center justify-center shadow-lg shadow-blue-500/30">
-                  <ClipboardCheck className="h-7 w-7 text-white" />
+                <div className="w-12 h-12 rounded-lg bg-blue-100 flex items-center justify-center">
+                  <ClipboardCheck className="h-6 w-6 text-blue-600" />
                 </div>
               </div>
             </CardContent>
           </Card>
 
-          <Card className="border-0 shadow-lg shadow-slate-200/50 bg-white/80 backdrop-blur">
+          <Card>
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-slate-500">Photos Today</p>
-                  <p className="text-3xl font-bold text-slate-900 mt-1" data-testid="text-photos-count">
+                  <p className="text-sm font-medium text-muted-foreground">Photos Today</p>
+                  <p className="text-3xl font-bold text-foreground mt-1" data-testid="text-photos-count">
                     {stats.photosToday}
                   </p>
-                  <p className="text-sm text-slate-500 mt-1 flex items-center gap-1">
+                  <p className="text-sm text-muted-foreground mt-1 flex items-center gap-1">
                     <Clock className="h-3 w-3" />
                     Last: 15 min ago
                   </p>
                 </div>
-                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-violet-400 to-purple-500 flex items-center justify-center shadow-lg shadow-violet-500/30">
-                  <Camera className="h-7 w-7 text-white" />
+                <div className="w-12 h-12 rounded-lg bg-violet-100 flex items-center justify-center">
+                  <Camera className="h-6 w-6 text-violet-600" />
                 </div>
               </div>
             </CardContent>
           </Card>
 
-          <Card className="border-0 shadow-lg shadow-slate-200/50 bg-white/80 backdrop-blur">
+          <Card>
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-slate-500">Incidents</p>
-                  <p className="text-3xl font-bold text-slate-900 mt-1" data-testid="text-incidents-count">
+                  <p className="text-sm font-medium text-muted-foreground">Incidents</p>
+                  <p className="text-3xl font-bold text-foreground mt-1" data-testid="text-incidents-count">
                     {stats.incidentsToday}
                   </p>
                   <p className="text-sm text-amber-600 mt-1 flex items-center gap-1">
@@ -142,8 +142,8 @@ export default function MarketManagerDashboard() {
                     1 minor issue
                   </p>
                 </div>
-                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center shadow-lg shadow-amber-500/30">
-                  <AlertTriangle className="h-7 w-7 text-white" />
+                <div className="w-12 h-12 rounded-lg bg-amber-100 flex items-center justify-center">
+                  <AlertTriangle className="h-6 w-6 text-amber-600" />
                 </div>
               </div>
             </CardContent>
@@ -153,12 +153,12 @@ export default function MarketManagerDashboard() {
         {/* Main Grid */}
         <div className="grid lg:grid-cols-3 gap-6">
           {/* Trader Check-in Progress */}
-          <Card className="lg:col-span-2 border-0 shadow-lg shadow-slate-200/50 bg-white/80 backdrop-blur">
+          <Card className="lg:col-span-2">
             <CardHeader className="pb-4">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-lg font-semibold">Trader Check-In Progress</CardTitle>
                 <Link href="/market-manager/traders">
-                  <Button variant="ghost" size="sm" className="text-emerald-600 hover:text-emerald-700" data-testid="button-view-all-traders">
+                  <Button variant="ghost" size="sm" className="text-primary" data-testid="button-view-all-traders">
                     View All <ArrowRight className="h-4 w-4 ml-1" />
                   </Button>
                 </Link>
@@ -168,39 +168,39 @@ export default function MarketManagerDashboard() {
               <div className="space-y-4">
                 <div className="flex items-center gap-4">
                   <Progress value={75} className="h-3 flex-1" />
-                  <span className="text-sm font-medium text-slate-700 min-w-[60px]">75%</span>
+                  <span className="text-sm font-medium text-muted-foreground min-w-[60px]">75%</span>
                 </div>
                 
-                <div className="grid grid-cols-3 gap-4 py-4 border-t border-slate-100">
+                <div className="grid grid-cols-3 gap-4 py-4 border-t">
                   <div className="text-center">
-                    <p className="text-2xl font-bold text-emerald-600">24</p>
-                    <p className="text-sm text-slate-500">Checked In</p>
+                    <p className="text-2xl font-bold text-primary">24</p>
+                    <p className="text-sm text-muted-foreground">Checked In</p>
                   </div>
                   <div className="text-center">
                     <p className="text-2xl font-bold text-amber-600">5</p>
-                    <p className="text-sm text-slate-500">Expected</p>
+                    <p className="text-sm text-muted-foreground">Expected</p>
                   </div>
                   <div className="text-center">
                     <p className="text-2xl font-bold text-red-600">3</p>
-                    <p className="text-sm text-slate-500">Not Arrived</p>
+                    <p className="text-sm text-muted-foreground">Not Arrived</p>
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <p className="text-sm font-medium text-slate-700">Pending Arrivals:</p>
+                  <p className="text-sm font-medium text-foreground">Pending Arrivals:</p>
                   {pendingTraders.map((trader, idx) => (
                     <div 
                       key={idx} 
-                      className="flex items-center justify-between p-3 rounded-xl bg-amber-50 border border-amber-100"
+                      className="flex items-center justify-between p-3 rounded-lg bg-amber-50 border border-amber-100"
                       data-testid={`card-pending-trader-${idx}`}
                     >
                       <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center">
+                        <div className="w-8 h-8 rounded-md bg-amber-100 flex items-center justify-center">
                           <Clock className="h-4 w-4 text-amber-600" />
                         </div>
                         <div>
-                          <p className="font-medium text-slate-900">{trader.name}</p>
-                          <p className="text-sm text-slate-500">Stall {trader.stall}</p>
+                          <p className="font-medium text-foreground">{trader.name}</p>
+                          <p className="text-sm text-muted-foreground">Stall {trader.stall}</p>
                         </div>
                       </div>
                       <Badge variant="outline" className="border-amber-200 text-amber-700 bg-amber-50">
@@ -214,7 +214,7 @@ export default function MarketManagerDashboard() {
           </Card>
 
           {/* Recent Activity */}
-          <Card className="border-0 shadow-lg shadow-slate-200/50 bg-white/80 backdrop-blur">
+          <Card>
             <CardHeader className="pb-4">
               <CardTitle className="text-lg font-semibold">Recent Activity</CardTitle>
             </CardHeader>
@@ -224,27 +224,27 @@ export default function MarketManagerDashboard() {
                   <div key={idx} className="flex gap-3" data-testid={`card-activity-${idx}`}>
                     <div className="relative">
                       <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
-                        activity.type === 'checkin' ? 'bg-emerald-100' :
+                        activity.type === 'checkin' ? 'bg-primary/10' :
                         activity.type === 'photo' ? 'bg-violet-100' :
                         activity.type === 'check' ? 'bg-blue-100' :
-                        activity.type === 'open' ? 'bg-green-100' : 'bg-slate-100'
+                        activity.type === 'open' ? 'bg-green-100' : 'bg-muted'
                       }`}>
-                        {activity.type === 'checkin' && <Users className="h-4 w-4 text-emerald-600" />}
+                        {activity.type === 'checkin' && <Users className="h-4 w-4 text-primary" />}
                         {activity.type === 'photo' && <Camera className="h-4 w-4 text-violet-600" />}
                         {activity.type === 'check' && <ClipboardCheck className="h-4 w-4 text-blue-600" />}
                         {activity.type === 'open' && <CheckCircle2 className="h-4 w-4 text-green-600" />}
-                        {activity.type === 'note' && <Clock className="h-4 w-4 text-slate-600" />}
+                        {activity.type === 'note' && <Clock className="h-4 w-4 text-muted-foreground" />}
                       </div>
                       {idx < recentActivity.length - 1 && (
-                        <div className="absolute left-4 top-8 w-px h-full bg-slate-200" />
+                        <div className="absolute left-4 top-8 w-px h-full bg-border" />
                       )}
                     </div>
                     <div className="flex-1 pb-4">
                       <div className="flex items-center justify-between">
-                        <p className="font-medium text-slate-900 text-sm">{activity.action}</p>
-                        <span className="text-xs text-slate-400">{activity.time}</span>
+                        <p className="font-medium text-foreground text-sm">{activity.action}</p>
+                        <span className="text-xs text-muted-foreground">{activity.time}</span>
                       </div>
-                      <p className="text-sm text-slate-500 mt-0.5">{activity.detail}</p>
+                      <p className="text-sm text-muted-foreground mt-0.5">{activity.detail}</p>
                     </div>
                   </div>
                 ))}
@@ -256,41 +256,41 @@ export default function MarketManagerDashboard() {
         {/* Quick Actions */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <Link href="/market-manager/traders">
-            <Card className="border-0 shadow-lg shadow-slate-200/50 bg-gradient-to-br from-emerald-500 to-teal-600 cursor-pointer hover:shadow-xl hover:shadow-emerald-500/30 transition-all duration-300 hover:-translate-y-1" data-testid="card-quick-checkin">
+            <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-primary text-primary-foreground" data-testid="card-quick-checkin">
               <CardContent className="p-6">
-                <Users className="h-8 w-8 text-white/90 mb-3" />
-                <p className="font-semibold text-white">Check In Trader</p>
-                <p className="text-sm text-white/70 mt-1">8 traders remaining</p>
+                <Users className="h-8 w-8 opacity-90 mb-3" />
+                <p className="font-semibold">Check In Trader</p>
+                <p className="text-sm opacity-80 mt-1">8 traders remaining</p>
               </CardContent>
             </Card>
           </Link>
 
           <Link href="/market-manager/photos">
-            <Card className="border-0 shadow-lg shadow-slate-200/50 bg-gradient-to-br from-violet-500 to-purple-600 cursor-pointer hover:shadow-xl hover:shadow-violet-500/30 transition-all duration-300 hover:-translate-y-1" data-testid="card-quick-photo">
+            <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-violet-600 text-white" data-testid="card-quick-photo">
               <CardContent className="p-6">
-                <Camera className="h-8 w-8 text-white/90 mb-3" />
-                <p className="font-semibold text-white">Upload Photo</p>
-                <p className="text-sm text-white/70 mt-1">Document the day</p>
+                <Camera className="h-8 w-8 opacity-90 mb-3" />
+                <p className="font-semibold">Upload Photo</p>
+                <p className="text-sm opacity-80 mt-1">Document the day</p>
               </CardContent>
             </Card>
           </Link>
 
           <Link href="/market-manager/diary">
-            <Card className="border-0 shadow-lg shadow-slate-200/50 bg-gradient-to-br from-blue-500 to-indigo-600 cursor-pointer hover:shadow-xl hover:shadow-blue-500/30 transition-all duration-300 hover:-translate-y-1" data-testid="card-quick-diary">
+            <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-blue-600 text-white" data-testid="card-quick-diary">
               <CardContent className="p-6">
-                <CheckCircle2 className="h-8 w-8 text-white/90 mb-3" />
-                <p className="font-semibold text-white">Add Diary Entry</p>
-                <p className="text-sm text-white/70 mt-1">Log an incident</p>
+                <CheckCircle2 className="h-8 w-8 opacity-90 mb-3" />
+                <p className="font-semibold">Add Diary Entry</p>
+                <p className="text-sm opacity-80 mt-1">Log an incident</p>
               </CardContent>
             </Card>
           </Link>
 
           <Link href="/market-manager/closing">
-            <Card className="border-0 shadow-lg shadow-slate-200/50 bg-gradient-to-br from-amber-500 to-orange-600 cursor-pointer hover:shadow-xl hover:shadow-amber-500/30 transition-all duration-300 hover:-translate-y-1" data-testid="card-quick-closing">
+            <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-amber-500 text-white" data-testid="card-quick-closing">
               <CardContent className="p-6">
-                <ClipboardCheck className="h-8 w-8 text-white/90 mb-3" />
-                <p className="font-semibold text-white">Closing Checks</p>
-                <p className="text-sm text-white/70 mt-1">End of day tasks</p>
+                <ClipboardCheck className="h-8 w-8 opacity-90 mb-3" />
+                <p className="font-semibold">Closing Checks</p>
+                <p className="text-sm opacity-80 mt-1">End of day tasks</p>
               </CardContent>
             </Card>
           </Link>

@@ -19,6 +19,8 @@ export default function Login() {
     setTimeout(() => {
       if (role === "organiser") {
         setLocation("/organiser/dashboard");
+      } else if (role === "manager") {
+        setLocation("/market-manager");
       } else {
         setLocation("/dashboard");
       }
@@ -61,9 +63,10 @@ export default function Login() {
           </div>
 
           <Tabs defaultValue="trader" onValueChange={setRole} className="w-full">
-            <TabsList className="grid w-full grid-cols-2 mb-6">
+            <TabsList className="grid w-full grid-cols-3 mb-6">
               <TabsTrigger value="trader">Trader</TabsTrigger>
               <TabsTrigger value="organiser">Organiser</TabsTrigger>
+              <TabsTrigger value="manager">Market Manager</TabsTrigger>
             </TabsList>
             
             <form onSubmit={handleLogin} className="space-y-6">
@@ -101,7 +104,7 @@ export default function Login() {
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     Signing in...
                   </>
-                ) : (role === "organiser" ? "Sign In to Admin Panel" : "Sign In to Trader Portal")}
+                ) : (role === "organiser" ? "Sign In to Admin Panel" : role === "manager" ? "Sign In to Market Manager" : "Sign In to Trader Portal")}
               </Button>
             </form>
           </Tabs>

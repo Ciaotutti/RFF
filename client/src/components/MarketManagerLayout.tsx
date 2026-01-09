@@ -1,4 +1,5 @@
 import { Link, useLocation } from "wouter";
+import { cn } from "@/lib/utils";
 import { 
   ClipboardCheck, 
   ClipboardX, 
@@ -7,161 +8,156 @@ import {
   BookOpen, 
   LayoutDashboard,
   Menu,
-  X,
   LogOut,
-  Sun,
-  ChevronRight
+  Bell,
+  Search,
+  Sun
 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 
-const navItems = [
-  { href: "/market-manager", icon: LayoutDashboard, label: "Dashboard" },
-  { href: "/market-manager/opening", icon: ClipboardCheck, label: "Opening Checks" },
-  { href: "/market-manager/closing", icon: ClipboardX, label: "Closing Checks" },
-  { href: "/market-manager/traders", icon: Users, label: "Trader Check-In" },
-  { href: "/market-manager/photos", icon: Camera, label: "Site Photos" },
-  { href: "/market-manager/diary", icon: BookOpen, label: "Site Diary" },
-];
+interface LayoutProps {
+  children: React.ReactNode;
+}
 
-export default function MarketManagerLayout({ children }: { children: React.ReactNode }) {
+export default function MarketManagerLayout({ children }: LayoutProps) {
   const [location] = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
+  const navItems = [
+    { icon: LayoutDashboard, label: "Dashboard", href: "/market-manager" },
+    { icon: ClipboardCheck, label: "Opening Checks", href: "/market-manager/opening" },
+    { icon: ClipboardX, label: "Closing Checks", href: "/market-manager/closing" },
+    { icon: Users, label: "Trader Check-In", href: "/market-manager/traders", badge: 8 },
+    { icon: Camera, label: "Site Photos", href: "/market-manager/photos" },
+    { icon: BookOpen, label: "Site Diary", href: "/market-manager/diary", badge: 1 },
+  ];
+
   const currentDate = new Date().toLocaleDateString('en-GB', { 
-    weekday: 'long', 
+    weekday: 'short', 
     day: 'numeric', 
-    month: 'long', 
-    year: 'numeric' 
+    month: 'short'
   });
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-emerald-50/30">
-      {/* Mobile Header */}
-      <div className="lg:hidden fixed top-0 left-0 right-0 h-16 bg-white/80 backdrop-blur-xl border-b border-slate-200/60 z-50 px-4 flex items-center justify-between">
-        <Button 
-          variant="ghost" 
-          size="icon" 
-          onClick={() => setSidebarOpen(true)}
-          data-testid="button-mobile-menu"
-        >
-          <Menu className="h-5 w-5" />
-        </Button>
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center">
-            <Sun className="h-4 w-4 text-white" />
-          </div>
-          <span className="font-semibold text-slate-900">Market Manager</span>
-        </div>
-        <Avatar className="h-8 w-8">
-          <AvatarFallback className="bg-emerald-100 text-emerald-700 text-sm">JD</AvatarFallback>
-        </Avatar>
-      </div>
-
+    <div className="min-h-screen bg-muted/20 flex font-sans text-foreground">
       {/* Mobile Sidebar Overlay */}
       {sidebarOpen && (
         <div 
-          className="lg:hidden fixed inset-0 bg-black/50 z-50"
+          className="fixed inset-0 bg-black/50 z-40 lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
       {/* Sidebar */}
-      <aside className={`
-        fixed top-0 left-0 h-full w-72 bg-white/90 backdrop-blur-xl border-r border-slate-200/60 z-50
-        transform transition-transform duration-300 ease-out
-        lg:translate-x-0
-        ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}
-      `}>
-        <div className="flex flex-col h-full">
-          {/* Logo */}
-          <div className="p-6 border-b border-slate-100">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/25">
-                  <Sun className="h-5 w-5 text-white" />
-                </div>
-                <div>
-                  <h1 className="font-bold text-lg text-slate-900 tracking-tight">Market Manager</h1>
-                  <p className="text-xs text-slate-500">Event Operations</p>
-                </div>
-              </div>
-              <Button 
-                variant="ghost" 
-                size="icon" 
-                className="lg:hidden"
+      <aside 
+        className={cn(
+          "fixed inset-y-0 left-0 z-50 w-64 bg-sidebar text-sidebar-foreground transition-transform duration-300 lg:translate-x-0 lg:static border-r border-sidebar-border shadow-xl flex flex-col",
+          sidebarOpen ? "translate-x-0" : "-translate-x-full"
+        )}
+      >
+        <div className="p-6 border-b border-sidebar-border">
+          <h1 className="font-serif text-2xl font-bold tracking-tight text-sidebar-primary-foreground flex items-center gap-2">
+            <div className="h-8 w-8 rounded-lg bg-amber-500 flex items-center justify-center">
+              <Sun className="h-5 w-5 text-white" />
+            </div>
+            <span className="leading-none">Market<br/><span className="text-sm font-sans font-normal opacity-80 text-secondary">Manager</span></span>
+          </h1>
+        </div>
+
+        {/* Today's Market Info */}
+        <div className="px-4 py-3 border-b border-sidebar-border">
+          <div className="px-3 py-2 rounded-md bg-sidebar-accent/50">
+            <p className="text-xs text-sidebar-foreground/60 uppercase tracking-wide">Today's Market</p>
+            <p className="text-sm font-medium text-sidebar-foreground mt-0.5">Camden Sunday Market</p>
+            <p className="text-xs text-sidebar-foreground/70">{currentDate}</p>
+          </div>
+        </div>
+
+        <nav className="flex-1 p-4 space-y-1">
+          {navItems.map((item) => {
+            const isActive = location === item.href || 
+              (item.href !== "/market-manager" && location.startsWith(item.href));
+            return (
+              <Link 
+                key={item.href} 
+                href={item.href} 
+                className={cn(
+                  "flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-all duration-200",
+                  isActive 
+                    ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm" 
+                    : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-white"
+                )}
+                data-testid={`nav-${item.label.toLowerCase().replace(/\s+/g, '-')}`}
                 onClick={() => setSidebarOpen(false)}
               >
-                <X className="h-5 w-5" />
-              </Button>
+                <item.icon className="h-5 w-5" />
+                {item.label}
+                {item.badge && (
+                  <Badge className="ml-auto bg-amber-500 hover:bg-amber-600 text-white border-0">{item.badge}</Badge>
+                )}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="p-4 border-t border-sidebar-border">
+          <div className="flex items-center gap-3 px-3 py-3 rounded-md bg-sidebar-accent/50 mb-3">
+            <div className="h-8 w-8 rounded-full bg-secondary text-secondary-foreground flex items-center justify-center font-bold">
+              JD
+            </div>
+            <div className="overflow-hidden">
+              <p className="text-sm font-medium truncate">Jamie Davies</p>
+              <p className="text-xs opacity-70 truncate">Event Manager</p>
             </div>
           </div>
-
-          {/* Current Market */}
-          <div className="px-4 py-4">
-            <div className="p-4 rounded-xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-100">
-              <p className="text-xs font-medium text-emerald-600 uppercase tracking-wide mb-1">Today's Market</p>
-              <p className="font-semibold text-slate-900">Camden Sunday Market</p>
-              <p className="text-sm text-slate-600 mt-1">{currentDate}</p>
-              <Badge className="mt-2 bg-emerald-100 text-emerald-700 hover:bg-emerald-100">
-                Open
-              </Badge>
-            </div>
-          </div>
-
-          {/* Navigation */}
-          <nav className="flex-1 px-3 py-2 space-y-1">
-            {navItems.map((item) => {
-              const isActive = location === item.href || 
-                (item.href !== "/market-manager" && location.startsWith(item.href));
-              return (
-                <Link key={item.href} href={item.href}>
-                  <a 
-                    className={`
-                      flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200
-                      ${isActive 
-                        ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-lg shadow-emerald-500/25' 
-                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                      }
-                    `}
-                    data-testid={`nav-${item.label.toLowerCase().replace(/\s+/g, '-')}`}
-                    onClick={() => setSidebarOpen(false)}
-                  >
-                    <item.icon className={`h-5 w-5 ${isActive ? 'text-white' : 'text-slate-400'}`} />
-                    {item.label}
-                    {isActive && <ChevronRight className="h-4 w-4 ml-auto" />}
-                  </a>
-                </Link>
-              );
-            })}
-          </nav>
-
-          {/* User */}
-          <div className="p-4 border-t border-slate-100">
-            <div className="flex items-center gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors cursor-pointer">
-              <Avatar className="h-10 w-10">
-                <AvatarFallback className="bg-gradient-to-br from-emerald-400 to-teal-500 text-white font-semibold">
-                  JD
-                </AvatarFallback>
-              </Avatar>
-              <div className="flex-1 min-w-0">
-                <p className="font-medium text-slate-900 truncate">Jamie Davies</p>
-                <p className="text-xs text-slate-500">Event Manager</p>
-              </div>
-              <Button variant="ghost" size="icon" className="shrink-0" data-testid="button-logout">
-                <LogOut className="h-4 w-4 text-slate-400" />
-              </Button>
-            </div>
-          </div>
+          <Link href="/login">
+            <Button 
+              variant="ghost" 
+              className="w-full justify-start text-sidebar-foreground/70 hover:text-white hover:bg-sidebar-accent"
+              data-testid="button-logout"
+            >
+              <LogOut className="h-4 w-4 mr-2" />
+              Sign Out
+            </Button>
+          </Link>
         </div>
       </aside>
 
       {/* Main Content */}
-      <main className="lg:pl-72 pt-16 lg:pt-0 min-h-screen">
-        <div className="p-6 lg:p-8">
-          {children}
+      <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        {/* Header */}
+        <header className="h-16 border-b bg-background flex items-center justify-between px-4 lg:px-8 sticky top-0 z-30">
+          <div className="flex items-center gap-4">
+            <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setSidebarOpen(true)} data-testid="button-mobile-menu">
+              <Menu className="h-6 w-6" />
+            </Button>
+            <div className="relative hidden md:block w-96">
+              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input 
+                placeholder="Search traders, photos, diary entries..." 
+                className="pl-9 bg-muted/50 border-transparent focus:bg-background focus:border-input transition-all"
+              />
+            </div>
+          </div>
+          <div className="flex items-center gap-4">
+            <Badge variant="outline" className="hidden sm:flex gap-1 border-amber-200 text-amber-700 bg-amber-50">
+              <Sun className="h-3 w-3" />
+              Market Open
+            </Badge>
+            <Button variant="ghost" size="icon" className="relative">
+              <Bell className="h-5 w-5" />
+              <span className="absolute top-2 right-2 h-2 w-2 bg-red-500 rounded-full" />
+            </Button>
+          </div>
+        </header>
+
+        <div className="flex-1 overflow-auto p-4 md:p-8">
+          <div className="max-w-7xl mx-auto animate-in fade-in duration-500">
+            {children}
+          </div>
         </div>
       </main>
     </div>
