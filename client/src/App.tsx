@@ -12,12 +12,19 @@ import StaffInductions from "@/pages/StaffInductions";
 import Schedule from "@/pages/Schedule";
 import MarketDetails from "@/pages/MarketDetails";
 import Documents from "@/pages/Documents";
-// Organiser Pages
+import Messages from "@/pages/Messages";
+import Analytics from "@/pages/Analytics";
+import ProductCatalog from "@/pages/ProductCatalog";
+import Booking from "@/pages/Booking";
+import Notifications from "@/pages/Notifications";
 import OrganiserDashboard from "@/pages/organiser/OrganiserDashboard";
 import OrganiserTraders from "@/pages/organiser/OrganiserTraders";
 import OrganiserEvents from "@/pages/organiser/OrganiserEvents";
 import OrganiserTraderDetail from "@/pages/organiser/OrganiserTraderDetail";
 import ManageMarket from "@/pages/organiser/ManageMarket";
+import StallMap from "@/pages/organiser/StallMap";
+import Waitlist from "@/pages/organiser/Waitlist";
+import BulkMessaging from "@/pages/organiser/BulkMessaging";
 
 function Router() {
   return (
@@ -34,6 +41,11 @@ function Router() {
       <Route path="/schedule" component={Schedule} />
       <Route path="/staff-inductions" component={StaffInductions} />
       <Route path="/profile" component={Dashboard} />
+      <Route path="/messages" component={Messages} />
+      <Route path="/analytics" component={Analytics} />
+      <Route path="/products" component={ProductCatalog} />
+      <Route path="/booking" component={Booking} />
+      <Route path="/notifications" component={Notifications} />
 
       {/* Organiser Routes */}
       <Route path="/organiser/dashboard" component={OrganiserDashboard} />
@@ -43,6 +55,9 @@ function Router() {
       <Route path="/organiser/market/:id" component={ManageMarket} />
       <Route path="/organiser/approvals" component={OrganiserDashboard} />
       <Route path="/organiser/settings" component={OrganiserDashboard} />
+      <Route path="/organiser/stall-map" component={StallMap} />
+      <Route path="/organiser/waitlist" component={Waitlist} />
+      <Route path="/organiser/messaging" component={BulkMessaging} />
 
       <Route component={NotFound} />
     </Switch>

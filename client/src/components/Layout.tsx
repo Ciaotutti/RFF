@@ -7,10 +7,16 @@ import {
   User, 
   LogOut,
   Menu,
-  X
+  X,
+  MessageSquare,
+  BarChart3,
+  Package,
+  CalendarCheck,
+  Bell
 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -23,6 +29,11 @@ export default function Layout({ children }: LayoutProps) {
   const navItems = [
     { icon: LayoutDashboard, label: "Dashboard", href: "/dashboard" },
     { icon: Calendar, label: "Market Schedule", href: "/schedule" },
+    { icon: CalendarCheck, label: "Stall Booking", href: "/booking" },
+    { icon: Package, label: "Products", href: "/products" },
+    { icon: BarChart3, label: "Analytics", href: "/analytics" },
+    { icon: MessageSquare, label: "Messages", href: "/messages", badge: 2 },
+    { icon: Bell, label: "Notifications", href: "/notifications", badge: 3 },
     { icon: FileText, label: "Documents", href: "/documents" },
     { icon: User, label: "Profile", href: "/profile" },
   ];
@@ -68,6 +79,11 @@ export default function Layout({ children }: LayoutProps) {
                 )}>
                     <item.icon className="h-5 w-5" />
                     {item.label}
+                    {item.badge && (
+                      <Badge className="ml-auto bg-primary text-primary-foreground text-xs h-5 w-5 p-0 flex items-center justify-center rounded-full">
+                        {item.badge}
+                      </Badge>
+                    )}
                 </Link>
               );
             })}

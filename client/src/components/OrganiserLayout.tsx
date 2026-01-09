@@ -9,7 +9,10 @@ import {
   LogOut,
   Menu,
   Bell,
-  Search
+  Search,
+  Map,
+  ClipboardList,
+  MessageSquare
 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -28,7 +31,10 @@ export default function OrganiserLayout({ children }: LayoutProps) {
     { icon: LayoutDashboard, label: "Overview", href: "/organiser/dashboard" },
     { icon: Users, label: "Traders", href: "/organiser/traders" },
     { icon: Calendar, label: "Events & Schedule", href: "/organiser/events" },
-    { icon: FileText, label: "Approvals", href: "/organiser/approvals" },
+    { icon: Map, label: "Stall Map", href: "/organiser/stall-map" },
+    { icon: ClipboardList, label: "Waitlist", href: "/organiser/waitlist", badge: 7 },
+    { icon: MessageSquare, label: "Bulk Messaging", href: "/organiser/messaging" },
+    { icon: FileText, label: "Approvals", href: "/organiser/approvals", badge: 3 },
     { icon: Settings, label: "Settings", href: "/organiser/settings" },
   ];
 
@@ -72,8 +78,8 @@ export default function OrganiserLayout({ children }: LayoutProps) {
               )}>
                   <item.icon className="h-5 w-5" />
                   {item.label}
-                  {item.label === "Approvals" && (
-                    <Badge className="ml-auto bg-amber-500 hover:bg-amber-600 text-white border-0">3</Badge>
+                  {item.badge && (
+                    <Badge className="ml-auto bg-amber-500 hover:bg-amber-600 text-white border-0">{item.badge}</Badge>
                   )}
               </Link>
             );
