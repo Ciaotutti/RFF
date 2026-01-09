@@ -1,4 +1,4 @@
-import { Link, useLocation } from "wouter";
+import { Link, useLocation, useParams } from "wouter";
 import { cn } from "@/lib/utils";
 import { 
   ClipboardCheck, 
@@ -22,17 +22,29 @@ interface LayoutProps {
   children: React.ReactNode;
 }
 
+const marketNames: Record<string, string> = {
+  "1": "Camden Sunday Market",
+  "2": "Borough Farmers Market",
+  "3": "Greenwich Market",
+  "4": "Brixton Village Market",
+  "5": "Portobello Road Market",
+};
+
 export default function MarketManagerLayout({ children }: LayoutProps) {
   const [location] = useLocation();
+  const params = useParams<{ marketId: string }>();
+  const marketId = params.marketId || "1";
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
+  const basePath = `/market-manager/${marketId}`;
+  
   const navItems = [
-    { icon: LayoutDashboard, label: "Dashboard", href: "/market-manager" },
-    { icon: ClipboardCheck, label: "Opening Checks", href: "/market-manager/opening" },
-    { icon: ClipboardX, label: "Closing Checks", href: "/market-manager/closing" },
-    { icon: Users, label: "Trader Check-In", href: "/market-manager/traders", badge: 8 },
-    { icon: Camera, label: "Site Photos", href: "/market-manager/photos" },
-    { icon: BookOpen, label: "Site Diary", href: "/market-manager/diary", badge: 1 },
+    { icon: LayoutDashboard, label: "Dashboard", href: basePath },
+    { icon: ClipboardCheck, label: "Opening Checks", href: `${basePath}/opening` },
+    { icon: ClipboardX, label: "Closing Checks", href: `${basePath}/closing` },
+    { icon: Users, label: "Trader Check-In", href: `${basePath}/traders`, badge: 8 },
+    { icon: Camera, label: "Site Photos", href: `${basePath}/photos` },
+    { icon: BookOpen, label: "Site Diary", href: `${basePath}/diary`, badge: 1 },
   ];
 
   const currentDate = new Date().toLocaleDateString('en-GB', { 
@@ -69,11 +81,13 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
 
         {/* Today's Market Info */}
         <div className="px-4 py-3 border-b border-sidebar-border">
-          <div className="px-3 py-2 rounded-md bg-sidebar-accent/50">
-            <p className="text-xs text-sidebar-foreground/60 uppercase tracking-wide">Today's Market</p>
-            <p className="text-sm font-medium text-sidebar-foreground mt-0.5">Camden Sunday Market</p>
-            <p className="text-xs text-sidebar-foreground/70">{currentDate}</p>
-          </div>
+          <Link href="/market-manager">
+            <div className="px-3 py-2 rounded-md bg-sidebar-accent/50 hover:bg-sidebar-accent transition-colors cursor-pointer">
+              <p className="text-xs text-sidebar-foreground/60 uppercase tracking-wide">Current Market</p>
+              <p className="text-sm font-medium text-sidebar-foreground mt-0.5">{marketNames[marketId] || "Unknown Market"}</p>
+              <p className="text-xs text-sidebar-foreground/70 underline mt-1">Switch Market →</p>
+            </div>
+          </Link>
         </div>
 
         <nav className="flex-1 p-4 space-y-1">

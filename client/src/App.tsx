@@ -25,6 +25,7 @@ import ManageMarket from "@/pages/organiser/ManageMarket";
 import StallMap from "@/pages/organiser/StallMap";
 import Waitlist from "@/pages/organiser/Waitlist";
 import BulkMessaging from "@/pages/organiser/BulkMessaging";
+import MarketSelect from "@/pages/market-manager/MarketSelect";
 import MarketManagerDashboard from "@/pages/market-manager/Dashboard";
 import OpeningChecks from "@/pages/market-manager/OpeningChecks";
 import ClosingChecks from "@/pages/market-manager/ClosingChecks";
@@ -66,12 +67,13 @@ function Router() {
       <Route path="/organiser/messaging" component={BulkMessaging} />
 
       {/* Market Manager Routes */}
-      <Route path="/market-manager" component={MarketManagerDashboard} />
-      <Route path="/market-manager/opening" component={OpeningChecks} />
-      <Route path="/market-manager/closing" component={ClosingChecks} />
-      <Route path="/market-manager/traders" component={TraderCheckIn} />
-      <Route path="/market-manager/photos" component={SitePhotos} />
-      <Route path="/market-manager/diary" component={SiteDiary} />
+      <Route path="/market-manager" component={MarketSelect} />
+      <Route path="/market-manager/:marketId" component={MarketManagerDashboard} />
+      <Route path="/market-manager/:marketId/opening" component={OpeningChecks} />
+      <Route path="/market-manager/:marketId/closing" component={ClosingChecks} />
+      <Route path="/market-manager/:marketId/traders" component={TraderCheckIn} />
+      <Route path="/market-manager/:marketId/photos" component={SitePhotos} />
+      <Route path="/market-manager/:marketId/diary" component={SiteDiary} />
 
       <Route component={NotFound} />
     </Switch>

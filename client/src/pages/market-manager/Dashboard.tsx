@@ -16,9 +16,13 @@ import {
   Wind,
   ArrowRight
 } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useParams } from "wouter";
 
 export default function MarketManagerDashboard() {
+  const params = useParams<{ marketId: string }>();
+  const marketId = params.marketId || "1";
+  const basePath = `/market-manager/${marketId}`;
+
   const stats = {
     tradersCheckedIn: 24,
     totalTraders: 32,
@@ -157,7 +161,7 @@ export default function MarketManagerDashboard() {
             <CardHeader className="pb-4">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-lg font-semibold">Trader Check-In Progress</CardTitle>
-                <Link href="/market-manager/traders">
+                <Link href={`${basePath}/traders`}>
                   <Button variant="ghost" size="sm" className="text-primary" data-testid="button-view-all-traders">
                     View All <ArrowRight className="h-4 w-4 ml-1" />
                   </Button>
@@ -255,7 +259,7 @@ export default function MarketManagerDashboard() {
 
         {/* Quick Actions */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Link href="/market-manager/traders">
+          <Link href={`${basePath}/traders`}>
             <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-primary text-primary-foreground" data-testid="card-quick-checkin">
               <CardContent className="p-6">
                 <Users className="h-8 w-8 opacity-90 mb-3" />
@@ -265,7 +269,7 @@ export default function MarketManagerDashboard() {
             </Card>
           </Link>
 
-          <Link href="/market-manager/photos">
+          <Link href={`${basePath}/photos`}>
             <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-violet-600 text-white" data-testid="card-quick-photo">
               <CardContent className="p-6">
                 <Camera className="h-8 w-8 opacity-90 mb-3" />
@@ -275,7 +279,7 @@ export default function MarketManagerDashboard() {
             </Card>
           </Link>
 
-          <Link href="/market-manager/diary">
+          <Link href={`${basePath}/diary`}>
             <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-blue-600 text-white" data-testid="card-quick-diary">
               <CardContent className="p-6">
                 <CheckCircle2 className="h-8 w-8 opacity-90 mb-3" />
@@ -285,7 +289,7 @@ export default function MarketManagerDashboard() {
             </Card>
           </Link>
 
-          <Link href="/market-manager/closing">
+          <Link href={`${basePath}/closing`}>
             <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-amber-500 text-white" data-testid="card-quick-closing">
               <CardContent className="p-6">
                 <ClipboardCheck className="h-8 w-8 opacity-90 mb-3" />
