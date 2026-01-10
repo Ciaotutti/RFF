@@ -11,7 +11,17 @@ import {
   LogOut,
   Bell,
   Search,
-  Sun
+  Sun,
+  AlertTriangle,
+  Grid3X3,
+  MessageSquare,
+  UserX,
+  Package,
+  FileText,
+  Shield,
+  User,
+  Star,
+  ChevronDown
 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -45,6 +55,15 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
     { icon: Users, label: "Trader Check-In", href: `${basePath}/traders`, badge: 8 },
     { icon: Camera, label: "Site Photos", href: `${basePath}/photos` },
     { icon: BookOpen, label: "Site Diary", href: `${basePath}/diary`, badge: 1 },
+    { icon: AlertTriangle, label: "Incidents", href: `${basePath}/incidents` },
+    { icon: Grid3X3, label: "Stall Map", href: `${basePath}/stall-map` },
+    { icon: MessageSquare, label: "Quick Comms", href: `${basePath}/comms` },
+    { icon: UserX, label: "No-Shows", href: `${basePath}/no-shows` },
+    { icon: Package, label: "Equipment", href: `${basePath}/equipment` },
+    { icon: FileText, label: "Daily Summary", href: `${basePath}/summary` },
+    { icon: Shield, label: "Emergency", href: `${basePath}/emergency` },
+    { icon: User, label: "Trader Profiles", href: `${basePath}/profiles` },
+    { icon: Star, label: "Performance", href: `${basePath}/notes` },
   ];
 
   const currentDate = new Date().toLocaleDateString('en-GB', { 

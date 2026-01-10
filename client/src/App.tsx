@@ -32,6 +32,15 @@ import ClosingChecks from "@/pages/market-manager/ClosingChecks";
 import TraderCheckIn from "@/pages/market-manager/TraderCheckIn";
 import SitePhotos from "@/pages/market-manager/SitePhotos";
 import SiteDiary from "@/pages/market-manager/SiteDiary";
+import IncidentReporting from "@/pages/market-manager/IncidentReporting";
+import MMStallMap from "@/pages/market-manager/StallMap";
+import QuickComms from "@/pages/market-manager/QuickComms";
+import NoShowTracking from "@/pages/market-manager/NoShowTracking";
+import EquipmentLog from "@/pages/market-manager/EquipmentLog";
+import DailySummary from "@/pages/market-manager/DailySummary";
+import EmergencyProcedures from "@/pages/market-manager/EmergencyProcedures";
+import TraderProfiles from "@/pages/market-manager/TraderProfiles";
+import PerformanceNotes from "@/pages/market-manager/PerformanceNotes";
 
 function Router() {
   return (
@@ -74,6 +83,15 @@ function Router() {
       <Route path="/market-manager/:marketId/traders" component={TraderCheckIn} />
       <Route path="/market-manager/:marketId/photos" component={SitePhotos} />
       <Route path="/market-manager/:marketId/diary" component={SiteDiary} />
+      <Route path="/market-manager/:marketId/incidents" component={IncidentReporting} />
+      <Route path="/market-manager/:marketId/stall-map" component={MMStallMap} />
+      <Route path="/market-manager/:marketId/comms" component={QuickComms} />
+      <Route path="/market-manager/:marketId/no-shows" component={NoShowTracking} />
+      <Route path="/market-manager/:marketId/equipment" component={EquipmentLog} />
+      <Route path="/market-manager/:marketId/summary" component={DailySummary} />
+      <Route path="/market-manager/:marketId/emergency" component={EmergencyProcedures} />
+      <Route path="/market-manager/:marketId/profiles" component={TraderProfiles} />
+      <Route path="/market-manager/:marketId/notes" component={PerformanceNotes} />
 
       <Route component={NotFound} />
     </Switch>
