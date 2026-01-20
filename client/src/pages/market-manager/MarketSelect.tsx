@@ -65,8 +65,8 @@ const todaysMarkets: Market[] = [
 const upcomingMarkets: Market[] = [
   {
     id: "4",
-    name: "Brixton Village Market",
-    location: "Brixton, London",
+    name: "Kings Cross Market",
+    location: "Kings Cross, London",
     date: "Tomorrow",
     time: "09:00 - 18:00",
     tradersBooked: 38,
@@ -76,8 +76,8 @@ const upcomingMarkets: Market[] = [
   },
   {
     id: "5",
-    name: "Portobello Road Market",
-    location: "Notting Hill, London",
+    name: "Elephant and Castle Market",
+    location: "Elephant and Castle, London",
     date: "Saturday",
     time: "08:00 - 19:00",
     tradersBooked: 52,

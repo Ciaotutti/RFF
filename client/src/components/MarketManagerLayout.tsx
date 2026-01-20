@@ -36,8 +36,8 @@ const marketNames: Record<string, string> = {
   "1": "Camden Sunday Market",
   "2": "Borough Farmers Market",
   "3": "Greenwich Market",
-  "4": "Brixton Village Market",
-  "5": "Portobello Road Market",
+  "4": "Kings Cross Market",
+  "5": "Elephant and Castle Market",
 };
 
 export default function MarketManagerLayout({ children }: LayoutProps) {
