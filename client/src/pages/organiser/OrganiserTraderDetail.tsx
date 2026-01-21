@@ -23,16 +23,16 @@ import { Link, useRoute } from "wouter";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import type { Trader, Market, TraderMarketInvitation } from "@shared/schema";
+import type { Trader, MarketCategory, TraderCategoryAccess } from "@shared/schema";
 
 export default function OrganiserTraderDetail() {
   const [match, params] = useRoute("/organiser/traders/:id");
   const { toast } = useToast();
   const [trader, setTrader] = useState<Trader | null>(null);
-  const [markets, setMarkets] = useState<Market[]>([]);
-  const [invitations, setInvitations] = useState<TraderMarketInvitation[]>([]);
+  const [categories, setCategories] = useState<MarketCategory[]>([]);
+  const [categoryAccess, setCategoryAccess] = useState<TraderCategoryAccess[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [togglingMarket, setTogglingMarket] = useState<string | null>(null);
+  const [togglingCategory, setTogglingCategory] = useState<string | null>(null);
   
   const traderId = params?.id;
 
@@ -44,23 +44,23 @@ export default function OrganiserTraderDetail() {
 
   const fetchData = async () => {
     try {
-      const [traderRes, marketsRes, invitationsRes] = await Promise.all([
+      const [traderRes, categoriesRes, accessRes] = await Promise.all([
         fetch(`/api/traders/${traderId}`),
-        fetch('/api/markets'),
-        fetch(`/api/invitations/trader/${traderId}`)
+        fetch('/api/categories'),
+        fetch(`/api/category-access/trader/${traderId}`)
       ]);
       
       if (traderRes.ok) {
         const traderData = await traderRes.json();
         setTrader(traderData);
       }
-      if (marketsRes.ok) {
-        const marketsData = await marketsRes.json();
-        setMarkets(marketsData);
+      if (categoriesRes.ok) {
+        const categoriesData = await categoriesRes.json();
+        setCategories(categoriesData);
       }
-      if (invitationsRes.ok) {
-        const invitationsData = await invitationsRes.json();
-        setInvitations(invitationsData);
+      if (accessRes.ok) {
+        const accessData = await accessRes.json();
+        setCategoryAccess(accessData);
       }
     } catch (error) {
       console.error('Failed to fetch data:', error);
@@ -69,26 +69,26 @@ export default function OrganiserTraderDetail() {
     }
   };
 
-  const isMarketAssigned = (marketId: string) => {
-    return invitations.some(inv => inv.marketId === marketId);
+  const isCategoryAssigned = (categoryId: string) => {
+    return categoryAccess.some(access => access.categoryId === categoryId);
   };
 
-  const toggleMarketAccess = async (market: Market) => {
+  const toggleCategoryAccess = async (category: MarketCategory) => {
     if (!traderId) return;
     
-    setTogglingMarket(market.id);
-    const isCurrentlyAssigned = isMarketAssigned(market.id);
+    setTogglingCategory(category.id);
+    const isCurrentlyAssigned = isCategoryAssigned(category.id);
     
     try {
       if (isCurrentlyAssigned) {
-        const res = await fetch(`/api/invitations/trader/${traderId}/market/${market.id}`, {
+        const res = await fetch(`/api/category-access/trader/${traderId}/category/${category.id}`, {
           method: 'DELETE'
         });
         if (res.ok) {
-          setInvitations(prev => prev.filter(inv => inv.marketId !== market.id));
+          setCategoryAccess(prev => prev.filter(access => access.categoryId !== category.id));
           toast({
             title: "Market Access Removed",
-            description: `${trader?.businessName} can no longer request spots at ${market.name}.`,
+            description: `${trader?.businessName} can no longer request spots at ${category.name}.`,
           });
         } else {
           const error = await res.json();
@@ -96,20 +96,20 @@ export default function OrganiserTraderDetail() {
           throw new Error(error.error || 'Failed to remove access');
         }
       } else {
-        const res = await fetch('/api/invitations', {
+        const res = await fetch('/api/category-access', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             traderId: traderId,
-            marketId: market.id
+            categoryId: category.id
           })
         });
         if (res.ok) {
-          const newInvitation = await res.json();
-          setInvitations(prev => [...prev, newInvitation]);
+          const newAccess = await res.json();
+          setCategoryAccess(prev => [...prev, newAccess]);
           toast({
             title: "Market Access Granted",
-            description: `${trader?.businessName} can now request spots at ${market.name}.`,
+            description: `${trader?.businessName} can now request spots at ${category.name} events.`,
           });
         } else {
           const error = await res.json();
@@ -118,14 +118,14 @@ export default function OrganiserTraderDetail() {
         }
       }
     } catch (error) {
-      console.error('Failed to toggle market access:', error);
+      console.error('Failed to toggle category access:', error);
       toast({
         variant: "destructive",
         title: "Error",
         description: "Failed to update market access. Please try again.",
       });
     } finally {
-      setTogglingMarket(null);
+      setTogglingCategory(null);
     }
   };
 
@@ -167,7 +167,7 @@ export default function OrganiserTraderDetail() {
     );
   }
 
-  const assignedCount = invitations.length;
+  const assignedCount = categoryAccess.length;
 
   return (
     <OrganiserLayout>
@@ -277,62 +277,58 @@ export default function OrganiserTraderDetail() {
                 <Card>
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2">
-                      <Calendar className="h-5 w-5" />
+                      <MapPin className="h-5 w-5" />
                       Manage Market Access
                     </CardTitle>
                     <CardDescription>
-                      Toggle markets on or off to control which events this trader can request spots for. 
-                      When enabled, the trader will see the market in their schedule and can submit booking requests.
+                      Toggle market venues on or off to control which events this trader can request spots for. 
+                      When enabled, the trader will see all upcoming events at that venue and can submit booking requests.
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
-                    {markets.length === 0 ? (
+                    {categories.length === 0 ? (
                       <p className="text-sm text-muted-foreground text-center py-4">
-                        No markets available. Create markets first from the Events page.
+                        No market venues configured yet.
                       </p>
                     ) : (
                       <div className="space-y-3">
-                        {markets.map((market) => {
-                          const isAssigned = isMarketAssigned(market.id);
-                          const isToggling = togglingMarket === market.id;
+                        {categories.map((category) => {
+                          const isAssigned = isCategoryAssigned(category.id);
+                          const isToggling = togglingCategory === category.id;
                           
                           return (
                             <div 
-                              key={market.id} 
+                              key={category.id} 
                               className={`flex items-center justify-between p-4 rounded-lg border transition-colors ${
                                 isAssigned ? 'bg-green-50 border-green-200' : 'bg-muted/30'
                               }`}
-                              data-testid={`market-row-${market.id}`}
+                              data-testid={`category-row-${category.id}`}
                             >
                               <div className="flex items-center gap-4">
                                 <div className={`h-10 w-10 rounded-lg flex items-center justify-center ${
                                   isAssigned ? 'bg-green-100' : 'bg-muted'
                                 }`}>
-                                  <Calendar className={`h-5 w-5 ${isAssigned ? 'text-green-600' : 'text-muted-foreground'}`} />
+                                  <MapPin className={`h-5 w-5 ${isAssigned ? 'text-green-600' : 'text-muted-foreground'}`} />
                                 </div>
                                 <div>
-                                  <h4 className="font-medium">{market.name}</h4>
-                                  <div className="flex items-center gap-3 text-sm text-muted-foreground">
-                                    <span className="flex items-center gap-1">
-                                      <MapPin className="h-3 w-3" />
-                                      {market.location}
-                                    </span>
-                                    <span>{market.date}</span>
-                                  </div>
+                                  <h4 className="font-medium">{category.name}</h4>
+                                  {category.location && (
+                                    <p className="text-sm text-muted-foreground">{category.location}</p>
+                                  )}
                                 </div>
                               </div>
                               <div className="flex items-center gap-3">
                                 {isAssigned && (
                                   <Badge className="bg-green-100 text-green-700 border-green-200">
                                     <CheckCircle2 className="h-3 w-3 mr-1" />
-                                    Assigned
+                                    Access Granted
                                   </Badge>
                                 )}
                                 <Switch
                                   checked={isAssigned}
-                                  onCheckedChange={() => toggleMarketAccess(market)}
+                                  onCheckedChange={() => toggleCategoryAccess(category)}
                                   disabled={isToggling}
-                                  data-testid={`toggle-market-${market.id}`}
+                                  data-testid={`toggle-category-${category.id}`}
                                 />
                                 {isToggling && (
                                   <Loader2 className="h-4 w-4 animate-spin" />
