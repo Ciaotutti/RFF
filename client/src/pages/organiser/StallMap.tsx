@@ -435,7 +435,7 @@ export default function StallMap() {
                     <SelectValue placeholder="Select a trader" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">Unassigned</SelectItem>
+                    <SelectItem value="unassigned">Unassigned</SelectItem>
                     {traders.map(trader => (
                       <SelectItem key={trader.id} value={trader.name}>{trader.name}</SelectItem>
                     ))}
