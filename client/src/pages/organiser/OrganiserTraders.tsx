@@ -2,19 +2,20 @@ import OrganiserLayout from "@/components/OrganiserLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Search, MoreHorizontal, CheckCircle2, AlertTriangle, XCircle, Clock, BarChart3, Store } from "lucide-react";
+import { Search, MoreHorizontal, CheckCircle2, AlertTriangle, XCircle, Clock, BarChart3, Store, MapPin } from "lucide-react";
 import { Link } from "wouter";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useQuery } from "@tanstack/react-query";
-import type { Trader } from "@shared/schema";
+import type { Trader, MarketCategory, TraderCategoryAccess } from "@shared/schema";
 
 export default function OrganiserTraders() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
-  const [marketFilter, setMarketFilter] = useState<string>("all");
+  const [marketCategoryFilter, setMarketCategoryFilter] = useState<string>("all");
+  const [traderCategoryAccessMap, setTraderCategoryAccessMap] = useState<Record<string, string[]>>({});
 
   const { data: traders = [], isLoading, isError, error } = useQuery<Trader[]>({
     queryKey: ['traders'],
@@ -27,15 +28,47 @@ export default function OrganiserTraders() {
     },
   });
 
+  const { data: marketCategories = [] } = useQuery<MarketCategory[]>({
+    queryKey: ['market-categories'],
+    queryFn: async () => {
+      const response = await fetch('/api/categories');
+      if (!response.ok) {
+        throw new Error('Failed to fetch categories');
+      }
+      return response.json();
+    },
+  });
+
+  useEffect(() => {
+    const fetchCategoryAccess = async () => {
+      const accessMap: Record<string, string[]> = {};
+      for (const trader of traders) {
+        try {
+          const res = await fetch(`/api/category-access/trader/${trader.id}`);
+          if (res.ok) {
+            const access: TraderCategoryAccess[] = await res.json();
+            accessMap[trader.id] = access.map(a => a.categoryId);
+          }
+        } catch (e) {
+          console.error(`Failed to fetch access for trader ${trader.id}`);
+        }
+      }
+      setTraderCategoryAccessMap(accessMap);
+    };
+    if (traders.length > 0) {
+      fetchCategoryAccess();
+    }
+  }, [traders]);
+
+  const getTraderCategories = (traderId: string) => {
+    const categoryIds = traderCategoryAccessMap[traderId] || [];
+    return marketCategories.filter(c => categoryIds.includes(c.id));
+  };
+
   const uniqueCategories = useMemo(() => 
     Array.from(new Set(traders.map(t => t.category))).filter(c => c && c.length > 0),
     [traders]
   );
-
-  const uniqueMarkets = useMemo(() => {
-    const allMarkets = traders.flatMap(t => t.markets || []);
-    return Array.from(new Set(allMarkets)).filter(m => m && m !== "all" && m.length > 0);
-  }, [traders]);
 
   const filteredTraders = useMemo(() => 
     traders.filter(t => {
@@ -43,11 +76,12 @@ export default function OrganiserTraders() {
                             t.contactName.toLowerCase().includes(search.toLowerCase());
       const matchesStatus = statusFilter === "all" || t.status === statusFilter;
       const matchesCategory = categoryFilter === "all" || t.category === categoryFilter;
-      const matchesMarket = marketFilter === "all" || (t.markets && (t.markets.includes("all") || t.markets.includes(marketFilter)));
+      const traderCategoryIds = traderCategoryAccessMap[t.id] || [];
+      const matchesMarketCategory = marketCategoryFilter === "all" || traderCategoryIds.includes(marketCategoryFilter);
       
-      return matchesSearch && matchesStatus && matchesCategory && matchesMarket;
+      return matchesSearch && matchesStatus && matchesCategory && matchesMarketCategory;
     }),
-    [traders, search, statusFilter, categoryFilter, marketFilter]
+    [traders, search, statusFilter, categoryFilter, marketCategoryFilter, traderCategoryAccessMap]
   );
 
   const getStatusBadge = (status: Trader['status']) => {
@@ -73,10 +107,9 @@ export default function OrganiserTraders() {
     return <CheckCircle2 className="h-5 w-5 text-emerald-500" />;
   };
 
-  const getMarketCount = (trader: Trader) => {
-    if (!trader.markets) return 0;
-    if (trader.markets.includes("all")) return uniqueMarkets.length;
-    return trader.markets.length;
+  const getMarketCount = (traderId: string) => {
+    const categoryIds = traderCategoryAccessMap[traderId] || [];
+    return categoryIds.length;
   };
 
   return (
@@ -108,14 +141,14 @@ export default function OrganiserTraders() {
             />
           </div>
           <div>
-            <Select value={marketFilter} onValueChange={setMarketFilter}>
+            <Select value={marketCategoryFilter} onValueChange={setMarketCategoryFilter}>
               <SelectTrigger>
                 <SelectValue placeholder="Filter by Market" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Markets</SelectItem>
-                {uniqueMarkets.map(venue => (
-                  <SelectItem key={venue} value={venue}>{venue}</SelectItem>
+                {marketCategories.map(cat => (
+                  <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -204,34 +237,40 @@ export default function OrganiserTraders() {
                 {/* 2. Market Access - The Main Visual Feature */}
                 <div className="flex-1 md:border-l md:border-dashed border-slate-200 md:pl-6 min-h-[100px]">
                   <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3 flex items-center gap-2">
-                    <Store className="w-3 h-3" /> Market Access Permissions
+                    <MapPin className="w-3 h-3" /> Market Access Permissions
                   </h4>
                   
-                  {trader.markets && trader.markets.includes("all") ? (
-                    <div className="p-3 bg-gradient-to-r from-purple-50 to-white border border-purple-100 rounded-md inline-flex items-center gap-3">
-                      <div className="h-8 w-8 rounded-full bg-purple-100 flex items-center justify-center text-purple-600">
-                        <CheckCircle2 className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold text-purple-900">All Markets Access</p>
-                        <p className="text-xs text-purple-600">Full trading privileges approved</p>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="flex flex-wrap gap-2">
-                      {trader.markets?.map(m => (
-                        <div key={m} className="group relative bg-white border border-slate-200 hover:border-blue-300 hover:bg-blue-50/50 rounded-md px-3 py-2 transition-all cursor-default">
-                          <div className="flex items-center gap-2">
-                            <Store className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-500" />
-                            <span className="text-sm font-medium text-slate-700 group-hover:text-blue-700">{m}</span>
+                  {(() => {
+                    const traderCategories = getTraderCategories(trader.id);
+                    if (traderCategories.length === 0) {
+                      return <div className="text-sm text-slate-400 italic py-2">No markets assigned</div>;
+                    }
+                    if (traderCategories.length === marketCategories.length && marketCategories.length > 0) {
+                      return (
+                        <div className="p-3 bg-gradient-to-r from-purple-50 to-white border border-purple-100 rounded-md inline-flex items-center gap-3">
+                          <div className="h-8 w-8 rounded-full bg-purple-100 flex items-center justify-center text-purple-600">
+                            <CheckCircle2 className="h-5 w-5" />
+                          </div>
+                          <div>
+                            <p className="text-sm font-semibold text-purple-900">All Markets Access</p>
+                            <p className="text-xs text-purple-600">Full trading privileges approved</p>
                           </div>
                         </div>
-                      ))}
-                      {(!trader.markets || trader.markets.length === 0) && (
-                         <div className="text-sm text-slate-400 italic py-2">No markets assigned</div>
-                      )}
-                    </div>
-                  )}
+                      );
+                    }
+                    return (
+                      <div className="flex flex-wrap gap-2">
+                        {traderCategories.map(cat => (
+                          <div key={cat.id} className="group relative bg-white border border-slate-200 hover:border-blue-300 hover:bg-blue-50/50 rounded-md px-3 py-2 transition-all cursor-default">
+                            <div className="flex items-center gap-2">
+                              <MapPin className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-500" />
+                              <span className="text-sm font-medium text-slate-700 group-hover:text-blue-700">{cat.name}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* 3. Stats & Actions */}
@@ -243,7 +282,7 @@ export default function OrganiserTraders() {
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-xs text-muted-foreground">Markets</span>
-                      <span className="text-sm font-semibold">{getMarketCount(trader)}</span>
+                      <span className="text-sm font-semibold">{getMarketCount(trader.id)}</span>
                     </div>
                   </div>
 
@@ -287,7 +326,7 @@ export default function OrganiserTraders() {
                 <div className="flex flex-col items-center gap-2">
                   <Search className="h-8 w-8 text-slate-300" />
                   <p>No traders found matching your criteria.</p>
-                  <Button variant="link" onClick={() => {setSearch(""); setStatusFilter("all"); setCategoryFilter("all");}}>
+                  <Button variant="link" onClick={() => {setSearch(""); setStatusFilter("all"); setCategoryFilter("all"); setMarketCategoryFilter("all");}}>
                     Clear all filters
                   </Button>
                 </div>
