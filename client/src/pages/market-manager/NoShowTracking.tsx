@@ -265,12 +265,12 @@ export default function NoShowTracking() {
                     data-testid="input-search"
                   />
                 </div>
-                <Select value={filterReason || ""} onValueChange={(v) => setFilterReason(v || null)}>
+                <Select value={filterReason || "all"} onValueChange={(v) => setFilterReason(v === "all" ? null : v)}>
                   <SelectTrigger className="w-[180px]">
                     <SelectValue placeholder="Filter by reason" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">All reasons</SelectItem>
+                    <SelectItem value="all">All reasons</SelectItem>
                     {reasonOptions.map(opt => (
                       <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
                     ))}

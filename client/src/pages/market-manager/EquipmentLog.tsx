@@ -261,12 +261,12 @@ export default function EquipmentLog() {
                         data-testid="input-search"
                       />
                     </div>
-                    <Select value={filterCondition || ""} onValueChange={(v) => setFilterCondition(v || null)}>
+                    <Select value={filterCondition || "all"} onValueChange={(v) => setFilterCondition(v === "all" ? null : v)}>
                       <SelectTrigger className="w-[160px]">
                         <SelectValue placeholder="Condition" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">All conditions</SelectItem>
+                        <SelectItem value="all">All conditions</SelectItem>
                         {Object.entries(conditionConfig).map(([key, config]) => (
                           <SelectItem key={key} value={key}>{config.label}</SelectItem>
                         ))}
