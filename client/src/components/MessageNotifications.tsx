@@ -13,13 +13,11 @@ import {
   ChevronRight,
   ChevronLeft
 } from "lucide-react";
-import type { TraderMessage, Message } from "@shared/schema";
+import type { TraderMessage, Message, Trader } from "@shared/schema";
 
 interface TraderMessageWithDetails extends TraderMessage {
   message: Message;
 }
-
-const DEMO_TRADER_ID = "demo-trader";
 
 export default function MessageNotifications() {
   const [, setLocation] = useLocation();
@@ -29,22 +27,37 @@ export default function MessageNotifications() {
   const [notificationDialogOpen, setNotificationDialogOpen] = useState(false);
   const [hasShownNotification, setHasShownNotification] = useState(false);
 
-  const { data: unacknowledgedAlerts = [] } = useQuery<TraderMessageWithDetails[]>({
-    queryKey: ["/api/trader-messages", DEMO_TRADER_ID, "alerts"],
+  const { data: traders = [] } = useQuery<Trader[]>({
+    queryKey: ["/api/traders"],
     queryFn: async () => {
-      const res = await fetch(`/api/trader-messages/${DEMO_TRADER_ID}/alerts`);
+      const res = await fetch("/api/traders");
       if (!res.ok) return [];
       return res.json();
     },
   });
 
-  const { data: unreadMessages = [] } = useQuery<TraderMessageWithDetails[]>({
-    queryKey: ["/api/trader-messages", DEMO_TRADER_ID, "unread"],
+  const currentTraderId = traders[0]?.id;
+
+  const { data: unacknowledgedAlerts = [] } = useQuery<TraderMessageWithDetails[]>({
+    queryKey: ["/api/trader-messages", currentTraderId, "alerts"],
     queryFn: async () => {
-      const res = await fetch(`/api/trader-messages/${DEMO_TRADER_ID}/unread`);
+      if (!currentTraderId) return [];
+      const res = await fetch(`/api/trader-messages/${currentTraderId}/alerts`);
       if (!res.ok) return [];
       return res.json();
     },
+    enabled: !!currentTraderId,
+  });
+
+  const { data: unreadMessages = [] } = useQuery<TraderMessageWithDetails[]>({
+    queryKey: ["/api/trader-messages", currentTraderId, "unread"],
+    queryFn: async () => {
+      if (!currentTraderId) return [];
+      const res = await fetch(`/api/trader-messages/${currentTraderId}/unread`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!currentTraderId,
   });
 
   const acknowledgeMutation = useMutation({

@@ -22,13 +22,11 @@ import {
   Filter
 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import type { TraderMessage, Message } from "@shared/schema";
+import type { TraderMessage, Message, Trader } from "@shared/schema";
 
 interface TraderMessageWithDetails extends TraderMessage {
   message: Message;
 }
-
-const DEMO_TRADER_ID = "demo-trader";
 
 const CATEGORY_ICONS: Record<string, typeof Mail> = {
   general: Mail,
@@ -54,23 +52,38 @@ export default function Messages() {
   const [selectedMessage, setSelectedMessage] = useState<TraderMessageWithDetails | null>(null);
   const [messageDialogOpen, setMessageDialogOpen] = useState(false);
 
-  const { data: messages = [] } = useQuery<TraderMessageWithDetails[]>({
-    queryKey: ["/api/trader-messages", DEMO_TRADER_ID],
+  const { data: traders = [] } = useQuery<Trader[]>({
+    queryKey: ["/api/traders"],
     queryFn: async () => {
-      const res = await fetch(`/api/trader-messages/${DEMO_TRADER_ID}`);
+      const res = await fetch("/api/traders");
       if (!res.ok) return [];
       return res.json();
     },
   });
 
-  const { data: unreadCount = 0 } = useQuery<number>({
-    queryKey: ["/api/trader-messages", DEMO_TRADER_ID, "count"],
+  const currentTraderId = traders[0]?.id;
+
+  const { data: messages = [] } = useQuery<TraderMessageWithDetails[]>({
+    queryKey: ["/api/trader-messages", currentTraderId],
     queryFn: async () => {
-      const res = await fetch(`/api/trader-messages/${DEMO_TRADER_ID}/count`);
+      if (!currentTraderId) return [];
+      const res = await fetch(`/api/trader-messages/${currentTraderId}`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!currentTraderId,
+  });
+
+  const { data: unreadCount = 0 } = useQuery<number>({
+    queryKey: ["/api/trader-messages", currentTraderId, "count"],
+    queryFn: async () => {
+      if (!currentTraderId) return 0;
+      const res = await fetch(`/api/trader-messages/${currentTraderId}/count`);
       if (!res.ok) return 0;
       const data = await res.json();
       return data.count;
     },
+    enabled: !!currentTraderId,
   });
 
   const markAsReadMutation = useMutation({

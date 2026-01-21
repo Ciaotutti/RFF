@@ -24,20 +24,36 @@ interface LayoutProps {
   children: React.ReactNode;
 }
 
-const DEMO_TRADER_ID = "demo-trader";
+interface Trader {
+  id: string;
+  businessName: string;
+}
 
 export default function Layout({ children }: LayoutProps) {
   const [location] = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  const { data: unreadCount = 0 } = useQuery<number>({
-    queryKey: ["/api/trader-messages", DEMO_TRADER_ID, "count"],
+  const { data: traders = [] } = useQuery<Trader[]>({
+    queryKey: ["/api/traders"],
     queryFn: async () => {
-      const res = await fetch(`/api/trader-messages/${DEMO_TRADER_ID}/count`);
+      const res = await fetch("/api/traders");
+      if (!res.ok) return [];
+      return res.json();
+    },
+  });
+
+  const currentTraderId = traders[0]?.id;
+
+  const { data: unreadCount = 0 } = useQuery<number>({
+    queryKey: ["/api/trader-messages", currentTraderId, "count"],
+    queryFn: async () => {
+      if (!currentTraderId) return 0;
+      const res = await fetch(`/api/trader-messages/${currentTraderId}/count`);
       if (!res.ok) return 0;
       const data = await res.json();
       return data.count;
     },
+    enabled: !!currentTraderId,
   });
 
   const navItems = [
