@@ -18,6 +18,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { useQuery } from "@tanstack/react-query";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -27,14 +28,22 @@ export default function OrganiserLayout({ children }: LayoutProps) {
   const [location] = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
+  const { data: pendingApplications = [] } = useQuery<{ id: string }[]>({
+    queryKey: ['/api/trader-applications', 'pending'],
+    queryFn: async () => {
+      const res = await fetch('/api/trader-applications?status=pending');
+      return res.json();
+    }
+  });
+
   const navItems = [
     { icon: LayoutDashboard, label: "Overview", href: "/organiser/dashboard" },
     { icon: Users, label: "Traders", href: "/organiser/traders" },
     { icon: Calendar, label: "Events & Schedule", href: "/organiser/events" },
     { icon: Map, label: "Stall Map", href: "/organiser/stall-map" },
-    { icon: ClipboardList, label: "Waitlist", href: "/organiser/waitlist", badge: 7 },
+    { icon: ClipboardList, label: "Waitlist", href: "/organiser/waitlist", badge: pendingApplications.length > 0 ? pendingApplications.length : undefined },
     { icon: MessageSquare, label: "Bulk Messaging", href: "/organiser/messaging" },
-    { icon: FileText, label: "Approvals", href: "/organiser/approvals", badge: 3 },
+    { icon: FileText, label: "Approvals", href: "/organiser/approvals" },
     { icon: Settings, label: "Settings", href: "/organiser/settings" },
   ];
 

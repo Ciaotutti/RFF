@@ -9,25 +9,110 @@ import { Link, useLocation } from "wouter";
 import { useState } from "react";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+
+interface ApplicationFormData {
+  selectedMarkets: string[];
+  tradingDates: string;
+  companyName: string;
+  proposedOffer: string;
+  website: string;
+  socialMedia: string;
+  uniqueDescription: string;
+  experience: string;
+  qualityStandards: string[];
+  powerRequirements: string;
+  gasUsage: string;
+  stallPreference: string;
+  vehicleDimensions: string;
+  contactName: string;
+  phone: string;
+  email: string;
+}
 
 export default function Register() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
-  const [isLoading, setIsLoading] = useState(false);
+  
+  const [formData, setFormData] = useState<ApplicationFormData>({
+    selectedMarkets: [],
+    tradingDates: "regular",
+    companyName: "",
+    proposedOffer: "",
+    website: "",
+    socialMedia: "",
+    uniqueDescription: "",
+    experience: "",
+    qualityStandards: [],
+    powerRequirements: "0-500w",
+    gasUsage: "no",
+    stallPreference: "stall",
+    vehicleDimensions: "",
+    contactName: "",
+    phone: "",
+    email: "",
+  });
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsLoading(true);
-    
-    // Simulate API
-    setTimeout(() => {
+  const submitMutation = useMutation({
+    mutationFn: async (data: ApplicationFormData) => {
+      const response = await apiRequest("POST", "/api/trader-applications", data);
+      return response.json();
+    },
+    onSuccess: () => {
       toast({
-        title: "Registration Submitted",
+        title: "Application Submitted",
         description: "Thank you for your interest. We will review your application and get back to you.",
       });
       setLocation("/login");
-    }, 1500);
+    },
+    onError: () => {
+      toast({
+        title: "Submission Failed",
+        description: "There was an error submitting your application. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleMarketChange = (market: string, checked: boolean) => {
+    setFormData(prev => ({
+      ...prev,
+      selectedMarkets: checked 
+        ? [...prev.selectedMarkets, market]
+        : prev.selectedMarkets.filter(m => m !== market)
+    }));
   };
+
+  const handleQualityChange = (quality: string, checked: boolean) => {
+    setFormData(prev => ({
+      ...prev,
+      qualityStandards: checked
+        ? [...prev.qualityStandards, quality]
+        : prev.qualityStandards.filter(q => q !== quality)
+    }));
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    submitMutation.mutate(formData);
+  };
+
+  const markets = [
+    { id: "market-kx", label: "Real Food Market, King's Cross" },
+    { id: "market-euston", label: "Real Food Market, Euston Station" },
+    { id: "market-canopy", label: "Canopy Market, N1C" },
+    { id: "market-elephant", label: "Elephant Park Market" },
+    { id: "market-chelsea", label: "Duke of York Square Food Market" },
+  ];
+
+  const qualityOptions = [
+    { id: "q-organic", label: "Organic or Biodynamic" },
+    { id: "q-freerange", label: "Free-range" },
+    { id: "q-rspca", label: "RSPCA Freedom Food Certified" },
+    { id: "q-fish", label: "Sustainable/MSC Fish" },
+    { id: "q-fairtrade", label: "Fair Trade Certified" },
+  ];
 
   return (
     <div className="min-h-screen bg-muted/20 py-12 px-4 sm:px-6 lg:px-8 flex justify-center">
@@ -54,32 +139,26 @@ export default function Register() {
               <div className="space-y-3">
                 <Label>Please select which market/s you are interested in applying to: *</Label>
                 <div className="grid sm:grid-cols-2 gap-2">
-                  <div className="flex items-center space-x-2">
-                    <Checkbox id="market-kx" />
-                    <Label htmlFor="market-kx" className="font-normal">Real Food Market, King's Cross</Label>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <Checkbox id="market-euston" />
-                    <Label htmlFor="market-euston" className="font-normal">Real Food Market, Euston Station</Label>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <Checkbox id="market-canopy" />
-                    <Label htmlFor="market-canopy" className="font-normal">Canopy Market, N1C</Label>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <Checkbox id="market-elephant" />
-                    <Label htmlFor="market-elephant" className="font-normal">Elephant Park Market</Label>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <Checkbox id="market-chelsea" />
-                    <Label htmlFor="market-chelsea" className="font-normal">Duke of York Square Food Market</Label>
-                  </div>
+                  {markets.map(market => (
+                    <div key={market.id} className="flex items-center space-x-2">
+                      <Checkbox 
+                        id={market.id}
+                        checked={formData.selectedMarkets.includes(market.label)}
+                        onCheckedChange={(checked) => handleMarketChange(market.label, checked as boolean)}
+                        data-testid={`checkbox-${market.id}`}
+                      />
+                      <Label htmlFor={market.id} className="font-normal">{market.label}</Label>
+                    </div>
+                  ))}
                 </div>
               </div>
 
               <div className="space-y-3">
                 <Label>Dates: *</Label>
-                <RadioGroup defaultValue="regular">
+                <RadioGroup 
+                  value={formData.tradingDates} 
+                  onValueChange={(value) => setFormData(prev => ({ ...prev, tradingDates: value }))}
+                >
                   <div className="flex items-center space-x-2">
                     <RadioGroupItem value="regular" id="regular" />
                     <Label htmlFor="regular" className="font-normal">Regular weekly trading</Label>
@@ -98,7 +177,13 @@ export default function Register() {
               
               <div className="space-y-2">
                 <Label htmlFor="companyName">Company Name *</Label>
-                <Input id="companyName" required />
+                <Input 
+                  id="companyName" 
+                  required 
+                  value={formData.companyName}
+                  onChange={(e) => setFormData(prev => ({ ...prev, companyName: e.target.value }))}
+                  data-testid="input-company-name"
+                />
               </div>
 
               <div className="space-y-2">
@@ -108,30 +193,57 @@ export default function Register() {
                   placeholder="Please outline your proposed product range, or menu" 
                   className="min-h-[100px]"
                   required 
+                  value={formData.proposedOffer}
+                  onChange={(e) => setFormData(prev => ({ ...prev, proposedOffer: e.target.value }))}
+                  data-testid="input-proposed-offer"
                 />
               </div>
 
               <div className="grid md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="website">Website *</Label>
-                  <Input id="website" placeholder="https://..." required />
+                  <Input 
+                    id="website" 
+                    placeholder="https://..." 
+                    required 
+                    value={formData.website}
+                    onChange={(e) => setFormData(prev => ({ ...prev, website: e.target.value }))}
+                    data-testid="input-website"
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="social">Social Media Handles *</Label>
-                  <Input id="social" placeholder="@yourhandle" required />
+                  <Input 
+                    id="social" 
+                    placeholder="@yourhandle" 
+                    required 
+                    value={formData.socialMedia}
+                    onChange={(e) => setFormData(prev => ({ ...prev, socialMedia: e.target.value }))}
+                    data-testid="input-social-media"
+                  />
                 </div>
               </div>
 
               <div className="space-y-2">
                 <Label htmlFor="unique">What is different, unique or special about your business? *</Label>
-                <Textarea id="unique" required className="min-h-[80px]" />
+                <Textarea 
+                  id="unique" 
+                  required 
+                  className="min-h-[80px]"
+                  value={formData.uniqueDescription}
+                  onChange={(e) => setFormData(prev => ({ ...prev, uniqueDescription: e.target.value }))}
+                  data-testid="input-unique-description"
+                />
               </div>
 
               <div className="space-y-2">
                 <Label htmlFor="experience">Experience</Label>
                 <Textarea 
                   id="experience" 
-                  placeholder="Please list any other festivals or markets you have recently traded at" 
+                  placeholder="Please list any other festivals or markets you have recently traded at"
+                  value={formData.experience}
+                  onChange={(e) => setFormData(prev => ({ ...prev, experience: e.target.value }))}
+                  data-testid="input-experience"
                 />
               </div>
             </div>
@@ -142,26 +254,17 @@ export default function Register() {
               <div className="space-y-3">
                 <Label>Please select any of the below which apply to your ingredients:</Label>
                 <div className="grid sm:grid-cols-2 gap-2">
-                  <div className="flex items-center space-x-2">
-                    <Checkbox id="q-organic" />
-                    <Label htmlFor="q-organic" className="font-normal">Organic or Biodynamic</Label>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <Checkbox id="q-freerange" />
-                    <Label htmlFor="q-freerange" className="font-normal">Free-range</Label>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <Checkbox id="q-rspca" />
-                    <Label htmlFor="q-rspca" className="font-normal">RSPCA Freedom Food Certified</Label>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <Checkbox id="q-fish" />
-                    <Label htmlFor="q-fish" className="font-normal">Sustainable/MSC Fish</Label>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <Checkbox id="q-fairtrade" />
-                    <Label htmlFor="q-fairtrade" className="font-normal">Fair Trade Certified</Label>
-                  </div>
+                  {qualityOptions.map(option => (
+                    <div key={option.id} className="flex items-center space-x-2">
+                      <Checkbox 
+                        id={option.id}
+                        checked={formData.qualityStandards.includes(option.label)}
+                        onCheckedChange={(checked) => handleQualityChange(option.label, checked as boolean)}
+                        data-testid={`checkbox-${option.id}`}
+                      />
+                      <Label htmlFor={option.id} className="font-normal">{option.label}</Label>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
@@ -172,7 +275,10 @@ export default function Register() {
               
               <div className="space-y-3">
                 <Label>Power Requirements (NB. power is limited and NOT available at Duke of York Square)</Label>
-                <RadioGroup defaultValue="none">
+                <RadioGroup 
+                  value={formData.powerRequirements}
+                  onValueChange={(value) => setFormData(prev => ({ ...prev, powerRequirements: value }))}
+                >
                   <div className="flex items-center space-x-2">
                     <RadioGroupItem value="0-500w" id="p-500" />
                     <Label htmlFor="p-500" className="font-normal">0-500W</Label>
@@ -194,7 +300,10 @@ export default function Register() {
 
               <div className="space-y-3">
                 <Label>Gas Usage (Gas Safe Certificate required)</Label>
-                <RadioGroup defaultValue="no">
+                <RadioGroup 
+                  value={formData.gasUsage}
+                  onValueChange={(value) => setFormData(prev => ({ ...prev, gasUsage: value }))}
+                >
                   <div className="flex items-center space-x-2">
                     <RadioGroupItem value="yes" id="gas-yes" />
                     <Label htmlFor="gas-yes" className="font-normal">YES</Label>
@@ -208,7 +317,10 @@ export default function Register() {
 
               <div className="space-y-3">
                 <Label>Stall / Vehicle Preference</Label>
-                <RadioGroup defaultValue="stall">
+                <RadioGroup 
+                  value={formData.stallPreference}
+                  onValueChange={(value) => setFormData(prev => ({ ...prev, stallPreference: value }))}
+                >
                   <div className="flex items-center space-x-2">
                     <RadioGroupItem value="mobile" id="mobile" />
                     <Label htmlFor="mobile" className="font-normal">Mobile unit/ vehicle *</Label>
@@ -219,7 +331,13 @@ export default function Register() {
                   </div>
                 </RadioGroup>
                 <p className="text-sm text-muted-foreground mt-2">* If trading from a mobile unit, please provide dimensions (e.g. 2x4m):</p>
-                <Input placeholder="Vehicle Dimensions" className="max-w-xs" />
+                <Input 
+                  placeholder="Vehicle Dimensions" 
+                  className="max-w-xs"
+                  value={formData.vehicleDimensions}
+                  onChange={(e) => setFormData(prev => ({ ...prev, vehicleDimensions: e.target.value }))}
+                  data-testid="input-vehicle-dimensions"
+                />
               </div>
             </div>
 
@@ -229,21 +347,41 @@ export default function Register() {
               <div className="grid md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="contactName">Contact Name *</Label>
-                  <Input id="contactName" required />
+                  <Input 
+                    id="contactName" 
+                    required 
+                    value={formData.contactName}
+                    onChange={(e) => setFormData(prev => ({ ...prev, contactName: e.target.value }))}
+                    data-testid="input-contact-name"
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="phone">Telephone No. *</Label>
-                  <Input id="phone" type="tel" required />
+                  <Input 
+                    id="phone" 
+                    type="tel" 
+                    required 
+                    value={formData.phone}
+                    onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value }))}
+                    data-testid="input-phone"
+                  />
                 </div>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="email">E-mail Address *</Label>
-                <Input id="email" type="email" required />
+                <Input 
+                  id="email" 
+                  type="email" 
+                  required 
+                  value={formData.email}
+                  onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
+                  data-testid="input-email"
+                />
               </div>
             </div>
 
-            <Button type="submit" className="w-full h-12 text-lg font-serif" disabled={isLoading}>
-              {isLoading ? (
+            <Button type="submit" className="w-full h-12 text-lg font-serif" disabled={submitMutation.isPending} data-testid="button-submit-application">
+              {submitMutation.isPending ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   Submitting Application...

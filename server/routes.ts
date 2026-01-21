@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertTraderSchema, insertEmployeeSchema, insertMarketEventSchema, insertMarketSchema, insertTraderMarketInvitationSchema, insertMarketCategorySchema, insertTraderCategoryAccessSchema, insertStallSchema, insertMessageTemplateSchema, insertMessageSchema } from "@shared/schema";
+import { insertTraderSchema, insertEmployeeSchema, insertMarketEventSchema, insertMarketSchema, insertTraderMarketInvitationSchema, insertMarketCategorySchema, insertTraderCategoryAccessSchema, insertStallSchema, insertMessageTemplateSchema, insertMessageSchema, insertTraderApplicationSchema } from "@shared/schema";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -686,6 +686,108 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error acknowledging message:", error);
       res.status(500).json({ error: "Failed to acknowledge message" });
+    }
+  });
+
+  // Trader application routes
+  app.get("/api/trader-applications", async (req, res) => {
+    try {
+      const { status } = req.query;
+      let applications;
+      if (status && typeof status === 'string') {
+        applications = await storage.getTraderApplicationsByStatus(status);
+      } else {
+        applications = await storage.getAllTraderApplications();
+      }
+      res.json(applications);
+    } catch (error) {
+      console.error("Error fetching trader applications:", error);
+      res.status(500).json({ error: "Failed to fetch trader applications" });
+    }
+  });
+
+  app.get("/api/trader-applications/:id", async (req, res) => {
+    try {
+      const application = await storage.getTraderApplicationById(req.params.id);
+      if (!application) {
+        return res.status(404).json({ error: "Application not found" });
+      }
+      res.json(application);
+    } catch (error) {
+      console.error("Error fetching trader application:", error);
+      res.status(500).json({ error: "Failed to fetch trader application" });
+    }
+  });
+
+  app.post("/api/trader-applications", async (req, res) => {
+    try {
+      const validatedData = insertTraderApplicationSchema.parse(req.body);
+      const application = await storage.createTraderApplication(validatedData);
+      res.status(201).json(application);
+    } catch (error) {
+      console.error("Error creating trader application:", error);
+      res.status(400).json({ error: "Invalid application data" });
+    }
+  });
+
+  app.patch("/api/trader-applications/:id/status", async (req, res) => {
+    try {
+      const { status } = req.body;
+      if (!status || !['pending', 'saved', 'approved', 'rejected'].includes(status)) {
+        return res.status(400).json({ error: "Invalid status" });
+      }
+      const application = await storage.updateTraderApplicationStatus(req.params.id, status);
+      if (!application) {
+        return res.status(404).json({ error: "Application not found" });
+      }
+      res.json(application);
+    } catch (error) {
+      console.error("Error updating application status:", error);
+      res.status(500).json({ error: "Failed to update application status" });
+    }
+  });
+
+  app.post("/api/trader-applications/:id/approve", async (req, res) => {
+    try {
+      const application = await storage.getTraderApplicationById(req.params.id);
+      if (!application) {
+        return res.status(404).json({ error: "Application not found" });
+      }
+
+      // Create a new trader from the application data
+      const traderData = {
+        businessName: application.companyName,
+        contactName: application.contactName,
+        email: application.email,
+        phone: application.phone,
+        category: application.proposedOffer.substring(0, 50),
+        status: "active" as const,
+        markets: application.selectedMarkets,
+        notes: `Approved from application. Website: ${application.website}, Social: ${application.socialMedia}`,
+      };
+
+      const trader = await storage.createTrader(traderData);
+      
+      // Mark application as approved
+      await storage.updateTraderApplicationStatus(req.params.id, 'approved');
+
+      res.status(201).json({ trader, message: "Trader profile created successfully" });
+    } catch (error) {
+      console.error("Error approving application:", error);
+      res.status(500).json({ error: "Failed to approve application" });
+    }
+  });
+
+  app.delete("/api/trader-applications/:id", async (req, res) => {
+    try {
+      const success = await storage.deleteTraderApplication(req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Application not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting trader application:", error);
+      res.status(500).json({ error: "Failed to delete trader application" });
     }
   });
 

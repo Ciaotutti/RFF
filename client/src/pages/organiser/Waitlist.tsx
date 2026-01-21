@@ -1,14 +1,14 @@
 import OrganiserLayout from "@/components/OrganiserLayout";
-import { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import { 
   Search,
@@ -20,403 +20,560 @@ import {
   Phone,
   Calendar,
   MapPin,
-  ChevronRight,
-  UserPlus,
-  MoreVertical,
   Eye,
-  ThumbsUp,
-  ThumbsDown,
-  MessageSquare,
-  ArrowUp,
-  ArrowDown
+  Archive,
+  Trash2,
+  Loader2,
+  Building2,
+  Globe,
+  Instagram,
+  Zap,
+  Flame,
+  Truck,
+  FileText
 } from "lucide-react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { useState } from "react";
 
-interface WaitlistEntry {
+interface TraderApplication {
   id: string;
-  businessName: string;
+  status: string;
+  selectedMarkets: string[];
+  tradingDates: string;
+  companyName: string;
+  proposedOffer: string;
+  website: string;
+  socialMedia: string;
+  uniqueDescription: string;
+  experience: string | null;
+  qualityStandards: string[];
+  powerRequirements: string;
+  gasUsage: string;
+  stallPreference: string;
+  vehicleDimensions: string | null;
   contactName: string;
-  email: string;
   phone: string;
-  category: string;
-  preferredMarkets: string[];
-  requestedDate: string;
-  position: number;
-  status: 'waiting' | 'offered' | 'accepted' | 'declined' | 'expired';
-  notes?: string;
-  priority: 'normal' | 'high' | 'vip';
+  email: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
-const mockWaitlist: WaitlistEntry[] = [
-  { id: 'w1', businessName: 'Farm Fresh Eggs', contactName: 'Emma Wilson', email: 'emma@farmfresh.co.uk', phone: '07700 111222', category: 'Produce', preferredMarkets: ["King's Cross", "Canopy Market"], requestedDate: '2026-01-05', position: 1, status: 'waiting', priority: 'high', notes: 'Has been on waitlist for 3 months. Excellent reviews from other markets.' },
-  { id: 'w2', businessName: 'Bubble Tea Corner', contactName: 'Lisa Chen', email: 'lisa@bubbletea.com', phone: '07700 222333', category: 'Beverages', preferredMarkets: ["King's Cross"], requestedDate: '2026-01-06', position: 2, status: 'waiting', priority: 'normal' },
-  { id: 'w3', businessName: 'Artisan Pickles', contactName: 'Marcus Brown', email: 'marcus@artisanpickles.com', phone: '07700 333444', category: 'Preserves', preferredMarkets: ["Canopy Market", "Elephant Park"], requestedDate: '2026-01-07', position: 3, status: 'offered', priority: 'vip' },
-  { id: 'w4', businessName: 'Sushi & Go', contactName: 'Yuki Tanaka', email: 'yuki@sushigo.com', phone: '07700 444555', category: 'Hot Food', preferredMarkets: ["King's Cross"], requestedDate: '2026-01-08', position: 4, status: 'waiting', priority: 'normal' },
-  { id: 'w5', businessName: 'Vintage Vinyl', contactName: 'Steve Records', email: 'steve@vintagevinyl.com', phone: '07700 555666', category: 'Retail', preferredMarkets: ["Canopy Market"], requestedDate: '2026-01-09', position: 5, status: 'declined', priority: 'normal' },
-  { id: 'w6', businessName: 'Craft Ceramics', contactName: 'Anna Potter', email: 'anna@craftceramics.com', phone: '07700 666777', category: 'Crafts', preferredMarkets: ["Duke of York Sq"], requestedDate: '2025-12-20', position: 6, status: 'accepted', priority: 'high' },
-  { id: 'w7', businessName: 'Greek Street Food', contactName: 'Nikos Papadopoulos', email: 'nikos@greekstreet.com', phone: '07700 777888', category: 'Hot Food', preferredMarkets: ["King's Cross", "Elephant Park"], requestedDate: '2026-01-02', position: 7, status: 'expired', priority: 'normal' },
-];
-
-const getStatusColor = (status: WaitlistEntry['status']) => {
+const getStatusColor = (status: string) => {
   switch (status) {
-    case 'waiting': return 'bg-blue-100 text-blue-700';
-    case 'offered': return 'bg-amber-100 text-amber-700';
-    case 'accepted': return 'bg-green-100 text-green-700';
-    case 'declined': return 'bg-red-100 text-red-700';
-    case 'expired': return 'bg-gray-100 text-gray-500';
+    case 'pending': return 'bg-blue-100 text-blue-700';
+    case 'saved': return 'bg-purple-100 text-purple-700';
+    case 'approved': return 'bg-green-100 text-green-700';
+    case 'rejected': return 'bg-red-100 text-red-700';
     default: return 'bg-gray-100 text-gray-700';
   }
 };
 
-const getPriorityBadge = (priority: WaitlistEntry['priority']) => {
-  switch (priority) {
-    case 'vip': return <Badge className="bg-purple-100 text-purple-700">VIP</Badge>;
-    case 'high': return <Badge className="bg-orange-100 text-orange-700">High Priority</Badge>;
-    default: return null;
-  }
-};
-
 export default function Waitlist() {
-  const [entries, setEntries] = useState<WaitlistEntry[]>(mockWaitlist);
   const [searchQuery, setSearchQuery] = useState('');
-  const [filterStatus, setFilterStatus] = useState('all');
-  const [selectedEntry, setSelectedEntry] = useState<WaitlistEntry | null>(null);
+  const [selectedApplication, setSelectedApplication] = useState<TraderApplication | null>(null);
   const [detailsDialogOpen, setDetailsDialogOpen] = useState(false);
-  const [offerDialogOpen, setOfferDialogOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState('pending');
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
 
-  const stats = {
-    total: entries.length,
-    waiting: entries.filter(e => e.status === 'waiting').length,
-    offered: entries.filter(e => e.status === 'offered').length,
-    accepted: entries.filter(e => e.status === 'accepted').length,
-  };
-
-  const filteredEntries = entries.filter(entry => {
-    const matchesSearch = entry.businessName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          entry.contactName.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesStatus = filterStatus === 'all' || entry.status === filterStatus;
-    return matchesSearch && matchesStatus;
+  const { data: pendingApplications = [], isLoading: loadingPending } = useQuery<TraderApplication[]>({
+    queryKey: ['/api/trader-applications', 'pending'],
+    queryFn: async () => {
+      const res = await fetch('/api/trader-applications?status=pending');
+      return res.json();
+    }
   });
 
-  const movePosition = (entryId: string, direction: 'up' | 'down') => {
-    const entryIndex = entries.findIndex(e => e.id === entryId);
-    if (entryIndex === -1) return;
-    
-    const newEntries = [...entries];
-    const swapIndex = direction === 'up' ? entryIndex - 1 : entryIndex + 1;
-    
-    if (swapIndex >= 0 && swapIndex < newEntries.length) {
-      [newEntries[entryIndex], newEntries[swapIndex]] = [newEntries[swapIndex], newEntries[entryIndex]];
-      newEntries.forEach((e, i) => e.position = i + 1);
-      setEntries(newEntries);
+  const { data: savedApplications = [], isLoading: loadingSaved } = useQuery<TraderApplication[]>({
+    queryKey: ['/api/trader-applications', 'saved'],
+    queryFn: async () => {
+      const res = await fetch('/api/trader-applications?status=saved');
+      return res.json();
     }
+  });
+
+  const { data: approvedApplications = [] } = useQuery<TraderApplication[]>({
+    queryKey: ['/api/trader-applications', 'approved'],
+    queryFn: async () => {
+      const res = await fetch('/api/trader-applications?status=approved');
+      return res.json();
+    }
+  });
+
+  const approveMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest('POST', `/api/trader-applications/${id}/approve`);
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Application Approved", description: "Trader profile has been created successfully." });
+      queryClient.invalidateQueries({ queryKey: ['/api/trader-applications'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/traders'] });
+      setDetailsDialogOpen(false);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to approve application.", variant: "destructive" });
+    }
+  });
+
+  const saveToRepositoryMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest('PATCH', `/api/trader-applications/${id}/status`, { status: 'saved' });
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Saved to Repository", description: "Application has been saved for later review." });
+      queryClient.invalidateQueries({ queryKey: ['/api/trader-applications'] });
+      setDetailsDialogOpen(false);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to save application.", variant: "destructive" });
+    }
+  });
+
+  const rejectMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest('DELETE', `/api/trader-applications/${id}`);
+    },
+    onSuccess: () => {
+      toast({ title: "Application Rejected", description: "Application has been removed." });
+      queryClient.invalidateQueries({ queryKey: ['/api/trader-applications'] });
+      setDetailsDialogOpen(false);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to reject application.", variant: "destructive" });
+    }
+  });
+
+  const restoreToPendingMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest('PATCH', `/api/trader-applications/${id}/status`, { status: 'pending' });
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Restored to Pending", description: "Application moved back to pending queue." });
+      queryClient.invalidateQueries({ queryKey: ['/api/trader-applications'] });
+      setDetailsDialogOpen(false);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to restore application.", variant: "destructive" });
+    }
+  });
+
+  const currentApplications = activeTab === 'pending' ? pendingApplications : savedApplications;
+  const isLoading = activeTab === 'pending' ? loadingPending : loadingSaved;
+
+  const filteredApplications = currentApplications.filter(app => 
+    app.companyName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    app.contactName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    app.email.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  const stats = {
+    pending: pendingApplications.length,
+    saved: savedApplications.length,
+    approved: approvedApplications.length,
   };
+
+  const isPending = approveMutation.isPending || saveToRepositoryMutation.isPending || rejectMutation.isPending || restoreToPendingMutation.isPending;
 
   return (
     <OrganiserLayout>
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-3xl font-serif font-bold text-foreground">Waitlist Management</h1>
-          <p className="text-muted-foreground mt-1">Manage trader applications and queue positions</p>
+          <p className="text-muted-foreground mt-1">Review and manage trader applications</p>
         </div>
-        <Button data-testid="button-add-to-waitlist">
-          <UserPlus className="h-4 w-4 mr-2" />
-          Add to Waitlist
-        </Button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-        <Card className="bg-gradient-to-br from-primary/5 to-primary/10 border-primary/20">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+        <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
           <CardContent className="p-4 flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
-              <Clock className="h-5 w-5 text-primary" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold" data-testid="text-total-waitlist">{stats.total}</p>
-              <p className="text-xs text-muted-foreground">Total Entries</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-blue-100 flex items-center justify-center">
+            <div className="h-10 w-10 rounded-lg bg-blue-500/20 flex items-center justify-center">
               <Clock className="h-5 w-5 text-blue-600" />
             </div>
             <div>
-              <p className="text-2xl font-bold" data-testid="text-waiting">{stats.waiting}</p>
-              <p className="text-xs text-muted-foreground">Waiting</p>
+              <p className="text-2xl font-bold" data-testid="text-pending-count">{stats.pending}</p>
+              <p className="text-xs text-muted-foreground">Pending Applications</p>
             </div>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
           <CardContent className="p-4 flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-amber-100 flex items-center justify-center">
-              <Mail className="h-5 w-5 text-amber-600" />
+            <div className="h-10 w-10 rounded-lg bg-purple-500/20 flex items-center justify-center">
+              <Archive className="h-5 w-5 text-purple-600" />
             </div>
             <div>
-              <p className="text-2xl font-bold" data-testid="text-offered">{stats.offered}</p>
-              <p className="text-xs text-muted-foreground">Offers Sent</p>
+              <p className="text-2xl font-bold" data-testid="text-saved-count">{stats.saved}</p>
+              <p className="text-xs text-muted-foreground">In Repository</p>
             </div>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200">
           <CardContent className="p-4 flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-green-100 flex items-center justify-center">
+            <div className="h-10 w-10 rounded-lg bg-green-500/20 flex items-center justify-center">
               <CheckCircle2 className="h-5 w-5 text-green-600" />
             </div>
             <div>
-              <p className="text-2xl font-bold" data-testid="text-accepted">{stats.accepted}</p>
-              <p className="text-xs text-muted-foreground">Accepted</p>
+              <p className="text-2xl font-bold" data-testid="text-approved-count">{stats.approved}</p>
+              <p className="text-xs text-muted-foreground">Approved</p>
             </div>
           </CardContent>
         </Card>
       </div>
 
       <Card>
-        <CardHeader className="border-b">
-          <div className="flex flex-col sm:flex-row gap-4 justify-between">
-            <div className="relative flex-1 max-w-sm">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input 
-                placeholder="Search traders..." 
-                className="pl-10"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                data-testid="input-search-waitlist"
-              />
+        <CardHeader className="border-b pb-4">
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+            <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
+              <TabsList>
+                <TabsTrigger value="pending" data-testid="tab-pending">
+                  Pending
+                  {stats.pending > 0 && (
+                    <Badge className="ml-2 bg-blue-500">{stats.pending}</Badge>
+                  )}
+                </TabsTrigger>
+                <TabsTrigger value="saved" data-testid="tab-repository">
+                  Trader Repository
+                  {stats.saved > 0 && (
+                    <Badge className="ml-2 bg-purple-500">{stats.saved}</Badge>
+                  )}
+                </TabsTrigger>
+              </TabsList>
+              <div className="relative w-full sm:w-64">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input 
+                  placeholder="Search applications..." 
+                  className="pl-10"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  data-testid="input-search-applications"
+                />
+              </div>
             </div>
-            <div className="flex gap-2">
-              <Select value={filterStatus} onValueChange={setFilterStatus}>
-                <SelectTrigger className="w-40" data-testid="filter-status">
-                  <Filter className="h-4 w-4 mr-2" />
-                  <SelectValue placeholder="Filter by status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Status</SelectItem>
-                  <SelectItem value="waiting">Waiting</SelectItem>
-                  <SelectItem value="offered">Offered</SelectItem>
-                  <SelectItem value="accepted">Accepted</SelectItem>
-                  <SelectItem value="declined">Declined</SelectItem>
-                  <SelectItem value="expired">Expired</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+          </Tabs>
         </CardHeader>
         <CardContent className="p-0">
-          <div className="divide-y">
-            {filteredEntries.map((entry) => (
-              <div 
-                key={entry.id} 
-                className="p-4 hover:bg-muted/30 transition-colors"
-                data-testid={`waitlist-entry-${entry.id}`}
-              >
-                <div className="flex items-center gap-4">
-                  <div className="flex flex-col gap-1">
-                    <Button 
-                      variant="ghost" 
-                      size="icon" 
-                      className="h-6 w-6"
-                      onClick={() => movePosition(entry.id, 'up')}
-                      disabled={entry.position === 1}
-                      data-testid={`button-move-up-${entry.id}`}
-                    >
-                      <ArrowUp className="h-3 w-3" />
-                    </Button>
-                    <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-sm font-bold text-primary">
-                      {entry.position}
-                    </div>
-                    <Button 
-                      variant="ghost" 
-                      size="icon" 
-                      className="h-6 w-6"
-                      onClick={() => movePosition(entry.id, 'down')}
-                      disabled={entry.position === entries.length}
-                      data-testid={`button-move-down-${entry.id}`}
-                    >
-                      <ArrowDown className="h-3 w-3" />
-                    </Button>
-                  </div>
+          {isLoading ? (
+            <div className="p-12 text-center">
+              <Loader2 className="h-8 w-8 mx-auto mb-4 animate-spin text-muted-foreground" />
+              <p className="text-muted-foreground">Loading applications...</p>
+            </div>
+          ) : filteredApplications.length === 0 ? (
+            <div className="p-12 text-center">
+              <FileText className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
+              <p className="font-medium text-muted-foreground">
+                {activeTab === 'pending' ? 'No pending applications' : 'No saved applications'}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {activeTab === 'pending' 
+                  ? 'New trader registrations will appear here' 
+                  : 'Applications saved for later will appear here'}
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y">
+              {filteredApplications.map((application) => (
+                <div 
+                  key={application.id} 
+                  className="p-4 hover:bg-muted/30 transition-colors"
+                  data-testid={`application-${application.id}`}
+                >
+                  <div className="flex items-center gap-4">
+                    <Avatar className="h-12 w-12">
+                      <AvatarFallback className="bg-muted text-muted-foreground font-semibold">
+                        {application.companyName.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
 
-                  <Avatar className="h-12 w-12">
-                    <AvatarFallback className="bg-muted text-muted-foreground font-semibold">
-                      {entry.businessName.split(' ').map(w => w[0]).join('').slice(0, 2)}
-                    </AvatarFallback>
-                  </Avatar>
-
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
-                      <h3 className="font-semibold">{entry.businessName}</h3>
-                      {getPriorityBadge(entry.priority)}
-                      <Badge className={cn(getStatusColor(entry.status), 'capitalize')}>
-                        {entry.status}
-                      </Badge>
-                    </div>
-                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-                      <span>{entry.contactName}</span>
-                      <span className="flex items-center gap-1">
-                        <Mail className="h-3 w-3" />
-                        {entry.email}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Calendar className="h-3 w-3" />
-                        Applied {new Date(entry.requestedDate).toLocaleDateString('en-GB')}
-                      </span>
-                    </div>
-                    <div className="flex gap-1 mt-2">
-                      {entry.preferredMarkets.map(market => (
-                        <Badge key={market} variant="outline" className="text-xs">
-                          <MapPin className="h-2.5 w-2.5 mr-1" />
-                          {market}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-1">
+                        <h3 className="font-semibold">{application.companyName}</h3>
+                        <Badge className={cn(getStatusColor(application.status), 'capitalize')}>
+                          {application.status}
                         </Badge>
-                      ))}
+                      </div>
+                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                        <span>{application.contactName}</span>
+                        <span className="flex items-center gap-1">
+                          <Mail className="h-3 w-3" />
+                          {application.email}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <Calendar className="h-3 w-3" />
+                          Applied {new Date(application.createdAt).toLocaleDateString('en-GB')}
+                        </span>
+                      </div>
+                      <div className="flex gap-1 mt-2 flex-wrap">
+                        {application.selectedMarkets.slice(0, 3).map(market => (
+                          <Badge key={market} variant="outline" className="text-xs">
+                            <MapPin className="h-2.5 w-2.5 mr-1" />
+                            {market.replace('Real Food Market, ', '').replace(' Food Market', '')}
+                          </Badge>
+                        ))}
+                        {application.selectedMarkets.length > 3 && (
+                          <Badge variant="outline" className="text-xs">
+                            +{application.selectedMarkets.length - 3} more
+                          </Badge>
+                        )}
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="flex items-center gap-2">
                     <Button 
                       variant="outline" 
                       size="sm"
                       onClick={() => {
-                        setSelectedEntry(entry);
+                        setSelectedApplication(application);
                         setDetailsDialogOpen(true);
                       }}
-                      data-testid={`button-view-${entry.id}`}
+                      data-testid={`button-view-${application.id}`}
                     >
                       <Eye className="h-4 w-4 mr-1" />
                       View
                     </Button>
-                    {entry.status === 'waiting' && (
-                      <Button 
-                        size="sm"
-                        onClick={() => {
-                          setSelectedEntry(entry);
-                          setOfferDialogOpen(true);
-                        }}
-                        data-testid={`button-offer-${entry.id}`}
-                      >
-                        <Mail className="h-4 w-4 mr-1" />
-                        Send Offer
-                      </Button>
-                    )}
                   </div>
                 </div>
-              </div>
-            ))}
-
-            {filteredEntries.length === 0 && (
-              <div className="p-12 text-center">
-                <Clock className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
-                <p className="font-medium text-muted-foreground">No entries found</p>
-                <p className="text-sm text-muted-foreground">Try adjusting your search or filters</p>
-              </div>
-            )}
-          </div>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
 
       <Dialog open={detailsDialogOpen} onOpenChange={setDetailsDialogOpen}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-2xl max-h-[90vh]">
           <DialogHeader>
-            <DialogTitle>{selectedEntry?.businessName}</DialogTitle>
-            <DialogDescription>Waitlist position #{selectedEntry?.position}</DialogDescription>
-          </DialogHeader>
-          {selectedEntry && (
-            <div className="space-y-4 py-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <p className="text-sm text-muted-foreground">Contact Name</p>
-                  <p className="font-medium">{selectedEntry.contactName}</p>
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Category</p>
-                  <p className="font-medium">{selectedEntry.category}</p>
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Email</p>
-                  <p className="font-medium">{selectedEntry.email}</p>
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Phone</p>
-                  <p className="font-medium">{selectedEntry.phone}</p>
-                </div>
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground mb-2">Preferred Markets</p>
-                <div className="flex gap-2">
-                  {selectedEntry.preferredMarkets.map(market => (
-                    <Badge key={market} variant="outline">{market}</Badge>
-                  ))}
-                </div>
-              </div>
-              {selectedEntry.notes && (
-                <div>
-                  <p className="text-sm text-muted-foreground mb-1">Notes</p>
-                  <p className="text-sm bg-muted/50 p-3 rounded-lg">{selectedEntry.notes}</p>
-                </div>
-              )}
-            </div>
-          )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDetailsDialogOpen(false)}>Close</Button>
-            <Button onClick={() => {
-              setDetailsDialogOpen(false);
-              setOfferDialogOpen(true);
-            }} data-testid="button-send-offer">
-              Send Stall Offer
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={offerDialogOpen} onOpenChange={setOfferDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Send Stall Offer</DialogTitle>
+            <DialogTitle className="text-xl">{selectedApplication?.companyName}</DialogTitle>
             <DialogDescription>
-              Send a stall offer to {selectedEntry?.businessName}
+              Application submitted {selectedApplication && new Date(selectedApplication.createdAt).toLocaleDateString('en-GB', { 
+                day: 'numeric', 
+                month: 'long', 
+                year: 'numeric' 
+              })}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div>
-              <label className="text-sm font-medium">Select Market</label>
-              <Select>
-                <SelectTrigger className="mt-1">
-                  <SelectValue placeholder="Choose a market" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="kx">King's Cross Saturday</SelectItem>
-                  <SelectItem value="canopy">Canopy Market Sunday</SelectItem>
-                  <SelectItem value="elephant">Elephant Park Market</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <label className="text-sm font-medium">Select Stall</label>
-              <Select>
-                <SelectTrigger className="mt-1">
-                  <SelectValue placeholder="Choose available stall" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="a4">Stall A4 - Small (£45)</SelectItem>
-                  <SelectItem value="a5">Stall A5 - Small (£45)</SelectItem>
-                  <SelectItem value="b5">Stall B5 - Small (£45)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <label className="text-sm font-medium">Message (Optional)</label>
-              <Textarea 
-                className="mt-1" 
-                placeholder="Add a personal message to the offer email..."
-                rows={3}
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setOfferDialogOpen(false)}>Cancel</Button>
-            <Button onClick={() => setOfferDialogOpen(false)} data-testid="button-confirm-offer">
-              Send Offer
-            </Button>
+          
+          {selectedApplication && (
+            <ScrollArea className="max-h-[60vh] pr-4">
+              <div className="space-y-6 py-4">
+                {/* Contact Information */}
+                <div>
+                  <h4 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-3">Contact Information</h4>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="flex items-center gap-2">
+                      <div className="h-8 w-8 rounded bg-muted flex items-center justify-center">
+                        <Building2 className="h-4 w-4 text-muted-foreground" />
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">Contact Name</p>
+                        <p className="font-medium">{selectedApplication.contactName}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="h-8 w-8 rounded bg-muted flex items-center justify-center">
+                        <Mail className="h-4 w-4 text-muted-foreground" />
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">Email</p>
+                        <p className="font-medium">{selectedApplication.email}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="h-8 w-8 rounded bg-muted flex items-center justify-center">
+                        <Phone className="h-4 w-4 text-muted-foreground" />
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">Phone</p>
+                        <p className="font-medium">{selectedApplication.phone}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="h-8 w-8 rounded bg-muted flex items-center justify-center">
+                        <Globe className="h-4 w-4 text-muted-foreground" />
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">Website</p>
+                        <a href={selectedApplication.website} target="_blank" rel="noopener noreferrer" className="font-medium text-primary hover:underline">
+                          {selectedApplication.website}
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="mt-3 flex items-center gap-2">
+                    <div className="h-8 w-8 rounded bg-muted flex items-center justify-center">
+                      <Instagram className="h-4 w-4 text-muted-foreground" />
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Social Media</p>
+                      <p className="font-medium">{selectedApplication.socialMedia}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <Separator />
+
+                {/* Markets */}
+                <div>
+                  <h4 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-3">Market Preferences</h4>
+                  <div className="flex flex-wrap gap-2 mb-3">
+                    {selectedApplication.selectedMarkets.map(market => (
+                      <Badge key={market} variant="outline">
+                        <MapPin className="h-3 w-3 mr-1" />
+                        {market}
+                      </Badge>
+                    ))}
+                  </div>
+                  <p className="text-sm">
+                    <span className="text-muted-foreground">Trading preference:</span>{" "}
+                    <span className="font-medium capitalize">{selectedApplication.tradingDates === 'regular' ? 'Regular weekly trading' : 'One-off dates only'}</span>
+                  </p>
+                </div>
+
+                <Separator />
+
+                {/* Business Details */}
+                <div>
+                  <h4 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-3">Business Details</h4>
+                  <div className="space-y-4">
+                    <div>
+                      <p className="text-sm text-muted-foreground mb-1">Proposed Offer</p>
+                      <p className="text-sm bg-muted/50 p-3 rounded-lg">{selectedApplication.proposedOffer}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground mb-1">What makes them unique</p>
+                      <p className="text-sm bg-muted/50 p-3 rounded-lg">{selectedApplication.uniqueDescription}</p>
+                    </div>
+                    {selectedApplication.experience && (
+                      <div>
+                        <p className="text-sm text-muted-foreground mb-1">Previous Experience</p>
+                        <p className="text-sm bg-muted/50 p-3 rounded-lg">{selectedApplication.experience}</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <Separator />
+
+                {/* Quality Standards */}
+                {selectedApplication.qualityStandards.length > 0 && (
+                  <>
+                    <div>
+                      <h4 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-3">Quality Standards</h4>
+                      <div className="flex flex-wrap gap-2">
+                        {selectedApplication.qualityStandards.map(standard => (
+                          <Badge key={standard} className="bg-green-100 text-green-700">
+                            <CheckCircle2 className="h-3 w-3 mr-1" />
+                            {standard}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                    <Separator />
+                  </>
+                )}
+
+                {/* Logistics */}
+                <div>
+                  <h4 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-3">Logistics</h4>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="flex items-center gap-2">
+                      <div className="h-8 w-8 rounded bg-muted flex items-center justify-center">
+                        <Zap className="h-4 w-4 text-muted-foreground" />
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">Power Requirements</p>
+                        <p className="font-medium uppercase">{selectedApplication.powerRequirements}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="h-8 w-8 rounded bg-muted flex items-center justify-center">
+                        <Flame className="h-4 w-4 text-muted-foreground" />
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">Gas Usage</p>
+                        <p className="font-medium uppercase">{selectedApplication.gasUsage}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="h-8 w-8 rounded bg-muted flex items-center justify-center">
+                        <Truck className="h-4 w-4 text-muted-foreground" />
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">Stall Preference</p>
+                        <p className="font-medium capitalize">
+                          {selectedApplication.stallPreference === 'stall' ? 'Stall (3x3m)' : 'Mobile Unit'}
+                          {selectedApplication.vehicleDimensions && ` - ${selectedApplication.vehicleDimensions}`}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </ScrollArea>
+          )}
+          
+          <DialogFooter className="gap-2 sm:gap-0">
+            {selectedApplication?.status === 'pending' && (
+              <>
+                <Button 
+                  variant="destructive" 
+                  onClick={() => selectedApplication && rejectMutation.mutate(selectedApplication.id)}
+                  disabled={isPending}
+                  data-testid="button-reject"
+                >
+                  {rejectMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Trash2 className="h-4 w-4 mr-1" />}
+                  Reject
+                </Button>
+                <Button 
+                  variant="outline" 
+                  onClick={() => selectedApplication && saveToRepositoryMutation.mutate(selectedApplication.id)}
+                  disabled={isPending}
+                  data-testid="button-save-repository"
+                >
+                  {saveToRepositoryMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Archive className="h-4 w-4 mr-1" />}
+                  Save to Repository
+                </Button>
+                <Button 
+                  onClick={() => selectedApplication && approveMutation.mutate(selectedApplication.id)}
+                  disabled={isPending}
+                  data-testid="button-approve"
+                >
+                  {approveMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <CheckCircle2 className="h-4 w-4 mr-1" />}
+                  Approve
+                </Button>
+              </>
+            )}
+            {selectedApplication?.status === 'saved' && (
+              <>
+                <Button 
+                  variant="destructive" 
+                  onClick={() => selectedApplication && rejectMutation.mutate(selectedApplication.id)}
+                  disabled={isPending}
+                  data-testid="button-reject"
+                >
+                  {rejectMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Trash2 className="h-4 w-4 mr-1" />}
+                  Reject
+                </Button>
+                <Button 
+                  variant="outline" 
+                  onClick={() => selectedApplication && restoreToPendingMutation.mutate(selectedApplication.id)}
+                  disabled={isPending}
+                  data-testid="button-restore-pending"
+                >
+                  {restoreToPendingMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Clock className="h-4 w-4 mr-1" />}
+                  Move to Pending
+                </Button>
+                <Button 
+                  onClick={() => selectedApplication && approveMutation.mutate(selectedApplication.id)}
+                  disabled={isPending}
+                  data-testid="button-approve"
+                >
+                  {approveMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <CheckCircle2 className="h-4 w-4 mr-1" />}
+                  Approve
+                </Button>
+              </>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -47,6 +47,17 @@ export const insertTraderSchema = createInsertSchema(traders).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
+}).partial({
+  status: true,
+  markets: true,
+  induction: true,
+  healthSafety: true,
+  rams: true,
+  ramsStatus: true,
+  pli: true,
+  pliExpiry: true,
+  pliStatus: true,
+  notes: true,
 });
 
 export type InsertTrader = z.infer<typeof insertTraderSchema>;
@@ -334,3 +345,58 @@ export const traderMessagesRelations = relations(traderMessages, ({ one }) => ({
     references: [messages.id],
   }),
 }));
+
+// Trader Applications table (for registration form submissions)
+export const traderApplications = pgTable("trader_applications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  status: text("status").notNull().default("pending"), // 'pending' | 'saved' | 'approved' | 'rejected'
+  
+  // Markets selection
+  selectedMarkets: text("selected_markets").array().notNull().default(sql`ARRAY[]::text[]`),
+  tradingDates: text("trading_dates").notNull().default("regular"), // 'regular' | 'one-off'
+  
+  // Company information
+  companyName: text("company_name").notNull(),
+  proposedOffer: text("proposed_offer").notNull(),
+  website: text("website").notNull(),
+  socialMedia: text("social_media").notNull(),
+  uniqueDescription: text("unique_description").notNull(),
+  experience: text("experience"),
+  
+  // Quality & welfare
+  qualityStandards: text("quality_standards").array().notNull().default(sql`ARRAY[]::text[]`),
+  
+  // Logistics
+  powerRequirements: text("power_requirements").notNull().default("0-500w"),
+  gasUsage: text("gas_usage").notNull().default("no"),
+  stallPreference: text("stall_preference").notNull().default("stall"),
+  vehicleDimensions: text("vehicle_dimensions"),
+  
+  // Contact details
+  contactName: text("contact_name").notNull(),
+  phone: text("phone").notNull(),
+  email: text("email").notNull(),
+  
+  // Metadata
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertTraderApplicationSchema = createInsertSchema(traderApplications).omit({
+  id: true,
+  status: true,
+  createdAt: true,
+  updatedAt: true,
+}).partial({
+  selectedMarkets: true,
+  tradingDates: true,
+  experience: true,
+  qualityStandards: true,
+  powerRequirements: true,
+  gasUsage: true,
+  stallPreference: true,
+  vehicleDimensions: true,
+});
+
+export type InsertTraderApplication = z.infer<typeof insertTraderApplicationSchema>;
+export type TraderApplication = typeof traderApplications.$inferSelect;

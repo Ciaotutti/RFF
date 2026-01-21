@@ -2,7 +2,7 @@
 import { 
   users, traders, employees, marketEvents, markets, traderMarketInvitations,
   marketCategories, traderCategoryAccess, stalls,
-  messageTemplates, messages, traderMessages,
+  messageTemplates, messages, traderMessages, traderApplications,
   type User, type InsertUser,
   type Trader, type InsertTrader,
   type Employee, type InsertEmployee,
@@ -14,7 +14,8 @@ import {
   type Stall, type InsertStall,
   type MessageTemplate, type InsertMessageTemplate,
   type Message, type InsertMessage,
-  type TraderMessage, type InsertTraderMessage
+  type TraderMessage, type InsertTraderMessage,
+  type TraderApplication, type InsertTraderApplication
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, ilike, sql, inArray, and, desc } from "drizzle-orm";
@@ -107,6 +108,14 @@ export interface IStorage {
   markAsRead(id: string): Promise<TraderMessage | undefined>;
   markAsAcknowledged(id: string): Promise<TraderMessage | undefined>;
   getUnreadCount(traderId: string): Promise<number>;
+  
+  // Trader application operations
+  getAllTraderApplications(): Promise<TraderApplication[]>;
+  getTraderApplicationsByStatus(status: string): Promise<TraderApplication[]>;
+  getTraderApplicationById(id: string): Promise<TraderApplication | undefined>;
+  createTraderApplication(application: InsertTraderApplication): Promise<TraderApplication>;
+  updateTraderApplicationStatus(id: string, status: string): Promise<TraderApplication | undefined>;
+  deleteTraderApplication(id: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -528,6 +537,41 @@ export class DatabaseStorage implements IStorage {
         eq(traderMessages.isRead, false)
       ));
     return Number(result[0]?.count) || 0;
+  }
+
+  // Trader application operations
+  async getAllTraderApplications(): Promise<TraderApplication[]> {
+    return await db.select().from(traderApplications).orderBy(desc(traderApplications.createdAt));
+  }
+
+  async getTraderApplicationsByStatus(status: string): Promise<TraderApplication[]> {
+    return await db.select().from(traderApplications)
+      .where(eq(traderApplications.status, status))
+      .orderBy(desc(traderApplications.createdAt));
+  }
+
+  async getTraderApplicationById(id: string): Promise<TraderApplication | undefined> {
+    const [application] = await db.select().from(traderApplications).where(eq(traderApplications.id, id));
+    return application || undefined;
+  }
+
+  async createTraderApplication(application: InsertTraderApplication): Promise<TraderApplication> {
+    const [created] = await db.insert(traderApplications).values(application).returning();
+    return created;
+  }
+
+  async updateTraderApplicationStatus(id: string, status: string): Promise<TraderApplication | undefined> {
+    const [updated] = await db
+      .update(traderApplications)
+      .set({ status, updatedAt: new Date() })
+      .where(eq(traderApplications.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async deleteTraderApplication(id: string): Promise<boolean> {
+    const result = await db.delete(traderApplications).where(eq(traderApplications.id, id)).returning();
+    return result.length > 0;
   }
 }
 
