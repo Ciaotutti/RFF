@@ -201,6 +201,7 @@ export const tradersRelations = relations(traders, ({ many }) => ({
   employees: many(employees),
   categoryAccess: many(traderCategoryAccess),
   marketInvitations: many(traderMarketInvitations),
+  messages: many(traderMessages),
 }));
 
 export const employeesRelations = relations(employees, ({ one }) => ({
@@ -254,5 +255,82 @@ export const traderMarketInvitationsRelations = relations(traderMarketInvitation
   market: one(markets, {
     fields: [traderMarketInvitations.marketId],
     references: [markets.id],
+  }),
+}));
+
+// Message templates table
+export const messageTemplates = pgTable("message_templates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  subject: text("subject").notNull(),
+  content: text("content").notNull(),
+  category: text("category").notNull().default("general"), // 'general' | 'alerts' | 'reminders' | 'documents' | 'promotions'
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertMessageTemplateSchema = createInsertSchema(messageTemplates).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertMessageTemplate = z.infer<typeof insertMessageTemplateSchema>;
+export type MessageTemplate = typeof messageTemplates.$inferSelect;
+
+// Messages table (sent messages from organiser)
+export const messages = pgTable("messages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  subject: text("subject").notNull(),
+  content: text("content").notNull(),
+  category: text("category").notNull().default("general"), // 'general' | 'alert' | 'reminder' | 'document' | 'promotion'
+  recipientCount: integer("recipient_count").notNull().default(0),
+  status: text("status").notNull().default("sent"), // 'sent' | 'scheduled' | 'draft'
+  scheduledFor: timestamp("scheduled_for"),
+  sentAt: timestamp("sent_at").notNull().defaultNow(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertMessageSchema = createInsertSchema(messages).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertMessage = z.infer<typeof insertMessageSchema>;
+export type Message = typeof messages.$inferSelect;
+
+// Trader messages table (links messages to individual traders with read status)
+export const traderMessages = pgTable("trader_messages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  traderId: varchar("trader_id").notNull().references(() => traders.id, { onDelete: "cascade" }),
+  messageId: varchar("message_id").notNull().references(() => messages.id, { onDelete: "cascade" }),
+  isRead: boolean("is_read").notNull().default(false),
+  isAcknowledged: boolean("is_acknowledged").notNull().default(false), // For alerts
+  readAt: timestamp("read_at"),
+  acknowledgedAt: timestamp("acknowledged_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertTraderMessageSchema = createInsertSchema(traderMessages).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertTraderMessage = z.infer<typeof insertTraderMessageSchema>;
+export type TraderMessage = typeof traderMessages.$inferSelect;
+
+// Message relations
+export const messagesRelations = relations(messages, ({ many }) => ({
+  traderMessages: many(traderMessages),
+}));
+
+export const traderMessagesRelations = relations(traderMessages, ({ one }) => ({
+  trader: one(traders, {
+    fields: [traderMessages.traderId],
+    references: [traders.id],
+  }),
+  message: one(messages, {
+    fields: [traderMessages.messageId],
+    references: [messages.id],
   }),
 }));

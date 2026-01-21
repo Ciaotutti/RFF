@@ -2,6 +2,7 @@
 import { 
   users, traders, employees, marketEvents, markets, traderMarketInvitations,
   marketCategories, traderCategoryAccess, stalls,
+  messageTemplates, messages, traderMessages,
   type User, type InsertUser,
   type Trader, type InsertTrader,
   type Employee, type InsertEmployee,
@@ -10,10 +11,13 @@ import {
   type TraderMarketInvitation, type InsertTraderMarketInvitation,
   type MarketCategory, type InsertMarketCategory,
   type TraderCategoryAccess, type InsertTraderCategoryAccess,
-  type Stall, type InsertStall
+  type Stall, type InsertStall,
+  type MessageTemplate, type InsertMessageTemplate,
+  type Message, type InsertMessage,
+  type TraderMessage, type InsertTraderMessage
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, or, ilike, sql, inArray, and } from "drizzle-orm";
+import { eq, or, ilike, sql, inArray, and, desc } from "drizzle-orm";
 
 export interface IStorage {
   // User operations
@@ -79,6 +83,30 @@ export interface IStorage {
   createStall(stall: InsertStall): Promise<Stall>;
   updateStall(id: string, stall: Partial<InsertStall>): Promise<Stall | undefined>;
   deleteStall(id: string): Promise<boolean>;
+  
+  // Message template operations
+  getAllMessageTemplates(): Promise<MessageTemplate[]>;
+  getMessageTemplateById(id: string): Promise<MessageTemplate | undefined>;
+  createMessageTemplate(template: InsertMessageTemplate): Promise<MessageTemplate>;
+  updateMessageTemplate(id: string, template: Partial<InsertMessageTemplate>): Promise<MessageTemplate | undefined>;
+  deleteMessageTemplate(id: string): Promise<boolean>;
+  
+  // Message operations
+  getAllMessages(): Promise<Message[]>;
+  getMessageById(id: string): Promise<Message | undefined>;
+  createMessage(message: InsertMessage): Promise<Message>;
+  updateMessage(id: string, message: Partial<InsertMessage>): Promise<Message | undefined>;
+  deleteMessage(id: string): Promise<boolean>;
+  
+  // Trader message operations
+  getTraderMessagesByTraderId(traderId: string): Promise<TraderMessage[]>;
+  getTraderMessagesWithDetails(traderId: string): Promise<(TraderMessage & { message: Message })[]>;
+  getUnreadTraderMessages(traderId: string): Promise<(TraderMessage & { message: Message })[]>;
+  getUnacknowledgedAlerts(traderId: string): Promise<(TraderMessage & { message: Message })[]>;
+  createTraderMessage(traderMessage: InsertTraderMessage): Promise<TraderMessage>;
+  markAsRead(id: string): Promise<TraderMessage | undefined>;
+  markAsAcknowledged(id: string): Promise<TraderMessage | undefined>;
+  getUnreadCount(traderId: string): Promise<number>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -354,6 +382,152 @@ export class DatabaseStorage implements IStorage {
   async deleteStall(id: string): Promise<boolean> {
     const result = await db.delete(stalls).where(eq(stalls.id, id)).returning();
     return result.length > 0;
+  }
+
+  // Message template operations
+  async getAllMessageTemplates(): Promise<MessageTemplate[]> {
+    return await db.select().from(messageTemplates).orderBy(messageTemplates.name);
+  }
+
+  async getMessageTemplateById(id: string): Promise<MessageTemplate | undefined> {
+    const [template] = await db.select().from(messageTemplates).where(eq(messageTemplates.id, id));
+    return template || undefined;
+  }
+
+  async createMessageTemplate(template: InsertMessageTemplate): Promise<MessageTemplate> {
+    const [created] = await db.insert(messageTemplates).values(template).returning();
+    return created;
+  }
+
+  async updateMessageTemplate(id: string, template: Partial<InsertMessageTemplate>): Promise<MessageTemplate | undefined> {
+    const [updated] = await db
+      .update(messageTemplates)
+      .set({ ...template, updatedAt: new Date() })
+      .where(eq(messageTemplates.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async deleteMessageTemplate(id: string): Promise<boolean> {
+    const result = await db.delete(messageTemplates).where(eq(messageTemplates.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Message operations
+  async getAllMessages(): Promise<Message[]> {
+    return await db.select().from(messages).orderBy(desc(messages.sentAt));
+  }
+
+  async getMessageById(id: string): Promise<Message | undefined> {
+    const [message] = await db.select().from(messages).where(eq(messages.id, id));
+    return message || undefined;
+  }
+
+  async createMessage(message: InsertMessage): Promise<Message> {
+    const [created] = await db.insert(messages).values(message).returning();
+    return created;
+  }
+
+  async updateMessage(id: string, message: Partial<InsertMessage>): Promise<Message | undefined> {
+    const [updated] = await db
+      .update(messages)
+      .set(message)
+      .where(eq(messages.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async deleteMessage(id: string): Promise<boolean> {
+    const result = await db.delete(messages).where(eq(messages.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Trader message operations
+  async getTraderMessagesByTraderId(traderId: string): Promise<TraderMessage[]> {
+    return await db.select().from(traderMessages).where(eq(traderMessages.traderId, traderId));
+  }
+
+  async getTraderMessagesWithDetails(traderId: string): Promise<(TraderMessage & { message: Message })[]> {
+    const results = await db
+      .select()
+      .from(traderMessages)
+      .innerJoin(messages, eq(traderMessages.messageId, messages.id))
+      .where(eq(traderMessages.traderId, traderId))
+      .orderBy(desc(messages.sentAt));
+    
+    return results.map(r => ({
+      ...r.trader_messages,
+      message: r.messages
+    }));
+  }
+
+  async getUnreadTraderMessages(traderId: string): Promise<(TraderMessage & { message: Message })[]> {
+    const results = await db
+      .select()
+      .from(traderMessages)
+      .innerJoin(messages, eq(traderMessages.messageId, messages.id))
+      .where(and(
+        eq(traderMessages.traderId, traderId),
+        eq(traderMessages.isRead, false)
+      ))
+      .orderBy(desc(messages.sentAt));
+    
+    return results.map(r => ({
+      ...r.trader_messages,
+      message: r.messages
+    }));
+  }
+
+  async getUnacknowledgedAlerts(traderId: string): Promise<(TraderMessage & { message: Message })[]> {
+    const results = await db
+      .select()
+      .from(traderMessages)
+      .innerJoin(messages, eq(traderMessages.messageId, messages.id))
+      .where(and(
+        eq(traderMessages.traderId, traderId),
+        eq(traderMessages.isAcknowledged, false),
+        eq(messages.category, 'alert')
+      ))
+      .orderBy(desc(messages.sentAt));
+    
+    return results.map(r => ({
+      ...r.trader_messages,
+      message: r.messages
+    }));
+  }
+
+  async createTraderMessage(traderMessage: InsertTraderMessage): Promise<TraderMessage> {
+    const [created] = await db.insert(traderMessages).values(traderMessage).returning();
+    return created;
+  }
+
+  async markAsRead(id: string): Promise<TraderMessage | undefined> {
+    const [updated] = await db
+      .update(traderMessages)
+      .set({ isRead: true, readAt: new Date() })
+      .where(eq(traderMessages.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async markAsAcknowledged(id: string): Promise<TraderMessage | undefined> {
+    const [updated] = await db
+      .update(traderMessages)
+      .set({ isAcknowledged: true, acknowledgedAt: new Date(), isRead: true, readAt: new Date() })
+      .where(eq(traderMessages.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async getUnreadCount(traderId: string): Promise<number> {
+    const result = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(traderMessages)
+      .where(and(
+        eq(traderMessages.traderId, traderId),
+        eq(traderMessages.isRead, false)
+      ));
+    return Number(result[0]?.count) || 0;
   }
 }
 

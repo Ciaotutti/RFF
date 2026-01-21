@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertTraderSchema, insertEmployeeSchema, insertMarketEventSchema, insertMarketSchema, insertTraderMarketInvitationSchema, insertMarketCategorySchema, insertTraderCategoryAccessSchema, insertStallSchema } from "@shared/schema";
+import { insertTraderSchema, insertEmployeeSchema, insertMarketEventSchema, insertMarketSchema, insertTraderMarketInvitationSchema, insertMarketCategorySchema, insertTraderCategoryAccessSchema, insertStallSchema, insertMessageTemplateSchema, insertMessageSchema } from "@shared/schema";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -502,6 +502,190 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error deleting stall:", error);
       res.status(500).json({ error: "Failed to delete stall" });
+    }
+  });
+
+  // Message template routes
+  app.get("/api/message-templates", async (req, res) => {
+    try {
+      const templates = await storage.getAllMessageTemplates();
+      res.json(templates);
+    } catch (error) {
+      console.error("Error fetching message templates:", error);
+      res.status(500).json({ error: "Failed to fetch message templates" });
+    }
+  });
+
+  app.get("/api/message-templates/:id", async (req, res) => {
+    try {
+      const template = await storage.getMessageTemplateById(req.params.id);
+      if (!template) {
+        return res.status(404).json({ error: "Message template not found" });
+      }
+      res.json(template);
+    } catch (error) {
+      console.error("Error fetching message template:", error);
+      res.status(500).json({ error: "Failed to fetch message template" });
+    }
+  });
+
+  app.post("/api/message-templates", async (req, res) => {
+    try {
+      const validatedData = insertMessageTemplateSchema.parse(req.body);
+      const template = await storage.createMessageTemplate(validatedData);
+      res.status(201).json(template);
+    } catch (error) {
+      console.error("Error creating message template:", error);
+      res.status(400).json({ error: "Invalid message template data" });
+    }
+  });
+
+  app.patch("/api/message-templates/:id", async (req, res) => {
+    try {
+      const template = await storage.updateMessageTemplate(req.params.id, req.body);
+      if (!template) {
+        return res.status(404).json({ error: "Message template not found" });
+      }
+      res.json(template);
+    } catch (error) {
+      console.error("Error updating message template:", error);
+      res.status(500).json({ error: "Failed to update message template" });
+    }
+  });
+
+  app.delete("/api/message-templates/:id", async (req, res) => {
+    try {
+      const success = await storage.deleteMessageTemplate(req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Message template not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting message template:", error);
+      res.status(500).json({ error: "Failed to delete message template" });
+    }
+  });
+
+  // Message routes
+  app.get("/api/messages", async (req, res) => {
+    try {
+      const allMessages = await storage.getAllMessages();
+      res.json(allMessages);
+    } catch (error) {
+      console.error("Error fetching messages:", error);
+      res.status(500).json({ error: "Failed to fetch messages" });
+    }
+  });
+
+  app.get("/api/messages/:id", async (req, res) => {
+    try {
+      const message = await storage.getMessageById(req.params.id);
+      if (!message) {
+        return res.status(404).json({ error: "Message not found" });
+      }
+      res.json(message);
+    } catch (error) {
+      console.error("Error fetching message:", error);
+      res.status(500).json({ error: "Failed to fetch message" });
+    }
+  });
+
+  app.post("/api/messages/send", async (req, res) => {
+    try {
+      const { subject, content, category, traderIds, scheduledFor } = req.body;
+      
+      const messageData = {
+        subject,
+        content,
+        category: category || 'general',
+        recipientCount: traderIds.length,
+        status: scheduledFor ? 'scheduled' : 'sent',
+        scheduledFor: scheduledFor ? new Date(scheduledFor) : null,
+        sentAt: scheduledFor ? new Date(scheduledFor) : new Date(),
+      };
+      
+      const message = await storage.createMessage(messageData);
+      
+      for (const traderId of traderIds) {
+        await storage.createTraderMessage({
+          traderId,
+          messageId: message.id,
+          isRead: false,
+          isAcknowledged: false,
+        });
+      }
+      
+      res.status(201).json(message);
+    } catch (error) {
+      console.error("Error sending message:", error);
+      res.status(400).json({ error: "Failed to send message" });
+    }
+  });
+
+  // Trader inbox routes
+  app.get("/api/trader-messages/:traderId", async (req, res) => {
+    try {
+      const messages = await storage.getTraderMessagesWithDetails(req.params.traderId);
+      res.json(messages);
+    } catch (error) {
+      console.error("Error fetching trader messages:", error);
+      res.status(500).json({ error: "Failed to fetch trader messages" });
+    }
+  });
+
+  app.get("/api/trader-messages/:traderId/unread", async (req, res) => {
+    try {
+      const messages = await storage.getUnreadTraderMessages(req.params.traderId);
+      res.json(messages);
+    } catch (error) {
+      console.error("Error fetching unread messages:", error);
+      res.status(500).json({ error: "Failed to fetch unread messages" });
+    }
+  });
+
+  app.get("/api/trader-messages/:traderId/alerts", async (req, res) => {
+    try {
+      const alerts = await storage.getUnacknowledgedAlerts(req.params.traderId);
+      res.json(alerts);
+    } catch (error) {
+      console.error("Error fetching unacknowledged alerts:", error);
+      res.status(500).json({ error: "Failed to fetch unacknowledged alerts" });
+    }
+  });
+
+  app.get("/api/trader-messages/:traderId/count", async (req, res) => {
+    try {
+      const count = await storage.getUnreadCount(req.params.traderId);
+      res.json({ count });
+    } catch (error) {
+      console.error("Error fetching unread count:", error);
+      res.status(500).json({ error: "Failed to fetch unread count" });
+    }
+  });
+
+  app.patch("/api/trader-messages/:id/read", async (req, res) => {
+    try {
+      const message = await storage.markAsRead(req.params.id);
+      if (!message) {
+        return res.status(404).json({ error: "Message not found" });
+      }
+      res.json(message);
+    } catch (error) {
+      console.error("Error marking message as read:", error);
+      res.status(500).json({ error: "Failed to mark message as read" });
+    }
+  });
+
+  app.patch("/api/trader-messages/:id/acknowledge", async (req, res) => {
+    try {
+      const message = await storage.markAsAcknowledged(req.params.id);
+      if (!message) {
+        return res.status(404).json({ error: "Message not found" });
+      }
+      res.json(message);
+    } catch (error) {
+      console.error("Error acknowledging message:", error);
+      res.status(500).json({ error: "Failed to acknowledge message" });
     }
   });
 
