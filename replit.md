@@ -69,6 +69,34 @@ When a trader is granted access to a venue brand, they can view and request spot
 
 **Note:** The legacy `traders.markets` field still exists but is deprecated in favor of the category-based access system. Demo pages fetch the first trader dynamically until authentication is implemented.
 
+### Daily Summary Feature (Jan 2026)
+The system includes a comprehensive daily summary feature for market managers to submit end-of-day reports:
+
+**Database Tables:**
+- `trader_check_ins` - Track trader attendance (expected, checked-in, no-show, late)
+- `market_incidents` - Log safety issues, disputes, equipment problems, etc.
+- `site_diary_entries` - General notes and observations during the market
+- `market_photos` - Site documentation photos (setup, busy, packdown, incident)
+- `market_checklists` - Opening/closing checklists with completion status
+- `daily_summaries` - Completed daily reports with attendance, weather, highlights, issues
+
+**Key API endpoints:**
+- `GET /api/markets/:id/summary-data` - Fetch all summary-related data for a market
+- `GET /api/markets/:id/daily-summary` - Get existing daily summary
+- `POST /api/markets/:id/daily-summary` - Create a new daily summary
+- `PATCH /api/daily-summaries/:id` - Update an existing summary
+- `GET/POST /api/markets/:id/check-ins` - Manage trader check-ins
+- `GET/POST /api/markets/:id/incidents` - Manage incidents
+- `GET/POST /api/markets/:id/diary` - Manage diary entries
+- `GET/POST /api/markets/:id/photos` - Manage photos
+- `GET/POST /api/markets/:id/checklists` - Manage checklists
+
+**Workflow:**
+1. Market managers fill out operational data during the market day
+2. At end of day, they add highlights, issues, weather, and notes
+3. Click "Save & Submit" to save the summary
+4. Organisers can view submitted summaries in the Events page
+
 ### Route Structure
 - `/` and `/login` - Authentication
 - `/dashboard`, `/schedule`, `/documents` - Trader portal
