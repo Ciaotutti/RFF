@@ -58,6 +58,7 @@ export interface IStorage {
   // Trader category access operations
   getCategoryAccessByTraderId(traderId: string): Promise<TraderCategoryAccess[]>;
   getCategoryAccessByCategoryId(categoryId: string): Promise<TraderCategoryAccess[]>;
+  getAllCategoryAccess(): Promise<TraderCategoryAccess[]>;
   createCategoryAccess(access: InsertTraderCategoryAccess): Promise<TraderCategoryAccess>;
   deleteCategoryAccess(traderId: string, categoryId: string): Promise<boolean>;
   getCategoriesForTrader(traderId: string): Promise<MarketCategory[]>;
@@ -244,6 +245,10 @@ export class DatabaseStorage implements IStorage {
 
   async getCategoryAccessByCategoryId(categoryId: string): Promise<TraderCategoryAccess[]> {
     return await db.select().from(traderCategoryAccess).where(eq(traderCategoryAccess.categoryId, categoryId));
+  }
+
+  async getAllCategoryAccess(): Promise<TraderCategoryAccess[]> {
+    return await db.select().from(traderCategoryAccess);
   }
 
   async createCategoryAccess(access: InsertTraderCategoryAccess): Promise<TraderCategoryAccess> {

@@ -47,15 +47,42 @@ export default function Booking() {
   const [selectedMarket, setSelectedMarket] = useState<Market | null>(null);
   const [selectedStall, setSelectedStall] = useState<Stall | null>(null);
   const [bookingDialogOpen, setBookingDialogOpen] = useState(false);
-  const traderId = 'trader-1';
+  const [traderId, setTraderId] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchMarkets();
+    // TODO: Replace with actual authenticated user ID when auth is implemented
+    // For demo purposes, fetch the first trader from the database
+    const fetchDemoTrader = async () => {
+      try {
+        const res = await fetch('/api/traders');
+        if (res.ok) {
+          const traders = await res.json();
+          if (traders.length > 0) {
+            setTraderId(traders[0].id);
+          } else {
+            setIsLoading(false);
+          }
+        } else {
+          setIsLoading(false);
+        }
+      } catch (error) {
+        console.error("Error fetching demo trader:", error);
+        setIsLoading(false);
+      }
+    };
+    fetchDemoTrader();
   }, []);
 
+  useEffect(() => {
+    if (traderId) {
+      fetchMarkets();
+    }
+  }, [traderId]);
+
   const fetchMarkets = async () => {
+    if (!traderId) return;
     try {
-      const res = await fetch(`/api/invitations/trader/${traderId}/markets`);
+      const res = await fetch(`/api/markets/trader/${traderId}`);
       if (res.ok) {
         const data = await res.json();
         setMarkets(data);

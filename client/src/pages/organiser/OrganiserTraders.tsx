@@ -39,26 +39,27 @@ export default function OrganiserTraders() {
     },
   });
 
-  useEffect(() => {
-    const fetchCategoryAccess = async () => {
-      const accessMap: Record<string, string[]> = {};
-      for (const trader of traders) {
-        try {
-          const res = await fetch(`/api/category-access/trader/${trader.id}`);
-          if (res.ok) {
-            const access: TraderCategoryAccess[] = await res.json();
-            accessMap[trader.id] = access.map(a => a.categoryId);
-          }
-        } catch (e) {
-          console.error(`Failed to fetch access for trader ${trader.id}`);
-        }
+  const { data: allCategoryAccess = [] } = useQuery<TraderCategoryAccess[]>({
+    queryKey: ['all-category-access'],
+    queryFn: async () => {
+      const response = await fetch('/api/category-access');
+      if (!response.ok) {
+        throw new Error('Failed to fetch category access');
       }
-      setTraderCategoryAccessMap(accessMap);
-    };
-    if (traders.length > 0) {
-      fetchCategoryAccess();
+      return response.json();
+    },
+  });
+
+  useEffect(() => {
+    const accessMap: Record<string, string[]> = {};
+    for (const access of allCategoryAccess) {
+      if (!accessMap[access.traderId]) {
+        accessMap[access.traderId] = [];
+      }
+      accessMap[access.traderId].push(access.categoryId);
     }
-  }, [traders]);
+    setTraderCategoryAccessMap(accessMap);
+  }, [allCategoryAccess]);
 
   const getTraderCategories = (traderId: string) => {
     const categoryIds = traderCategoryAccessMap[traderId] || [];
@@ -147,7 +148,7 @@ export default function OrganiserTraders() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Markets</SelectItem>
-                {marketCategories.map(cat => (
+                {marketCategories.filter(cat => cat.id).map(cat => (
                   <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
                 ))}
               </SelectContent>

@@ -17,8 +17,6 @@ import { Link } from "wouter";
 import { format, parseISO, isToday, isFuture, isPast } from "date-fns";
 import type { Market } from "@shared/schema";
 
-const TRADER_ID = "trader-1";
-
 const MarketCard = ({ market }: { market: Market }) => {
   const isLive = isToday(parseISO(market.date));
   const isCompleted = market.status === 'completed';
@@ -92,14 +90,42 @@ const MarketCard = ({ market }: { market: Market }) => {
 export default function Schedule() {
   const [markets, setMarkets] = useState<Market[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [traderId, setTraderId] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchTraderMarkets();
+    // TODO: Replace with actual authenticated user ID when auth is implemented
+    // For demo purposes, fetch the first trader from the database
+    const fetchDemoTrader = async () => {
+      try {
+        const res = await fetch('/api/traders');
+        if (res.ok) {
+          const traders = await res.json();
+          if (traders.length > 0) {
+            setTraderId(traders[0].id);
+          } else {
+            setIsLoading(false);
+          }
+        } else {
+          setIsLoading(false);
+        }
+      } catch (error) {
+        console.error("Error fetching demo trader:", error);
+        setIsLoading(false);
+      }
+    };
+    fetchDemoTrader();
   }, []);
 
+  useEffect(() => {
+    if (traderId) {
+      fetchTraderMarkets();
+    }
+  }, [traderId]);
+
   const fetchTraderMarkets = async () => {
+    if (!traderId) return;
     try {
-      const response = await fetch(`/api/markets/trader/${TRADER_ID}`);
+      const response = await fetch(`/api/markets/trader/${traderId}`);
       if (response.ok) {
         const data = await response.json();
         setMarkets(data);

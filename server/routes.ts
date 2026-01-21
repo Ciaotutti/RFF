@@ -375,6 +375,16 @@ export async function registerRoutes(
   });
 
   // Trader category access routes
+  app.get("/api/category-access", async (req, res) => {
+    try {
+      const access = await storage.getAllCategoryAccess();
+      res.json(access);
+    } catch (error) {
+      console.error("Error fetching all category access:", error);
+      res.status(500).json({ error: "Failed to fetch category access" });
+    }
+  });
+
   app.get("/api/category-access/trader/:traderId", async (req, res) => {
     try {
       const access = await storage.getCategoryAccessByTraderId(req.params.traderId);

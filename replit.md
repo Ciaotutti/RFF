@@ -40,6 +40,25 @@ Preferred communication style: Simple, everyday language.
 - **Storage Interface**: `server/storage.ts` provides a clean abstraction over database operations
 - **Layout Components**: Role-specific layouts (`Layout.tsx`, `OrganiserLayout.tsx`, `MarketManagerLayout.tsx`) handle navigation and chrome
 
+### Category-Based Market Access (Jan 2026)
+The system uses a **category-based permission model** for trader market access:
+
+- **Market Categories** (`market_categories` table): Represents permanent venue brands (Canopy Market, Kings Cross, Euston, Duke of York Square, Elephant Park, Greenwich Peninsula)
+- **Trader Category Access** (`trader_category_access` table): Links traders to venue brands they can access
+- **Markets** have a `categoryId` field linking each event to its parent venue brand
+
+When a trader is granted access to a venue brand, they can view and request spots at any upcoming events under that category. Organisers manage access at the brand level (not individual event dates).
+
+**Key API endpoints:**
+- `GET /api/categories` - List all market venue brands
+- `GET /api/category-access` - Bulk fetch all trader category access records
+- `GET /api/category-access/trader/:traderId` - Get categories a trader has access to
+- `POST /api/category-access` - Grant trader access to a category
+- `DELETE /api/category-access/trader/:traderId/category/:categoryId` - Revoke access
+- `GET /api/markets/trader/:traderId` - Get markets trader can access (respects category permissions)
+
+**Note:** The legacy `traders.markets` field still exists but is deprecated in favor of the category-based access system. Demo pages fetch the first trader dynamically until authentication is implemented.
+
 ### Route Structure
 - `/` and `/login` - Authentication
 - `/dashboard`, `/schedule`, `/documents` - Trader portal
