@@ -2,8 +2,7 @@ import OrganiserLayout from "@/components/OrganiserLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { VENUES } from "@/lib/mockData";
-import { Search, MoreHorizontal, FileText, CheckCircle2, AlertTriangle, XCircle, Clock, BarChart3, Store } from "lucide-react";
+import { Search, MoreHorizontal, CheckCircle2, AlertTriangle, XCircle, Clock, BarChart3, Store } from "lucide-react";
 import { Link } from "wouter";
 import { useState, useMemo } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -11,17 +10,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useQuery } from "@tanstack/react-query";
 import type { Trader } from "@shared/schema";
 
-type TraderStatus = 'pending' | 'active' | 'incomplete' | 'suspended';
-type RamsStatus = 'pending' | 'approved' | 'rejected';
-type PliStatus = 'pending' | 'valid' | 'expired' | 'rejected';
-
 export default function OrganiserTraders() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [marketFilter, setMarketFilter] = useState<string>("all");
 
-  const { data: traders = [], isLoading } = useQuery<Trader[]>({
+  const { data: traders = [], isLoading, isError, error } = useQuery<Trader[]>({
     queryKey: ['traders'],
     queryFn: async () => {
       const response = await fetch('/api/traders');
@@ -33,9 +28,14 @@ export default function OrganiserTraders() {
   });
 
   const uniqueCategories = useMemo(() => 
-    Array.from(new Set(traders.map(t => t.category))),
+    Array.from(new Set(traders.map(t => t.category))).filter(c => c && c.length > 0),
     [traders]
   );
+
+  const uniqueMarkets = useMemo(() => {
+    const allMarkets = traders.flatMap(t => t.markets || []);
+    return Array.from(new Set(allMarkets)).filter(m => m && m !== "all" && m.length > 0);
+  }, [traders]);
 
   const filteredTraders = useMemo(() => 
     traders.filter(t => {
@@ -73,12 +73,10 @@ export default function OrganiserTraders() {
     return <CheckCircle2 className="h-5 w-5 text-emerald-500" />;
   };
 
-  // Mock function to generate random market counts for the matrix
-  const getMarketCount = (id: string) => {
-    const counts: {[key: string]: number} = {
-      't-123': 45, 't-124': 12, 't-125': 0, 't-126': 8, 't-127': 22, 't-128': 15, 't-129': 0, 't-130': 30, 't-131': 5
-    };
-    return counts[id] || 0;
+  const getMarketCount = (trader: Trader) => {
+    if (!trader.markets) return 0;
+    if (trader.markets.includes("all")) return uniqueMarkets.length;
+    return trader.markets.length;
   };
 
   return (
@@ -116,7 +114,7 @@ export default function OrganiserTraders() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Markets</SelectItem>
-                {VENUES.filter(v => v && v.length > 0).map(venue => (
+                {uniqueMarkets.map(venue => (
                   <SelectItem key={venue} value={venue}>{venue}</SelectItem>
                 ))}
               </SelectContent>
@@ -129,7 +127,7 @@ export default function OrganiserTraders() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Categories</SelectItem>
-                {uniqueCategories.filter(c => c && c.length > 0).map(cat => (
+                {uniqueCategories.map(cat => (
                   <SelectItem key={cat} value={cat}>{cat}</SelectItem>
                 ))}
               </SelectContent>
@@ -156,6 +154,17 @@ export default function OrganiserTraders() {
             <div className="flex flex-col items-center gap-2">
               <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full"></div>
               <p className="text-muted-foreground">Loading traders...</p>
+            </div>
+          </div>
+        ) : isError ? (
+          <div className="text-center py-12 bg-white border border-red-200 rounded-lg">
+            <div className="flex flex-col items-center gap-2">
+              <XCircle className="h-8 w-8 text-red-400" />
+              <p className="text-red-600 font-medium">Failed to load traders</p>
+              <p className="text-sm text-muted-foreground">{error?.message || "Please try again later"}</p>
+              <Button variant="outline" onClick={() => window.location.reload()} className="mt-2">
+                Retry
+              </Button>
             </div>
           </div>
         ) : (
@@ -233,8 +242,8 @@ export default function OrganiserTraders() {
                       <div title="Compliance Status">{getComplianceIcon(trader)}</div>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-xs text-muted-foreground">Attendance</span>
-                      <span className="text-sm font-semibold">{getMarketCount(trader.id)}</span>
+                      <span className="text-xs text-muted-foreground">Markets</span>
+                      <span className="text-sm font-semibold">{getMarketCount(trader)}</span>
                     </div>
                   </div>
 
