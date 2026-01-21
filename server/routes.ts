@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertTraderSchema, insertEmployeeSchema, insertMarketEventSchema } from "@shared/schema";
+import { insertTraderSchema, insertEmployeeSchema, insertMarketEventSchema, insertMarketSchema, insertTraderMarketInvitationSchema } from "@shared/schema";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -184,6 +184,145 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error deleting market event:", error);
       res.status(500).json({ error: "Failed to delete market event" });
+    }
+  });
+
+  // Markets routes (new unified system)
+  app.get("/api/markets", async (req, res) => {
+    try {
+      const allMarkets = await storage.getAllMarkets();
+      res.json(allMarkets);
+    } catch (error) {
+      console.error("Error fetching markets:", error);
+      res.status(500).json({ error: "Failed to fetch markets" });
+    }
+  });
+
+  app.get("/api/markets/:id", async (req, res) => {
+    try {
+      const market = await storage.getMarketById(req.params.id);
+      if (!market) {
+        return res.status(404).json({ error: "Market not found" });
+      }
+      res.json(market);
+    } catch (error) {
+      console.error("Error fetching market:", error);
+      res.status(500).json({ error: "Failed to fetch market" });
+    }
+  });
+
+  app.get("/api/markets/organiser/:organiserId", async (req, res) => {
+    try {
+      const organiserMarkets = await storage.getMarketsByOrganiserId(req.params.organiserId);
+      res.json(organiserMarkets);
+    } catch (error) {
+      console.error("Error fetching organiser markets:", error);
+      res.status(500).json({ error: "Failed to fetch organiser markets" });
+    }
+  });
+
+  app.get("/api/markets/trader/:traderId", async (req, res) => {
+    try {
+      const traderMarkets = await storage.getMarketsForTrader(req.params.traderId);
+      res.json(traderMarkets);
+    } catch (error) {
+      console.error("Error fetching trader markets:", error);
+      res.status(500).json({ error: "Failed to fetch trader markets" });
+    }
+  });
+
+  app.post("/api/markets", async (req, res) => {
+    try {
+      const validatedData = insertMarketSchema.parse(req.body);
+      const market = await storage.createMarket(validatedData);
+      res.status(201).json(market);
+    } catch (error) {
+      console.error("Error creating market:", error);
+      res.status(400).json({ error: "Invalid market data" });
+    }
+  });
+
+  app.patch("/api/markets/:id", async (req, res) => {
+    try {
+      const market = await storage.updateMarket(req.params.id, req.body);
+      if (!market) {
+        return res.status(404).json({ error: "Market not found" });
+      }
+      res.json(market);
+    } catch (error) {
+      console.error("Error updating market:", error);
+      res.status(500).json({ error: "Failed to update market" });
+    }
+  });
+
+  app.delete("/api/markets/:id", async (req, res) => {
+    try {
+      const success = await storage.deleteMarket(req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Market not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting market:", error);
+      res.status(500).json({ error: "Failed to delete market" });
+    }
+  });
+
+  // Trader market invitations routes
+  app.get("/api/invitations/market/:marketId", async (req, res) => {
+    try {
+      const invitations = await storage.getInvitationsByMarketId(req.params.marketId);
+      res.json(invitations);
+    } catch (error) {
+      console.error("Error fetching market invitations:", error);
+      res.status(500).json({ error: "Failed to fetch market invitations" });
+    }
+  });
+
+  app.get("/api/invitations/trader/:traderId", async (req, res) => {
+    try {
+      const invitations = await storage.getInvitationsByTraderId(req.params.traderId);
+      res.json(invitations);
+    } catch (error) {
+      console.error("Error fetching trader invitations:", error);
+      res.status(500).json({ error: "Failed to fetch trader invitations" });
+    }
+  });
+
+  app.post("/api/invitations", async (req, res) => {
+    try {
+      const validatedData = insertTraderMarketInvitationSchema.parse(req.body);
+      const invitation = await storage.createInvitation(validatedData);
+      res.status(201).json(invitation);
+    } catch (error) {
+      console.error("Error creating invitation:", error);
+      res.status(400).json({ error: "Invalid invitation data" });
+    }
+  });
+
+  app.patch("/api/invitations/:id", async (req, res) => {
+    try {
+      const invitation = await storage.updateInvitation(req.params.id, req.body);
+      if (!invitation) {
+        return res.status(404).json({ error: "Invitation not found" });
+      }
+      res.json(invitation);
+    } catch (error) {
+      console.error("Error updating invitation:", error);
+      res.status(500).json({ error: "Failed to update invitation" });
+    }
+  });
+
+  app.delete("/api/invitations/:id", async (req, res) => {
+    try {
+      const success = await storage.deleteInvitation(req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Invitation not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting invitation:", error);
+      res.status(500).json({ error: "Failed to delete invitation" });
     }
   });
 

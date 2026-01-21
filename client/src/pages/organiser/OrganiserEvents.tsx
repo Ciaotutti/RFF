@@ -1,10 +1,9 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import OrganiserLayout from "@/components/OrganiserLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { mockMarkets, Market } from "@/lib/mockData";
-import { Calendar as CalendarIcon, MapPin, Users, Plus, MoreHorizontal } from "lucide-react";
+import { Calendar as CalendarIcon, MapPin, Users, Plus, MoreHorizontal, Loader2 } from "lucide-react";
 import { Link } from "wouter";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
@@ -18,36 +17,78 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import type { Market } from "@shared/schema";
+
+const ORGANISER_ID = "organiser-1";
 
 export default function OrganiserEvents() {
-  const [markets, setMarkets] = useState<Market[]>(mockMarkets);
+  const [markets, setMarkets] = useState<Market[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
 
-  const handleCreateMarket = (e: React.FormEvent) => {
+  useEffect(() => {
+    fetchMarkets();
+  }, []);
+
+  const fetchMarkets = async () => {
+    try {
+      const response = await fetch(`/api/markets/organiser/${ORGANISER_ID}`);
+      if (response.ok) {
+        const data = await response.json();
+        setMarkets(data);
+      }
+    } catch (error) {
+      console.error("Error fetching markets:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleCreateMarket = async (e: React.FormEvent) => {
     e.preventDefault();
+    setIsSubmitting(true);
     const form = e.target as HTMLFormElement;
     const formData = new FormData(form);
     
-    const newMarket: Market = {
-      id: `market-${Date.now()}`,
-      name: formData.get('name') as string,
-      location: formData.get('location') as string,
-      capacity: parseInt(formData.get('capacity') as string) || 0,
-      nextDate: formData.get('nextDate') as string,
-      dates: [], // Simplified for demo
-      booked: 0,
-      status: 'upcoming'
-    };
+    try {
+      const response = await fetch('/api/markets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          organiserId: ORGANISER_ID,
+          name: formData.get('name'),
+          location: formData.get('location'),
+          date: formData.get('nextDate'),
+          startTime: formData.get('startTime') || '09:00',
+          endTime: formData.get('endTime') || '17:00',
+          capacity: formData.get('capacity') || '50',
+          status: 'upcoming'
+        })
+      });
 
-    setMarkets([...markets, newMarket]);
-    setIsCreateOpen(false);
-    toast({
-      title: "Market Created",
-      description: `${newMarket.name} has been successfully added.`,
-    });
+      if (response.ok) {
+        const newMarket = await response.json();
+        setMarkets([...markets, newMarket]);
+        setIsCreateOpen(false);
+        toast({
+          title: "Market Created",
+          description: `${newMarket.name} has been successfully added.`,
+        });
+      } else {
+        throw new Error('Failed to create market');
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to create market. Please try again.",
+        variant: "destructive"
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -83,7 +124,7 @@ export default function OrganiserEvents() {
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="nextDate">Next Date</Label>
+                    <Label htmlFor="nextDate">Date</Label>
                     <Input id="nextDate" name="nextDate" type="date" required />
                   </div>
                   <div className="space-y-2">
@@ -91,89 +132,103 @@ export default function OrganiserEvents() {
                     <Input id="capacity" name="capacity" type="number" min="1" placeholder="50" required />
                   </div>
                 </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="startTime">Start Time</Label>
+                    <Input id="startTime" name="startTime" type="time" defaultValue="09:00" required />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="endTime">End Time</Label>
+                    <Input id="endTime" name="endTime" type="time" defaultValue="17:00" required />
+                  </div>
+                </div>
                 <DialogFooter>
                   <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)}>Cancel</Button>
-                  <Button type="submit">Create Event</Button>
+                  <Button type="submit" disabled={isSubmitting}>
+                    {isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creating...</> : 'Create Event'}
+                  </Button>
                 </DialogFooter>
               </form>
             </DialogContent>
           </Dialog>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {markets.map((market) => (
-            <Card key={market.id} className="group hover:shadow-md transition-all border-l-4 border-l-primary/50">
-              <CardHeader className="pb-3">
-                <div className="flex justify-between items-start">
-                  <Badge variant={market.status === 'upcoming' ? 'default' : 'secondary'} className="mb-2">
-                    {market.status}
-                  </Badge>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 -mr-2 -mt-2">
-                        <MoreHorizontal className="h-4 w-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem>Edit Event</DropdownMenuItem>
-                      <DropdownMenuItem>Manage Bookings</DropdownMenuItem>
-                      <DropdownMenuItem>Download Floorplan</DropdownMenuItem>
-                      <DropdownMenuItem className="text-destructive">Cancel Event</DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-                <CardTitle className="text-xl group-hover:text-primary transition-colors">{market.name}</CardTitle>
-                <CardDescription className="flex items-center gap-1 mt-1">
-                  <MapPin className="h-3 w-3" /> {market.location}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div className="flex items-center gap-2 text-sm">
-                    <CalendarIcon className="h-4 w-4 text-muted-foreground" />
-                    <span className="font-medium">Next: {market.nextDate}</span>
+        {isLoading ? (
+          <div className="flex justify-center py-12">
+            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {markets.map((market) => (
+              <Card key={market.id} className="group hover:shadow-md transition-all border-l-4 border-l-primary/50">
+                <CardHeader className="pb-3">
+                  <div className="flex justify-between items-start">
+                    <Badge variant={market.status === 'upcoming' ? 'default' : 'secondary'} className="mb-2">
+                      {market.status}
+                    </Badge>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 -mr-2 -mt-2">
+                          <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem>Edit Event</DropdownMenuItem>
+                        <DropdownMenuItem>Manage Bookings</DropdownMenuItem>
+                        <DropdownMenuItem>Download Floorplan</DropdownMenuItem>
+                        <DropdownMenuItem className="text-destructive">Cancel Event</DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
-                  
-                  <div className="space-y-2">
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground flex items-center gap-1">
-                        <Users className="h-3 w-3" /> Capacity
-                      </span>
-                      <span className="font-medium">{market.booked} / {market.capacity}</span>
+                  <CardTitle className="text-xl group-hover:text-primary transition-colors">{market.name}</CardTitle>
+                  <CardDescription className="flex items-center gap-1 mt-1">
+                    <MapPin className="h-3 w-3" /> {market.location}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-2 text-sm">
+                      <CalendarIcon className="h-4 w-4 text-muted-foreground" />
+                      <span className="font-medium">Date: {market.date}</span>
                     </div>
-                    <div className="h-2 w-full bg-muted rounded-full overflow-hidden">
-                      <div 
-                        className="h-full bg-primary" 
-                        style={{ width: `${(market.booked / market.capacity) * 100}%` }}
-                      />
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <span>{market.startTime} - {market.endTime}</span>
                     </div>
-                  </div>
+                    
+                    <div className="space-y-2">
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground flex items-center gap-1">
+                          <Users className="h-3 w-3" /> Capacity
+                        </span>
+                        <span className="font-medium">{market.capacity} stalls</span>
+                      </div>
+                    </div>
 
-                  <div className="pt-2 flex gap-2">
-                    <Button variant="outline" size="sm" className="w-full">Floorplan</Button>
-                    <Link href={`/organiser/market/${market.id}`} className="w-full">
-                      <Button size="sm" className="w-full">Manage</Button>
-                    </Link>
+                    <div className="pt-2 flex gap-2">
+                      <Button variant="outline" size="sm" className="w-full">Floorplan</Button>
+                      <Link href={`/organiser/market/${market.id}`} className="w-full">
+                        <Button size="sm" className="w-full">Manage</Button>
+                      </Link>
+                    </div>
                   </div>
+                </CardContent>
+              </Card>
+            ))}
+            
+            <Button 
+              variant="ghost" 
+              className="h-full min-h-[250px] p-0 border-2 border-dashed border-muted-foreground/20 rounded-xl hover:border-primary/50 hover:bg-muted/10 transition-all"
+              onClick={() => setIsCreateOpen(true)}
+            >
+              <div className="flex flex-col items-center justify-center gap-3 w-full h-full">
+                <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center">
+                  <Plus className="h-6 w-6" />
                 </div>
-              </CardContent>
-            </Card>
-          ))}
-          
-          {/* Add New Placeholder Card */}
-          <Button 
-            variant="ghost" 
-            className="h-full min-h-[250px] p-0 border-2 border-dashed border-muted-foreground/20 rounded-xl hover:border-primary/50 hover:bg-muted/10 transition-all"
-            onClick={() => setIsCreateOpen(true)}
-          >
-             <div className="flex flex-col items-center justify-center gap-3 w-full h-full">
-               <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center">
-                 <Plus className="h-6 w-6" />
-               </div>
-               <span className="font-medium text-muted-foreground">Add New Market Location</span>
-             </div>
-          </Button>
-        </div>
+                <span className="font-medium text-muted-foreground">Add New Market Location</span>
+              </div>
+            </Button>
+          </div>
+        )}
       </div>
     </OrganiserLayout>
   );

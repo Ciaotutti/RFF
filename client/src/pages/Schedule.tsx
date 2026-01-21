@@ -1,35 +1,38 @@
+import { useState, useEffect } from "react";
 import Layout from "@/components/Layout";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { mockEvents, MarketEvent } from "@/lib/mockData";
 import { 
-  CalendarDays, 
   MapPin, 
   Clock, 
   ArrowRight, 
   ArrowLeft,
   Calendar,
-  CheckCircle2
+  CheckCircle2,
+  Loader2
 } from "lucide-react";
 import { Link } from "wouter";
 import { format, parseISO, isToday, isFuture, isPast } from "date-fns";
+import type { Market } from "@shared/schema";
 
-const EventCard = ({ event }: { event: MarketEvent }) => {
-  const isLive = isToday(parseISO(event.date));
+const TRADER_ID = "trader-1";
+
+const MarketCard = ({ market }: { market: Market }) => {
+  const isLive = isToday(parseISO(market.date));
+  const isCompleted = market.status === 'completed';
 
   return (
     <Card className={`overflow-hidden transition-all hover:shadow-md ${isLive ? 'border-emerald-500 border-2' : ''}`}>
       <div className="flex flex-col md:flex-row">
-        {/* Date Column */}
         <div className={`
           p-6 flex flex-col items-center justify-center min-w-[120px]
           ${isLive ? 'bg-emerald-50 text-emerald-700' : 'bg-muted/30 text-muted-foreground'}
         `}>
-          <span className="text-3xl font-bold">{format(parseISO(event.date), 'dd')}</span>
-          <span className="text-sm font-medium uppercase tracking-wider">{format(parseISO(event.date), 'MMM')}</span>
-          <span className="text-xs opacity-75 mt-1">{format(parseISO(event.date), 'yyyy')}</span>
+          <span className="text-3xl font-bold">{format(parseISO(market.date), 'dd')}</span>
+          <span className="text-sm font-medium uppercase tracking-wider">{format(parseISO(market.date), 'MMM')}</span>
+          <span className="text-xs opacity-75 mt-1">{format(parseISO(market.date), 'yyyy')}</span>
           
           {isLive && (
             <Badge className="mt-3 bg-emerald-600 hover:bg-emerald-700 animate-pulse shadow-sm">
@@ -38,12 +41,11 @@ const EventCard = ({ event }: { event: MarketEvent }) => {
           )}
         </div>
 
-        {/* Details Column */}
         <div className="flex-1 p-6 flex flex-col justify-between gap-4">
           <div>
             <div className="flex flex-col md:flex-row md:items-start justify-between gap-2 mb-2">
-              <h3 className="text-xl font-bold text-foreground">{event.name}</h3>
-              {event.status === 'completed' && (
+              <h3 className="text-xl font-bold text-foreground">{market.name}</h3>
+              {isCompleted && (
                 <Badge variant="secondary" className="w-fit flex items-center gap-1">
                   <CheckCircle2 className="h-3 w-3" /> Completed
                 </Badge>
@@ -53,24 +55,24 @@ const EventCard = ({ event }: { event: MarketEvent }) => {
             <div className="space-y-2 text-sm text-muted-foreground">
               <div className="flex items-center gap-2">
                 <MapPin className="h-4 w-4 text-primary" />
-                {event.location}
+                {market.location}
               </div>
               <div className="flex items-center gap-2">
                 <Clock className="h-4 w-4 text-primary" />
-                {event.startTime} - {event.endTime}
+                {market.startTime} - {market.endTime}
               </div>
             </div>
           </div>
 
           <div className="flex items-center gap-3 pt-2">
              {isLive ? (
-               <Link href={`/market/${event.marketId}`}>
+               <Link href={`/market/${market.id}`}>
                  <Button className="w-full md:w-auto bg-emerald-600 hover:bg-emerald-700">
                    Check-in Staff <ArrowRight className="ml-2 h-4 w-4" />
                  </Button>
                </Link>
-             ) : event.status === 'scheduled' ? (
-               <Link href={`/market/${event.marketId}`}>
+             ) : !isCompleted ? (
+               <Link href={`/market/${market.id}`}>
                   <Button variant="outline" className="w-full md:w-auto">
                     View Details
                   </Button>
@@ -88,16 +90,36 @@ const EventCard = ({ event }: { event: MarketEvent }) => {
 };
 
 export default function Schedule() {
-  // Sort events by date
-  const sortedEvents = [...mockEvents].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  const [markets, setMarkets] = useState<Market[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const upcomingEvents = sortedEvents.filter(event => 
-    isFuture(parseISO(event.date)) || isToday(parseISO(event.date))
+  useEffect(() => {
+    fetchTraderMarkets();
+  }, []);
+
+  const fetchTraderMarkets = async () => {
+    try {
+      const response = await fetch(`/api/markets/trader/${TRADER_ID}`);
+      if (response.ok) {
+        const data = await response.json();
+        setMarkets(data);
+      }
+    } catch (error) {
+      console.error("Error fetching trader markets:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const sortedMarkets = [...markets].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+  const upcomingMarkets = sortedMarkets.filter(market => 
+    isFuture(parseISO(market.date)) || isToday(parseISO(market.date))
   );
 
-  const pastEvents = sortedEvents.filter(event => 
-    isPast(parseISO(event.date)) && !isToday(parseISO(event.date))
-  ).reverse(); // Most recent past event first
+  const pastMarkets = sortedMarkets.filter(market => 
+    isPast(parseISO(market.date)) && !isToday(parseISO(market.date))
+  ).reverse();
 
   return (
     <Layout>
@@ -114,40 +136,46 @@ export default function Schedule() {
           </div>
         </div>
 
-        <Tabs defaultValue="upcoming" className="w-full">
-          <TabsList className="grid w-full max-w-md grid-cols-2 mb-6">
-            <TabsTrigger value="upcoming">Upcoming & Live</TabsTrigger>
-            <TabsTrigger value="past">Past Events</TabsTrigger>
-          </TabsList>
+        {isLoading ? (
+          <div className="flex justify-center py-12">
+            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          </div>
+        ) : (
+          <Tabs defaultValue="upcoming" className="w-full">
+            <TabsList className="grid w-full max-w-md grid-cols-2 mb-6">
+              <TabsTrigger value="upcoming">Upcoming & Live</TabsTrigger>
+              <TabsTrigger value="past">Past Events</TabsTrigger>
+            </TabsList>
 
-          <TabsContent value="upcoming" className="space-y-4 animate-in fade-in-50">
-            {upcomingEvents.length > 0 ? (
-              upcomingEvents.map(event => (
-                <EventCard key={event.id} event={event} />
-              ))
-            ) : (
-              <div className="text-center py-12 bg-muted/20 rounded-lg border border-dashed">
-                <Calendar className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-                <h3 className="text-lg font-medium">No upcoming events</h3>
-                <p className="text-muted-foreground">You don't have any markets scheduled at the moment.</p>
-              </div>
-            )}
-          </TabsContent>
+            <TabsContent value="upcoming" className="space-y-4 animate-in fade-in-50">
+              {upcomingMarkets.length > 0 ? (
+                upcomingMarkets.map(market => (
+                  <MarketCard key={market.id} market={market} />
+                ))
+              ) : (
+                <div className="text-center py-12 bg-muted/20 rounded-lg border border-dashed">
+                  <Calendar className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
+                  <h3 className="text-lg font-medium">No upcoming events</h3>
+                  <p className="text-muted-foreground">You haven't been invited to any markets yet.</p>
+                </div>
+              )}
+            </TabsContent>
 
-          <TabsContent value="past" className="space-y-4 animate-in fade-in-50">
-             {pastEvents.length > 0 ? (
-              pastEvents.map(event => (
-                <EventCard key={event.id} event={event} />
-              ))
-            ) : (
-              <div className="text-center py-12 bg-muted/20 rounded-lg border border-dashed">
-                <Calendar className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-                <h3 className="text-lg font-medium">No past events</h3>
-                <p className="text-muted-foreground">Your trading history will appear here.</p>
-              </div>
-            )}
-          </TabsContent>
-        </Tabs>
+            <TabsContent value="past" className="space-y-4 animate-in fade-in-50">
+               {pastMarkets.length > 0 ? (
+                pastMarkets.map(market => (
+                  <MarketCard key={market.id} market={market} />
+                ))
+              ) : (
+                <div className="text-center py-12 bg-muted/20 rounded-lg border border-dashed">
+                  <Calendar className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
+                  <h3 className="text-lg font-medium">No past events</h3>
+                  <p className="text-muted-foreground">Your trading history will appear here.</p>
+                </div>
+              )}
+            </TabsContent>
+          </Tabs>
+        )}
       </div>
     </Layout>
   );

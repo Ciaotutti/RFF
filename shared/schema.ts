@@ -69,7 +69,51 @@ export const insertEmployeeSchema = createInsertSchema(employees).omit({
 export type InsertEmployee = z.infer<typeof insertEmployeeSchema>;
 export type Employee = typeof employees.$inferSelect;
 
-// Market events table
+// Markets table (created by organisers)
+export const markets = pgTable("markets", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organiserId: varchar("organiser_id").notNull(), // ID of the organiser who created this market
+  name: text("name").notNull(),
+  location: text("location").notNull(),
+  date: text("date").notNull(),
+  startTime: text("start_time").notNull(),
+  endTime: text("end_time").notNull(),
+  capacity: text("capacity").notNull().default("50"),
+  status: text("status").notNull().default("upcoming"), // 'upcoming' | 'live' | 'completed' | 'cancelled'
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertMarketSchema = createInsertSchema(markets).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertMarket = z.infer<typeof insertMarketSchema>;
+export type Market = typeof markets.$inferSelect;
+
+// Trader market invitations (links traders to markets they're invited to)
+export const traderMarketInvitations = pgTable("trader_market_invitations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  traderId: varchar("trader_id").notNull().references(() => traders.id, { onDelete: "cascade" }),
+  marketId: varchar("market_id").notNull().references(() => markets.id, { onDelete: "cascade" }),
+  status: text("status").notNull().default("pending"), // 'pending' | 'accepted' | 'declined'
+  stallNumber: text("stall_number"),
+  invitedAt: timestamp("invited_at").notNull().defaultNow(),
+  respondedAt: timestamp("responded_at"),
+});
+
+export const insertTraderMarketInvitationSchema = createInsertSchema(traderMarketInvitations).omit({
+  id: true,
+  invitedAt: true,
+  respondedAt: true,
+});
+
+export type InsertTraderMarketInvitation = z.infer<typeof insertTraderMarketInvitationSchema>;
+export type TraderMarketInvitation = typeof traderMarketInvitations.$inferSelect;
+
+// Market events table (legacy - keeping for backwards compatibility)
 export const marketEvents = pgTable("market_events", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   marketId: text("market_id").notNull(),
@@ -93,11 +137,27 @@ export type MarketEvent = typeof marketEvents.$inferSelect;
 // Relations
 export const tradersRelations = relations(traders, ({ many }) => ({
   employees: many(employees),
+  marketInvitations: many(traderMarketInvitations),
 }));
 
 export const employeesRelations = relations(employees, ({ one }) => ({
   trader: one(traders, {
     fields: [employees.traderId],
     references: [traders.id],
+  }),
+}));
+
+export const marketsRelations = relations(markets, ({ many }) => ({
+  invitations: many(traderMarketInvitations),
+}));
+
+export const traderMarketInvitationsRelations = relations(traderMarketInvitations, ({ one }) => ({
+  trader: one(traders, {
+    fields: [traderMarketInvitations.traderId],
+    references: [traders.id],
+  }),
+  market: one(markets, {
+    fields: [traderMarketInvitations.marketId],
+    references: [markets.id],
   }),
 }));
