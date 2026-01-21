@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { jsPDF } from "jspdf";
 import MarketManagerLayout from "@/components/MarketManagerLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -180,6 +181,230 @@ export default function DailySummaryPage() {
     return date.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
   };
 
+  const handleExportPDF = async () => {
+    const doc = new jsPDF();
+    const primaryColor = [74, 124, 89];
+    const pageWidth = doc.internal.pageSize.getWidth();
+    let y = 20;
+
+    doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+    doc.rect(0, 0, pageWidth, 50, "F");
+
+    try {
+      const logoUrl = "https://www.realfoodfestival.co.uk/wp-content/uploads/2021/02/logo.svg";
+      const response = await fetch(logoUrl);
+      const svgText = await response.text();
+      
+      const canvas = document.createElement("canvas");
+      canvas.width = 200;
+      canvas.height = 60;
+      const ctx = canvas.getContext("2d");
+      
+      const img = new Image();
+      img.src = "data:image/svg+xml;base64," + btoa(svgText);
+      
+      await new Promise((resolve) => {
+        img.onload = resolve;
+        img.onerror = resolve;
+        setTimeout(resolve, 500);
+      });
+      
+      if (ctx && img.complete && img.naturalWidth > 0) {
+        ctx.filter = "brightness(0) invert(1)";
+        ctx.drawImage(img, 0, 0, 180, 50);
+        const logoData = canvas.toDataURL("image/png");
+        doc.addImage(logoData, "PNG", 15, 8, 50, 15);
+      }
+    } catch (e) {
+      console.log("Could not load logo, using text fallback");
+    }
+
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(20);
+    doc.setFont("helvetica", "bold");
+    doc.text("Real Food Festival", 70, 18);
+
+    doc.setFontSize(12);
+    doc.setFont("helvetica", "normal");
+    doc.text("Daily Summary Report", 70, 28);
+
+    doc.setFontSize(10);
+    doc.text(`Generated: ${new Date().toLocaleString()}`, 70, 38);
+
+    y = 65;
+
+    doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+    doc.setFontSize(20);
+    doc.setFont("helvetica", "bold");
+    doc.text(market.name, 15, y);
+    y += 10;
+
+    doc.setTextColor(100, 100, 100);
+    doc.setFontSize(12);
+    doc.setFont("helvetica", "normal");
+    doc.text(formatDate(market.date), 15, y);
+    y += 6;
+    doc.text(`${category?.location || market.location} | ${market.startTime} - ${market.endTime}`, 15, y);
+    y += 15;
+
+    doc.setDrawColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+    doc.setLineWidth(0.5);
+    doc.line(15, y, pageWidth - 15, y);
+    y += 12;
+
+    doc.setTextColor(0, 0, 0);
+    doc.setFontSize(14);
+    doc.setFont("helvetica", "bold");
+    doc.text("Attendance Summary", 15, y);
+    y += 10;
+
+    doc.setFontSize(11);
+    doc.setFont("helvetica", "normal");
+    const attendanceData = [
+      ["Traders Expected", totalTraders.toString()],
+      ["Checked In", tradersCheckedIn.toString()],
+      ["No-Shows", tradersNoShow.toString()],
+      ["Late Arrivals", tradersLate.toString()],
+      ["Check-in Rate", `${checkInRate}%`]
+    ];
+
+    attendanceData.forEach(([label, value]) => {
+      doc.text(label, 20, y);
+      doc.text(value, 80, y);
+      y += 7;
+    });
+    y += 8;
+
+    doc.setFontSize(14);
+    doc.setFont("helvetica", "bold");
+    doc.text("Operations", 15, y);
+    y += 10;
+
+    doc.setFontSize(11);
+    doc.setFont("helvetica", "normal");
+    doc.text("Opening Checks:", 20, y);
+    doc.text(openingChecklist?.completedAt ? "Complete" : "Pending", 80, y);
+    y += 7;
+    doc.text("Closing Checks:", 20, y);
+    doc.text(closingChecklist?.completedAt ? "Complete" : "Pending", 80, y);
+    y += 10;
+
+    if (temperature || weatherConditions) {
+      doc.text("Weather:", 20, y);
+      doc.text(`${temperature} ${weatherConditions}`.trim(), 80, y);
+      y += 10;
+    }
+    y += 5;
+
+    if (incidents.length > 0) {
+      doc.setFontSize(14);
+      doc.setFont("helvetica", "bold");
+      doc.text(`Incidents (${incidents.length})`, 15, y);
+      y += 10;
+
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "normal");
+      incidents.forEach((incident) => {
+        if (y > 260) {
+          doc.addPage();
+          y = 20;
+        }
+        doc.setFont("helvetica", "bold");
+        doc.text(`${incident.type} (${incident.severity})`, 20, y);
+        y += 6;
+        doc.setFont("helvetica", "normal");
+        const descLines = doc.splitTextToSize(incident.description, pageWidth - 40);
+        doc.text(descLines, 20, y);
+        y += descLines.length * 5 + 5;
+      });
+      y += 5;
+    }
+
+    if (highlights.length > 0) {
+      if (y > 240) {
+        doc.addPage();
+        y = 20;
+      }
+      doc.setFontSize(14);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(34, 139, 34);
+      doc.text("Highlights", 15, y);
+      y += 10;
+
+      doc.setFontSize(11);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(0, 0, 0);
+      highlights.forEach((h) => {
+        if (y > 270) {
+          doc.addPage();
+          y = 20;
+        }
+        const lines = doc.splitTextToSize(`• ${h}`, pageWidth - 40);
+        doc.text(lines, 20, y);
+        y += lines.length * 6;
+      });
+      y += 5;
+    }
+
+    if (issues.length > 0) {
+      if (y > 240) {
+        doc.addPage();
+        y = 20;
+      }
+      doc.setFontSize(14);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(218, 165, 32);
+      doc.text("Issues to Address", 15, y);
+      y += 10;
+
+      doc.setFontSize(11);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(0, 0, 0);
+      issues.forEach((issue) => {
+        if (y > 270) {
+          doc.addPage();
+          y = 20;
+        }
+        const lines = doc.splitTextToSize(`• ${issue}`, pageWidth - 40);
+        doc.text(lines, 20, y);
+        y += lines.length * 6;
+      });
+      y += 5;
+    }
+
+    if (managerNotes) {
+      if (y > 220) {
+        doc.addPage();
+        y = 20;
+      }
+      doc.setFontSize(14);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(0, 0, 0);
+      doc.text("Manager Notes", 15, y);
+      y += 10;
+
+      doc.setFontSize(11);
+      doc.setFont("helvetica", "normal");
+      const noteLines = doc.splitTextToSize(managerNotes, pageWidth - 40);
+      doc.text(noteLines, 20, y);
+    }
+
+    const pageCount = doc.getNumberOfPages();
+    for (let i = 1; i <= pageCount; i++) {
+      doc.setPage(i);
+      doc.setFontSize(9);
+      doc.setTextColor(150, 150, 150);
+      doc.text(
+        `Real Food Festival | ${market.name} | ${market.date} | Page ${i} of ${pageCount}`,
+        pageWidth / 2,
+        doc.internal.pageSize.getHeight() - 10,
+        { align: "center" }
+      );
+    }
+
+    doc.save(`Daily-Summary-${market.name.replace(/\s+/g, "-")}-${market.date}.pdf`);
+  };
+
   return (
     <MarketManagerLayout>
       <div className="space-y-6">
@@ -195,7 +420,7 @@ export default function DailySummaryPage() {
               <Printer className="h-4 w-4" />
               Print
             </Button>
-            <Button variant="outline" className="gap-2">
+            <Button variant="outline" className="gap-2" onClick={handleExportPDF} data-testid="button-export-pdf">
               <Download className="h-4 w-4" />
               Export PDF
             </Button>
