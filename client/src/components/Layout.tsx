@@ -42,7 +42,7 @@ export default function Layout({ children }: LayoutProps) {
     },
   });
 
-  const currentTraderId = traders[0]?.id;
+  const currentTraderId = traders.find(t => t.businessName === "The Artisan Baker")?.id || traders[0]?.id;
 
   const { data: unreadCount = 0 } = useQuery<number>({
     queryKey: ["/api/trader-messages", currentTraderId, "count"],

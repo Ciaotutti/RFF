@@ -61,7 +61,7 @@ export default function Messages() {
     },
   });
 
-  const currentTraderId = traders[0]?.id;
+  const currentTraderId = traders.find(t => t.businessName === "The Artisan Baker")?.id || traders[0]?.id;
 
   const { data: messages = [] } = useQuery<TraderMessageWithDetails[]>({
     queryKey: ["/api/trader-messages", currentTraderId],
