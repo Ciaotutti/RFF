@@ -1,13 +1,55 @@
+import React, { useState } from "react";
 import OrganiserLayout from "@/components/OrganiserLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { mockMarkets } from "@/lib/mockData";
+import { mockMarkets, Market } from "@/lib/mockData";
 import { Calendar as CalendarIcon, MapPin, Users, Plus, MoreHorizontal } from "lucide-react";
 import { Link } from "wouter";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
 
 export default function OrganiserEvents() {
+  const [markets, setMarkets] = useState<Market[]>(mockMarkets);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const { toast } = useToast();
+
+  const handleCreateMarket = (e: React.FormEvent) => {
+    e.preventDefault();
+    const form = e.target as HTMLFormElement;
+    const formData = new FormData(form);
+    
+    const newMarket: Market = {
+      id: `market-${Date.now()}`,
+      name: formData.get('name') as string,
+      location: formData.get('location') as string,
+      capacity: parseInt(formData.get('capacity') as string) || 0,
+      nextDate: formData.get('nextDate') as string,
+      dates: [], // Simplified for demo
+      booked: 0,
+      status: 'upcoming'
+    };
+
+    setMarkets([...markets, newMarket]);
+    setIsCreateOpen(false);
+    toast({
+      title: "Market Created",
+      description: `${newMarket.name} has been successfully added.`,
+    });
+  };
+
   return (
     <OrganiserLayout>
       <div className="space-y-6">
@@ -16,13 +58,50 @@ export default function OrganiserEvents() {
             <h1 className="text-3xl font-serif font-bold text-foreground">Events & Schedule</h1>
             <p className="text-muted-foreground mt-1">Manage market dates and trader allocations.</p>
           </div>
-          <Button className="shadow-sm">
-            <Plus className="mr-2 h-4 w-4" /> Create Event
-          </Button>
+          
+          <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+            <DialogTrigger asChild>
+              <Button className="shadow-sm">
+                <Plus className="mr-2 h-4 w-4" /> Create Event
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Create New Event</DialogTitle>
+                <DialogDescription>
+                  Add a new market location and schedule.
+                </DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleCreateMarket} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="name">Event Name</Label>
+                  <Input id="name" name="name" placeholder="e.g. Summer Food Festival" required />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="location">Location</Label>
+                  <Input id="location" name="location" placeholder="e.g. City Square" required />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="nextDate">Next Date</Label>
+                    <Input id="nextDate" name="nextDate" type="date" required />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="capacity">Capacity (Stalls)</Label>
+                    <Input id="capacity" name="capacity" type="number" min="1" placeholder="50" required />
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)}>Cancel</Button>
+                  <Button type="submit">Create Event</Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {mockMarkets.map((market) => (
+          {markets.map((market) => (
             <Card key={market.id} className="group hover:shadow-md transition-all border-l-4 border-l-primary/50">
               <CardHeader className="pb-3">
                 <div className="flex justify-between items-start">
@@ -82,12 +161,18 @@ export default function OrganiserEvents() {
           ))}
           
           {/* Add New Placeholder Card */}
-          <button className="border-2 border-dashed border-muted-foreground/20 rounded-xl p-8 flex flex-col items-center justify-center text-muted-foreground hover:border-primary/50 hover:bg-muted/10 transition-all gap-3 h-full min-h-[250px]">
-             <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center">
-               <Plus className="h-6 w-6" />
+          <Button 
+            variant="ghost" 
+            className="h-full min-h-[250px] p-0 border-2 border-dashed border-muted-foreground/20 rounded-xl hover:border-primary/50 hover:bg-muted/10 transition-all"
+            onClick={() => setIsCreateOpen(true)}
+          >
+             <div className="flex flex-col items-center justify-center gap-3 w-full h-full">
+               <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center">
+                 <Plus className="h-6 w-6" />
+               </div>
+               <span className="font-medium text-muted-foreground">Add New Market Location</span>
              </div>
-             <span className="font-medium">Add New Market Location</span>
-          </button>
+          </Button>
         </div>
       </div>
     </OrganiserLayout>

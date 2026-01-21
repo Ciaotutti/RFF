@@ -180,9 +180,11 @@ export default function OrganiserDashboard() {
                 <CardTitle>Quick Actions</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
-                <Button variant="outline" className="w-full justify-start">
-                  <Calendar className="mr-2 h-4 w-4" /> Create New Event
-                </Button>
+                <Link href="/organiser/events">
+                  <Button variant="outline" className="w-full justify-start">
+                    <Calendar className="mr-2 h-4 w-4" /> Create New Event
+                  </Button>
+                </Link>
                 <Button variant="outline" className="w-full justify-start">
                   <Users className="mr-2 h-4 w-4" /> Export Trader List
                 </Button>
