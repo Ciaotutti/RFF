@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertTraderSchema, insertEmployeeSchema, insertMarketEventSchema, insertMarketSchema, insertTraderMarketInvitationSchema } from "@shared/schema";
+import { insertTraderSchema, insertEmployeeSchema, insertMarketEventSchema, insertMarketSchema, insertTraderMarketInvitationSchema, insertMarketCategorySchema, insertTraderCategoryAccessSchema } from "@shared/schema";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -336,6 +336,96 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error deleting invitation:", error);
       res.status(500).json({ error: "Failed to delete invitation" });
+    }
+  });
+
+  // Market categories routes
+  app.get("/api/categories", async (req, res) => {
+    try {
+      const categories = await storage.getAllMarketCategories();
+      res.json(categories);
+    } catch (error) {
+      console.error("Error fetching categories:", error);
+      res.status(500).json({ error: "Failed to fetch categories" });
+    }
+  });
+
+  app.get("/api/categories/:id", async (req, res) => {
+    try {
+      const category = await storage.getMarketCategoryById(req.params.id);
+      if (!category) {
+        return res.status(404).json({ error: "Category not found" });
+      }
+      res.json(category);
+    } catch (error) {
+      console.error("Error fetching category:", error);
+      res.status(500).json({ error: "Failed to fetch category" });
+    }
+  });
+
+  app.post("/api/categories", async (req, res) => {
+    try {
+      const validatedData = insertMarketCategorySchema.parse(req.body);
+      const category = await storage.createMarketCategory(validatedData);
+      res.status(201).json(category);
+    } catch (error) {
+      console.error("Error creating category:", error);
+      res.status(400).json({ error: "Invalid category data" });
+    }
+  });
+
+  // Trader category access routes
+  app.get("/api/category-access/trader/:traderId", async (req, res) => {
+    try {
+      const access = await storage.getCategoryAccessByTraderId(req.params.traderId);
+      res.json(access);
+    } catch (error) {
+      console.error("Error fetching trader category access:", error);
+      res.status(500).json({ error: "Failed to fetch trader category access" });
+    }
+  });
+
+  app.get("/api/category-access/category/:categoryId", async (req, res) => {
+    try {
+      const access = await storage.getCategoryAccessByCategoryId(req.params.categoryId);
+      res.json(access);
+    } catch (error) {
+      console.error("Error fetching category traders:", error);
+      res.status(500).json({ error: "Failed to fetch category traders" });
+    }
+  });
+
+  app.get("/api/categories/trader/:traderId", async (req, res) => {
+    try {
+      const categories = await storage.getCategoriesForTrader(req.params.traderId);
+      res.json(categories);
+    } catch (error) {
+      console.error("Error fetching trader categories:", error);
+      res.status(500).json({ error: "Failed to fetch trader categories" });
+    }
+  });
+
+  app.post("/api/category-access", async (req, res) => {
+    try {
+      const validatedData = insertTraderCategoryAccessSchema.parse(req.body);
+      const access = await storage.createCategoryAccess(validatedData);
+      res.status(201).json(access);
+    } catch (error) {
+      console.error("Error creating category access:", error);
+      res.status(400).json({ error: "Invalid category access data" });
+    }
+  });
+
+  app.delete("/api/category-access/trader/:traderId/category/:categoryId", async (req, res) => {
+    try {
+      const success = await storage.deleteCategoryAccess(req.params.traderId, req.params.categoryId);
+      if (!success) {
+        return res.status(404).json({ error: "Category access not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting category access:", error);
+      res.status(500).json({ error: "Failed to delete category access" });
     }
   });
 
