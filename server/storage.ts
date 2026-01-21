@@ -246,6 +246,20 @@ export class DatabaseStorage implements IStorage {
     return newCategory;
   }
 
+  async updateMarketCategory(id: string, category: Partial<InsertMarketCategory>): Promise<MarketCategory | undefined> {
+    const [updated] = await db
+      .update(marketCategories)
+      .set({ ...category, updatedAt: new Date() })
+      .where(eq(marketCategories.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async deleteMarketCategory(id: string): Promise<boolean> {
+    const result = await db.delete(marketCategories).where(eq(marketCategories.id, id)).returning();
+    return result.length > 0;
+  }
+
   // Market operations (individual event dates)
   async getAllMarkets(): Promise<Market[]> {
     return await db.select().from(markets).orderBy(markets.date);

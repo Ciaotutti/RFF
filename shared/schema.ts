@@ -86,12 +86,15 @@ export const marketCategories = pgTable("market_categories", {
   name: text("name").notNull().unique(),
   description: text("description"),
   location: text("location"),
+  siteContacts: text("site_contacts"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
 export const insertMarketCategorySchema = createInsertSchema(marketCategories).omit({
   id: true,
   createdAt: true,
+  updatedAt: true,
 });
 
 export type InsertMarketCategory = z.infer<typeof insertMarketCategorySchema>;

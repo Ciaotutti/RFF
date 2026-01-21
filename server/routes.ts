@@ -187,6 +187,67 @@ export async function registerRoutes(
     }
   });
 
+  // Market categories routes (market brands/venues)
+  app.get("/api/market-categories", async (req, res) => {
+    try {
+      const categories = await storage.getAllMarketCategories();
+      res.json(categories);
+    } catch (error) {
+      console.error("Error fetching market categories:", error);
+      res.status(500).json({ error: "Failed to fetch market categories" });
+    }
+  });
+
+  app.get("/api/market-categories/:id", async (req, res) => {
+    try {
+      const category = await storage.getMarketCategoryById(req.params.id);
+      if (!category) {
+        return res.status(404).json({ error: "Market category not found" });
+      }
+      res.json(category);
+    } catch (error) {
+      console.error("Error fetching market category:", error);
+      res.status(500).json({ error: "Failed to fetch market category" });
+    }
+  });
+
+  app.post("/api/market-categories", async (req, res) => {
+    try {
+      const validatedData = insertMarketCategorySchema.parse(req.body);
+      const category = await storage.createMarketCategory(validatedData);
+      res.status(201).json(category);
+    } catch (error) {
+      console.error("Error creating market category:", error);
+      res.status(400).json({ error: "Invalid market category data" });
+    }
+  });
+
+  app.patch("/api/market-categories/:id", async (req, res) => {
+    try {
+      const category = await storage.updateMarketCategory(req.params.id, req.body);
+      if (!category) {
+        return res.status(404).json({ error: "Market category not found" });
+      }
+      res.json(category);
+    } catch (error) {
+      console.error("Error updating market category:", error);
+      res.status(500).json({ error: "Failed to update market category" });
+    }
+  });
+
+  app.delete("/api/market-categories/:id", async (req, res) => {
+    try {
+      const success = await storage.deleteMarketCategory(req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Market category not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting market category:", error);
+      res.status(500).json({ error: "Failed to delete market category" });
+    }
+  });
+
   // Markets routes (new unified system)
   app.get("/api/markets", async (req, res) => {
     try {
