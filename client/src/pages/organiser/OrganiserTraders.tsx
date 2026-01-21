@@ -47,6 +47,8 @@ export default function OrganiserTraders() {
       }
       return response.json();
     },
+    refetchOnMount: 'always',
+    staleTime: 0,
   });
 
   const traderCategoryAccessMap = useMemo(() => {

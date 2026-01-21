@@ -377,6 +377,7 @@ export async function registerRoutes(
   // Trader category access routes
   app.get("/api/category-access", async (req, res) => {
     try {
+      res.set('Cache-Control', 'no-store');
       const access = await storage.getAllCategoryAccess();
       res.json(access);
     } catch (error) {
@@ -387,6 +388,7 @@ export async function registerRoutes(
 
   app.get("/api/category-access/trader/:traderId", async (req, res) => {
     try {
+      res.set('Cache-Control', 'no-store');
       const access = await storage.getCategoryAccessByTraderId(req.params.traderId);
       res.json(access);
     } catch (error) {
