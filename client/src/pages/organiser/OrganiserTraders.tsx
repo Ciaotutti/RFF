@@ -2,12 +2,18 @@ import OrganiserLayout from "@/components/OrganiserLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { mockTraders, Trader, VENUES } from "@/lib/mockData";
+import { VENUES } from "@/lib/mockData";
 import { Search, MoreHorizontal, FileText, CheckCircle2, AlertTriangle, XCircle, Clock, BarChart3, Store } from "lucide-react";
 import { Link } from "wouter";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useQuery } from "@tanstack/react-query";
+import type { Trader } from "@shared/schema";
+
+type TraderStatus = 'pending' | 'active' | 'incomplete' | 'suspended';
+type RamsStatus = 'pending' | 'approved' | 'rejected';
+type PliStatus = 'pending' | 'valid' | 'expired' | 'rejected';
 
 export default function OrganiserTraders() {
   const [search, setSearch] = useState("");
@@ -15,17 +21,34 @@ export default function OrganiserTraders() {
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [marketFilter, setMarketFilter] = useState<string>("all");
 
-  const uniqueCategories = Array.from(new Set(mockTraders.map(t => t.category)));
-
-  const filteredTraders = mockTraders.filter(t => {
-    const matchesSearch = t.businessName.toLowerCase().includes(search.toLowerCase()) || 
-                          t.contactName.toLowerCase().includes(search.toLowerCase());
-    const matchesStatus = statusFilter === "all" || t.status === statusFilter;
-    const matchesCategory = categoryFilter === "all" || t.category === categoryFilter;
-    const matchesMarket = marketFilter === "all" || (t.markets && (t.markets.includes("all") || t.markets.includes(marketFilter)));
-    
-    return matchesSearch && matchesStatus && matchesCategory && matchesMarket;
+  const { data: traders = [], isLoading } = useQuery<Trader[]>({
+    queryKey: ['traders'],
+    queryFn: async () => {
+      const response = await fetch('/api/traders');
+      if (!response.ok) {
+        throw new Error('Failed to fetch traders');
+      }
+      return response.json();
+    },
   });
+
+  const uniqueCategories = useMemo(() => 
+    Array.from(new Set(traders.map(t => t.category))),
+    [traders]
+  );
+
+  const filteredTraders = useMemo(() => 
+    traders.filter(t => {
+      const matchesSearch = t.businessName.toLowerCase().includes(search.toLowerCase()) || 
+                            t.contactName.toLowerCase().includes(search.toLowerCase());
+      const matchesStatus = statusFilter === "all" || t.status === statusFilter;
+      const matchesCategory = categoryFilter === "all" || t.category === categoryFilter;
+      const matchesMarket = marketFilter === "all" || (t.markets && (t.markets.includes("all") || t.markets.includes(marketFilter)));
+      
+      return matchesSearch && matchesStatus && matchesCategory && matchesMarket;
+    }),
+    [traders, search, statusFilter, categoryFilter, marketFilter]
+  );
 
   const getStatusBadge = (status: Trader['status']) => {
     switch(status) {
@@ -38,10 +61,10 @@ export default function OrganiserTraders() {
   };
 
   const getComplianceIcon = (t: Trader) => {
-    if (t.documents.pliStatus === 'expired' || t.documents.ramsStatus === 'rejected') {
+    if (t.pliStatus === 'expired' || t.ramsStatus === 'rejected') {
       return <XCircle className="h-5 w-5 text-destructive" />;
     }
-    if (t.documents.pliStatus === 'pending' || t.documents.ramsStatus === 'pending') {
+    if (t.pliStatus === 'pending' || t.ramsStatus === 'pending') {
       return <Clock className="h-5 w-5 text-amber-500" />;
     }
     if (t.status === 'incomplete') {
@@ -128,8 +151,16 @@ export default function OrganiserTraders() {
           </div>
         </div>
 
-        <div className="space-y-4">
-          {filteredTraders.map((trader) => (
+        {isLoading ? (
+          <div className="text-center py-12 bg-white border rounded-lg">
+            <div className="flex flex-col items-center gap-2">
+              <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full"></div>
+              <p className="text-muted-foreground">Loading traders...</p>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {filteredTraders.map((trader) => (
             <div key={trader.id} className="bg-white border rounded-lg p-5 shadow-sm hover:shadow-md transition-all duration-200">
               <div className="flex flex-col md:flex-row gap-6">
                 
@@ -242,8 +273,8 @@ export default function OrganiserTraders() {
             </div>
           ))}
 
-          {filteredTraders.length === 0 && (
-             <div className="text-center py-12 text-muted-foreground bg-white border rounded-lg">
+            {filteredTraders.length === 0 && (
+              <div className="text-center py-12 text-muted-foreground bg-white border rounded-lg">
                 <div className="flex flex-col items-center gap-2">
                   <Search className="h-8 w-8 text-slate-300" />
                   <p>No traders found matching your criteria.</p>
@@ -251,9 +282,10 @@ export default function OrganiserTraders() {
                     Clear all filters
                   </Button>
                 </div>
-             </div>
-          )}
-        </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </OrganiserLayout>
   );
