@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { 
@@ -118,6 +119,9 @@ export default function MessageNotifications() {
                 <DialogTitle className="text-xl text-center">
                   {currentAlert.message.subject}
                 </DialogTitle>
+                <VisuallyHidden>
+                  <span>Urgent alert requiring acknowledgment</span>
+                </VisuallyHidden>
               </DialogHeader>
               <div className="py-4">
                 <div className="border rounded-lg p-4 bg-red-50 whitespace-pre-wrap min-h-[150px] max-h-[300px] overflow-y-auto">
