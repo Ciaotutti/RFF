@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Search, MoreHorizontal, CheckCircle2, AlertTriangle, XCircle, Clock, BarChart3, Store, MapPin } from "lucide-react";
 import { Link } from "wouter";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useQuery } from "@tanstack/react-query";
@@ -15,7 +15,6 @@ export default function OrganiserTraders() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [marketCategoryFilter, setMarketCategoryFilter] = useState<string>("all");
-  const [traderCategoryAccessMap, setTraderCategoryAccessMap] = useState<Record<string, string[]>>({});
 
   const { data: traders = [], isLoading, isError, error } = useQuery<Trader[]>({
     queryKey: ['traders'],
@@ -50,7 +49,7 @@ export default function OrganiserTraders() {
     },
   });
 
-  useEffect(() => {
+  const traderCategoryAccessMap = useMemo(() => {
     const accessMap: Record<string, string[]> = {};
     for (const access of allCategoryAccess) {
       if (!accessMap[access.traderId]) {
@@ -58,7 +57,7 @@ export default function OrganiserTraders() {
       }
       accessMap[access.traderId].push(access.categoryId);
     }
-    setTraderCategoryAccessMap(accessMap);
+    return accessMap;
   }, [allCategoryAccess]);
 
   const getTraderCategories = (traderId: string) => {
