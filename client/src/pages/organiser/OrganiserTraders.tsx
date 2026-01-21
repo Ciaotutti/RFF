@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { mockTraders, Trader, VENUES } from "@/lib/mockData";
-import { Search, Filter, MoreHorizontal, FileText, CheckCircle2, AlertTriangle, XCircle, Clock, BarChart3, Store } from "lucide-react";
+import { Search, MoreHorizontal, FileText, CheckCircle2, AlertTriangle, XCircle, Clock, BarChart3, Store } from "lucide-react";
 import { Link } from "wouter";
 import { useState } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -93,7 +93,7 @@ export default function OrganiserTraders() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Markets</SelectItem>
-                {VENUES.map(venue => (
+                {VENUES.filter(v => v && v.length > 0).map(venue => (
                   <SelectItem key={venue} value={venue}>{venue}</SelectItem>
                 ))}
               </SelectContent>
@@ -106,7 +106,7 @@ export default function OrganiserTraders() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Categories</SelectItem>
-                {uniqueCategories.map(cat => (
+                {uniqueCategories.filter(c => c && c.length > 0).map(cat => (
                   <SelectItem key={cat} value={cat}>{cat}</SelectItem>
                 ))}
               </SelectContent>
@@ -223,9 +223,11 @@ export default function OrganiserTraders() {
                         <DropdownMenuContent align="end">
                           <DropdownMenuLabel>Actions</DropdownMenuLabel>
                           <DropdownMenuSeparator />
-                          <Link href={`/organiser/traders/${trader.id}`}>
-                             <DropdownMenuItem>View Full Profile</DropdownMenuItem>
-                          </Link>
+                          <DropdownMenuItem asChild>
+                            <Link href={`/organiser/traders/${trader.id}`} className="cursor-pointer">
+                               View Full Profile
+                            </Link>
+                          </DropdownMenuItem>
                           <DropdownMenuItem>View Documents</DropdownMenuItem>
                           <DropdownMenuItem>History Log</DropdownMenuItem>
                           <DropdownMenuSeparator />
