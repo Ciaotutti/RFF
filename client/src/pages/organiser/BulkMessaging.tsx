@@ -77,7 +77,7 @@ export default function BulkMessaging() {
   });
 
   const { data: marketCategories = [] } = useQuery<{ id: string; name: string }[]>({
-    queryKey: ["/api/categories"],
+    queryKey: ["/api/market-categories"],
   });
 
   const { data: templates = [] } = useQuery<MessageTemplate[]>({

@@ -64,9 +64,9 @@ export default function StallMap() {
   const isCreatingRef = useRef(false);
 
   const { data: category, isLoading: categoryLoading, isError: categoryError } = useQuery<MarketCategory>({
-    queryKey: ['category', categoryId],
+    queryKey: ['/api/market-categories', categoryId],
     queryFn: async () => {
-      const response = await fetch(`/api/categories/${categoryId}`);
+      const response = await fetch(`/api/market-categories/${categoryId}`);
       if (!response.ok) {
         throw new Error('Failed to fetch category');
       }

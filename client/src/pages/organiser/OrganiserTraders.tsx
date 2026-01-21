@@ -28,9 +28,9 @@ export default function OrganiserTraders() {
   });
 
   const { data: marketCategories = [] } = useQuery<MarketCategory[]>({
-    queryKey: ['market-categories'],
+    queryKey: ['/api/market-categories'],
     queryFn: async () => {
-      const response = await fetch('/api/categories');
+      const response = await fetch('/api/market-categories');
       if (!response.ok) {
         throw new Error('Failed to fetch categories');
       }

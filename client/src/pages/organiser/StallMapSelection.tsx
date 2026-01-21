@@ -15,9 +15,9 @@ import type { MarketCategory } from "@shared/schema";
 
 export default function StallMapSelection() {
   const { data: categories = [], isLoading } = useQuery<MarketCategory[]>({
-    queryKey: ['categories'],
+    queryKey: ['/api/market-categories'],
     queryFn: async () => {
-      const response = await fetch('/api/categories');
+      const response = await fetch('/api/market-categories');
       if (!response.ok) {
         throw new Error('Failed to fetch categories');
       }

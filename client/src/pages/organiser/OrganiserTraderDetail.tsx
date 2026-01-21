@@ -46,7 +46,7 @@ export default function OrganiserTraderDetail() {
     try {
       const [traderRes, categoriesRes, accessRes] = await Promise.all([
         fetch(`/api/traders/${traderId}`),
-        fetch('/api/categories'),
+        fetch('/api/market-categories'),
         fetch(`/api/category-access/trader/${traderId}`)
       ]);
       
