@@ -1,7 +1,7 @@
 // From blueprint:javascript_database
 import { 
   users, traders, employees, marketEvents, markets, traderMarketInvitations,
-  marketCategories, traderCategoryAccess,
+  marketCategories, traderCategoryAccess, stalls,
   type User, type InsertUser,
   type Trader, type InsertTrader,
   type Employee, type InsertEmployee,
@@ -9,7 +9,8 @@ import {
   type Market, type InsertMarket,
   type TraderMarketInvitation, type InsertTraderMarketInvitation,
   type MarketCategory, type InsertMarketCategory,
-  type TraderCategoryAccess, type InsertTraderCategoryAccess
+  type TraderCategoryAccess, type InsertTraderCategoryAccess,
+  type Stall, type InsertStall
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, ilike, sql, inArray, and } from "drizzle-orm";
@@ -71,6 +72,13 @@ export interface IStorage {
   updateInvitation(id: string, invitation: Partial<InsertTraderMarketInvitation>): Promise<TraderMarketInvitation | undefined>;
   deleteInvitation(id: string): Promise<boolean>;
   deleteInvitationByTraderAndMarket(traderId: string, marketId: string): Promise<boolean>;
+  
+  // Stall operations
+  getStallsByCategoryId(categoryId: string): Promise<Stall[]>;
+  getStallById(id: string): Promise<Stall | undefined>;
+  createStall(stall: InsertStall): Promise<Stall>;
+  updateStall(id: string, stall: Partial<InsertStall>): Promise<Stall | undefined>;
+  deleteStall(id: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -316,6 +324,35 @@ export class DatabaseStorage implements IStorage {
     const result = await db.delete(traderMarketInvitations)
       .where(sql`${traderMarketInvitations.traderId} = ${traderId} AND ${traderMarketInvitations.marketId} = ${marketId}`)
       .returning();
+    return result.length > 0;
+  }
+
+  // Stall operations
+  async getStallsByCategoryId(categoryId: string): Promise<Stall[]> {
+    return await db.select().from(stalls).where(eq(stalls.categoryId, categoryId)).orderBy(stalls.number);
+  }
+
+  async getStallById(id: string): Promise<Stall | undefined> {
+    const [stall] = await db.select().from(stalls).where(eq(stalls.id, id));
+    return stall || undefined;
+  }
+
+  async createStall(stall: InsertStall): Promise<Stall> {
+    const [created] = await db.insert(stalls).values(stall).returning();
+    return created;
+  }
+
+  async updateStall(id: string, stall: Partial<InsertStall>): Promise<Stall | undefined> {
+    const [updated] = await db
+      .update(stalls)
+      .set({ ...stall, updatedAt: new Date() })
+      .where(eq(stalls.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async deleteStall(id: string): Promise<boolean> {
+    const result = await db.delete(stalls).where(eq(stalls.id, id)).returning();
     return result.length > 0;
   }
 }

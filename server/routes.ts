@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertTraderSchema, insertEmployeeSchema, insertMarketEventSchema, insertMarketSchema, insertTraderMarketInvitationSchema, insertMarketCategorySchema, insertTraderCategoryAccessSchema } from "@shared/schema";
+import { insertTraderSchema, insertEmployeeSchema, insertMarketEventSchema, insertMarketSchema, insertTraderMarketInvitationSchema, insertMarketCategorySchema, insertTraderCategoryAccessSchema, insertStallSchema } from "@shared/schema";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -438,6 +438,70 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error deleting category access:", error);
       res.status(500).json({ error: "Failed to delete category access" });
+    }
+  });
+
+  // Stall routes
+  app.get("/api/stalls/category/:categoryId", async (req, res) => {
+    try {
+      res.set('Cache-Control', 'no-store');
+      const stallsList = await storage.getStallsByCategoryId(req.params.categoryId);
+      res.json(stallsList);
+    } catch (error) {
+      console.error("Error fetching stalls:", error);
+      res.status(500).json({ error: "Failed to fetch stalls" });
+    }
+  });
+
+  app.get("/api/stalls/:id", async (req, res) => {
+    try {
+      const stall = await storage.getStallById(req.params.id);
+      if (!stall) {
+        return res.status(404).json({ error: "Stall not found" });
+      }
+      res.json(stall);
+    } catch (error) {
+      console.error("Error fetching stall:", error);
+      res.status(500).json({ error: "Failed to fetch stall" });
+    }
+  });
+
+  app.post("/api/stalls", async (req, res) => {
+    try {
+      const validatedData = insertStallSchema.parse(req.body);
+      const stall = await storage.createStall(validatedData);
+      res.status(201).json(stall);
+    } catch (error) {
+      console.error("Error creating stall:", error);
+      res.status(400).json({ error: "Invalid stall data" });
+    }
+  });
+
+  app.patch("/api/stalls/:id", async (req, res) => {
+    try {
+      const updateSchema = insertStallSchema.partial();
+      const validatedData = updateSchema.parse(req.body);
+      const stall = await storage.updateStall(req.params.id, validatedData);
+      if (!stall) {
+        return res.status(404).json({ error: "Stall not found" });
+      }
+      res.json(stall);
+    } catch (error) {
+      console.error("Error updating stall:", error);
+      res.status(400).json({ error: "Invalid stall data" });
+    }
+  });
+
+  app.delete("/api/stalls/:id", async (req, res) => {
+    try {
+      const success = await storage.deleteStall(req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Stall not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting stall:", error);
+      res.status(500).json({ error: "Failed to delete stall" });
     }
   });
 

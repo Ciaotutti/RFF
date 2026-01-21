@@ -1,5 +1,5 @@
 import { sql, relations } from "drizzle-orm";
-import { pgTable, text, varchar, boolean, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, boolean, timestamp, integer } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -85,6 +85,34 @@ export const insertMarketCategorySchema = createInsertSchema(marketCategories).o
 
 export type InsertMarketCategory = z.infer<typeof insertMarketCategorySchema>;
 export type MarketCategory = typeof marketCategories.$inferSelect;
+
+// Stalls table (stall positions within a market category/venue)
+export const stalls = pgTable("stalls", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  categoryId: varchar("category_id").notNull().references(() => marketCategories.id, { onDelete: "cascade" }),
+  number: text("number").notNull(),
+  size: text("size").notNull().default("medium"), // 'small' | 'medium' | 'large'
+  status: text("status").notNull().default("available"), // 'available' | 'booked' | 'reserved' | 'blocked'
+  amenities: text("amenities").array().notNull().default(sql`ARRAY[]::text[]`), // ['power', 'water']
+  positionX: integer("position_x").notNull().default(0),
+  positionY: integer("position_y").notNull().default(0),
+  width: integer("width").notNull().default(1),
+  height: integer("height").notNull().default(1),
+  traderId: varchar("trader_id").references(() => traders.id, { onDelete: "set null" }),
+  traderName: text("trader_name"),
+  category: text("category"), // food category like 'Hot Food', 'Bakery'
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertStallSchema = createInsertSchema(stalls).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertStall = z.infer<typeof insertStallSchema>;
+export type Stall = typeof stalls.$inferSelect;
 
 // Markets table (individual event dates under a category)
 export const markets = pgTable("markets", {
@@ -185,6 +213,18 @@ export const employeesRelations = relations(employees, ({ one }) => ({
 export const marketCategoriesRelations = relations(marketCategories, ({ many }) => ({
   markets: many(markets),
   traderAccess: many(traderCategoryAccess),
+  stalls: many(stalls),
+}));
+
+export const stallsRelations = relations(stalls, ({ one }) => ({
+  category: one(marketCategories, {
+    fields: [stalls.categoryId],
+    references: [marketCategories.id],
+  }),
+  trader: one(traders, {
+    fields: [stalls.traderId],
+    references: [traders.id],
+  }),
 }));
 
 export const marketsRelations = relations(markets, ({ one, many }) => ({

@@ -32,68 +32,32 @@ import {
   ArrowLeft,
   AlertCircle
 } from "lucide-react";
-import type { MarketCategory } from "@shared/schema";
+import type { MarketCategory, Stall as DbStall, Trader } from "@shared/schema";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
 
-interface Stall {
+interface DisplayStall {
   id: string;
   number: string;
   size: 'small' | 'medium' | 'large';
-  trader: string | null;
+  traderName: string | null;
   category: string | null;
   status: 'available' | 'booked' | 'reserved' | 'blocked';
   amenities: string[];
-  position: { x: number; y: number };
+  positionX: number;
+  positionY: number;
   width: number;
   height: number;
 }
 
-interface FloorPlan {
-  id: string;
-  name: string;
-  venue: string;
-  rows: number;
-  cols: number;
-  stalls: Stall[];
-}
-
-const mockFloorPlan: FloorPlan = {
-  id: 'kx-main',
-  name: "King's Cross Main Layout",
-  venue: "King's Cross Square",
-  rows: 6,
-  cols: 8,
-  stalls: [
-    { id: 's1', number: 'A1', size: 'large', trader: 'The Artisan Baker', category: 'Bakery', status: 'booked', amenities: ['power', 'water'], position: { x: 0, y: 0 }, width: 2, height: 1 },
-    { id: 's2', number: 'A2', size: 'medium', trader: 'Spice Route Curry', category: 'Hot Food', status: 'booked', amenities: ['power'], position: { x: 2, y: 0 }, width: 1, height: 1 },
-    { id: 's3', number: 'A3', size: 'medium', trader: "Mama's Dumplings", category: 'Hot Food', status: 'booked', amenities: ['power'], position: { x: 3, y: 0 }, width: 1, height: 1 },
-    { id: 's4', number: 'A4', size: 'small', trader: null, category: null, status: 'available', amenities: ['power'], position: { x: 4, y: 0 }, width: 1, height: 1 },
-    { id: 's5', number: 'A5', size: 'small', trader: null, category: null, status: 'available', amenities: ['power'], position: { x: 5, y: 0 }, width: 1, height: 1 },
-    { id: 's6', number: 'B1', size: 'large', trader: 'Cheesy Does It', category: 'Hot Food', status: 'booked', amenities: ['power', 'water'], position: { x: 0, y: 1 }, width: 2, height: 1 },
-    { id: 's7', number: 'B2', size: 'medium', trader: 'Organic Greens', category: 'Produce', status: 'reserved', amenities: ['power'], position: { x: 2, y: 1 }, width: 1, height: 1 },
-    { id: 's8', number: 'B3', size: 'small', trader: 'Crafty Candles', category: 'Crafts', status: 'booked', amenities: [], position: { x: 3, y: 1 }, width: 1, height: 1 },
-    { id: 's9', number: 'B4', size: 'small', trader: null, category: null, status: 'blocked', amenities: [], position: { x: 4, y: 1 }, width: 1, height: 1 },
-    { id: 's10', number: 'B5', size: 'small', trader: null, category: null, status: 'available', amenities: ['power'], position: { x: 5, y: 1 }, width: 1, height: 1 },
-    { id: 's11', number: 'C1', size: 'medium', trader: 'The Vegan Vibe', category: 'Hot Food', status: 'booked', amenities: ['power'], position: { x: 0, y: 2 }, width: 1, height: 1 },
-    { id: 's12', number: 'C2', size: 'medium', trader: 'Retro Records', category: 'Retail', status: 'reserved', amenities: [], position: { x: 1, y: 2 }, width: 1, height: 1 },
-    { id: 's13', number: 'C3', size: 'small', trader: null, category: null, status: 'available', amenities: ['power'], position: { x: 2, y: 2 }, width: 1, height: 1 },
-    { id: 's14', number: 'C4', size: 'small', trader: null, category: null, status: 'available', amenities: ['power'], position: { x: 3, y: 2 }, width: 1, height: 1 },
-    { id: 's15', number: 'C5', size: 'large', trader: 'Silver & Stone', category: 'Jewellery', status: 'booked', amenities: ['power'], position: { x: 4, y: 2 }, width: 2, height: 1 },
-  ]
-};
-
-const traders = [
-  { id: 't-123', name: 'The Artisan Baker' },
-  { id: 't-124', name: 'Spice Route Curry' },
-  { id: 't-125', name: 'Organic Greens' },
-  { id: 't-126', name: 'Cheesy Does It' },
-  { id: 't-127', name: "Mama's Dumplings" },
-  { id: 't-128', name: 'Crafty Candles' },
-];
-
 export default function StallMap() {
   const { categoryId } = useParams<{ categoryId: string }>();
-  const [floorPlan, setFloorPlan] = useState<FloorPlan>(mockFloorPlan);
-  const [selectedStall, setSelectedStall] = useState<Stall | null>(null);
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [selectedStall, setSelectedStall] = useState<DisplayStall | null>(null);
+  const [editedStatus, setEditedStatus] = useState<string>('');
+  const [editedSize, setEditedSize] = useState<string>('');
+  const [editedTrader, setEditedTrader] = useState<string>('');
   const [editMode, setEditMode] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -110,6 +74,84 @@ export default function StallMap() {
     enabled: !!categoryId,
     retry: 1,
   });
+
+  const { data: stalls = [], isLoading: stallsLoading } = useQuery<DbStall[]>({
+    queryKey: ['stalls', categoryId],
+    queryFn: async () => {
+      const response = await fetch(`/api/stalls/category/${categoryId}`);
+      if (!response.ok) {
+        throw new Error('Failed to fetch stalls');
+      }
+      return response.json();
+    },
+    enabled: !!categoryId,
+    refetchOnMount: 'always',
+    staleTime: 0,
+  });
+
+  const { data: traders = [] } = useQuery<Trader[]>({
+    queryKey: ['traders'],
+    queryFn: async () => {
+      const response = await fetch('/api/traders');
+      if (!response.ok) {
+        throw new Error('Failed to fetch traders');
+      }
+      return response.json();
+    },
+  });
+
+  const updateStallMutation = useMutation({
+    mutationFn: async ({ id, updates }: { id: string; updates: Partial<DbStall> }) => {
+      const response = await fetch(`/api/stalls/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updates),
+      });
+      if (!response.ok) {
+        throw new Error('Failed to update stall');
+      }
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['stalls', categoryId] });
+      toast({ title: 'Stall updated', description: 'Changes have been saved.' });
+    },
+    onError: () => {
+      toast({ title: 'Error', description: 'Failed to save changes.', variant: 'destructive' });
+    },
+  });
+
+  const createStallMutation = useMutation({
+    mutationFn: async (stall: Omit<DbStall, 'id' | 'createdAt' | 'updatedAt'>) => {
+      const response = await fetch('/api/stalls', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(stall),
+      });
+      if (!response.ok) {
+        throw new Error('Failed to create stall');
+      }
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['stalls', categoryId] });
+      toast({ title: 'Stall created', description: 'New stall has been added.' });
+    },
+  });
+
+  const displayStalls: DisplayStall[] = stalls.map(s => ({
+    id: s.id,
+    number: s.number,
+    size: s.size as 'small' | 'medium' | 'large',
+    traderName: s.traderName,
+    category: s.category,
+    status: s.status as 'available' | 'booked' | 'reserved' | 'blocked',
+    amenities: s.amenities || [],
+    positionX: s.positionX,
+    positionY: s.positionY,
+    width: s.width,
+    height: s.height,
+  }));
 
   if (categoryError) {
     return (
@@ -130,19 +172,55 @@ export default function StallMap() {
   }
 
   const stats = {
-    total: floorPlan.stalls.length,
-    booked: floorPlan.stalls.filter(s => s.status === 'booked').length,
-    reserved: floorPlan.stalls.filter(s => s.status === 'reserved').length,
-    available: floorPlan.stalls.filter(s => s.status === 'available').length,
-    blocked: floorPlan.stalls.filter(s => s.status === 'blocked').length,
+    total: displayStalls.length,
+    booked: displayStalls.filter((s: DisplayStall) => s.status === 'booked').length,
+    reserved: displayStalls.filter((s: DisplayStall) => s.status === 'reserved').length,
+    available: displayStalls.filter((s: DisplayStall) => s.status === 'available').length,
+    blocked: displayStalls.filter((s: DisplayStall) => s.status === 'blocked').length,
   };
 
-  const handleStallClick = (stall: Stall) => {
+  const handleStallClick = (stall: DisplayStall) => {
     setSelectedStall(stall);
+    setEditedStatus(stall.status);
+    setEditedSize(stall.size);
+    setEditedTrader(stall.traderName || 'unassigned');
     setDialogOpen(true);
   };
 
-  const getStallColor = (status: Stall['status']) => {
+  const handleSaveStall = () => {
+    if (selectedStall) {
+      updateStallMutation.mutate({
+        id: selectedStall.id,
+        updates: {
+          status: editedStatus,
+          size: editedSize,
+          traderName: editedTrader === 'unassigned' ? null : editedTrader,
+        },
+      });
+      setDialogOpen(false);
+    }
+  };
+
+  const handleAddStall = () => {
+    if (!categoryId) return;
+    const newNumber = `${String.fromCharCode(65 + Math.floor(displayStalls.length / 6))}${(displayStalls.length % 6) + 1}`;
+    createStallMutation.mutate({
+      categoryId,
+      number: newNumber,
+      size: 'medium',
+      status: 'available',
+      amenities: ['power'],
+      positionX: displayStalls.length % 6,
+      positionY: Math.floor(displayStalls.length / 6),
+      width: 1,
+      height: 1,
+      traderId: null,
+      traderName: null,
+      category: null,
+    });
+  };
+
+  const getStallColor = (status: DisplayStall['status']) => {
     switch (status) {
       case 'booked': return 'bg-green-500 hover:bg-green-600 text-white';
       case 'reserved': return 'bg-amber-400 hover:bg-amber-500 text-amber-900';
@@ -255,10 +333,10 @@ export default function StallMap() {
             <CardHeader className="border-b">
               <div className="flex items-center justify-between">
                 <div>
-                  <CardTitle>{floorPlan.name}</CardTitle>
+                  <CardTitle>{category?.name || 'Floor Plan'}</CardTitle>
                   <CardDescription className="flex items-center gap-1 mt-1">
                     <MapPin className="h-3 w-3" />
-                    {floorPlan.venue}
+                    {category?.location || 'Market Venue'}
                   </CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
@@ -285,7 +363,7 @@ export default function StallMap() {
                 </div>
                 
                 <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(6, minmax(80px, 1fr))' }}>
-                  {floorPlan.stalls.map((stall) => (
+                  {displayStalls.map((stall) => (
                     <Tooltip key={stall.id}>
                       <TooltipTrigger asChild>
                         <button
@@ -302,9 +380,9 @@ export default function StallMap() {
                           data-testid={`stall-${stall.number}`}
                         >
                           <span className="font-bold text-sm">{stall.number}</span>
-                          {stall.trader && (
+                          {stall.traderName && (
                             <span className="text-[10px] opacity-80 truncate max-w-full mt-0.5">
-                              {stall.trader}
+                              {stall.traderName}
                             </span>
                           )}
                           <div className="flex gap-1 mt-1">
@@ -319,7 +397,7 @@ export default function StallMap() {
                       </TooltipTrigger>
                       <TooltipContent>
                         <p className="font-semibold">{stall.number} - {stall.size}</p>
-                        {stall.trader && <p>{stall.trader}</p>}
+                        {stall.traderName && <p>{stall.traderName}</p>}
                         <p className="text-xs capitalize">{stall.status}</p>
                       </TooltipContent>
                     </Tooltip>
@@ -374,7 +452,7 @@ export default function StallMap() {
               <CardTitle className="text-lg">Quick Actions</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
-              <Button variant="outline" className="w-full justify-start" data-testid="button-add-stall">
+              <Button variant="outline" className="w-full justify-start" onClick={handleAddStall} data-testid="button-add-stall">
                 <Plus className="h-4 w-4 mr-2" />
                 Add New Stall
               </Button>
@@ -401,7 +479,7 @@ export default function StallMap() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-sm font-medium text-muted-foreground">Status</label>
-                  <Select defaultValue={selectedStall.status}>
+                  <Select value={editedStatus} onValueChange={setEditedStatus}>
                     <SelectTrigger className="mt-1">
                       <SelectValue />
                     </SelectTrigger>
@@ -415,7 +493,7 @@ export default function StallMap() {
                 </div>
                 <div>
                   <label className="text-sm font-medium text-muted-foreground">Size</label>
-                  <Select defaultValue={selectedStall.size}>
+                  <Select value={editedSize} onValueChange={setEditedSize}>
                     <SelectTrigger className="mt-1">
                       <SelectValue />
                     </SelectTrigger>
@@ -430,14 +508,14 @@ export default function StallMap() {
               
               <div>
                 <label className="text-sm font-medium text-muted-foreground">Assigned Trader</label>
-                <Select defaultValue={selectedStall.trader || ''}>
+                <Select value={editedTrader} onValueChange={setEditedTrader}>
                   <SelectTrigger className="mt-1">
                     <SelectValue placeholder="Select a trader" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="unassigned">Unassigned</SelectItem>
                     {traders.map(trader => (
-                      <SelectItem key={trader.id} value={trader.name}>{trader.name}</SelectItem>
+                      <SelectItem key={trader.id} value={trader.businessName}>{trader.businessName}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -458,7 +536,9 @@ export default function StallMap() {
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
-            <Button onClick={() => setDialogOpen(false)} data-testid="button-save-stall">Save Changes</Button>
+            <Button onClick={handleSaveStall} disabled={updateStallMutation.isPending} data-testid="button-save-stall">
+              {updateStallMutation.isPending ? 'Saving...' : 'Save Changes'}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
