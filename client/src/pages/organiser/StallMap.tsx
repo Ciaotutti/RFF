@@ -195,6 +195,7 @@ export default function StallMap() {
           status: editedStatus,
           size: editedSize,
           traderName: editedTrader === 'unassigned' ? null : editedTrader,
+          amenities: selectedStall.amenities,
         },
       });
       setDialogOpen(false);
@@ -524,10 +525,32 @@ export default function StallMap() {
               <div>
                 <label className="text-sm font-medium text-muted-foreground mb-2 block">Amenities</label>
                 <div className="flex gap-2">
-                  <Badge variant={selectedStall.amenities.includes('power') ? 'default' : 'outline'} className="cursor-pointer">
+                  <Badge 
+                    variant={selectedStall.amenities.includes('power') ? 'default' : 'outline'} 
+                    className="cursor-pointer"
+                    onClick={() => {
+                      const hasAmenity = selectedStall.amenities.includes('power');
+                      const newAmenities = hasAmenity 
+                        ? selectedStall.amenities.filter(a => a !== 'power')
+                        : [...selectedStall.amenities, 'power'];
+                      setSelectedStall({ ...selectedStall, amenities: newAmenities });
+                    }}
+                    data-testid="badge-toggle-power"
+                  >
                     <Zap className="h-3 w-3 mr-1" /> Power
                   </Badge>
-                  <Badge variant={selectedStall.amenities.includes('water') ? 'default' : 'outline'} className="cursor-pointer">
+                  <Badge 
+                    variant={selectedStall.amenities.includes('water') ? 'default' : 'outline'} 
+                    className="cursor-pointer"
+                    onClick={() => {
+                      const hasAmenity = selectedStall.amenities.includes('water');
+                      const newAmenities = hasAmenity 
+                        ? selectedStall.amenities.filter(a => a !== 'water')
+                        : [...selectedStall.amenities, 'water'];
+                      setSelectedStall({ ...selectedStall, amenities: newAmenities });
+                    }}
+                    data-testid="badge-toggle-water"
+                  >
                     <Droplets className="h-3 w-3 mr-1" /> Water
                   </Badge>
                 </div>
