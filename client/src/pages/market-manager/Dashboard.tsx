@@ -54,19 +54,13 @@ export default function MarketManagerDashboard() {
     incidentsToday: 0,
   };
 
-  const recentActivity = [
-    { time: "09:45", action: "Trader check-in", detail: "Waiting for check-ins", type: "checkin" },
-    { time: "09:30", action: "Photo uploaded", detail: "Main entrance setup", type: "photo" },
-    { time: "09:15", action: "Opening check completed", detail: "All items verified", type: "check" },
-    { time: "09:00", action: "Market opened", detail: market?.name || "Today's market", type: "open" },
-    { time: "08:45", action: "Weather note added", detail: "Check weather conditions", type: "note" },
-  ];
+  const recentActivity: { time: string; action: string; detail: string; type: string }[] = [];
 
-  const pendingTraders = [
-    { name: "Mike's Vintage Records", stall: "B05", status: "not-arrived" },
-    { name: "Green Fingers Plants", stall: "C08", status: "not-arrived" },
-    { name: "Artisan Cheese Co", stall: "A03", status: "not-arrived" },
-  ];
+  const pendingTraders: { name: string; stall: string; status: string }[] = [];
+  
+  const checkinPercentage = stats.totalTraders > 0 
+    ? Math.round((stats.tradersCheckedIn / stats.totalTraders) * 100) 
+    : 0;
 
   return (
     <MarketManagerLayout>
@@ -75,9 +69,11 @@ export default function MarketManagerDashboard() {
         <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
           <div>
             <h1 className="text-3xl font-serif font-bold text-foreground" data-testid="text-page-title">
-              Good morning, Jamie
+              {market?.name || "Market Dashboard"}
             </h1>
-            <p className="text-muted-foreground mt-1">Here's what's happening at today's market</p>
+            <p className="text-muted-foreground mt-1">
+              {market?.date ? `Event date: ${market.date}` : "Select a market to get started"}
+            </p>
           </div>
           <div className="flex items-center gap-3 text-sm">
             <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-blue-50 text-blue-700 border border-blue-100">
@@ -103,9 +99,9 @@ export default function MarketManagerDashboard() {
                   <p className="text-3xl font-bold text-foreground mt-1" data-testid="text-traders-count">
                     {stats.tradersCheckedIn}/{stats.totalTraders}
                   </p>
-                  <p className="text-sm text-primary mt-1 flex items-center gap-1">
+                  <p className="text-sm text-muted-foreground mt-1 flex items-center gap-1">
                     <TrendingUp className="h-3 w-3" />
-                    75% checked in
+                    {checkinPercentage}% checked in
                   </p>
                 </div>
                 <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center">
@@ -123,9 +119,9 @@ export default function MarketManagerDashboard() {
                   <p className="text-3xl font-bold text-foreground mt-1" data-testid="text-opening-status">
                     {stats.openingComplete ? "Done" : "Pending"}
                   </p>
-                  <p className="text-sm text-primary mt-1 flex items-center gap-1">
-                    <CheckCircle2 className="h-3 w-3" />
-                    Completed at 9:15
+                  <p className="text-sm text-muted-foreground mt-1 flex items-center gap-1">
+                    <Clock className="h-3 w-3" />
+                    {stats.openingComplete ? "Complete" : "Not started"}
                   </p>
                 </div>
                 <div className="w-12 h-12 rounded-lg bg-blue-100 flex items-center justify-center">
@@ -145,7 +141,7 @@ export default function MarketManagerDashboard() {
                   </p>
                   <p className="text-sm text-muted-foreground mt-1 flex items-center gap-1">
                     <Clock className="h-3 w-3" />
-                    Last: 15 min ago
+                    {stats.photosToday > 0 ? "Photos uploaded" : "No photos yet"}
                   </p>
                 </div>
                 <div className="w-12 h-12 rounded-lg bg-violet-100 flex items-center justify-center">
@@ -163,9 +159,9 @@ export default function MarketManagerDashboard() {
                   <p className="text-3xl font-bold text-foreground mt-1" data-testid="text-incidents-count">
                     {stats.incidentsToday}
                   </p>
-                  <p className="text-sm text-amber-600 mt-1 flex items-center gap-1">
-                    <AlertTriangle className="h-3 w-3" />
-                    1 minor issue
+                  <p className="text-sm text-muted-foreground mt-1 flex items-center gap-1">
+                    <Clock className="h-3 w-3" />
+                    {stats.incidentsToday > 0 ? `${stats.incidentsToday} reported` : "No incidents"}
                   </p>
                 </div>
                 <div className="w-12 h-12 rounded-lg bg-amber-100 flex items-center justify-center">
@@ -193,47 +189,51 @@ export default function MarketManagerDashboard() {
             <CardContent>
               <div className="space-y-4">
                 <div className="flex items-center gap-4">
-                  <Progress value={75} className="h-3 flex-1" />
-                  <span className="text-sm font-medium text-muted-foreground min-w-[60px]">75%</span>
+                  <Progress value={checkinPercentage} className="h-3 flex-1" />
+                  <span className="text-sm font-medium text-muted-foreground min-w-[60px]">{checkinPercentage}%</span>
                 </div>
                 
                 <div className="grid grid-cols-3 gap-4 py-4 border-t">
                   <div className="text-center">
-                    <p className="text-2xl font-bold text-primary">24</p>
+                    <p className="text-2xl font-bold text-primary">{stats.tradersCheckedIn}</p>
                     <p className="text-sm text-muted-foreground">Checked In</p>
                   </div>
                   <div className="text-center">
-                    <p className="text-2xl font-bold text-amber-600">5</p>
+                    <p className="text-2xl font-bold text-amber-600">{stats.totalTraders - stats.tradersCheckedIn}</p>
                     <p className="text-sm text-muted-foreground">Expected</p>
                   </div>
                   <div className="text-center">
-                    <p className="text-2xl font-bold text-red-600">3</p>
-                    <p className="text-sm text-muted-foreground">Not Arrived</p>
+                    <p className="text-2xl font-bold text-muted-foreground">{pendingTraders.length}</p>
+                    <p className="text-sm text-muted-foreground">Pending</p>
                   </div>
                 </div>
 
                 <div className="space-y-2">
                   <p className="text-sm font-medium text-foreground">Pending Arrivals:</p>
-                  {pendingTraders.map((trader, idx) => (
-                    <div 
-                      key={idx} 
-                      className="flex items-center justify-between p-3 rounded-lg bg-amber-50 border border-amber-100"
-                      data-testid={`card-pending-trader-${idx}`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-md bg-amber-100 flex items-center justify-center">
-                          <Clock className="h-4 w-4 text-amber-600" />
+                  {pendingTraders.length === 0 ? (
+                    <p className="text-sm text-muted-foreground italic py-2">No pending arrivals</p>
+                  ) : (
+                    pendingTraders.map((trader, idx) => (
+                      <div 
+                        key={idx} 
+                        className="flex items-center justify-between p-3 rounded-lg bg-amber-50 border border-amber-100"
+                        data-testid={`card-pending-trader-${idx}`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="w-8 h-8 rounded-md bg-amber-100 flex items-center justify-center">
+                            <Clock className="h-4 w-4 text-amber-600" />
+                          </div>
+                          <div>
+                            <p className="font-medium text-foreground">{trader.name}</p>
+                            <p className="text-sm text-muted-foreground">Stall {trader.stall}</p>
+                          </div>
                         </div>
-                        <div>
-                          <p className="font-medium text-foreground">{trader.name}</p>
-                          <p className="text-sm text-muted-foreground">Stall {trader.stall}</p>
-                        </div>
+                        <Badge variant="outline" className="border-amber-200 text-amber-700 bg-amber-50">
+                          Not Arrived
+                        </Badge>
                       </div>
-                      <Badge variant="outline" className="border-amber-200 text-amber-700 bg-amber-50">
-                        Not Arrived
-                      </Badge>
-                    </div>
-                  ))}
+                    ))
+                  )}
                 </div>
               </div>
             </CardContent>
@@ -246,34 +246,38 @@ export default function MarketManagerDashboard() {
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                {recentActivity.map((activity, idx) => (
-                  <div key={idx} className="flex gap-3" data-testid={`card-activity-${idx}`}>
-                    <div className="relative">
-                      <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
-                        activity.type === 'checkin' ? 'bg-primary/10' :
-                        activity.type === 'photo' ? 'bg-violet-100' :
-                        activity.type === 'check' ? 'bg-blue-100' :
-                        activity.type === 'open' ? 'bg-green-100' : 'bg-muted'
-                      }`}>
-                        {activity.type === 'checkin' && <Users className="h-4 w-4 text-primary" />}
-                        {activity.type === 'photo' && <Camera className="h-4 w-4 text-violet-600" />}
-                        {activity.type === 'check' && <ClipboardCheck className="h-4 w-4 text-blue-600" />}
-                        {activity.type === 'open' && <CheckCircle2 className="h-4 w-4 text-green-600" />}
-                        {activity.type === 'note' && <Clock className="h-4 w-4 text-muted-foreground" />}
+                {recentActivity.length === 0 ? (
+                  <p className="text-sm text-muted-foreground italic py-4 text-center">No activity yet today</p>
+                ) : (
+                  recentActivity.map((activity, idx) => (
+                    <div key={idx} className="flex gap-3" data-testid={`card-activity-${idx}`}>
+                      <div className="relative">
+                        <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
+                          activity.type === 'checkin' ? 'bg-primary/10' :
+                          activity.type === 'photo' ? 'bg-violet-100' :
+                          activity.type === 'check' ? 'bg-blue-100' :
+                          activity.type === 'open' ? 'bg-green-100' : 'bg-muted'
+                        }`}>
+                          {activity.type === 'checkin' && <Users className="h-4 w-4 text-primary" />}
+                          {activity.type === 'photo' && <Camera className="h-4 w-4 text-violet-600" />}
+                          {activity.type === 'check' && <ClipboardCheck className="h-4 w-4 text-blue-600" />}
+                          {activity.type === 'open' && <CheckCircle2 className="h-4 w-4 text-green-600" />}
+                          {activity.type === 'note' && <Clock className="h-4 w-4 text-muted-foreground" />}
+                        </div>
+                        {idx < recentActivity.length - 1 && (
+                          <div className="absolute left-4 top-8 w-px h-full bg-border" />
+                        )}
                       </div>
-                      {idx < recentActivity.length - 1 && (
-                        <div className="absolute left-4 top-8 w-px h-full bg-border" />
-                      )}
-                    </div>
-                    <div className="flex-1 pb-4">
-                      <div className="flex items-center justify-between">
-                        <p className="font-medium text-foreground text-sm">{activity.action}</p>
-                        <span className="text-xs text-muted-foreground">{activity.time}</span>
+                      <div className="flex-1 pb-4">
+                        <div className="flex items-center justify-between">
+                          <p className="font-medium text-foreground text-sm">{activity.action}</p>
+                          <span className="text-xs text-muted-foreground">{activity.time}</span>
+                        </div>
+                        <p className="text-sm text-muted-foreground mt-0.5">{activity.detail}</p>
                       </div>
-                      <p className="text-sm text-muted-foreground mt-0.5">{activity.detail}</p>
                     </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             </CardContent>
           </Card>
