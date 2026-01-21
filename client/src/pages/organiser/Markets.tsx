@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Plus, MapPin, Loader2, Pencil, Trash2, X, Check, Store } from "lucide-react";
+import { Plus, MapPin, Loader2, Pencil, Lock, Unlock, X, Check, Store } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Dialog,
@@ -17,23 +17,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import type { MarketCategory } from "@shared/schema";
 
 export default function Markets() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [togglingLockId, setTogglingLockId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<MarketCategory>>({});
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -88,18 +78,30 @@ export default function Markets() {
     },
   });
 
-  const deleteMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const res = await fetch(`/api/market-categories/${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Failed to delete market");
+  const toggleLockMutation = useMutation({
+    mutationFn: async ({ id, locked }: { id: string; locked: boolean }) => {
+      setTogglingLockId(id);
+      const res = await fetch(`/api/market-categories/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ locked }),
+      });
+      if (!res.ok) throw new Error("Failed to update market");
+      return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (_, { locked }) => {
       queryClient.invalidateQueries({ queryKey: ["/api/market-categories"] });
-      setDeleteId(null);
-      toast({ title: "Market Deleted", description: "Market has been removed." });
+      setTogglingLockId(null);
+      toast({ 
+        title: locked ? "Market Locked" : "Market Unlocked", 
+        description: locked 
+          ? "No new events can be created for this market." 
+          : "Events can now be created for this market."
+      });
     },
     onError: () => {
-      toast({ title: "Error", description: "Failed to delete market.", variant: "destructive" });
+      setTogglingLockId(null);
+      toast({ title: "Error", description: "Failed to update market.", variant: "destructive" });
     },
   });
 
@@ -258,11 +260,19 @@ export default function Markets() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8 text-destructive hover:text-destructive"
-                          onClick={() => setDeleteId(market.id)}
-                          data-testid={`button-delete-market-${market.id}`}
+                          className={`h-8 w-8 ${market.locked ? 'text-amber-600 hover:text-amber-700' : 'text-muted-foreground hover:text-foreground'}`}
+                          onClick={() => toggleLockMutation.mutate({ id: market.id, locked: !market.locked })}
+                          disabled={togglingLockId === market.id}
+                          title={market.locked ? "Unlock market" : "Lock market"}
+                          data-testid={`button-lock-market-${market.id}`}
                         >
-                          <Trash2 className="h-4 w-4" />
+                          {togglingLockId === market.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : market.locked ? (
+                            <Lock className="h-4 w-4" />
+                          ) : (
+                            <Unlock className="h-4 w-4" />
+                          )}
                         </Button>
                       </div>
                     )}
@@ -338,9 +348,17 @@ export default function Markets() {
                     </div>
                   ) : (
                     <>
-                      <CardTitle className="text-xl group-hover:text-primary transition-colors">
-                        {market.name}
-                      </CardTitle>
+                      <div className="flex items-center gap-2">
+                        <CardTitle className="text-xl group-hover:text-primary transition-colors">
+                          {market.name}
+                        </CardTitle>
+                        {market.locked && (
+                          <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">
+                            <Lock className="h-3 w-3 mr-1" />
+                            Locked
+                          </Badge>
+                        )}
+                      </div>
                       {market.location && (
                         <CardDescription className="flex items-center gap-1 mt-1">
                           <MapPin className="h-3 w-3" /> {market.location}
@@ -372,26 +390,6 @@ export default function Markets() {
         )}
       </div>
 
-      <AlertDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete Market</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to delete this market? This action cannot be undone and may affect existing events.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => deleteId && deleteMutation.mutate(deleteId)}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              data-testid="button-confirm-delete"
-            >
-              {deleteMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Delete"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </OrganiserLayout>
   );
 }
