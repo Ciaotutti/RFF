@@ -14,30 +14,52 @@ import {
   MapPin,
   Cloud,
   Wind,
-  ArrowRight
+  ArrowRight,
+  Loader2
 } from "lucide-react";
 import { Link, useParams } from "wouter";
+import { useQuery } from "@tanstack/react-query";
+import type { Market, MarketCategory } from "@shared/schema";
 
 export default function MarketManagerDashboard() {
   const params = useParams<{ marketId: string }>();
   const marketId = params.marketId || "1";
   const basePath = `/market-manager/${marketId}`;
 
+  const { data: market, isLoading: marketLoading } = useQuery<Market>({
+    queryKey: ["/api/markets", marketId],
+    queryFn: async () => {
+      const res = await fetch(`/api/markets/${marketId}`);
+      if (!res.ok) throw new Error("Failed to fetch market");
+      return res.json();
+    },
+  });
+
+  const { data: category } = useQuery<MarketCategory>({
+    queryKey: ["/api/market-categories", market?.categoryId],
+    queryFn: async () => {
+      const res = await fetch(`/api/market-categories/${market?.categoryId}`);
+      if (!res.ok) throw new Error("Failed to fetch category");
+      return res.json();
+    },
+    enabled: !!market?.categoryId,
+  });
+
   const stats = {
-    tradersCheckedIn: 24,
-    totalTraders: 32,
-    openingComplete: true,
+    tradersCheckedIn: 0,
+    totalTraders: market?.capacity ? parseInt(market.capacity, 10) : 0,
+    openingComplete: false,
     closingComplete: false,
-    photosToday: 8,
-    incidentsToday: 1,
+    photosToday: 0,
+    incidentsToday: 0,
   };
 
   const recentActivity = [
-    { time: "09:45", action: "Trader check-in", detail: "Sarah's Sourdough - Stall A12", type: "checkin" },
+    { time: "09:45", action: "Trader check-in", detail: "Waiting for check-ins", type: "checkin" },
     { time: "09:30", action: "Photo uploaded", detail: "Main entrance setup", type: "photo" },
-    { time: "09:15", action: "Opening check completed", detail: "All 12 items verified", type: "check" },
-    { time: "09:00", action: "Market opened", detail: "Camden Sunday Market", type: "open" },
-    { time: "08:45", action: "Weather note added", detail: "Light rain expected after 2pm", type: "note" },
+    { time: "09:15", action: "Opening check completed", detail: "All items verified", type: "check" },
+    { time: "09:00", action: "Market opened", detail: market?.name || "Today's market", type: "open" },
+    { time: "08:45", action: "Weather note added", detail: "Check weather conditions", type: "note" },
   ];
 
   const pendingTraders = [
@@ -66,7 +88,7 @@ export default function MarketManagerDashboard() {
             </div>
             <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-muted text-muted-foreground border">
               <MapPin className="h-4 w-4" />
-              <span>Camden Lock</span>
+              <span>{category?.location || market?.name || "Loading..."}</span>
             </div>
           </div>
         </div>

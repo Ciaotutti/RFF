@@ -21,30 +21,34 @@ import {
   Shield,
   User,
   Star,
-  ChevronDown
+  ChevronDown,
+  Loader2
 } from "lucide-react";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import type { Market } from "@shared/schema";
 
 interface LayoutProps {
   children: React.ReactNode;
 }
-
-const marketNames: Record<string, string> = {
-  "1": "Camden Sunday Market",
-  "2": "Borough Farmers Market",
-  "3": "Greenwich Market",
-  "4": "Kings Cross Market",
-  "5": "Elephant and Castle Market",
-};
 
 export default function MarketManagerLayout({ children }: LayoutProps) {
   const [location] = useLocation();
   const params = useParams<{ marketId: string }>();
   const marketId = params.marketId || "1";
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const { data: market, isLoading: marketLoading } = useQuery<Market>({
+    queryKey: ["/api/markets", marketId],
+    queryFn: async () => {
+      const res = await fetch(`/api/markets/${marketId}`);
+      if (!res.ok) throw new Error("Failed to fetch market");
+      return res.json();
+    },
+  });
 
   const basePath = `/market-manager/${marketId}`;
   
@@ -103,7 +107,9 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
           <Link href="/market-manager">
             <div className="px-3 py-2 rounded-md bg-sidebar-accent/50 hover:bg-sidebar-accent transition-colors cursor-pointer">
               <p className="text-xs text-sidebar-foreground/60 uppercase tracking-wide">Current Market</p>
-              <p className="text-sm font-medium text-sidebar-foreground mt-0.5">{marketNames[marketId] || "Unknown Market"}</p>
+              <p className="text-sm font-medium text-sidebar-foreground mt-0.5">
+                {marketLoading ? "Loading..." : (market?.name || "Unknown Market")}
+              </p>
               <p className="text-xs text-sidebar-foreground/70 underline mt-1">Switch Market →</p>
             </div>
           </Link>
