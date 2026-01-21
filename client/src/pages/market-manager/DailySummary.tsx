@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useParams } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import MarketManagerLayout from "@/components/MarketManagerLayout";
@@ -54,15 +54,14 @@ export default function DailySummaryPage() {
   const [temperature, setTemperature] = useState("");
   const [newHighlight, setNewHighlight] = useState("");
   const [newIssue, setNewIssue] = useState("");
-  const [isInitialized, setIsInitialized] = useState(false);
 
   const { data: summaryData, isLoading, error } = useQuery<SummaryData>({
     queryKey: [`/api/markets/${marketId}/summary-data`],
     enabled: !!marketId,
   });
 
-  if (summaryData && !isInitialized) {
-    if (summaryData.existingSummary) {
+  useEffect(() => {
+    if (summaryData?.existingSummary) {
       try {
         setHighlights(JSON.parse(summaryData.existingSummary.highlights || "[]"));
         setIssues(JSON.parse(summaryData.existingSummary.issues || "[]"));
@@ -74,8 +73,7 @@ export default function DailySummaryPage() {
       setWeatherConditions(summaryData.existingSummary.weatherConditions || "");
       setTemperature(summaryData.existingSummary.temperature || "");
     }
-    setIsInitialized(true);
-  }
+  }, [summaryData?.existingSummary]);
 
   const saveMutation = useMutation({
     mutationFn: async (data: any) => {

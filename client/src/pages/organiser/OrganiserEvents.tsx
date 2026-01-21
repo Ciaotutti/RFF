@@ -3,7 +3,7 @@ import OrganiserLayout from "@/components/OrganiserLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Calendar as CalendarIcon, MapPin, Users, Plus, MoreHorizontal, Loader2 } from "lucide-react";
+import { Calendar as CalendarIcon, MapPin, Users, Plus, MoreHorizontal, Loader2, FileText, CheckCircle2 } from "lucide-react";
 import { Link } from "wouter";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
@@ -25,17 +25,19 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import type { Market, MarketCategory } from "@shared/schema";
+import type { Market, MarketCategory, DailySummary } from "@shared/schema";
 
 const ORGANISER_ID = "organiser-1";
 
 export default function OrganiserEvents() {
   const [markets, setMarkets] = useState<Market[]>([]);
   const [marketCategories, setMarketCategories] = useState<MarketCategory[]>([]);
+  const [dailySummaries, setDailySummaries] = useState<Record<string, DailySummary>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("");
+  const [selectedSummary, setSelectedSummary] = useState<{ market: Market; summary: DailySummary } | null>(null);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -49,6 +51,28 @@ export default function OrganiserEvents() {
       if (response.ok) {
         const data = await response.json();
         setMarkets(data);
+        
+        const summaryPromises = data.map(async (market: Market) => {
+          try {
+            const summaryRes = await fetch(`/api/markets/${market.id}/daily-summary`);
+            if (summaryRes.ok) {
+              const summary = await summaryRes.json();
+              return { marketId: market.id, summary };
+            }
+          } catch {
+            return null;
+          }
+          return null;
+        });
+        
+        const summaryResults = await Promise.all(summaryPromises);
+        const summaryMap: Record<string, DailySummary> = {};
+        summaryResults.forEach((result) => {
+          if (result?.summary) {
+            summaryMap[result.marketId] = result.summary;
+          }
+        });
+        setDailySummaries(summaryMap);
       }
     } catch (error) {
       console.error("Error fetching markets:", error);
@@ -252,6 +276,27 @@ export default function OrganiserEvents() {
                       </div>
                     </div>
 
+                    {dailySummaries[market.id] && (
+                      <div className="pt-2 border-t">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2 text-sm text-green-600">
+                            <CheckCircle2 className="h-4 w-4" />
+                            <span>Summary submitted</span>
+                          </div>
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            className="gap-1 text-xs"
+                            onClick={() => setSelectedSummary({ market, summary: dailySummaries[market.id] })}
+                            data-testid={`button-view-summary-${market.id}`}
+                          >
+                            <FileText className="h-3 w-3" />
+                            View
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+
                     <div className="pt-2 flex gap-2">
                       <Button variant="outline" size="sm" className="w-full">Floorplan</Button>
                       <Link href={`/organiser/market/${market.id}`} className="w-full">
@@ -277,6 +322,133 @@ export default function OrganiserEvents() {
             </Button>
           </div>
         )}
+
+        <Dialog open={!!selectedSummary} onOpenChange={(open) => !open && setSelectedSummary(null)}>
+          <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+            {selectedSummary && (
+              <>
+                <DialogHeader>
+                  <DialogTitle className="flex items-center gap-2">
+                    <FileText className="h-5 w-5" />
+                    Daily Summary - {selectedSummary.market.name}
+                  </DialogTitle>
+                  <DialogDescription>
+                    {selectedSummary.market.date} | Submitted {new Date(selectedSummary.summary.submittedAt).toLocaleString()}
+                  </DialogDescription>
+                </DialogHeader>
+                
+                <div className="space-y-6 py-4">
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div className="p-3 rounded-lg bg-muted/50 text-center">
+                      <p className="text-2xl font-bold">{selectedSummary.summary.tradersCheckedIn}/{selectedSummary.summary.totalTraders}</p>
+                      <p className="text-xs text-muted-foreground">Attendance</p>
+                    </div>
+                    <div className="p-3 rounded-lg bg-muted/50 text-center">
+                      <p className="text-2xl font-bold">{selectedSummary.summary.incidentCount}</p>
+                      <p className="text-xs text-muted-foreground">Incidents</p>
+                    </div>
+                    <div className="p-3 rounded-lg bg-muted/50 text-center">
+                      <p className="text-2xl font-bold">{selectedSummary.summary.photoCount}</p>
+                      <p className="text-xs text-muted-foreground">Photos</p>
+                    </div>
+                    <div className="p-3 rounded-lg bg-muted/50 text-center">
+                      <p className="text-2xl font-bold">{selectedSummary.summary.temperature || "-"}</p>
+                      <p className="text-xs text-muted-foreground">{selectedSummary.summary.weatherConditions || "Weather"}</p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <h4 className="font-medium text-sm">Operations</h4>
+                      <div className="space-y-1 text-sm">
+                        <div className="flex justify-between p-2 bg-muted/30 rounded">
+                          <span>Opening Checks</span>
+                          <Badge variant="outline" className={selectedSummary.summary.openingChecklistComplete ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700"}>
+                            {selectedSummary.summary.openingChecklistComplete ? "Complete" : "Pending"}
+                          </Badge>
+                        </div>
+                        <div className="flex justify-between p-2 bg-muted/30 rounded">
+                          <span>Closing Checks</span>
+                          <Badge variant="outline" className={selectedSummary.summary.closingChecklistComplete ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700"}>
+                            {selectedSummary.summary.closingChecklistComplete ? "Complete" : "Pending"}
+                          </Badge>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <h4 className="font-medium text-sm">Attendance</h4>
+                      <div className="space-y-1 text-sm">
+                        <div className="flex justify-between p-2 bg-muted/30 rounded">
+                          <span>Checked In</span>
+                          <span className="text-green-600 font-medium">{selectedSummary.summary.tradersCheckedIn}</span>
+                        </div>
+                        <div className="flex justify-between p-2 bg-muted/30 rounded">
+                          <span>No-Shows</span>
+                          <span className="text-red-600 font-medium">{selectedSummary.summary.tradersNoShow}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {(() => {
+                    try {
+                      const highlights = selectedSummary.summary.highlights ? JSON.parse(selectedSummary.summary.highlights) : [];
+                      if (highlights.length > 0) {
+                        return (
+                          <div className="space-y-2">
+                            <h4 className="font-medium text-sm text-green-600">Highlights</h4>
+                            <ul className="space-y-1">
+                              {highlights.map((h: string, i: number) => (
+                                <li key={i} className="flex items-start gap-2 text-sm p-2 bg-green-50 dark:bg-green-950/20 rounded">
+                                  <CheckCircle2 className="h-4 w-4 text-green-500 shrink-0 mt-0.5" />
+                                  {h}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        );
+                      }
+                    } catch { return null; }
+                    return null;
+                  })()}
+
+                  {(() => {
+                    try {
+                      const issues = selectedSummary.summary.issues ? JSON.parse(selectedSummary.summary.issues) : [];
+                      if (issues.length > 0) {
+                        return (
+                          <div className="space-y-2">
+                            <h4 className="font-medium text-sm text-amber-600">Issues to Address</h4>
+                            <ul className="space-y-1">
+                              {issues.map((issue: string, i: number) => (
+                                <li key={i} className="flex items-start gap-2 text-sm p-2 bg-amber-50 dark:bg-amber-950/20 rounded">
+                                  <MoreHorizontal className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
+                                  {issue}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        );
+                      }
+                    } catch { return null; }
+                    return null;
+                  })()}
+
+                  {selectedSummary.summary.managerNotes && (
+                    <div className="space-y-2">
+                      <h4 className="font-medium text-sm">Manager Notes</h4>
+                      <p className="text-sm p-3 bg-muted/30 rounded border">{selectedSummary.summary.managerNotes}</p>
+                    </div>
+                  )}
+                </div>
+
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setSelectedSummary(null)}>Close</Button>
+                </DialogFooter>
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     </OrganiserLayout>
   );
