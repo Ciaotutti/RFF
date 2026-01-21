@@ -50,12 +50,22 @@ The system uses a **category-based permission model** for trader market access:
 When a trader is granted access to a venue brand, they can view and request spots at any upcoming events under that category. Organisers manage access at the brand level (not individual event dates).
 
 **Key API endpoints:**
-- `GET /api/categories` - List all market venue brands
+- `GET /api/market-categories` - List all market venue brands
+- `GET /api/market-categories/:id` - Get a specific market category
+- `POST /api/market-categories` - Create a new market category
+- `PATCH /api/market-categories/:id` - Update a market category
+- `DELETE /api/market-categories/:id` - Delete a market category
 - `GET /api/category-access` - Bulk fetch all trader category access records
 - `GET /api/category-access/trader/:traderId` - Get categories a trader has access to
 - `POST /api/category-access` - Grant trader access to a category
 - `DELETE /api/category-access/trader/:traderId/category/:categoryId` - Revoke access
 - `GET /api/markets/trader/:traderId` - Get markets trader can access (respects category permissions)
+
+**Market Category Fields:**
+- `name` - Market brand name (e.g., "Canopy Market")
+- `location` - Physical location of the market
+- `description` - Brief description
+- `siteContacts` - Contact information for site staff
 
 **Note:** The legacy `traders.markets` field still exists but is deprecated in favor of the category-based access system. Demo pages fetch the first trader dynamically until authentication is implemented.
 
