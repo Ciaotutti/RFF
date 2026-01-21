@@ -3,6 +3,7 @@ import {
   users, traders, employees, marketEvents, markets, traderMarketInvitations,
   marketCategories, traderCategoryAccess, stalls,
   messageTemplates, messages, traderMessages, traderApplications,
+  traderCheckIns, marketIncidents, siteDiaryEntries, marketPhotos, marketChecklists, dailySummaries,
   type User, type InsertUser,
   type Trader, type InsertTrader,
   type Employee, type InsertEmployee,
@@ -15,7 +16,13 @@ import {
   type MessageTemplate, type InsertMessageTemplate,
   type Message, type InsertMessage,
   type TraderMessage, type InsertTraderMessage,
-  type TraderApplication, type InsertTraderApplication
+  type TraderApplication, type InsertTraderApplication,
+  type TraderCheckIn, type InsertTraderCheckIn,
+  type MarketIncident, type InsertMarketIncident,
+  type SiteDiaryEntry, type InsertSiteDiaryEntry,
+  type MarketPhoto, type InsertMarketPhoto,
+  type MarketChecklist, type InsertMarketChecklist,
+  type DailySummary, type InsertDailySummary
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, ilike, sql, inArray, and, desc } from "drizzle-orm";
@@ -586,6 +593,93 @@ export class DatabaseStorage implements IStorage {
   async deleteTraderApplication(id: string): Promise<boolean> {
     const result = await db.delete(traderApplications).where(eq(traderApplications.id, id)).returning();
     return result.length > 0;
+  }
+
+  // Trader check-in operations
+  async getCheckInsByMarketId(marketId: string): Promise<TraderCheckIn[]> {
+    return await db.select().from(traderCheckIns).where(eq(traderCheckIns.marketId, marketId));
+  }
+
+  async createCheckIn(checkIn: InsertTraderCheckIn): Promise<TraderCheckIn> {
+    const [created] = await db.insert(traderCheckIns).values(checkIn).returning();
+    return created;
+  }
+
+  async updateCheckIn(id: string, checkIn: Partial<InsertTraderCheckIn>): Promise<TraderCheckIn | undefined> {
+    const [updated] = await db.update(traderCheckIns).set(checkIn).where(eq(traderCheckIns.id, id)).returning();
+    return updated || undefined;
+  }
+
+  // Market incident operations
+  async getIncidentsByMarketId(marketId: string): Promise<MarketIncident[]> {
+    return await db.select().from(marketIncidents).where(eq(marketIncidents.marketId, marketId)).orderBy(desc(marketIncidents.reportedAt));
+  }
+
+  async createIncident(incident: InsertMarketIncident): Promise<MarketIncident> {
+    const [created] = await db.insert(marketIncidents).values(incident).returning();
+    return created;
+  }
+
+  async updateIncident(id: string, incident: Partial<InsertMarketIncident>): Promise<MarketIncident | undefined> {
+    const [updated] = await db.update(marketIncidents).set(incident).where(eq(marketIncidents.id, id)).returning();
+    return updated || undefined;
+  }
+
+  // Site diary entry operations
+  async getDiaryEntriesByMarketId(marketId: string): Promise<SiteDiaryEntry[]> {
+    return await db.select().from(siteDiaryEntries).where(eq(siteDiaryEntries.marketId, marketId)).orderBy(desc(siteDiaryEntries.createdAt));
+  }
+
+  async createDiaryEntry(entry: InsertSiteDiaryEntry): Promise<SiteDiaryEntry> {
+    const [created] = await db.insert(siteDiaryEntries).values(entry).returning();
+    return created;
+  }
+
+  // Market photo operations
+  async getPhotosByMarketId(marketId: string): Promise<MarketPhoto[]> {
+    return await db.select().from(marketPhotos).where(eq(marketPhotos.marketId, marketId)).orderBy(desc(marketPhotos.takenAt));
+  }
+
+  async createPhoto(photo: InsertMarketPhoto): Promise<MarketPhoto> {
+    const [created] = await db.insert(marketPhotos).values(photo).returning();
+    return created;
+  }
+
+  // Market checklist operations
+  async getChecklistsByMarketId(marketId: string): Promise<MarketChecklist[]> {
+    return await db.select().from(marketChecklists).where(eq(marketChecklists.marketId, marketId));
+  }
+
+  async getChecklistByMarketAndType(marketId: string, type: string): Promise<MarketChecklist | undefined> {
+    const [checklist] = await db.select().from(marketChecklists)
+      .where(and(eq(marketChecklists.marketId, marketId), eq(marketChecklists.type, type)));
+    return checklist || undefined;
+  }
+
+  async createChecklist(checklist: InsertMarketChecklist): Promise<MarketChecklist> {
+    const [created] = await db.insert(marketChecklists).values(checklist).returning();
+    return created;
+  }
+
+  async updateChecklist(id: string, checklist: Partial<InsertMarketChecklist>): Promise<MarketChecklist | undefined> {
+    const [updated] = await db.update(marketChecklists).set(checklist).where(eq(marketChecklists.id, id)).returning();
+    return updated || undefined;
+  }
+
+  // Daily summary operations
+  async getDailySummaryByMarketId(marketId: string): Promise<DailySummary | undefined> {
+    const [summary] = await db.select().from(dailySummaries).where(eq(dailySummaries.marketId, marketId));
+    return summary || undefined;
+  }
+
+  async createDailySummary(summary: InsertDailySummary): Promise<DailySummary> {
+    const [created] = await db.insert(dailySummaries).values(summary).returning();
+    return created;
+  }
+
+  async updateDailySummary(id: string, summary: Partial<InsertDailySummary>): Promise<DailySummary | undefined> {
+    const [updated] = await db.update(dailySummaries).set(summary).where(eq(dailySummaries.id, id)).returning();
+    return updated || undefined;
   }
 }
 

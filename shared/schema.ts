@@ -404,3 +404,141 @@ export const insertTraderApplicationSchema = createInsertSchema(traderApplicatio
 
 export type InsertTraderApplication = z.infer<typeof insertTraderApplicationSchema>;
 export type TraderApplication = typeof traderApplications.$inferSelect;
+
+// Trader check-ins for market events
+export const traderCheckIns = pgTable("trader_check_ins", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  marketId: varchar("market_id").notNull().references(() => markets.id, { onDelete: "cascade" }),
+  traderId: varchar("trader_id").notNull().references(() => traders.id, { onDelete: "cascade" }),
+  stallNumber: text("stall_number"),
+  checkedInAt: timestamp("checked_in_at"),
+  status: text("status").notNull().default("expected"), // 'expected' | 'checked-in' | 'no-show' | 'late'
+  notes: text("notes"),
+});
+
+export const insertTraderCheckInSchema = createInsertSchema(traderCheckIns).omit({
+  id: true,
+});
+
+export type InsertTraderCheckIn = z.infer<typeof insertTraderCheckInSchema>;
+export type TraderCheckIn = typeof traderCheckIns.$inferSelect;
+
+// Market incidents
+export const marketIncidents = pgTable("market_incidents", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  marketId: varchar("market_id").notNull().references(() => markets.id, { onDelete: "cascade" }),
+  type: text("type").notNull(), // 'safety' | 'dispute' | 'equipment' | 'medical' | 'theft' | 'other'
+  severity: text("severity").notNull().default("low"), // 'low' | 'medium' | 'high' | 'critical'
+  description: text("description").notNull(),
+  location: text("location"),
+  actionsTaken: text("actions_taken"),
+  resolved: boolean("resolved").notNull().default(false),
+  reportedAt: timestamp("reported_at").notNull().defaultNow(),
+  resolvedAt: timestamp("resolved_at"),
+});
+
+export const insertMarketIncidentSchema = createInsertSchema(marketIncidents).omit({
+  id: true,
+  reportedAt: true,
+  resolvedAt: true,
+});
+
+export type InsertMarketIncident = z.infer<typeof insertMarketIncidentSchema>;
+export type MarketIncident = typeof marketIncidents.$inferSelect;
+
+// Site diary entries
+export const siteDiaryEntries = pgTable("site_diary_entries", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  marketId: varchar("market_id").notNull().references(() => markets.id, { onDelete: "cascade" }),
+  category: text("category").notNull().default("general"), // 'general' | 'incident' | 'weather' | 'trader' | 'maintenance' | 'safety'
+  priority: text("priority").notNull().default("low"), // 'low' | 'medium' | 'high'
+  content: text("content").notNull(),
+  author: text("author"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertSiteDiaryEntrySchema = createInsertSchema(siteDiaryEntries).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertSiteDiaryEntry = z.infer<typeof insertSiteDiaryEntrySchema>;
+export type SiteDiaryEntry = typeof siteDiaryEntries.$inferSelect;
+
+// Market photos
+export const marketPhotos = pgTable("market_photos", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  marketId: varchar("market_id").notNull().references(() => markets.id, { onDelete: "cascade" }),
+  category: text("category").notNull().default("general"), // 'setup' | 'busy' | 'packdown' | 'incident' | 'general'
+  caption: text("caption"),
+  url: text("url").notNull(),
+  takenAt: timestamp("taken_at").notNull().defaultNow(),
+});
+
+export const insertMarketPhotoSchema = createInsertSchema(marketPhotos).omit({
+  id: true,
+  takenAt: true,
+});
+
+export type InsertMarketPhoto = z.infer<typeof insertMarketPhotoSchema>;
+export type MarketPhoto = typeof marketPhotos.$inferSelect;
+
+// Market checklists (opening/closing)
+export const marketChecklists = pgTable("market_checklists", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  marketId: varchar("market_id").notNull().references(() => markets.id, { onDelete: "cascade" }),
+  type: text("type").notNull(), // 'opening' | 'closing'
+  items: text("items").notNull().default("[]"), // JSON array of checklist items with status
+  completedAt: timestamp("completed_at"),
+  completedBy: text("completed_by"),
+});
+
+export const insertMarketChecklistSchema = createInsertSchema(marketChecklists).omit({
+  id: true,
+});
+
+export type InsertMarketChecklist = z.infer<typeof insertMarketChecklistSchema>;
+export type MarketChecklist = typeof marketChecklists.$inferSelect;
+
+// Daily summaries (completed reports linked to events)
+export const dailySummaries = pgTable("daily_summaries", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  marketId: varchar("market_id").notNull().references(() => markets.id, { onDelete: "cascade" }),
+  
+  // Attendance summary
+  totalTraders: integer("total_traders").notNull().default(0),
+  tradersCheckedIn: integer("traders_checked_in").notNull().default(0),
+  tradersNoShow: integer("traders_no_show").notNull().default(0),
+  
+  // Operations
+  openingChecklistComplete: boolean("opening_checklist_complete").notNull().default(false),
+  closingChecklistComplete: boolean("closing_checklist_complete").notNull().default(false),
+  openingTime: text("opening_time"),
+  closingTime: text("closing_time"),
+  
+  // Counts
+  incidentCount: integer("incident_count").notNull().default(0),
+  photoCount: integer("photo_count").notNull().default(0),
+  diaryEntryCount: integer("diary_entry_count").notNull().default(0),
+  
+  // Weather
+  weatherConditions: text("weather_conditions"),
+  temperature: text("temperature"),
+  
+  // Notes
+  highlights: text("highlights"), // JSON array of highlight strings
+  issues: text("issues"), // JSON array of issue strings
+  managerNotes: text("manager_notes"),
+  
+  // Metadata
+  submittedBy: text("submitted_by"),
+  submittedAt: timestamp("submitted_at").notNull().defaultNow(),
+});
+
+export const insertDailySummarySchema = createInsertSchema(dailySummaries).omit({
+  id: true,
+  submittedAt: true,
+});
+
+export type InsertDailySummary = z.infer<typeof insertDailySummarySchema>;
+export type DailySummary = typeof dailySummaries.$inferSelect;
