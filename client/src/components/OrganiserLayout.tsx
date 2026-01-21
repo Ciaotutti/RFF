@@ -12,7 +12,8 @@ import {
   Search,
   Map,
   ClipboardList,
-  MessageSquare
+  MessageSquare,
+  Store
 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -39,6 +40,7 @@ export default function OrganiserLayout({ children }: LayoutProps) {
   const navItems = [
     { icon: LayoutDashboard, label: "Overview", href: "/organiser/dashboard" },
     { icon: Users, label: "Traders", href: "/organiser/traders" },
+    { icon: Store, label: "Markets", href: "/organiser/markets" },
     { icon: Calendar, label: "Events & Schedule", href: "/organiser/events" },
     { icon: Map, label: "Stall Map", href: "/organiser/stall-map" },
     { icon: ClipboardList, label: "Waitlist", href: "/organiser/waitlist", badge: pendingApplications.length > 0 ? pendingApplications.length : undefined },

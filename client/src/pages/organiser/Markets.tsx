@@ -1,0 +1,397 @@
+import { useState } from "react";
+import OrganiserLayout from "@/components/OrganiserLayout";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Plus, MapPin, Loader2, Pencil, Trash2, X, Check, Store } from "lucide-react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { useToast } from "@/hooks/use-toast";
+import type { MarketCategory } from "@shared/schema";
+
+export default function Markets() {
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState<Partial<MarketCategory>>({});
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const { data: markets = [], isLoading } = useQuery<MarketCategory[]>({
+    queryKey: ["/api/market-categories"],
+    queryFn: async () => {
+      const res = await fetch("/api/market-categories");
+      if (!res.ok) throw new Error("Failed to fetch markets");
+      return res.json();
+    },
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async (data: Partial<MarketCategory>) => {
+      const res = await fetch("/api/market-categories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed to create market");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/market-categories"] });
+      setIsCreateOpen(false);
+      toast({ title: "Market Created", description: "New market has been added successfully." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to create market.", variant: "destructive" });
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<MarketCategory> }) => {
+      const res = await fetch(`/api/market-categories/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed to update market");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/market-categories"] });
+      setEditingId(null);
+      setEditForm({});
+      toast({ title: "Market Updated", description: "Market details have been updated." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update market.", variant: "destructive" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/market-categories/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete market");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/market-categories"] });
+      setDeleteId(null);
+      toast({ title: "Market Deleted", description: "Market has been removed." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete market.", variant: "destructive" });
+    },
+  });
+
+  const handleCreate = (e: React.FormEvent) => {
+    e.preventDefault();
+    const form = e.target as HTMLFormElement;
+    const formData = new FormData(form);
+    createMutation.mutate({
+      name: formData.get("name") as string,
+      location: formData.get("location") as string,
+      description: formData.get("description") as string,
+      siteContacts: formData.get("siteContacts") as string,
+    });
+  };
+
+  const startEdit = (market: MarketCategory) => {
+    setEditingId(market.id);
+    setEditForm({
+      name: market.name,
+      location: market.location || "",
+      description: market.description || "",
+      siteContacts: market.siteContacts || "",
+    });
+  };
+
+  const saveEdit = () => {
+    if (editingId) {
+      updateMutation.mutate({ id: editingId, data: editForm });
+    }
+  };
+
+  return (
+    <OrganiserLayout>
+      <div className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-serif font-bold text-foreground">Markets</h1>
+            <p className="text-muted-foreground mt-1">
+              Manage your market brands and venues. These are used when creating events.
+            </p>
+          </div>
+
+          <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+            <DialogTrigger asChild>
+              <Button className="shadow-sm" data-testid="button-add-market">
+                <Plus className="mr-2 h-4 w-4" /> Add Market
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Add New Market</DialogTitle>
+                <DialogDescription>
+                  Create a new market brand or venue that can be used for events.
+                </DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleCreate} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="name">Market Name</Label>
+                  <Input
+                    id="name"
+                    name="name"
+                    placeholder="e.g. Canopy Market"
+                    required
+                    data-testid="input-market-name"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="location">Location</Label>
+                  <Input
+                    id="location"
+                    name="location"
+                    placeholder="e.g. Kings Cross, London"
+                    data-testid="input-market-location"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="description">Description</Label>
+                  <Textarea
+                    id="description"
+                    name="description"
+                    placeholder="Brief description of the market..."
+                    rows={2}
+                    data-testid="input-market-description"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="siteContacts">Site Contacts</Label>
+                  <Textarea
+                    id="siteContacts"
+                    name="siteContacts"
+                    placeholder="e.g. Site Manager: John Smith - 07xxx&#10;Security: Jane Doe - 07xxx"
+                    rows={3}
+                    data-testid="input-market-contacts"
+                  />
+                </div>
+                <DialogFooter>
+                  <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={createMutation.isPending} data-testid="button-submit-market">
+                    {createMutation.isPending ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creating...
+                      </>
+                    ) : (
+                      "Create Market"
+                    )}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+        </div>
+
+        {isLoading ? (
+          <div className="flex justify-center py-12">
+            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          </div>
+        ) : markets.length === 0 ? (
+          <Card className="border-dashed">
+            <CardContent className="flex flex-col items-center justify-center py-12">
+              <Store className="h-12 w-12 text-muted-foreground mb-4" />
+              <h3 className="text-lg font-medium mb-2">No markets yet</h3>
+              <p className="text-muted-foreground text-center mb-4">
+                Add your first market brand to get started.
+              </p>
+              <Button onClick={() => setIsCreateOpen(true)}>
+                <Plus className="mr-2 h-4 w-4" /> Add Market
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {markets.map((market) => (
+              <Card
+                key={market.id}
+                className="group hover:shadow-md transition-all"
+                data-testid={`card-market-${market.id}`}
+              >
+                <CardHeader className="pb-3">
+                  <div className="flex justify-between items-start">
+                    <Badge variant="outline" className="mb-2">
+                      Market
+                    </Badge>
+                    {editingId !== market.id && (
+                      <div className="flex gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8"
+                          onClick={() => startEdit(market)}
+                          data-testid={`button-edit-market-${market.id}`}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-destructive hover:text-destructive"
+                          onClick={() => setDeleteId(market.id)}
+                          data-testid={`button-delete-market-${market.id}`}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+
+                  {editingId === market.id ? (
+                    <div className="space-y-3">
+                      <div>
+                        <Label className="text-xs">Name</Label>
+                        <Input
+                          value={editForm.name || ""}
+                          onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                          className="mt-1"
+                          data-testid="input-edit-name"
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs">Location</Label>
+                        <Input
+                          value={editForm.location || ""}
+                          onChange={(e) => setEditForm({ ...editForm, location: e.target.value })}
+                          className="mt-1"
+                          data-testid="input-edit-location"
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs">Description</Label>
+                        <Textarea
+                          value={editForm.description || ""}
+                          onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                          rows={2}
+                          className="mt-1"
+                          data-testid="input-edit-description"
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs">Site Contacts</Label>
+                        <Textarea
+                          value={editForm.siteContacts || ""}
+                          onChange={(e) => setEditForm({ ...editForm, siteContacts: e.target.value })}
+                          rows={3}
+                          className="mt-1"
+                          data-testid="input-edit-contacts"
+                        />
+                      </div>
+                      <div className="flex gap-2 pt-2">
+                        <Button
+                          size="sm"
+                          onClick={saveEdit}
+                          disabled={updateMutation.isPending}
+                          data-testid="button-save-edit"
+                        >
+                          {updateMutation.isPending ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <>
+                              <Check className="h-4 w-4 mr-1" /> Save
+                            </>
+                          )}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setEditingId(null);
+                            setEditForm({});
+                          }}
+                          data-testid="button-cancel-edit"
+                        >
+                          <X className="h-4 w-4 mr-1" /> Cancel
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <CardTitle className="text-xl group-hover:text-primary transition-colors">
+                        {market.name}
+                      </CardTitle>
+                      {market.location && (
+                        <CardDescription className="flex items-center gap-1 mt-1">
+                          <MapPin className="h-3 w-3" /> {market.location}
+                        </CardDescription>
+                      )}
+                    </>
+                  )}
+                </CardHeader>
+
+                {editingId !== market.id && (
+                  <CardContent>
+                    {market.description && (
+                      <p className="text-sm text-muted-foreground mb-3">{market.description}</p>
+                    )}
+                    {market.siteContacts && (
+                      <div className="bg-muted/50 rounded-md p-3">
+                        <p className="text-xs font-medium text-muted-foreground mb-1">Site Contacts</p>
+                        <p className="text-sm whitespace-pre-line">{market.siteContacts}</p>
+                      </div>
+                    )}
+                    {!market.description && !market.siteContacts && (
+                      <p className="text-sm text-muted-foreground italic">No details added yet.</p>
+                    )}
+                  </CardContent>
+                )}
+              </Card>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <AlertDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Market</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this market? This action cannot be undone and may affect existing events.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => deleteId && deleteMutation.mutate(deleteId)}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              data-testid="button-confirm-delete"
+            >
+              {deleteMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </OrganiserLayout>
+  );
+}
