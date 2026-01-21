@@ -1,5 +1,5 @@
 import OrganiserLayout from "@/components/OrganiserLayout";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useParams, Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -61,6 +61,7 @@ export default function StallMap() {
   const [editMode, setEditMode] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const isCreatingRef = useRef(false);
 
   const { data: category, isLoading: categoryLoading, isError: categoryError } = useQuery<MarketCategory>({
     queryKey: ['category', categoryId],
@@ -202,14 +203,31 @@ export default function StallMap() {
     }
   };
 
-  const handleAddStall = () => {
-    if (!categoryId) return;
-    const newNumber = `${String.fromCharCode(65 + Math.floor(displayStalls.length / 6))}${(displayStalls.length % 6) + 1}`;
-    createStallMutation.mutate({
+  const handleAddStall = async () => {
+    if (!categoryId || isCreatingRef.current) return;
+    isCreatingRef.current = true;
+    
+    const existingNumbers = new Set(displayStalls.map(s => s.number));
+    let newNumber = '';
+    let row = 0;
+    while (!newNumber) {
+      for (let col = 1; col <= 6; col++) {
+        const candidate = `${String.fromCharCode(65 + row)}${col}`;
+        if (!existingNumbers.has(candidate)) {
+          newNumber = candidate;
+          break;
+        }
+      }
+      row++;
+      if (row > 25) break;
+    }
+    
+    const finalNumber = newNumber || `X${displayStalls.length + 1}`;
+    const newStall = {
       categoryId,
-      number: newNumber,
-      size: 'medium',
-      status: 'available',
+      number: finalNumber,
+      size: 'medium' as const,
+      status: 'available' as const,
       amenities: ['power'],
       positionX: displayStalls.length % 6,
       positionY: Math.floor(displayStalls.length / 6),
@@ -218,7 +236,26 @@ export default function StallMap() {
       traderId: null,
       traderName: null,
       category: null,
-    });
+    };
+    
+    const tempId = `temp-${Date.now()}`;
+    const optimisticStall: DbStall = {
+      id: tempId,
+      ...newStall,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    const previousStalls = queryClient.getQueryData<DbStall[]>(['stalls', categoryId]);
+    queryClient.setQueryData<DbStall[]>(['stalls', categoryId], (old) => [...(old || []), optimisticStall]);
+    
+    try {
+      await createStallMutation.mutateAsync(newStall);
+    } catch {
+      queryClient.setQueryData<DbStall[]>(['stalls', categoryId], previousStalls);
+      toast({ title: 'Error', description: 'Failed to create stall.', variant: 'destructive' });
+    } finally {
+      isCreatingRef.current = false;
+    }
   };
 
   const getStallColor = (status: DisplayStall['status']) => {
@@ -453,9 +490,9 @@ export default function StallMap() {
               <CardTitle className="text-lg">Quick Actions</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
-              <Button variant="outline" className="w-full justify-start" onClick={handleAddStall} data-testid="button-add-stall">
+              <Button variant="outline" className="w-full justify-start" onClick={handleAddStall} disabled={createStallMutation.isPending} data-testid="button-add-stall">
                 <Plus className="h-4 w-4 mr-2" />
-                Add New Stall
+                {createStallMutation.isPending ? 'Adding...' : 'Add New Stall'}
               </Button>
               <Button variant="outline" className="w-full justify-start" data-testid="button-bulk-assign">
                 <Users className="h-4 w-4 mr-2" />
