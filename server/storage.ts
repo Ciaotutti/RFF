@@ -1,15 +1,18 @@
 // From blueprint:javascript_database
 import { 
   users, traders, employees, marketEvents, markets, traderMarketInvitations,
+  marketCategories, traderCategoryAccess,
   type User, type InsertUser,
   type Trader, type InsertTrader,
   type Employee, type InsertEmployee,
   type MarketEvent, type InsertMarketEvent,
   type Market, type InsertMarket,
-  type TraderMarketInvitation, type InsertTraderMarketInvitation
+  type TraderMarketInvitation, type InsertTraderMarketInvitation,
+  type MarketCategory, type InsertMarketCategory,
+  type TraderCategoryAccess, type InsertTraderCategoryAccess
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, or, ilike, sql, inArray } from "drizzle-orm";
+import { eq, or, ilike, sql, inArray, and } from "drizzle-orm";
 
 export interface IStorage {
   // User operations
@@ -38,18 +41,31 @@ export interface IStorage {
   updateMarketEvent(id: string, event: Partial<InsertMarketEvent>): Promise<MarketEvent | undefined>;
   deleteMarketEvent(id: string): Promise<boolean>;
   
-  // Market operations (new unified system)
+  // Market category operations
+  getAllMarketCategories(): Promise<MarketCategory[]>;
+  getMarketCategoryById(id: string): Promise<MarketCategory | undefined>;
+  createMarketCategory(category: InsertMarketCategory): Promise<MarketCategory>;
+  
+  // Market operations (individual event dates)
   getAllMarkets(): Promise<Market[]>;
   getMarketById(id: string): Promise<Market | undefined>;
   getMarketsByOrganiserId(organiserId: string): Promise<Market[]>;
+  getMarketsByCategoryId(categoryId: string): Promise<Market[]>;
   createMarket(market: InsertMarket): Promise<Market>;
   updateMarket(id: string, market: Partial<InsertMarket>): Promise<Market | undefined>;
   deleteMarket(id: string): Promise<boolean>;
   
-  // Trader market invitation operations
+  // Trader category access operations
+  getCategoryAccessByTraderId(traderId: string): Promise<TraderCategoryAccess[]>;
+  getCategoryAccessByCategoryId(categoryId: string): Promise<TraderCategoryAccess[]>;
+  createCategoryAccess(access: InsertTraderCategoryAccess): Promise<TraderCategoryAccess>;
+  deleteCategoryAccess(traderId: string, categoryId: string): Promise<boolean>;
+  getCategoriesForTrader(traderId: string): Promise<MarketCategory[]>;
+  getMarketsForTrader(traderId: string): Promise<Market[]>;
+  
+  // Trader market invitation operations (for specific event bookings)
   getInvitationsByTraderId(traderId: string): Promise<TraderMarketInvitation[]>;
   getInvitationsByMarketId(marketId: string): Promise<TraderMarketInvitation[]>;
-  getMarketsForTrader(traderId: string): Promise<Market[]>;
   createInvitation(invitation: InsertTraderMarketInvitation): Promise<TraderMarketInvitation>;
   updateInvitation(id: string, invitation: Partial<InsertTraderMarketInvitation>): Promise<TraderMarketInvitation | undefined>;
   deleteInvitation(id: string): Promise<boolean>;
@@ -169,7 +185,22 @@ export class DatabaseStorage implements IStorage {
     return result.length > 0;
   }
 
-  // Market operations (new unified system)
+  // Market category operations
+  async getAllMarketCategories(): Promise<MarketCategory[]> {
+    return await db.select().from(marketCategories).orderBy(marketCategories.name);
+  }
+
+  async getMarketCategoryById(id: string): Promise<MarketCategory | undefined> {
+    const [category] = await db.select().from(marketCategories).where(eq(marketCategories.id, id));
+    return category || undefined;
+  }
+
+  async createMarketCategory(category: InsertMarketCategory): Promise<MarketCategory> {
+    const [newCategory] = await db.insert(marketCategories).values(category).returning();
+    return newCategory;
+  }
+
+  // Market operations (individual event dates)
   async getAllMarkets(): Promise<Market[]> {
     return await db.select().from(markets).orderBy(markets.date);
   }
@@ -181,6 +212,10 @@ export class DatabaseStorage implements IStorage {
 
   async getMarketsByOrganiserId(organiserId: string): Promise<Market[]> {
     return await db.select().from(markets).where(eq(markets.organiserId, organiserId)).orderBy(markets.date);
+  }
+
+  async getMarketsByCategoryId(categoryId: string): Promise<Market[]> {
+    return await db.select().from(markets).where(eq(markets.categoryId, categoryId)).orderBy(markets.date);
   }
 
   async createMarket(market: InsertMarket): Promise<Market> {
@@ -202,22 +237,55 @@ export class DatabaseStorage implements IStorage {
     return result.length > 0;
   }
 
-  // Trader market invitation operations
+  // Trader category access operations
+  async getCategoryAccessByTraderId(traderId: string): Promise<TraderCategoryAccess[]> {
+    return await db.select().from(traderCategoryAccess).where(eq(traderCategoryAccess.traderId, traderId));
+  }
+
+  async getCategoryAccessByCategoryId(categoryId: string): Promise<TraderCategoryAccess[]> {
+    return await db.select().from(traderCategoryAccess).where(eq(traderCategoryAccess.categoryId, categoryId));
+  }
+
+  async createCategoryAccess(access: InsertTraderCategoryAccess): Promise<TraderCategoryAccess> {
+    const [newAccess] = await db.insert(traderCategoryAccess).values(access).returning();
+    return newAccess;
+  }
+
+  async deleteCategoryAccess(traderId: string, categoryId: string): Promise<boolean> {
+    const result = await db.delete(traderCategoryAccess)
+      .where(and(
+        eq(traderCategoryAccess.traderId, traderId),
+        eq(traderCategoryAccess.categoryId, categoryId)
+      ))
+      .returning();
+    return result.length > 0;
+  }
+
+  async getCategoriesForTrader(traderId: string): Promise<MarketCategory[]> {
+    const access = await this.getCategoryAccessByTraderId(traderId);
+    if (access.length === 0) {
+      return [];
+    }
+    const categoryIds = access.map(a => a.categoryId);
+    return await db.select().from(marketCategories).where(inArray(marketCategories.id, categoryIds)).orderBy(marketCategories.name);
+  }
+
+  async getMarketsForTrader(traderId: string): Promise<Market[]> {
+    const categories = await this.getCategoriesForTrader(traderId);
+    if (categories.length === 0) {
+      return [];
+    }
+    const categoryIds = categories.map(c => c.id);
+    return await db.select().from(markets).where(inArray(markets.categoryId, categoryIds)).orderBy(markets.date);
+  }
+
+  // Trader market invitation operations (for specific event bookings)
   async getInvitationsByTraderId(traderId: string): Promise<TraderMarketInvitation[]> {
     return await db.select().from(traderMarketInvitations).where(eq(traderMarketInvitations.traderId, traderId));
   }
 
   async getInvitationsByMarketId(marketId: string): Promise<TraderMarketInvitation[]> {
     return await db.select().from(traderMarketInvitations).where(eq(traderMarketInvitations.marketId, marketId));
-  }
-
-  async getMarketsForTrader(traderId: string): Promise<Market[]> {
-    const invitations = await this.getInvitationsByTraderId(traderId);
-    if (invitations.length === 0) {
-      return [];
-    }
-    const marketIds = invitations.map(inv => inv.marketId);
-    return await db.select().from(markets).where(inArray(markets.id, marketIds)).orderBy(markets.date);
   }
 
   async createInvitation(invitation: InsertTraderMarketInvitation): Promise<TraderMarketInvitation> {

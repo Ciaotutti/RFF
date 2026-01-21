@@ -69,10 +69,28 @@ export const insertEmployeeSchema = createInsertSchema(employees).omit({
 export type InsertEmployee = z.infer<typeof insertEmployeeSchema>;
 export type Employee = typeof employees.$inferSelect;
 
-// Markets table (created by organisers)
+// Market categories table (permanent venues/brands)
+export const marketCategories = pgTable("market_categories", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull().unique(),
+  description: text("description"),
+  location: text("location"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertMarketCategorySchema = createInsertSchema(marketCategories).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertMarketCategory = z.infer<typeof insertMarketCategorySchema>;
+export type MarketCategory = typeof marketCategories.$inferSelect;
+
+// Markets table (individual event dates under a category)
 export const markets = pgTable("markets", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  organiserId: varchar("organiser_id").notNull(), // ID of the organiser who created this market
+  organiserId: varchar("organiser_id").notNull(),
+  categoryId: varchar("category_id").references(() => marketCategories.id, { onDelete: "set null" }),
   name: text("name").notNull(),
   location: text("location").notNull(),
   date: text("date").notNull(),
@@ -93,7 +111,23 @@ export const insertMarketSchema = createInsertSchema(markets).omit({
 export type InsertMarket = z.infer<typeof insertMarketSchema>;
 export type Market = typeof markets.$inferSelect;
 
-// Trader market invitations (links traders to markets they're invited to)
+// Trader category access (links traders to market categories they have permission to)
+export const traderCategoryAccess = pgTable("trader_category_access", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  traderId: varchar("trader_id").notNull().references(() => traders.id, { onDelete: "cascade" }),
+  categoryId: varchar("category_id").notNull().references(() => marketCategories.id, { onDelete: "cascade" }),
+  grantedAt: timestamp("granted_at").notNull().defaultNow(),
+});
+
+export const insertTraderCategoryAccessSchema = createInsertSchema(traderCategoryAccess).omit({
+  id: true,
+  grantedAt: true,
+});
+
+export type InsertTraderCategoryAccess = z.infer<typeof insertTraderCategoryAccessSchema>;
+export type TraderCategoryAccess = typeof traderCategoryAccess.$inferSelect;
+
+// Trader market invitations (for specific event requests/bookings)
 export const traderMarketInvitations = pgTable("trader_market_invitations", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   traderId: varchar("trader_id").notNull().references(() => traders.id, { onDelete: "cascade" }),
@@ -137,6 +171,7 @@ export type MarketEvent = typeof marketEvents.$inferSelect;
 // Relations
 export const tradersRelations = relations(traders, ({ many }) => ({
   employees: many(employees),
+  categoryAccess: many(traderCategoryAccess),
   marketInvitations: many(traderMarketInvitations),
 }));
 
@@ -147,8 +182,28 @@ export const employeesRelations = relations(employees, ({ one }) => ({
   }),
 }));
 
-export const marketsRelations = relations(markets, ({ many }) => ({
+export const marketCategoriesRelations = relations(marketCategories, ({ many }) => ({
+  markets: many(markets),
+  traderAccess: many(traderCategoryAccess),
+}));
+
+export const marketsRelations = relations(markets, ({ one, many }) => ({
+  category: one(marketCategories, {
+    fields: [markets.categoryId],
+    references: [marketCategories.id],
+  }),
   invitations: many(traderMarketInvitations),
+}));
+
+export const traderCategoryAccessRelations = relations(traderCategoryAccess, ({ one }) => ({
+  trader: one(traders, {
+    fields: [traderCategoryAccess.traderId],
+    references: [traders.id],
+  }),
+  category: one(marketCategories, {
+    fields: [traderCategoryAccess.categoryId],
+    references: [marketCategories.id],
+  }),
 }));
 
 export const traderMarketInvitationsRelations = relations(traderMarketInvitations, ({ one }) => ({
