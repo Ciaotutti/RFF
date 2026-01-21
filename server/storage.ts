@@ -53,6 +53,7 @@ export interface IStorage {
   createInvitation(invitation: InsertTraderMarketInvitation): Promise<TraderMarketInvitation>;
   updateInvitation(id: string, invitation: Partial<InsertTraderMarketInvitation>): Promise<TraderMarketInvitation | undefined>;
   deleteInvitation(id: string): Promise<boolean>;
+  deleteInvitationByTraderAndMarket(traderId: string, marketId: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -235,6 +236,13 @@ export class DatabaseStorage implements IStorage {
 
   async deleteInvitation(id: string): Promise<boolean> {
     const result = await db.delete(traderMarketInvitations).where(eq(traderMarketInvitations.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async deleteInvitationByTraderAndMarket(traderId: string, marketId: string): Promise<boolean> {
+    const result = await db.delete(traderMarketInvitations)
+      .where(sql`${traderMarketInvitations.traderId} = ${traderId} AND ${traderMarketInvitations.marketId} = ${marketId}`)
+      .returning();
     return result.length > 0;
   }
 }

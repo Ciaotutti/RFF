@@ -326,5 +326,18 @@ export async function registerRoutes(
     }
   });
 
+  app.delete("/api/invitations/trader/:traderId/market/:marketId", async (req, res) => {
+    try {
+      const success = await storage.deleteInvitationByTraderAndMarket(req.params.traderId, req.params.marketId);
+      if (!success) {
+        return res.status(404).json({ error: "Invitation not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting invitation:", error);
+      res.status(500).json({ error: "Failed to delete invitation" });
+    }
+  });
+
   return httpServer;
 }
