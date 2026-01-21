@@ -156,12 +156,12 @@ export default function OrganiserEvents() {
                       <SelectValue placeholder="Select a market..." />
                     </SelectTrigger>
                     <SelectContent>
-                      {marketCategories.length === 0 ? (
+                      {marketCategories.filter(c => !c.locked).length === 0 ? (
                         <div className="p-2 text-sm text-muted-foreground text-center">
                           No markets available. Add markets first.
                         </div>
                       ) : (
-                        marketCategories.map((category) => (
+                        marketCategories.filter(c => !c.locked).map((category) => (
                           <SelectItem key={category.id} value={category.id} data-testid={`select-market-option-${category.id}`}>
                             {category.name} {category.location && `- ${category.location}`}
                           </SelectItem>
