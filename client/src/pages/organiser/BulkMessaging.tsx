@@ -1,5 +1,6 @@
 import OrganiserLayout from "@/components/OrganiserLayout";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -13,112 +14,258 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { useToast } from "@/hooks/use-toast";
 import { 
   Send,
   Users,
   Mail,
-  MessageSquare,
   Clock,
   CheckCircle2,
-  Calendar,
-  Filter,
   Search,
   Paperclip,
   Eye,
   Copy,
   Trash2,
   MoreVertical,
-  FileText,
+  Plus,
+  Edit,
+  AlertTriangle,
   Bell,
-  AlertTriangle
+  FileText,
+  Calendar as CalendarIcon
 } from "lucide-react";
+import type { Trader, MessageTemplate, Message } from "@shared/schema";
 
-interface MessageTemplate {
-  id: string;
-  name: string;
-  subject: string;
-  content: string;
-  category: string;
-}
-
-interface SentMessage {
-  id: string;
-  subject: string;
-  recipients: number;
-  sentAt: string;
-  status: 'sent' | 'scheduled' | 'failed';
-  openRate: number;
-}
-
-interface Trader {
-  id: string;
-  businessName: string;
-  email: string;
-  category: string;
-  markets: string[];
+interface TraderWithSelection extends Trader {
   selected: boolean;
 }
 
-const mockTemplates: MessageTemplate[] = [
-  { id: 't1', name: 'Market Reminder', subject: 'Reminder: Market Tomorrow', content: 'Hi {trader_name},\n\nThis is a friendly reminder that you have a booking at {market_name} tomorrow. Setup begins at {setup_time}.\n\nPlease ensure you arrive on time and bring all necessary equipment.\n\nBest regards,\nReal Food Team', category: 'Reminders' },
-  { id: 't2', name: 'Weather Alert', subject: 'Weather Alert for {market_name}', content: 'Dear Traders,\n\nPlease be advised that we are expecting {weather_condition} tomorrow at {market_name}.\n\nPlease prepare accordingly and ensure your stall is properly secured.\n\nStay safe,\nReal Food Team', category: 'Alerts' },
-  { id: 't3', name: 'Document Reminder', subject: 'Action Required: Document Update', content: 'Dear {trader_name},\n\nOur records show that your {document_type} is due for renewal on {expiry_date}.\n\nPlease upload an updated document at your earliest convenience to avoid any interruption to your trading.\n\nThank you,\nReal Food Team', category: 'Documents' },
-  { id: 't4', name: 'New Opportunity', subject: 'New Market Opportunity Available!', content: 'Hi {trader_name},\n\nWe have an exciting new opportunity at {market_name}! We think your business would be a great fit.\n\nStalls are available from {start_date}. Early bird pricing available for the first 10 sign-ups.\n\nInterested? Reply to this email or log into your portal to apply.\n\nBest,\nReal Food Team', category: 'Promotions' },
-];
-
-const mockSentMessages: SentMessage[] = [
-  { id: 's1', subject: 'Market Reminder: Saturday King\'s Cross', recipients: 24, sentAt: '2026-01-08 09:00', status: 'sent', openRate: 87 },
-  { id: 's2', subject: 'Weather Alert: Strong Winds Expected', recipients: 42, sentAt: '2026-01-07 14:30', status: 'sent', openRate: 92 },
-  { id: 's3', subject: 'New Year Market Schedule', recipients: 65, sentAt: '2026-01-02 10:00', status: 'sent', openRate: 78 },
-  { id: 's4', subject: 'Document Renewal Reminder', recipients: 12, sentAt: '2025-12-28 11:00', status: 'sent', openRate: 75 },
-];
-
-const mockTraders: Trader[] = [
-  { id: 't-123', businessName: 'The Artisan Baker', email: 'john@artisanbaker.com', category: 'Bakery', markets: ["King's Cross", "Canopy Market"], selected: false },
-  { id: 't-124', businessName: 'Spice Route Curry', email: 'sarah@spiceroute.com', category: 'Hot Food', markets: ["Canopy Market"], selected: false },
-  { id: 't-125', businessName: 'Organic Greens', email: 'mike@organicgreens.co.uk', category: 'Produce', markets: ["King's Cross"], selected: false },
-  { id: 't-126', businessName: 'Cheesy Does It', email: 'tom@cheesydoesit.com', category: 'Hot Food', markets: ["Canopy Market"], selected: false },
-  { id: 't-127', businessName: "Mama's Dumplings", email: 'li@mamasdumplings.com', category: 'Hot Food', markets: ["King's Cross", "Elephant Park"], selected: false },
-  { id: 't-128', businessName: 'Crafty Candles', email: 'emma@craftycandles.co.uk', category: 'Crafts', markets: ["Canopy Market"], selected: false },
-  { id: 't-129', businessName: 'Retro Records', email: 'dave@retrorecords.com', category: 'Retail', markets: ["King's Cross"], selected: false },
-  { id: 't-130', businessName: 'The Vegan Vibe', email: 'zoe@veganvibe.com', category: 'Hot Food', markets: ["Elephant Park"], selected: false },
+const MESSAGE_CATEGORIES = [
+  { value: 'general', label: 'General', icon: Mail },
+  { value: 'alert', label: 'Alert (Popup)', icon: AlertTriangle },
+  { value: 'reminder', label: 'Reminder', icon: Bell },
+  { value: 'document', label: 'Document Request', icon: FileText },
+  { value: 'promotion', label: 'Promotion', icon: Send },
 ];
 
 export default function BulkMessaging() {
-  const [traders, setTraders] = useState<Trader[]>(mockTraders);
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  
+  const [tradersWithSelection, setTradersWithSelection] = useState<TraderWithSelection[]>([]);
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
-  const [selectedTemplate, setSelectedTemplate] = useState<MessageTemplate | null>(null);
+  const [messageCategory, setMessageCategory] = useState('general');
   const [filterMarket, setFilterMarket] = useState('all');
   const [filterCategory, setFilterCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [previewDialogOpen, setPreviewDialogOpen] = useState(false);
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
+  const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false);
+  const [scheduledDate, setScheduledDate] = useState('');
+  const [scheduledTime, setScheduledTime] = useState('');
+  const [templateDialogOpen, setTemplateDialogOpen] = useState(false);
+  const [editingTemplate, setEditingTemplate] = useState<MessageTemplate | null>(null);
+  const [templateName, setTemplateName] = useState('');
+  const [templateSubject, setTemplateSubject] = useState('');
+  const [templateContent, setTemplateContent] = useState('');
+  const [templateCategory, setTemplateCategory] = useState('general');
+  const [activeTab, setActiveTab] = useState('compose');
 
-  const selectedCount = traders.filter(t => t.selected).length;
+  const { data: traders = [] } = useQuery<Trader[]>({
+    queryKey: ["/api/traders"],
+  });
 
-  const filteredTraders = traders.filter(t => {
+  const { data: marketCategories = [] } = useQuery<{ id: string; name: string }[]>({
+    queryKey: ["/api/categories"],
+  });
+
+  const { data: templates = [] } = useQuery<MessageTemplate[]>({
+    queryKey: ["/api/message-templates"],
+  });
+
+  const { data: sentMessages = [] } = useQuery<Message[]>({
+    queryKey: ["/api/messages"],
+  });
+
+  useEffect(() => {
+    if (traders.length > 0) {
+      setTradersWithSelection(traders.map(t => ({ ...t, selected: false })));
+    }
+  }, [traders]);
+
+  const sendMessageMutation = useMutation({
+    mutationFn: async (data: { subject: string; content: string; category: string; traderIds: string[]; scheduledFor?: string }) => {
+      const res = await fetch('/api/messages/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error('Failed to send message');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/messages"] });
+      toast({
+        title: "Message Sent",
+        description: `Message sent to ${selectedCount} traders successfully.`,
+      });
+      setConfirmDialogOpen(false);
+      setScheduleDialogOpen(false);
+      resetForm();
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to send message. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const createTemplateMutation = useMutation({
+    mutationFn: async (data: { name: string; subject: string; content: string; category: string }) => {
+      const res = await fetch('/api/message-templates', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error('Failed to create template');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/message-templates"] });
+      toast({ title: "Template Created", description: "Template saved successfully." });
+      setTemplateDialogOpen(false);
+      resetTemplateForm();
+    },
+  });
+
+  const updateTemplateMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: { name: string; subject: string; content: string; category: string } }) => {
+      const res = await fetch(`/api/message-templates/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error('Failed to update template');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/message-templates"] });
+      toast({ title: "Template Updated", description: "Template updated successfully." });
+      setTemplateDialogOpen(false);
+      resetTemplateForm();
+    },
+  });
+
+  const deleteTemplateMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/message-templates/${id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error('Failed to delete template');
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/message-templates"] });
+      toast({ title: "Template Deleted", description: "Template deleted successfully." });
+    },
+  });
+
+  const resetForm = () => {
+    setSubject('');
+    setMessage('');
+    setMessageCategory('general');
+    setTradersWithSelection(prev => prev.map(t => ({ ...t, selected: false })));
+  };
+
+  const resetTemplateForm = () => {
+    setEditingTemplate(null);
+    setTemplateName('');
+    setTemplateSubject('');
+    setTemplateContent('');
+    setTemplateCategory('general');
+  };
+
+  const selectedCount = tradersWithSelection.filter(t => t.selected).length;
+
+  const uniqueMarkets = Array.from(new Set(traders.flatMap(t => t.markets || []))).filter(Boolean);
+  const uniqueCategories = Array.from(new Set(traders.map(t => t.category))).filter(Boolean);
+
+  const filteredTraders = tradersWithSelection.filter(t => {
     const matchesSearch = t.businessName.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesMarket = filterMarket === 'all' || t.markets.includes(filterMarket);
+    const matchesMarket = filterMarket === 'all' || (t.markets || []).includes(filterMarket);
     const matchesCategory = filterCategory === 'all' || t.category === filterCategory;
     return matchesSearch && matchesMarket && matchesCategory;
   });
 
   const toggleTrader = (traderId: string) => {
-    setTraders(prev => prev.map(t => t.id === traderId ? { ...t, selected: !t.selected } : t));
+    setTradersWithSelection(prev => prev.map(t => t.id === traderId ? { ...t, selected: !t.selected } : t));
   };
 
   const toggleAll = () => {
     const allSelected = filteredTraders.every(t => t.selected);
     const filteredIds = new Set(filteredTraders.map(t => t.id));
-    setTraders(prev => prev.map(t => filteredIds.has(t.id) ? { ...t, selected: !allSelected } : t));
+    setTradersWithSelection(prev => prev.map(t => filteredIds.has(t.id) ? { ...t, selected: !allSelected } : t));
+  };
+
+  const selectByMarket = (marketName: string) => {
+    setTradersWithSelection(prev => prev.map(t => ({
+      ...t,
+      selected: (t.markets || []).includes(marketName) ? true : t.selected
+    })));
+    toast({
+      title: "Traders Selected",
+      description: `All traders in ${marketName} have been selected.`,
+    });
   };
 
   const applyTemplate = (template: MessageTemplate) => {
-    setSelectedTemplate(template);
     setSubject(template.subject);
     setMessage(template.content);
+    setMessageCategory(template.category);
+    setActiveTab('compose');
+    toast({ title: "Template Applied", description: `"${template.name}" template loaded.` });
   };
+
+  const handleSendMessage = (scheduled: boolean = false) => {
+    const selectedTraderIds = tradersWithSelection.filter(t => t.selected).map(t => t.id);
+    sendMessageMutation.mutate({
+      subject,
+      content: message,
+      category: messageCategory,
+      traderIds: selectedTraderIds,
+      scheduledFor: scheduled && scheduledDate && scheduledTime ? `${scheduledDate}T${scheduledTime}` : undefined,
+    });
+  };
+
+  const handleSaveTemplate = () => {
+    const data = {
+      name: templateName,
+      subject: templateSubject,
+      content: templateContent,
+      category: templateCategory,
+    };
+    if (editingTemplate) {
+      updateTemplateMutation.mutate({ id: editingTemplate.id, data });
+    } else {
+      createTemplateMutation.mutate(data);
+    }
+  };
+
+  const openEditTemplate = (template: MessageTemplate) => {
+    setEditingTemplate(template);
+    setTemplateName(template.name);
+    setTemplateSubject(template.subject);
+    setTemplateContent(template.content);
+    setTemplateCategory(template.category);
+    setTemplateDialogOpen(true);
+  };
+
+  const sentToday = sentMessages.filter(m => {
+    const sentDate = new Date(m.sentAt).toDateString();
+    return sentDate === new Date().toDateString();
+  }).length;
+
+  const scheduledCount = sentMessages.filter(m => m.status === 'scheduled').length;
 
   return (
     <OrganiserLayout>
@@ -158,7 +305,7 @@ export default function BulkMessaging() {
               <Mail className="h-5 w-5 text-green-600" />
             </div>
             <div>
-              <p className="text-2xl font-bold" data-testid="text-sent-today">3</p>
+              <p className="text-2xl font-bold" data-testid="text-sent-today">{sentToday}</p>
               <p className="text-xs text-muted-foreground">Sent Today</p>
             </div>
           </CardContent>
@@ -169,14 +316,14 @@ export default function BulkMessaging() {
               <Clock className="h-5 w-5 text-amber-600" />
             </div>
             <div>
-              <p className="text-2xl font-bold" data-testid="text-scheduled">1</p>
+              <p className="text-2xl font-bold" data-testid="text-scheduled">{scheduledCount}</p>
               <p className="text-xs text-muted-foreground">Scheduled</p>
             </div>
           </CardContent>
         </Card>
       </div>
 
-      <Tabs defaultValue="compose" className="space-y-6">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         <TabsList className="bg-muted/50">
           <TabsTrigger value="compose" data-testid="tab-compose">Compose</TabsTrigger>
           <TabsTrigger value="templates" data-testid="tab-templates">Templates</TabsTrigger>
@@ -201,9 +348,9 @@ export default function BulkMessaging() {
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">All Markets</SelectItem>
-                        <SelectItem value="King's Cross">King's Cross</SelectItem>
-                        <SelectItem value="Canopy Market">Canopy Market</SelectItem>
-                        <SelectItem value="Elephant Park">Elephant Park</SelectItem>
+                        {uniqueMarkets.map(market => (
+                          <SelectItem key={market} value={market}>{market}</SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                     <Select value={filterCategory} onValueChange={setFilterCategory}>
@@ -212,14 +359,32 @@ export default function BulkMessaging() {
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">All Categories</SelectItem>
-                        <SelectItem value="Hot Food">Hot Food</SelectItem>
-                        <SelectItem value="Bakery">Bakery</SelectItem>
-                        <SelectItem value="Produce">Produce</SelectItem>
-                        <SelectItem value="Crafts">Crafts</SelectItem>
-                        <SelectItem value="Retail">Retail</SelectItem>
+                        {uniqueCategories.map(cat => (
+                          <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>
+
+                  {uniqueMarkets.length > 0 && (
+                    <div className="space-y-2">
+                      <Label className="text-xs text-muted-foreground">Quick Select by Market:</Label>
+                      <div className="flex flex-wrap gap-1">
+                        {uniqueMarkets.slice(0, 4).map(market => (
+                          <Button
+                            key={market}
+                            variant="outline"
+                            size="sm"
+                            className="text-xs h-7"
+                            onClick={() => selectByMarket(market)}
+                            data-testid={`quick-select-${market}`}
+                          >
+                            {market}
+                          </Button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -267,6 +432,9 @@ export default function BulkMessaging() {
                           </div>
                         </div>
                       ))}
+                      {filteredTraders.length === 0 && (
+                        <p className="text-center text-muted-foreground py-8">No traders found</p>
+                      )}
                     </div>
                   </ScrollArea>
                 </CardContent>
@@ -282,6 +450,30 @@ export default function BulkMessaging() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
+                  <div>
+                    <Label>Message Type</Label>
+                    <Select value={messageCategory} onValueChange={setMessageCategory}>
+                      <SelectTrigger className="mt-1" data-testid="select-message-category">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {MESSAGE_CATEGORIES.map(cat => (
+                          <SelectItem key={cat.value} value={cat.value}>
+                            <div className="flex items-center gap-2">
+                              <cat.icon className="h-4 w-4" />
+                              {cat.label}
+                            </div>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {messageCategory === 'alert' && (
+                      <p className="text-xs text-amber-600 mt-1 flex items-center gap-1">
+                        <AlertTriangle className="h-3 w-3" />
+                        Alerts will show as popup messages that traders must acknowledge
+                      </p>
+                    )}
+                  </div>
                   <div>
                     <Label htmlFor="subject">Subject</Label>
                     <Input 
@@ -300,7 +492,7 @@ export default function BulkMessaging() {
                       placeholder="Write your message here..."
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
-                      className="mt-1 min-h-[250px]"
+                      className="mt-1 min-h-[200px]"
                       data-testid="input-message"
                     />
                   </div>
@@ -319,17 +511,13 @@ export default function BulkMessaging() {
                 </CardContent>
                 <CardFooter className="border-t pt-4 flex justify-between">
                   <div className="flex gap-2">
-                    <Button variant="outline" data-testid="button-attach">
-                      <Paperclip className="h-4 w-4 mr-2" />
-                      Attach File
-                    </Button>
                     <Button variant="outline" onClick={() => setPreviewDialogOpen(true)} data-testid="button-preview">
                       <Eye className="h-4 w-4 mr-2" />
                       Preview
                     </Button>
                   </div>
                   <div className="flex gap-2">
-                    <Button variant="outline" data-testid="button-schedule">
+                    <Button variant="outline" onClick={() => setScheduleDialogOpen(true)} disabled={selectedCount === 0 || !subject || !message} data-testid="button-schedule">
                       <Clock className="h-4 w-4 mr-2" />
                       Schedule
                     </Button>
@@ -349,86 +537,108 @@ export default function BulkMessaging() {
         </TabsContent>
 
         <TabsContent value="templates" className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {mockTemplates.map((template) => (
-              <Card key={template.id} className="hover:shadow-md transition-shadow" data-testid={`template-${template.id}`}>
-                <CardHeader className="pb-2">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <Badge variant="outline" className="mb-2">{template.category}</Badge>
-                      <CardTitle className="text-lg">{template.name}</CardTitle>
-                    </div>
-                    <Button variant="ghost" size="icon">
-                      <MoreVertical className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-sm font-medium text-muted-foreground mb-2">Subject: {template.subject}</p>
-                  <p className="text-sm text-muted-foreground line-clamp-3">{template.content}</p>
-                </CardContent>
-                <CardFooter className="border-t pt-4">
-                  <Button variant="outline" className="w-full" onClick={() => applyTemplate(template)} data-testid={`button-use-template-${template.id}`}>
-                    <Copy className="h-4 w-4 mr-2" />
-                    Use Template
-                  </Button>
-                </CardFooter>
-              </Card>
-            ))}
+          <div className="flex justify-end mb-4">
+            <Button onClick={() => { resetTemplateForm(); setTemplateDialogOpen(true); }} data-testid="button-new-template">
+              <Plus className="h-4 w-4 mr-2" />
+              New Template
+            </Button>
           </div>
+          {templates.length === 0 ? (
+            <Card>
+              <CardContent className="py-12 text-center">
+                <FileText className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                <h3 className="text-lg font-medium mb-2">No Templates Yet</h3>
+                <p className="text-muted-foreground mb-4">Create your first message template to speed up your communications.</p>
+                <Button onClick={() => { resetTemplateForm(); setTemplateDialogOpen(true); }}>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Create Template
+                </Button>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {templates.map((template) => (
+                <Card key={template.id} className="hover:shadow-md transition-shadow" data-testid={`template-${template.id}`}>
+                  <CardHeader className="pb-2">
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <Badge variant="outline" className="mb-2">{template.category}</Badge>
+                        <CardTitle className="text-lg">{template.name}</CardTitle>
+                      </div>
+                      <div className="flex gap-1">
+                        <Button variant="ghost" size="icon" onClick={() => openEditTemplate(template)}>
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="icon" onClick={() => deleteTemplateMutation.mutate(template.id)}>
+                          <Trash2 className="h-4 w-4 text-red-500" />
+                        </Button>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-sm font-medium text-muted-foreground mb-2">Subject: {template.subject}</p>
+                    <p className="text-sm text-muted-foreground line-clamp-3">{template.content}</p>
+                  </CardContent>
+                  <CardFooter className="border-t pt-4">
+                    <Button variant="outline" className="w-full" onClick={() => applyTemplate(template)} data-testid={`button-use-template-${template.id}`}>
+                      <Copy className="h-4 w-4 mr-2" />
+                      Use Template
+                    </Button>
+                  </CardFooter>
+                </Card>
+              ))}
+            </div>
+          )}
         </TabsContent>
 
         <TabsContent value="history">
           <Card>
             <CardContent className="p-0">
-              <table className="w-full">
-                <thead className="bg-muted/50">
-                  <tr>
-                    <th className="text-left p-4 font-medium text-sm">Subject</th>
-                    <th className="text-left p-4 font-medium text-sm">Recipients</th>
-                    <th className="text-left p-4 font-medium text-sm">Sent</th>
-                    <th className="text-left p-4 font-medium text-sm">Open Rate</th>
-                    <th className="text-left p-4 font-medium text-sm">Status</th>
-                    <th className="text-right p-4 font-medium text-sm">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {mockSentMessages.map((msg) => (
-                    <tr key={msg.id} className="border-t hover:bg-muted/30 transition-colors" data-testid={`sent-message-${msg.id}`}>
-                      <td className="p-4">
-                        <p className="font-medium text-sm">{msg.subject}</p>
-                      </td>
-                      <td className="p-4 text-sm">{msg.recipients} traders</td>
-                      <td className="p-4 text-sm text-muted-foreground">{msg.sentAt}</td>
-                      <td className="p-4">
-                        <div className="flex items-center gap-2">
-                          <div className="w-16 h-2 bg-muted rounded-full overflow-hidden">
-                            <div 
-                              className="h-full bg-green-500 rounded-full" 
-                              style={{ width: `${msg.openRate}%` }}
-                            />
-                          </div>
-                          <span className="text-sm font-medium">{msg.openRate}%</span>
-                        </div>
-                      </td>
-                      <td className="p-4">
-                        <Badge className={cn(
-                          msg.status === 'sent' && "bg-green-100 text-green-700",
-                          msg.status === 'scheduled' && "bg-amber-100 text-amber-700",
-                          msg.status === 'failed' && "bg-red-100 text-red-700"
-                        )}>
-                          {msg.status}
-                        </Badge>
-                      </td>
-                      <td className="p-4 text-right">
-                        <Button variant="ghost" size="sm">
-                          <Eye className="h-4 w-4" />
-                        </Button>
-                      </td>
+              {sentMessages.length === 0 ? (
+                <div className="py-12 text-center">
+                  <Mail className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                  <h3 className="text-lg font-medium mb-2">No Messages Sent Yet</h3>
+                  <p className="text-muted-foreground">Your sent messages will appear here.</p>
+                </div>
+              ) : (
+                <table className="w-full">
+                  <thead className="bg-muted/50">
+                    <tr>
+                      <th className="text-left p-4 font-medium text-sm">Subject</th>
+                      <th className="text-left p-4 font-medium text-sm">Category</th>
+                      <th className="text-left p-4 font-medium text-sm">Recipients</th>
+                      <th className="text-left p-4 font-medium text-sm">Sent</th>
+                      <th className="text-left p-4 font-medium text-sm">Status</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {sentMessages.map((msg) => (
+                      <tr key={msg.id} className="border-t hover:bg-muted/30 transition-colors" data-testid={`sent-message-${msg.id}`}>
+                        <td className="p-4">
+                          <p className="font-medium text-sm">{msg.subject}</p>
+                        </td>
+                        <td className="p-4">
+                          <Badge variant={msg.category === 'alert' ? 'destructive' : 'secondary'}>
+                            {msg.category}
+                          </Badge>
+                        </td>
+                        <td className="p-4 text-sm">{msg.recipientCount} traders</td>
+                        <td className="p-4 text-sm text-muted-foreground">
+                          {new Date(msg.sentAt).toLocaleString()}
+                        </td>
+                        <td className="p-4">
+                          <Badge className={cn(
+                            msg.status === 'sent' && "bg-green-100 text-green-700",
+                            msg.status === 'scheduled' && "bg-amber-100 text-amber-700",
+                          )}>
+                            {msg.status}
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
@@ -441,6 +651,11 @@ export default function BulkMessaging() {
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="border rounded-lg p-4 bg-muted/30">
+              <div className="flex items-center gap-2 mb-2">
+                <Badge variant={messageCategory === 'alert' ? 'destructive' : 'secondary'}>
+                  {MESSAGE_CATEGORIES.find(c => c.value === messageCategory)?.label}
+                </Badge>
+              </div>
               <p className="text-sm text-muted-foreground mb-1">To: {selectedCount} traders</p>
               <p className="text-sm text-muted-foreground">Subject: {subject || '(No subject)'}</p>
             </div>
@@ -463,6 +678,14 @@ export default function BulkMessaging() {
             </DialogDescription>
           </DialogHeader>
           <div className="py-4">
+            {messageCategory === 'alert' && (
+              <div className="flex items-start gap-3 p-4 rounded-lg bg-red-50 text-red-700 mb-4">
+                <AlertTriangle className="h-5 w-5 flex-shrink-0 mt-0.5" />
+                <p className="text-sm">
+                  This is an <strong>Alert</strong> message. It will appear as a popup that traders must acknowledge when they log in.
+                </p>
+              </div>
+            )}
             <div className="flex items-start gap-3 p-4 rounded-lg bg-amber-50 text-amber-700">
               <AlertTriangle className="h-5 w-5 flex-shrink-0 mt-0.5" />
               <p className="text-sm">
@@ -472,9 +695,107 @@ export default function BulkMessaging() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirmDialogOpen(false)}>Cancel</Button>
-            <Button onClick={() => setConfirmDialogOpen(false)} data-testid="button-confirm-send">
+            <Button onClick={() => handleSendMessage(false)} disabled={sendMessageMutation.isPending} data-testid="button-confirm-send">
               <Send className="h-4 w-4 mr-2" />
-              Send Message
+              {sendMessageMutation.isPending ? 'Sending...' : 'Send Message'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={scheduleDialogOpen} onOpenChange={setScheduleDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Schedule Message</DialogTitle>
+            <DialogDescription>
+              Choose when to send this message to {selectedCount} traders.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4 space-y-4">
+            <div>
+              <Label>Date</Label>
+              <Input 
+                type="date" 
+                value={scheduledDate}
+                onChange={(e) => setScheduledDate(e.target.value)}
+                min={new Date().toISOString().split('T')[0]}
+                className="mt-1"
+              />
+            </div>
+            <div>
+              <Label>Time</Label>
+              <Input 
+                type="time" 
+                value={scheduledTime}
+                onChange={(e) => setScheduledTime(e.target.value)}
+                className="mt-1"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setScheduleDialogOpen(false)}>Cancel</Button>
+            <Button onClick={() => handleSendMessage(true)} disabled={!scheduledDate || !scheduledTime || sendMessageMutation.isPending}>
+              <CalendarIcon className="h-4 w-4 mr-2" />
+              {sendMessageMutation.isPending ? 'Scheduling...' : 'Schedule Message'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={templateDialogOpen} onOpenChange={setTemplateDialogOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{editingTemplate ? 'Edit Template' : 'Create New Template'}</DialogTitle>
+          </DialogHeader>
+          <div className="py-4 space-y-4">
+            <div>
+              <Label>Template Name</Label>
+              <Input 
+                value={templateName}
+                onChange={(e) => setTemplateName(e.target.value)}
+                placeholder="e.g., Market Reminder"
+                className="mt-1"
+              />
+            </div>
+            <div>
+              <Label>Category</Label>
+              <Select value={templateCategory} onValueChange={setTemplateCategory}>
+                <SelectTrigger className="mt-1">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {MESSAGE_CATEGORIES.map(cat => (
+                    <SelectItem key={cat.value} value={cat.value}>{cat.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Subject</Label>
+              <Input 
+                value={templateSubject}
+                onChange={(e) => setTemplateSubject(e.target.value)}
+                placeholder="Email subject line..."
+                className="mt-1"
+              />
+            </div>
+            <div>
+              <Label>Content</Label>
+              <Textarea 
+                value={templateContent}
+                onChange={(e) => setTemplateContent(e.target.value)}
+                placeholder="Message content..."
+                className="mt-1 min-h-[150px]"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setTemplateDialogOpen(false)}>Cancel</Button>
+            <Button 
+              onClick={handleSaveTemplate}
+              disabled={!templateName || !templateSubject || !templateContent || createTemplateMutation.isPending || updateTemplateMutation.isPending}
+            >
+              {(createTemplateMutation.isPending || updateTemplateMutation.isPending) ? 'Saving...' : 'Save Template'}
             </Button>
           </DialogFooter>
         </DialogContent>
