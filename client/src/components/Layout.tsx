@@ -1,4 +1,5 @@
 import { Link, useLocation } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
 import { 
   LayoutDashboard, 
@@ -17,14 +18,27 @@ import {
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import MessageNotifications from "@/components/MessageNotifications";
 
 interface LayoutProps {
   children: React.ReactNode;
 }
 
+const DEMO_TRADER_ID = "demo-trader";
+
 export default function Layout({ children }: LayoutProps) {
   const [location] = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const { data: unreadCount = 0 } = useQuery<number>({
+    queryKey: ["/api/trader-messages", DEMO_TRADER_ID, "count"],
+    queryFn: async () => {
+      const res = await fetch(`/api/trader-messages/${DEMO_TRADER_ID}/count`);
+      if (!res.ok) return 0;
+      const data = await res.json();
+      return data.count;
+    },
+  });
 
   const navItems = [
     { icon: LayoutDashboard, label: "Dashboard", href: "/dashboard" },
@@ -32,14 +46,16 @@ export default function Layout({ children }: LayoutProps) {
     { icon: CalendarCheck, label: "Stall Booking", href: "/booking" },
     { icon: Package, label: "Products", href: "/products" },
     { icon: BarChart3, label: "Analytics", href: "/analytics" },
-    { icon: MessageSquare, label: "Messages", href: "/messages", badge: 2 },
-    { icon: Bell, label: "Notifications", href: "/notifications", badge: 3 },
+    { icon: MessageSquare, label: "Messages", href: "/messages", badge: unreadCount > 0 ? unreadCount : undefined },
+    { icon: Bell, label: "Notifications", href: "/notifications" },
     { icon: FileText, label: "Documents", href: "/documents" },
     { icon: User, label: "Profile", href: "/profile" },
   ];
 
   return (
     <div className="min-h-screen bg-background flex font-sans text-foreground">
+      <MessageNotifications />
+      
       {/* Mobile Sidebar Overlay */}
       {sidebarOpen && (
         <div 

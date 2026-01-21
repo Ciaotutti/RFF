@@ -1,246 +1,330 @@
 import Layout from "@/components/Layout";
 import { useState } from "react";
-import { Card, CardContent } from "@/components/ui/card";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { 
-  Send, 
   Search, 
-  MoreVertical, 
-  Phone, 
-  Video, 
-  Paperclip,
-  Image,
-  Smile,
-  CheckCheck,
+  Mail,
+  MailOpen,
+  AlertTriangle,
+  Bell,
+  FileText,
+  Send,
+  Inbox,
+  CheckCircle2,
   Clock,
-  MessageSquare
+  Filter
 } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { TraderMessage, Message } from "@shared/schema";
 
-interface Message {
-  id: string;
-  content: string;
-  sender: 'user' | 'other';
-  timestamp: string;
-  status: 'sent' | 'delivered' | 'read';
+interface TraderMessageWithDetails extends TraderMessage {
+  message: Message;
 }
 
-interface Conversation {
-  id: string;
-  name: string;
-  role: string;
-  lastMessage: string;
-  time: string;
-  unread: number;
-  online: boolean;
-  avatar: string;
-}
+const DEMO_TRADER_ID = "demo-trader";
+
+const CATEGORY_ICONS: Record<string, typeof Mail> = {
+  general: Mail,
+  alert: AlertTriangle,
+  reminder: Bell,
+  document: FileText,
+  promotion: Send,
+};
+
+const CATEGORY_COLORS: Record<string, string> = {
+  general: "bg-blue-100 text-blue-700",
+  alert: "bg-red-100 text-red-700",
+  reminder: "bg-amber-100 text-amber-700",
+  document: "bg-purple-100 text-purple-700",
+  promotion: "bg-green-100 text-green-700",
+};
 
 export default function Messages() {
-  const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [newMessage, setNewMessage] = useState('');
+  const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState('');
+  const [filterCategory, setFilterCategory] = useState('all');
+  const [filterStatus, setFilterStatus] = useState('all');
+  const [selectedMessage, setSelectedMessage] = useState<TraderMessageWithDetails | null>(null);
+  const [messageDialogOpen, setMessageDialogOpen] = useState(false);
 
-  const handleSendMessage = () => {
-    if (!newMessage.trim() || !selectedConversation) return;
-    
-    const message: Message = {
-      id: Date.now().toString(),
-      content: newMessage,
-      sender: 'user',
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      status: 'sent'
-    };
-    
-    setMessages([...messages, message]);
-    setNewMessage('');
+  const { data: messages = [] } = useQuery<TraderMessageWithDetails[]>({
+    queryKey: ["/api/trader-messages", DEMO_TRADER_ID],
+    queryFn: async () => {
+      const res = await fetch(`/api/trader-messages/${DEMO_TRADER_ID}`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+  });
+
+  const { data: unreadCount = 0 } = useQuery<number>({
+    queryKey: ["/api/trader-messages", DEMO_TRADER_ID, "count"],
+    queryFn: async () => {
+      const res = await fetch(`/api/trader-messages/${DEMO_TRADER_ID}/count`);
+      if (!res.ok) return 0;
+      const data = await res.json();
+      return data.count;
+    },
+  });
+
+  const markAsReadMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/trader-messages/${id}/read`, { method: 'PATCH' });
+      if (!res.ok) throw new Error('Failed to mark as read');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/trader-messages"] });
+    },
+  });
+
+  const filteredMessages = messages.filter(tm => {
+    const matchesSearch = tm.message.subject.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          tm.message.content.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesCategory = filterCategory === 'all' || tm.message.category === filterCategory;
+    const matchesStatus = filterStatus === 'all' || 
+                          (filterStatus === 'unread' && !tm.isRead) || 
+                          (filterStatus === 'read' && tm.isRead);
+    return matchesSearch && matchesCategory && matchesStatus;
+  });
+
+  const openMessage = (tm: TraderMessageWithDetails) => {
+    setSelectedMessage(tm);
+    setMessageDialogOpen(true);
+    if (!tm.isRead) {
+      markAsReadMutation.mutate(tm.id);
+    }
   };
+
+  const getCategoryIcon = (category: string) => {
+    const Icon = CATEGORY_ICONS[category] || Mail;
+    return Icon;
+  };
+
+  const formatDate = (date: Date | string) => {
+    const d = new Date(date);
+    const now = new Date();
+    const diffDays = Math.floor((now.getTime() - d.getTime()) / (1000 * 60 * 60 * 24));
+    
+    if (diffDays === 0) {
+      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } else if (diffDays === 1) {
+      return 'Yesterday';
+    } else if (diffDays < 7) {
+      return d.toLocaleDateString([], { weekday: 'short' });
+    }
+    return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+  };
+
+  const readCount = messages.filter(m => m.isRead).length;
+  const alertCount = messages.filter(m => m.message.category === 'alert' && !m.isRead).length;
 
   return (
     <Layout>
       <div className="mb-6">
-        <h1 className="text-3xl font-serif font-bold text-foreground">Messages</h1>
-        <p className="text-muted-foreground mt-1">Communicate with organisers and support</p>
+        <h1 className="text-3xl font-serif font-bold text-foreground">Inbox</h1>
+        <p className="text-muted-foreground mt-1">Messages from organisers and announcements</p>
       </div>
 
-      <Card className="h-[calc(100vh-220px)] overflow-hidden shadow-lg">
-        <div className="flex h-full">
-          <div className="w-80 border-r flex flex-col bg-muted/30">
-            <div className="p-4 border-b">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+        <Card>
+          <CardContent className="p-4 flex items-center gap-3">
+            <div className="h-10 w-10 rounded-lg bg-blue-100 flex items-center justify-center">
+              <Inbox className="h-5 w-5 text-blue-600" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold" data-testid="text-total-messages">{messages.length}</p>
+              <p className="text-xs text-muted-foreground">Total Messages</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className={unreadCount > 0 ? "bg-gradient-to-br from-primary/5 to-primary/10 border-primary/20" : ""}>
+          <CardContent className="p-4 flex items-center gap-3">
+            <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
+              <Mail className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold" data-testid="text-unread">{unreadCount}</p>
+              <p className="text-xs text-muted-foreground">Unread</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4 flex items-center gap-3">
+            <div className="h-10 w-10 rounded-lg bg-green-100 flex items-center justify-center">
+              <CheckCircle2 className="h-5 w-5 text-green-600" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold" data-testid="text-read">{readCount}</p>
+              <p className="text-xs text-muted-foreground">Read</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className={alertCount > 0 ? "bg-gradient-to-br from-red-50 to-red-100 border-red-200" : ""}>
+          <CardContent className="p-4 flex items-center gap-3">
+            <div className="h-10 w-10 rounded-lg bg-red-100 flex items-center justify-center">
+              <AlertTriangle className="h-5 w-5 text-red-600" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold" data-testid="text-alerts">{alertCount}</p>
+              <p className="text-xs text-muted-foreground">Unread Alerts</p>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader className="border-b">
+          <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
+            <CardTitle className="text-lg">Messages</CardTitle>
+            <div className="flex gap-2 flex-wrap">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input 
-                  placeholder="Search conversations..." 
-                  className="pl-10 bg-background"
+                  placeholder="Search messages..." 
+                  className="pl-10 w-[200px]"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  data-testid="input-search-conversations"
+                  data-testid="input-search-messages"
                 />
               </div>
+              <Select value={filterCategory} onValueChange={setFilterCategory}>
+                <SelectTrigger className="w-[130px]" data-testid="filter-category">
+                  <SelectValue placeholder="Category" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Types</SelectItem>
+                  <SelectItem value="general">General</SelectItem>
+                  <SelectItem value="alert">Alerts</SelectItem>
+                  <SelectItem value="reminder">Reminders</SelectItem>
+                  <SelectItem value="document">Documents</SelectItem>
+                  <SelectItem value="promotion">Promotions</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select value={filterStatus} onValueChange={setFilterStatus}>
+                <SelectTrigger className="w-[120px]" data-testid="filter-status">
+                  <SelectValue placeholder="Status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All</SelectItem>
+                  <SelectItem value="unread">Unread</SelectItem>
+                  <SelectItem value="read">Read</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
-            
-            <ScrollArea className="flex-1">
-              {conversations.length === 0 ? (
-                <div className="p-8 text-center">
-                  <MessageSquare className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
-                  <p className="font-medium text-muted-foreground">No conversations</p>
-                  <p className="text-sm text-muted-foreground">Your messages will appear here</p>
-                </div>
-              ) : (
-                <div className="p-2">
-                  {conversations.filter(c => 
-                    c.name.toLowerCase().includes(searchQuery.toLowerCase())
-                  ).map((conversation) => (
+          </div>
+        </CardHeader>
+        <CardContent className="p-0">
+          {filteredMessages.length === 0 ? (
+            <div className="py-16 text-center">
+              <Inbox className="h-16 w-16 mx-auto text-muted-foreground/30 mb-4" />
+              <h3 className="text-lg font-medium mb-2">No Messages</h3>
+              <p className="text-muted-foreground">
+                {messages.length === 0 
+                  ? "You haven't received any messages yet." 
+                  : "No messages match your filters."}
+              </p>
+            </div>
+          ) : (
+            <ScrollArea className="h-[500px]">
+              <div className="divide-y">
+                {filteredMessages.map((tm) => {
+                  const CategoryIcon = getCategoryIcon(tm.message.category);
+                  return (
                     <button
-                      key={conversation.id}
-                      onClick={() => setSelectedConversation(conversation)}
+                      key={tm.id}
+                      onClick={() => openMessage(tm)}
                       className={cn(
-                        "w-full p-3 rounded-lg text-left transition-all duration-200 mb-1",
-                        selectedConversation?.id === conversation.id 
-                          ? "bg-primary/10 border border-primary/20" 
-                          : "hover:bg-muted"
+                        "w-full p-4 text-left hover:bg-muted/50 transition-colors flex gap-4 items-start",
+                        !tm.isRead && "bg-primary/5"
                       )}
-                      data-testid={`conversation-${conversation.id}`}
+                      data-testid={`message-${tm.id}`}
                     >
-                      <div className="flex items-start gap-3">
-                        <Avatar className="h-12 w-12">
-                          <AvatarFallback className="bg-primary/10 text-primary font-semibold">
-                            {conversation.avatar}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between mb-0.5">
-                            <span className="font-semibold text-sm truncate">{conversation.name}</span>
-                            <span className="text-xs text-muted-foreground">{conversation.time}</span>
+                      <div className={cn(
+                        "h-10 w-10 rounded-full flex items-center justify-center flex-shrink-0",
+                        CATEGORY_COLORS[tm.message.category] || "bg-gray-100 text-gray-700"
+                      )}>
+                        <CategoryIcon className="h-5 w-5" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-start justify-between gap-2 mb-1">
+                          <div className="flex items-center gap-2 min-w-0">
+                            {!tm.isRead && (
+                              <div className="h-2 w-2 rounded-full bg-primary flex-shrink-0" />
+                            )}
+                            <h4 className={cn(
+                              "text-sm truncate",
+                              !tm.isRead ? "font-semibold" : "font-medium"
+                            )}>
+                              {tm.message.subject}
+                            </h4>
                           </div>
-                          <p className="text-xs text-muted-foreground mb-1">{conversation.role}</p>
-                          <p className="text-sm text-muted-foreground truncate">{conversation.lastMessage}</p>
+                          <span className="text-xs text-muted-foreground flex-shrink-0">
+                            {formatDate(tm.message.sentAt)}
+                          </span>
+                        </div>
+                        <p className="text-sm text-muted-foreground line-clamp-2">
+                          {tm.message.content}
+                        </p>
+                        <div className="flex items-center gap-2 mt-2">
+                          <Badge variant="outline" className="text-xs">
+                            {tm.message.category}
+                          </Badge>
+                          {tm.isRead ? (
+                            <span className="text-xs text-muted-foreground flex items-center gap-1">
+                              <MailOpen className="h-3 w-3" /> Read
+                            </span>
+                          ) : (
+                            <span className="text-xs text-primary flex items-center gap-1">
+                              <Mail className="h-3 w-3" /> New
+                            </span>
+                          )}
                         </div>
                       </div>
                     </button>
-                  ))}
-                </div>
-              )}
+                  );
+                })}
+              </div>
             </ScrollArea>
-          </div>
+          )}
+        </CardContent>
+      </Card>
 
-          <div className="flex-1 flex flex-col">
-            {selectedConversation ? (
-              <>
-                <div className="h-16 border-b px-6 flex items-center justify-between bg-background">
-                  <div className="flex items-center gap-3">
-                    <Avatar className="h-10 w-10">
-                      <AvatarFallback className="bg-primary/10 text-primary font-semibold">
-                        {selectedConversation.avatar}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <h3 className="font-semibold">{selectedConversation.name}</h3>
-                      <p className="text-xs text-muted-foreground">
-                        {selectedConversation.online ? 'Online' : 'Offline'} - {selectedConversation.role}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Button variant="ghost" size="icon" data-testid="button-call">
-                      <Phone className="h-5 w-5" />
-                    </Button>
-                    <Button variant="ghost" size="icon" data-testid="button-video">
-                      <Video className="h-5 w-5" />
-                    </Button>
-                    <Button variant="ghost" size="icon" data-testid="button-more">
-                      <MoreVertical className="h-5 w-5" />
-                    </Button>
-                  </div>
+      <Dialog open={messageDialogOpen} onOpenChange={setMessageDialogOpen}>
+        <DialogContent className="max-w-2xl">
+          {selectedMessage && (
+            <>
+              <DialogHeader>
+                <div className="flex items-center gap-2 mb-2">
+                  <Badge className={CATEGORY_COLORS[selectedMessage.message.category]}>
+                    {selectedMessage.message.category}
+                  </Badge>
+                  <span className="text-sm text-muted-foreground">
+                    {new Date(selectedMessage.message.sentAt).toLocaleString()}
+                  </span>
                 </div>
-
-                <ScrollArea className="flex-1 p-6">
-                  <div className="space-y-4">
-                    {messages.map((message) => (
-                      <div
-                        key={message.id}
-                        className={cn(
-                          "flex",
-                          message.sender === 'user' ? 'justify-end' : 'justify-start'
-                        )}
-                      >
-                        <div
-                          className={cn(
-                            "max-w-[70%] rounded-2xl px-4 py-2.5 shadow-sm",
-                            message.sender === 'user'
-                              ? "bg-primary text-primary-foreground rounded-br-md"
-                              : "bg-muted rounded-bl-md"
-                          )}
-                        >
-                          <p className="text-sm leading-relaxed">{message.content}</p>
-                          <div className={cn(
-                            "flex items-center gap-1 mt-1",
-                            message.sender === 'user' ? 'justify-end' : 'justify-start'
-                          )}>
-                            <span className={cn(
-                              "text-xs",
-                              message.sender === 'user' ? 'text-primary-foreground/70' : 'text-muted-foreground'
-                            )}>
-                              {message.timestamp}
-                            </span>
-                            {message.sender === 'user' && (
-                              message.status === 'read' ? (
-                                <CheckCheck className="h-3.5 w-3.5 text-primary-foreground/70" />
-                              ) : (
-                                <Clock className="h-3 w-3 text-primary-foreground/70" />
-                              )
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </ScrollArea>
-
-                <div className="border-t p-4 bg-background">
-                  <div className="flex items-center gap-3">
-                    <Button variant="ghost" size="icon" className="text-muted-foreground" data-testid="button-attach">
-                      <Paperclip className="h-5 w-5" />
-                    </Button>
-                    <Button variant="ghost" size="icon" className="text-muted-foreground" data-testid="button-image">
-                      <Image className="h-5 w-5" />
-                    </Button>
-                    <div className="flex-1 relative">
-                      <Input
-                        placeholder="Type a message..."
-                        value={newMessage}
-                        onChange={(e) => setNewMessage(e.target.value)}
-                        onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
-                        className="pr-10"
-                        data-testid="input-message"
-                      />
-                      <Button variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2 text-muted-foreground h-8 w-8">
-                        <Smile className="h-5 w-5" />
-                      </Button>
-                    </div>
-                    <Button onClick={handleSendMessage} size="icon" className="h-10 w-10 rounded-full" data-testid="button-send">
-                      <Send className="h-5 w-5" />
-                    </Button>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <div className="flex-1 flex items-center justify-center">
-                <div className="text-center">
-                  <MessageSquare className="h-16 w-16 mx-auto mb-4 text-muted-foreground/30" />
-                  <p className="font-medium text-muted-foreground">Select a conversation</p>
-                  <p className="text-sm text-muted-foreground">Choose a conversation to start messaging</p>
+                <DialogTitle className="text-xl">{selectedMessage.message.subject}</DialogTitle>
+              </DialogHeader>
+              <div className="py-4">
+                <div className="border rounded-lg p-6 bg-muted/30 whitespace-pre-wrap min-h-[200px]">
+                  {selectedMessage.message.content}
                 </div>
               </div>
-            )}
-          </div>
-        </div>
-      </Card>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setMessageDialogOpen(false)}>
+                  Close
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </Layout>
   );
 }
