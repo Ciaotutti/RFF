@@ -1,5 +1,7 @@
 import OrganiserLayout from "@/components/OrganiserLayout";
 import { useState } from "react";
+import { useParams, Link } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -8,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { 
   ZoomIn, 
@@ -25,8 +28,11 @@ import {
   Plus,
   Trash2,
   Move,
-  LayoutGrid
+  LayoutGrid,
+  ArrowLeft,
+  AlertCircle
 } from "lucide-react";
+import type { MarketCategory } from "@shared/schema";
 
 interface Stall {
   id: string;
@@ -85,11 +91,43 @@ const traders = [
 ];
 
 export default function StallMap() {
+  const { categoryId } = useParams<{ categoryId: string }>();
   const [floorPlan, setFloorPlan] = useState<FloorPlan>(mockFloorPlan);
   const [selectedStall, setSelectedStall] = useState<Stall | null>(null);
   const [editMode, setEditMode] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [dialogOpen, setDialogOpen] = useState(false);
+
+  const { data: category, isLoading: categoryLoading, isError: categoryError } = useQuery<MarketCategory>({
+    queryKey: ['category', categoryId],
+    queryFn: async () => {
+      const response = await fetch(`/api/categories/${categoryId}`);
+      if (!response.ok) {
+        throw new Error('Failed to fetch category');
+      }
+      return response.json();
+    },
+    enabled: !!categoryId,
+    retry: 1,
+  });
+
+  if (categoryError) {
+    return (
+      <OrganiserLayout>
+        <div className="flex flex-col items-center justify-center py-16">
+          <AlertCircle className="h-12 w-12 text-destructive mb-4" />
+          <h2 className="text-xl font-semibold mb-2">Market Not Found</h2>
+          <p className="text-muted-foreground mb-6">This market venue doesn't exist or couldn't be loaded.</p>
+          <Link href="/organiser/stall-map">
+            <Button data-testid="button-back-to-selection">
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              Back to Stall Maps
+            </Button>
+          </Link>
+        </div>
+      </OrganiserLayout>
+    );
+  }
 
   const stats = {
     total: floorPlan.stalls.length,
@@ -118,7 +156,19 @@ export default function StallMap() {
     <OrganiserLayout>
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-3xl font-serif font-bold text-foreground">Stall Map</h1>
+          <Link href="/organiser/stall-map">
+            <Button variant="ghost" size="sm" className="mb-2 -ml-2 text-muted-foreground hover:text-foreground" data-testid="button-back-to-maps">
+              <ArrowLeft className="h-4 w-4 mr-1" />
+              All Stall Maps
+            </Button>
+          </Link>
+          {categoryLoading ? (
+            <Skeleton className="h-9 w-48" />
+          ) : (
+            <h1 className="text-3xl font-serif font-bold text-foreground" data-testid="text-market-name">
+              {category?.name || 'Stall Map'}
+            </h1>
+          )}
           <p className="text-muted-foreground mt-1">Visual floor plan and stall management</p>
         </div>
         <div className="flex gap-2">

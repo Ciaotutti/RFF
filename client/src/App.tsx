@@ -23,6 +23,7 @@ import OrganiserEvents from "@/pages/organiser/OrganiserEvents";
 import OrganiserTraderDetail from "@/pages/organiser/OrganiserTraderDetail";
 import ManageMarket from "@/pages/organiser/ManageMarket";
 import StallMap from "@/pages/organiser/StallMap";
+import StallMapSelection from "@/pages/organiser/StallMapSelection";
 import Waitlist from "@/pages/organiser/Waitlist";
 import BulkMessaging from "@/pages/organiser/BulkMessaging";
 import MarketSelect from "@/pages/market-manager/MarketSelect";
@@ -71,7 +72,8 @@ function Router() {
       <Route path="/organiser/market/:id" component={ManageMarket} />
       <Route path="/organiser/approvals" component={OrganiserDashboard} />
       <Route path="/organiser/settings" component={OrganiserDashboard} />
-      <Route path="/organiser/stall-map" component={StallMap} />
+      <Route path="/organiser/stall-map" component={StallMapSelection} />
+      <Route path="/organiser/stall-map/:categoryId" component={StallMap} />
       <Route path="/organiser/waitlist" component={Waitlist} />
       <Route path="/organiser/messaging" component={BulkMessaging} />
 
