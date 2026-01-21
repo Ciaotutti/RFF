@@ -3,8 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Checkbox } from "@/components/ui/checkbox";
-import { mockMarkets, mockTrader, VENUES } from "@/lib/mockData";
+import { useState, useEffect } from "react";
 import { 
   AlertTriangle, 
   CheckCircle2, 
@@ -15,30 +14,58 @@ import {
   FileText,
   Calendar,
   User,
-  Info
+  Loader2
 } from "lucide-react";
 import { Link } from "wouter";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import type { Market, TraderMarketInvitation } from "@shared/schema";
 
 export default function Dashboard() {
-  const upcomingMarket = mockMarkets[0];
-  
-  // Calculate completion percentage
-  const docs = Object.values(mockTrader.documents).filter(val => typeof val === 'boolean' && val === true).length;
-  const totalDocs = 7; // As requested
-  const progress = (docs / totalDocs) * 100;
+  const [markets, setMarkets] = useState<Market[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const traderId = 'trader-1';
+
+  useEffect(() => {
+    fetchMarkets();
+  }, []);
+
+  const fetchMarkets = async () => {
+    try {
+      const res = await fetch(`/api/invitations/trader/${traderId}/markets`);
+      if (res.ok) {
+        const data = await res.json();
+        setMarkets(data);
+      }
+    } catch (error) {
+      console.error('Failed to fetch markets:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const upcomingMarket = markets[0];
+  const progress = 60;
+
+  if (isLoading) {
+    return (
+      <Layout>
+        <div className="flex items-center justify-center min-h-[400px]">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      </Layout>
+    );
+  }
 
   return (
     <Layout>
       <div className="space-y-8">
-        {/* Welcome Section */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-serif font-bold text-foreground">
-              Hello, {mockTrader.businessName}
+              Welcome Back
             </h1>
             <p className="text-muted-foreground mt-1">
-              Welcome back to your trader portal.
+              Welcome to your trader portal.
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -49,24 +76,22 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* Action Required Banner */}
         <div className="grid gap-6 md:grid-cols-3">
-          <Card className="md:col-span-2 border-l-4 border-l-amber-500 shadow-sm">
+          <Card className="md:col-span-2 border-l-4 border-l-primary shadow-sm">
             <CardHeader className="pb-2">
-              <div className="flex items-center gap-2 text-amber-600 font-medium">
-                <AlertTriangle className="h-5 w-5" />
-                Action Required
+              <div className="flex items-center gap-2 text-primary font-medium">
+                <CheckCircle2 className="h-5 w-5" />
+                Welcome
               </div>
-              <CardTitle className="text-xl">PLI Certificate Expiring Soon</CardTitle>
+              <CardTitle className="text-xl">Get Started</CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-muted-foreground mb-4">
-                Your Public Liability Insurance expires on <strong>June 1st, 2025</strong>. 
-                Please upload your renewed certificate before this date to continue trading.
+                Check your schedule for upcoming markets and ensure your documents are up to date.
               </p>
-              <Link href="/documents">
-                <Button variant="outline" className="border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 hover:border-amber-300">
-                  Update Certificate
+              <Link href="/schedule">
+                <Button variant="outline">
+                  View Schedule
                 </Button>
               </Link>
             </CardContent>
@@ -80,7 +105,7 @@ export default function Dashboard() {
             <CardContent>
               <div className="space-y-4">
                 <div className="text-sm">
-                  <span>{docs} of {totalDocs} completed</span>
+                  <span>4 of 7 completed</span>
                 </div>
                 <Progress value={progress} className="h-2" />
                 <div className="space-y-2 text-sm">
@@ -90,8 +115,8 @@ export default function Dashboard() {
                   <div className="flex items-center gap-2 text-emerald-600">
                     <CheckCircle2 className="h-4 w-4" /> H&S Form
                   </div>
-                  <div className="flex items-center gap-2 text-emerald-600">
-                    <CheckCircle2 className="h-4 w-4" /> RAMS Submitted
+                  <div className="flex items-center gap-2 text-amber-600">
+                    <Clock className="h-4 w-4" /> PLI Pending
                   </div>
                 </div>
               </div>
@@ -99,54 +124,61 @@ export default function Dashboard() {
           </Card>
         </div>
 
-        {/* Next Market */}
         <div className="space-y-4">
           <h2 className="text-2xl font-serif font-bold">Next Market</h2>
-          <Card className="overflow-hidden shadow-md group border-primary/10">
-            <div className="absolute top-0 left-0 w-1 h-full bg-primary" />
-            <div className="p-6 grid md:grid-cols-[2fr_1fr] gap-6">
-              <div className="space-y-4">
-                <div>
-                  <h3 className="text-2xl font-bold text-primary mb-1">{upcomingMarket.name}</h3>
-                  <div className="flex items-center gap-2 text-muted-foreground">
-                    <MapPin className="h-4 w-4" />
-                    {upcomingMarket.location}
-                  </div>
-                </div>
-                
-                <div className="flex gap-4">
-                  <div className="bg-muted/50 p-3 rounded-lg border">
-                    <div className="text-xs text-muted-foreground uppercase tracking-wider font-semibold mb-1">Date</div>
-                    <div className="flex items-center gap-2 font-medium">
-                      <CalendarDays className="h-4 w-4 text-primary" />
-                      {upcomingMarket.nextDate}
+          {upcomingMarket ? (
+            <Card className="overflow-hidden shadow-md group border-primary/10">
+              <div className="absolute top-0 left-0 w-1 h-full bg-primary" />
+              <div className="p-6 grid md:grid-cols-[2fr_1fr] gap-6">
+                <div className="space-y-4">
+                  <div>
+                    <h3 className="text-2xl font-bold text-primary mb-1">{upcomingMarket.name}</h3>
+                    <div className="flex items-center gap-2 text-muted-foreground">
+                      <MapPin className="h-4 w-4" />
+                      {upcomingMarket.location}
                     </div>
                   </div>
-                  <div className="bg-muted/50 p-3 rounded-lg border">
-                    <div className="text-xs text-muted-foreground uppercase tracking-wider font-semibold mb-1">Status</div>
-                    <div className="flex items-center gap-2 font-medium text-amber-600">
-                      <Clock className="h-4 w-4" />
-                      Details Pending
+                  
+                  <div className="flex gap-4">
+                    <div className="bg-muted/50 p-3 rounded-lg border">
+                      <div className="text-xs text-muted-foreground uppercase tracking-wider font-semibold mb-1">Date</div>
+                      <div className="flex items-center gap-2 font-medium">
+                        <CalendarDays className="h-4 w-4 text-primary" />
+                        {upcomingMarket.date}
+                      </div>
+                    </div>
+                    <div className="bg-muted/50 p-3 rounded-lg border">
+                      <div className="text-xs text-muted-foreground uppercase tracking-wider font-semibold mb-1">Status</div>
+                      <div className="flex items-center gap-2 font-medium text-emerald-600">
+                        <CheckCircle2 className="h-4 w-4" />
+                        Confirmed
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
 
-              <div className="flex flex-col justify-center items-start md:items-end gap-3 border-t md:border-t-0 md:border-l pt-4 md:pt-0 md:pl-6">
-                <p className="text-sm text-muted-foreground text-left md:text-right">
-                  Please confirm your staff details and equipment for this market day.
-                </p>
-                <Link href={`/market/${upcomingMarket.id}`}>
-                  <Button className="w-full md:w-auto shadow-sm group-hover:translate-x-1 transition-transform">
-                    Submit Details <ArrowRight className="ml-2 h-4 w-4" />
-                  </Button>
-                </Link>
+                <div className="flex flex-col justify-center items-start md:items-end gap-3 border-t md:border-t-0 md:border-l pt-4 md:pt-0 md:pl-6">
+                  <p className="text-sm text-muted-foreground text-left md:text-right">
+                    Please confirm your staff details and equipment for this market day.
+                  </p>
+                  <Link href={`/market/${upcomingMarket.id}`}>
+                    <Button className="w-full md:w-auto shadow-sm group-hover:translate-x-1 transition-transform">
+                      Submit Details <ArrowRight className="ml-2 h-4 w-4" />
+                    </Button>
+                  </Link>
+                </div>
               </div>
-            </div>
-          </Card>
+            </Card>
+          ) : (
+            <Card className="p-6 text-center text-muted-foreground">
+              <p>No upcoming markets scheduled.</p>
+              <Link href="/schedule">
+                <Button variant="link">View your schedule</Button>
+              </Link>
+            </Card>
+          )}
         </div>
 
-        {/* Quick Links */}
         <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
           <Link href="/documents" className="bg-white p-4 rounded-xl border shadow-sm hover:shadow-md hover:border-primary/30 transition-all flex flex-col items-center justify-center gap-3 text-center h-32 group">
               <div className="h-10 w-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center group-hover:scale-110 transition-transform">

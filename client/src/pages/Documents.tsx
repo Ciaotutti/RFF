@@ -2,7 +2,6 @@ import Layout from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { mockTrader } from "@/lib/mockData";
 import { FileText, Upload, CheckCircle2, AlertTriangle, XCircle, Clock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
@@ -99,8 +98,7 @@ export default function Documents() {
             <DocItem 
               title="Public Liability Insurance (PLI)" 
               description="Minimum coverage of £5m required."
-              status="expired"
-              expiry={mockTrader.documents.pliExpiry}
+              status="missing"
               onUpload={() => handleUpload("PLI Certificate")}
             />
 

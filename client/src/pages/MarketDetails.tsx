@@ -5,19 +5,40 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { mockMarkets } from "@/lib/mockData";
 import { useLocation, useRoute } from "wouter";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Plus, Trash2, ArrowLeft, Loader2 } from "lucide-react";
+import type { Market } from "@shared/schema";
 
 export default function MarketDetails() {
   const [match, params] = useRoute("/market/:id");
   const [, setLocation] = useLocation();
   const { toast } = useToast();
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [market, setMarket] = useState<Market | null>(null);
   
   const marketId = params?.id;
-  const market = mockMarkets.find(m => m.id === marketId) || mockMarkets[0];
+
+  useEffect(() => {
+    if (marketId) {
+      fetchMarket();
+    }
+  }, [marketId]);
+
+  const fetchMarket = async () => {
+    try {
+      const res = await fetch(`/api/markets/${marketId}`);
+      if (res.ok) {
+        const data = await res.json();
+        setMarket(data);
+      }
+    } catch (error) {
+      console.error('Failed to fetch market:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const [staff, setStaff] = useState([{ name: "", role: "" }]);
 
@@ -37,9 +58,8 @@ export default function MarketDetails() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setIsLoading(true);
+    setIsSubmitting(true);
     
-    // Simulate API
     setTimeout(() => {
       toast({
         title: "Details Updated",
@@ -48,6 +68,29 @@ export default function MarketDetails() {
       setLocation("/dashboard");
     }, 1000);
   };
+
+  if (isLoading) {
+    return (
+      <Layout>
+        <div className="flex items-center justify-center min-h-[400px]">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      </Layout>
+    );
+  }
+
+  if (!market) {
+    return (
+      <Layout>
+        <div className="text-center py-12">
+          <p className="text-muted-foreground">Market not found.</p>
+          <Button variant="link" onClick={() => setLocation("/dashboard")}>
+            Return to Dashboard
+          </Button>
+        </div>
+      </Layout>
+    );
+  }
 
   return (
     <Layout>
@@ -58,7 +101,7 @@ export default function MarketDetails() {
           </Button>
           <div>
             <h1 className="text-2xl font-serif font-bold">Market Logistics</h1>
-            <p className="text-muted-foreground">Confirm details for {market.name} on {market.nextDate}</p>
+            <p className="text-muted-foreground">Confirm details for {market.name} on {market.date}</p>
           </div>
         </div>
 
@@ -81,6 +124,7 @@ export default function MarketDetails() {
                           value={member.name}
                           onChange={(e) => updateStaff(index, 'name', e.target.value)}
                           required
+                          data-testid={`input-staff-name-${index}`}
                         />
                       </div>
                       <div className="flex-1">
@@ -88,16 +132,17 @@ export default function MarketDetails() {
                           placeholder="Role (e.g. Manager, Server)" 
                           value={member.role}
                           onChange={(e) => updateStaff(index, 'role', e.target.value)}
+                          data-testid={`input-staff-role-${index}`}
                         />
                       </div>
                       {staff.length > 1 && (
-                        <Button type="button" variant="ghost" size="icon" onClick={() => removeStaff(index)} className="text-destructive hover:text-destructive/90">
+                        <Button type="button" variant="ghost" size="icon" onClick={() => removeStaff(index)} className="text-destructive hover:text-destructive/90" data-testid={`button-remove-staff-${index}`}>
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       )}
                     </div>
                   ))}
-                  <Button type="button" variant="outline" size="sm" onClick={addStaff} className="w-full border-dashed">
+                  <Button type="button" variant="outline" size="sm" onClick={addStaff} className="w-full border-dashed" data-testid="button-add-staff">
                     <Plus className="h-4 w-4 mr-2" /> Add Staff Member
                   </Button>
                 </div>
@@ -110,6 +155,7 @@ export default function MarketDetails() {
                     id="arrival" 
                     className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                     required
+                    data-testid="select-arrival-time"
                   >
                     <option value="">Select time...</option>
                     <option>07:00 AM</option>
@@ -123,7 +169,7 @@ export default function MarketDetails() {
                 
                 <div className="space-y-2">
                   <Label htmlFor="vehicle">Vehicle Registration</Label>
-                  <Input id="vehicle" placeholder="Registration Plate" />
+                  <Input id="vehicle" placeholder="Registration Plate" data-testid="input-vehicle" />
                 </div>
               </div>
 
@@ -133,14 +179,15 @@ export default function MarketDetails() {
                   id="equipment" 
                   placeholder="List any large equipment you are bringing (e.g. Fridge, Oven, Display unit)..." 
                   className="min-h-[100px]"
+                  data-testid="textarea-equipment"
                 />
                 <p className="text-xs text-muted-foreground">We need this to ensure you have adequate space and power.</p>
               </div>
 
               <div className="pt-4 flex justify-end gap-3">
-                <Button type="button" variant="ghost" onClick={() => setLocation("/dashboard")}>Cancel</Button>
-                <Button type="submit" disabled={isLoading}>
-                  {isLoading ? <Loader2 className="animate-spin mr-2 h-4 w-4" /> : null}
+                <Button type="button" variant="ghost" onClick={() => setLocation("/dashboard")} data-testid="button-cancel">Cancel</Button>
+                <Button type="submit" disabled={isSubmitting} data-testid="button-submit">
+                  {isSubmitting ? <Loader2 className="animate-spin mr-2 h-4 w-4" /> : null}
                   Submit Details
                 </Button>
               </div>

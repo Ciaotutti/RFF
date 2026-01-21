@@ -1,6 +1,6 @@
 import Layout from "@/components/Layout";
 import { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -13,13 +13,10 @@ import {
   MessageSquare, 
   CheckCircle2,
   AlertCircle,
-  Info,
   Clock,
-  X,
   Check,
   Settings,
   BellOff,
-  Filter,
   Trash2
 } from "lucide-react";
 
@@ -33,17 +30,6 @@ interface Notification {
   priority: 'low' | 'medium' | 'high';
   actionUrl?: string;
 }
-
-const mockNotifications: Notification[] = [
-  { id: '1', type: 'announcement', title: 'New Market Opportunity', description: "Elephant Park is now accepting applications for their Spring Market series. Early bird pricing available until January 31st.", time: '10 minutes ago', read: false, priority: 'high' },
-  { id: '2', type: 'booking', title: 'Booking Confirmed', description: "Your stall reservation for King's Cross Saturday Market (Jan 17th) has been confirmed. Stall #2B.", time: '1 hour ago', read: false, priority: 'medium' },
-  { id: '3', type: 'document', title: 'Document Expiring Soon', description: 'Your Public Liability Insurance will expire on February 15th. Please upload a renewed document.', time: '3 hours ago', read: false, priority: 'high' },
-  { id: '4', type: 'message', title: 'New Message from Sarah Thompson', description: 'Hi! Just wanted to confirm the setup time for Saturday...', time: '5 hours ago', read: true, priority: 'medium' },
-  { id: '5', type: 'reminder', title: 'Market Tomorrow', description: "Reminder: You have a booking at Canopy Market tomorrow at 11:00 AM. Don't forget to bring your display materials.", time: 'Yesterday', read: true, priority: 'medium' },
-  { id: '6', type: 'announcement', title: 'Holiday Schedule Update', description: 'Please note modified trading hours during the festive period. Check the schedule page for details.', time: '2 days ago', read: true, priority: 'low' },
-  { id: '7', type: 'document', title: 'RAMS Approved', description: 'Your Risk Assessment and Method Statement has been reviewed and approved by the safety team.', time: '3 days ago', read: true, priority: 'low' },
-  { id: '8', type: 'booking', title: 'Booking Request Pending', description: 'Your booking request for Duke of York Square is pending approval. We will notify you within 48 hours.', time: '4 days ago', read: true, priority: 'medium' },
-];
 
 const getIcon = (type: Notification['type']) => {
   switch (type) {
@@ -68,7 +54,7 @@ const getIconColor = (type: Notification['type']) => {
 };
 
 export default function Notifications() {
-  const [notifications, setNotifications] = useState<Notification[]>(mockNotifications);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
   const [activeTab, setActiveTab] = useState('all');
 
   const unreadCount = notifications.filter(n => !n.read).length;
@@ -182,90 +168,11 @@ export default function Notifications() {
 
         <Card>
           <CardContent className="p-0">
-            {filteredNotifications.length === 0 ? (
-              <div className="p-12 text-center">
-                <BellOff className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
-                <p className="font-medium text-muted-foreground">No notifications</p>
-                <p className="text-sm text-muted-foreground">You're all caught up!</p>
-              </div>
-            ) : (
-              <ScrollArea className="h-[600px]">
-                <div className="divide-y">
-                  {filteredNotifications.map((notification) => {
-                    const Icon = getIcon(notification.type);
-                    return (
-                      <div
-                        key={notification.id}
-                        className={cn(
-                          "p-4 hover:bg-muted/50 transition-colors group",
-                          !notification.read && "bg-primary/5"
-                        )}
-                        data-testid={`notification-${notification.id}`}
-                      >
-                        <div className="flex gap-4">
-                          <div className={cn(
-                            "h-10 w-10 rounded-xl flex items-center justify-center flex-shrink-0",
-                            getIconColor(notification.type)
-                          )}>
-                            <Icon className="h-5 w-5" />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="flex items-center gap-2">
-                                <h4 className={cn(
-                                  "font-medium text-sm",
-                                  !notification.read && "font-semibold"
-                                )}>
-                                  {notification.title}
-                                </h4>
-                                {notification.priority === 'high' && !notification.read && (
-                                  <Badge variant="destructive" className="text-[10px] px-1.5 py-0">
-                                    Urgent
-                                  </Badge>
-                                )}
-                                {!notification.read && (
-                                  <div className="h-2 w-2 rounded-full bg-primary" />
-                                )}
-                              </div>
-                              <span className="text-xs text-muted-foreground whitespace-nowrap">
-                                {notification.time}
-                              </span>
-                            </div>
-                            <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
-                              {notification.description}
-                            </p>
-                            <div className="flex items-center gap-2 mt-3 opacity-0 group-hover:opacity-100 transition-opacity">
-                              {!notification.read && (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="h-7 text-xs"
-                                  onClick={() => markAsRead(notification.id)}
-                                  data-testid={`button-mark-read-${notification.id}`}
-                                >
-                                  <Check className="h-3 w-3 mr-1" />
-                                  Mark as read
-                                </Button>
-                              )}
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-7 text-xs text-destructive hover:text-destructive"
-                                onClick={() => deleteNotification(notification.id)}
-                                data-testid={`button-delete-${notification.id}`}
-                              >
-                                <Trash2 className="h-3 w-3 mr-1" />
-                                Delete
-                              </Button>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </ScrollArea>
-            )}
+            <div className="p-12 text-center">
+              <BellOff className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
+              <p className="font-medium text-muted-foreground">No notifications</p>
+              <p className="text-sm text-muted-foreground">You're all caught up!</p>
+            </div>
           </CardContent>
         </Card>
       </Tabs>

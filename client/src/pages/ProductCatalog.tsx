@@ -1,6 +1,6 @@
 import Layout from "@/components/Layout";
 import { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -37,21 +37,10 @@ interface Product {
   featured: boolean;
 }
 
-const mockProducts: Product[] = [
-  { id: '1', name: 'Sourdough Loaf', description: 'Traditional 24-hour fermented sourdough bread with a crispy crust and soft interior', price: 6.00, category: 'Bread', image: 'https://images.unsplash.com/photo-1585478259715-876acc5be8eb?w=400&h=400&fit=crop', stock: 25, active: true, featured: true },
-  { id: '2', name: 'Croissants (6pk)', description: 'Buttery, flaky French croissants made with premium European butter', price: 7.00, category: 'Pastries', image: 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=400&h=400&fit=crop', stock: 18, active: true, featured: true },
-  { id: '3', name: 'Cinnamon Rolls', description: 'Soft, gooey cinnamon rolls with cream cheese frosting', price: 5.00, category: 'Pastries', image: 'https://images.unsplash.com/photo-1509365465985-25d11c17e812?w=400&h=400&fit=crop', stock: 12, active: true, featured: false },
-  { id: '4', name: 'Baguette', description: 'Classic French baguette with a golden crust', price: 3.00, category: 'Bread', image: 'https://images.unsplash.com/photo-1549931319-a545dcf3bc73?w=400&h=400&fit=crop', stock: 30, active: true, featured: false },
-  { id: '5', name: 'Focaccia', description: 'Italian flatbread topped with rosemary and sea salt', price: 5.00, category: 'Bread', image: 'https://images.unsplash.com/photo-1619535860434-ba1d8fa12536?w=400&h=400&fit=crop', stock: 15, active: true, featured: true },
-  { id: '6', name: 'Pain au Chocolat', description: 'Flaky pastry filled with rich dark chocolate', price: 3.50, category: 'Pastries', image: 'https://images.unsplash.com/photo-1530610476181-d83430b64dcd?w=400&h=400&fit=crop', stock: 20, active: true, featured: false },
-  { id: '7', name: 'Rye Bread', description: 'Dense, nutritious rye bread with caraway seeds', price: 5.50, category: 'Bread', image: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=400&h=400&fit=crop', stock: 8, active: true, featured: false },
-  { id: '8', name: 'Almond Croissant', description: 'Croissant filled with almond cream and topped with sliced almonds', price: 4.50, category: 'Pastries', image: 'https://images.unsplash.com/photo-1623334044303-241021148842?w=400&h=400&fit=crop', stock: 0, active: false, featured: false },
-];
-
 const categories = ['All', 'Bread', 'Pastries', 'Cakes', 'Seasonal'];
 
 export default function ProductCatalog() {
-  const [products, setProducts] = useState<Product[]>(mockProducts);
+  const [products, setProducts] = useState<Product[]>([]);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
@@ -232,118 +221,121 @@ export default function ProductCatalog() {
         </Card>
       </div>
 
-      {viewMode === 'grid' ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {filteredProducts.map((product) => (
-            <Card key={product.id} className={cn(
-              "overflow-hidden group transition-all hover:shadow-lg",
-              !product.active && "opacity-60"
-            )} data-testid={`product-card-${product.id}`}>
-              <div className="relative aspect-square overflow-hidden bg-muted">
-                <img 
-                  src={product.image} 
-                  alt={product.name}
-                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                />
-                {product.featured && (
-                  <Badge className="absolute top-2 left-2 bg-primary">Featured</Badge>
-                )}
-                {product.stock === 0 && (
-                  <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-                    <Badge variant="destructive" className="text-sm">Out of Stock</Badge>
-                  </div>
-                )}
-                <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                  <Button variant="secondary" size="icon" className="h-8 w-8 shadow-lg">
-                    <MoreVertical className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-              <CardContent className="p-4">
-                <div className="flex items-start justify-between gap-2 mb-2">
-                  <div>
-                    <h3 className="font-semibold text-sm">{product.name}</h3>
-                    <p className="text-xs text-muted-foreground">{product.category}</p>
-                  </div>
-                  <p className="font-bold text-primary">£{product.price.toFixed(2)}</p>
-                </div>
-                <p className="text-xs text-muted-foreground line-clamp-2 mb-3">{product.description}</p>
-                <div className="flex items-center justify-between">
-                  <Badge variant="outline" className="text-xs">
-                    Stock: {product.stock}
-                  </Badge>
-                  <div className="flex gap-1">
-                    <Button variant="ghost" size="icon" className="h-8 w-8" data-testid={`button-edit-${product.id}`}>
-                      <Edit className="h-4 w-4" />
-                    </Button>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" data-testid={`button-delete-${product.id}`}>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      ) : (
-        <Card>
-          <CardContent className="p-0">
-            <table className="w-full">
-              <thead className="bg-muted/50">
-                <tr>
-                  <th className="text-left p-4 font-medium text-sm">Product</th>
-                  <th className="text-left p-4 font-medium text-sm">Category</th>
-                  <th className="text-left p-4 font-medium text-sm">Price</th>
-                  <th className="text-left p-4 font-medium text-sm">Stock</th>
-                  <th className="text-left p-4 font-medium text-sm">Status</th>
-                  <th className="text-right p-4 font-medium text-sm">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredProducts.map((product) => (
-                  <tr key={product.id} className="border-t hover:bg-muted/30 transition-colors" data-testid={`product-row-${product.id}`}>
-                    <td className="p-4">
-                      <div className="flex items-center gap-3">
-                        <img 
-                          src={product.image} 
-                          alt={product.name}
-                          className="w-12 h-12 rounded-lg object-cover"
-                        />
-                        <div>
-                          <p className="font-medium text-sm">{product.name}</p>
-                          <p className="text-xs text-muted-foreground line-clamp-1">{product.description}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="p-4 text-sm">{product.category}</td>
-                    <td className="p-4 text-sm font-medium">£{product.price.toFixed(2)}</td>
-                    <td className="p-4 text-sm">{product.stock}</td>
-                    <td className="p-4">
-                      <div className="flex gap-2">
-                        {product.active ? (
-                          <Badge className="bg-green-100 text-green-700">Active</Badge>
-                        ) : (
-                          <Badge variant="secondary">Inactive</Badge>
-                        )}
-                        {product.featured && <Badge className="bg-primary">Featured</Badge>}
-                      </div>
-                    </td>
-                    <td className="p-4 text-right">
-                      <div className="flex justify-end gap-1">
-                        <Button variant="ghost" size="icon" className="h-8 w-8">
-                          <Edit className="h-4 w-4" />
-                        </Button>
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive">
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </CardContent>
+      {filteredProducts.length === 0 ? (
+        <Card className="p-12 text-center">
+          <Package className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
+          <p className="font-medium text-muted-foreground">No products yet</p>
+          <p className="text-sm text-muted-foreground mt-1">Add your first product to get started</p>
         </Card>
+      ) : (
+        viewMode === 'grid' ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {filteredProducts.map((product) => (
+              <Card key={product.id} className={cn(
+                "overflow-hidden group transition-all hover:shadow-lg",
+                !product.active && "opacity-60"
+              )} data-testid={`product-card-${product.id}`}>
+                <div className="relative aspect-square overflow-hidden bg-muted">
+                  <img 
+                    src={product.image} 
+                    alt={product.name}
+                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
+                  {product.featured && (
+                    <Badge className="absolute top-2 left-2 bg-primary">Featured</Badge>
+                  )}
+                  {product.stock === 0 && (
+                    <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                      <Badge variant="destructive" className="text-sm">Out of Stock</Badge>
+                    </div>
+                  )}
+                </div>
+                <CardContent className="p-4">
+                  <div className="flex items-start justify-between gap-2 mb-2">
+                    <div>
+                      <h3 className="font-semibold text-sm">{product.name}</h3>
+                      <p className="text-xs text-muted-foreground">{product.category}</p>
+                    </div>
+                    <p className="font-bold text-primary">£{product.price.toFixed(2)}</p>
+                  </div>
+                  <p className="text-xs text-muted-foreground line-clamp-2 mb-3">{product.description}</p>
+                  <div className="flex items-center justify-between">
+                    <Badge variant="outline" className="text-xs">
+                      Stock: {product.stock}
+                    </Badge>
+                    <div className="flex gap-1">
+                      <Button variant="ghost" size="icon" className="h-8 w-8" data-testid={`button-edit-${product.id}`}>
+                        <Edit className="h-4 w-4" />
+                      </Button>
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" data-testid={`button-delete-${product.id}`}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        ) : (
+          <Card>
+            <CardContent className="p-0">
+              <table className="w-full">
+                <thead className="bg-muted/50">
+                  <tr>
+                    <th className="text-left p-4 font-medium text-sm">Product</th>
+                    <th className="text-left p-4 font-medium text-sm">Category</th>
+                    <th className="text-left p-4 font-medium text-sm">Price</th>
+                    <th className="text-left p-4 font-medium text-sm">Stock</th>
+                    <th className="text-left p-4 font-medium text-sm">Status</th>
+                    <th className="text-right p-4 font-medium text-sm">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredProducts.map((product) => (
+                    <tr key={product.id} className="border-t hover:bg-muted/30 transition-colors" data-testid={`product-row-${product.id}`}>
+                      <td className="p-4">
+                        <div className="flex items-center gap-3">
+                          <img 
+                            src={product.image} 
+                            alt={product.name}
+                            className="w-12 h-12 rounded-lg object-cover"
+                          />
+                          <div>
+                            <p className="font-medium text-sm">{product.name}</p>
+                            <p className="text-xs text-muted-foreground line-clamp-1">{product.description}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="p-4 text-sm">{product.category}</td>
+                      <td className="p-4 text-sm font-medium">£{product.price.toFixed(2)}</td>
+                      <td className="p-4 text-sm">{product.stock}</td>
+                      <td className="p-4">
+                        <div className="flex gap-2">
+                          {product.active ? (
+                            <Badge className="bg-green-100 text-green-700">Active</Badge>
+                          ) : (
+                            <Badge variant="secondary">Inactive</Badge>
+                          )}
+                          {product.featured && <Badge className="bg-primary">Featured</Badge>}
+                        </div>
+                      </td>
+                      <td className="p-4 text-right">
+                        <div className="flex justify-end gap-1">
+                          <Button variant="ghost" size="icon" className="h-8 w-8">
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive">
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </CardContent>
+          </Card>
+        )
       )}
     </Layout>
   );
