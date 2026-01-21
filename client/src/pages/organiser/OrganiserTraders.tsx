@@ -1,7 +1,6 @@
 import OrganiserLayout from "@/components/OrganiserLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { mockTraders, Trader, VENUES } from "@/lib/mockData";
 import { Search, Filter, MoreHorizontal, FileText, CheckCircle2, AlertTriangle, XCircle, Clock, BarChart3, Store } from "lucide-react";
@@ -129,94 +128,129 @@ export default function OrganiserTraders() {
           </div>
         </div>
 
-        <div className="border rounded-lg bg-white shadow-sm overflow-hidden">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Business Name</TableHead>
-                <TableHead>Market Access</TableHead>
-                <TableHead>Category</TableHead>
-                <TableHead>Contact</TableHead>
-                <TableHead className="text-center">Markets Attended</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-center">Compliance</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filteredTraders.map((trader) => (
-                <TableRow key={trader.id} className="hover:bg-muted/50">
-                  <TableCell className="font-medium">
-                    <Link href={`/organiser/traders/${trader.id}`} className="hover:underline text-primary">
-                      {trader.businessName}
+        <div className="space-y-4">
+          {filteredTraders.map((trader) => (
+            <div key={trader.id} className="bg-white border rounded-lg p-5 shadow-sm hover:shadow-md transition-all duration-200">
+              <div className="flex flex-col md:flex-row gap-6">
+                
+                {/* 1. Identity & Contact */}
+                <div className="md:w-[280px] shrink-0">
+                  <div className="flex items-start justify-between mb-2">
+                    <Link href={`/organiser/traders/${trader.id}`}>
+                      <h3 className="text-lg font-bold text-gray-900 hover:text-primary cursor-pointer transition-colors">
+                        {trader.businessName}
+                      </h3>
                     </Link>
-                  </TableCell>
-                  <TableCell>
-                     {trader.markets && trader.markets.includes("all") ? (
-                       <Badge variant="secondary" className="bg-purple-50 text-purple-700 border-purple-200">All Markets</Badge>
-                     ) : (
-                       <div className="flex flex-wrap gap-1">
-                         {trader.markets?.map(m => (
-                           <Badge key={m} variant="outline" className="text-[10px] px-1 py-0 h-5">{m}</Badge>
-                         ))}
-                       </div>
-                     )}
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="outline" className="bg-slate-50">{trader.category}</Badge>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-col">
-                      <span className="text-sm">{trader.contactName}</span>
-                      <span className="text-xs text-muted-foreground">{trader.email}</span>
+                  </div>
+                  
+                  <div className="flex items-center gap-2 mb-4">
+                    <Badge variant="outline" className="bg-slate-50 text-slate-600 font-normal">
+                      {trader.category}
+                    </Badge>
+                    {getStatusBadge(trader.status)}
+                  </div>
+
+                  <div className="space-y-1.5 text-sm text-muted-foreground">
+                    <div className="flex items-center gap-2">
+                      <div className="h-6 w-6 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 text-xs">
+                        {trader.contactName.charAt(0)}
+                      </div>
+                      <span className="font-medium text-slate-700">{trader.contactName}</span>
                     </div>
-                  </TableCell>
-                  <TableCell className="text-center">
-                    <span className="font-mono font-medium">{getMarketCount(trader.id)}</span>
-                  </TableCell>
-                  <TableCell>{getStatusBadge(trader.status)}</TableCell>
-                  <TableCell className="text-center">
-                    <div className="flex justify-center" title="Compliance Status">
-                      {getComplianceIcon(trader)}
+                    <div className="pl-8 text-xs">{trader.email}</div>
+                  </div>
+                </div>
+
+                {/* 2. Market Access - The Main Visual Feature */}
+                <div className="flex-1 md:border-l md:border-dashed border-slate-200 md:pl-6 min-h-[100px]">
+                  <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3 flex items-center gap-2">
+                    <Store className="w-3 h-3" /> Market Access Permissions
+                  </h4>
+                  
+                  {trader.markets && trader.markets.includes("all") ? (
+                    <div className="p-3 bg-gradient-to-r from-purple-50 to-white border border-purple-100 rounded-md inline-flex items-center gap-3">
+                      <div className="h-8 w-8 rounded-full bg-purple-100 flex items-center justify-center text-purple-600">
+                        <CheckCircle2 className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-semibold text-purple-900">All Markets Access</p>
+                        <p className="text-xs text-purple-600">Full trading privileges approved</p>
+                      </div>
                     </div>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon">
-                          <MoreHorizontal className="h-4 w-4" />
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {trader.markets?.map(m => (
+                        <div key={m} className="group relative bg-white border border-slate-200 hover:border-blue-300 hover:bg-blue-50/50 rounded-md px-3 py-2 transition-all cursor-default">
+                          <div className="flex items-center gap-2">
+                            <Store className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-500" />
+                            <span className="text-sm font-medium text-slate-700 group-hover:text-blue-700">{m}</span>
+                          </div>
+                        </div>
+                      ))}
+                      {(!trader.markets || trader.markets.length === 0) && (
+                         <div className="text-sm text-slate-400 italic py-2">No markets assigned</div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* 3. Stats & Actions */}
+                <div className="md:w-[200px] shrink-0 flex flex-col justify-between md:border-l md:border-slate-100 md:pl-6">
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs text-muted-foreground">Compliance</span>
+                      <div title="Compliance Status">{getComplianceIcon(trader)}</div>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-muted-foreground">Attendance</span>
+                      <span className="text-sm font-semibold">{getMarketCount(trader.id)}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end mt-4 pt-4 border-t border-slate-50 md:border-none md:pt-0">
+                    <div className="flex gap-2">
+                      <Link href={`/organiser/traders/${trader.id}`}>
+                        <Button variant="outline" size="sm" className="h-8 text-xs">
+                          Profile
                         </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                        <DropdownMenuSeparator />
-                        <Link href={`/organiser/traders/${trader.id}`}>
-                           <DropdownMenuItem>View Full Profile</DropdownMenuItem>
-                        </Link>
-                        <DropdownMenuItem>View Documents</DropdownMenuItem>
-                        <DropdownMenuItem>History Log</DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem className="text-destructive">Suspend Trader</DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                </TableRow>
-              ))}
-              {filteredTraders.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={7} className="text-center py-12 text-muted-foreground">
-                    <div className="flex flex-col items-center gap-2">
-                      <Search className="h-8 w-8 text-slate-300" />
-                      <p>No traders found matching your criteria.</p>
-                      <Button variant="link" onClick={() => {setSearch(""); setStatusFilter("all"); setCategoryFilter("all");}}>
-                        Clear all filters
-                      </Button>
+                      </Link>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                          <DropdownMenuSeparator />
+                          <Link href={`/organiser/traders/${trader.id}`}>
+                             <DropdownMenuItem>View Full Profile</DropdownMenuItem>
+                          </Link>
+                          <DropdownMenuItem>View Documents</DropdownMenuItem>
+                          <DropdownMenuItem>History Log</DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem className="text-destructive">Suspend Trader</DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </div>
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+          ))}
+
+          {filteredTraders.length === 0 && (
+             <div className="text-center py-12 text-muted-foreground bg-white border rounded-lg">
+                <div className="flex flex-col items-center gap-2">
+                  <Search className="h-8 w-8 text-slate-300" />
+                  <p>No traders found matching your criteria.</p>
+                  <Button variant="link" onClick={() => {setSearch(""); setStatusFilter("all"); setCategoryFilter("all");}}>
+                    Clear all filters
+                  </Button>
+                </div>
+             </div>
+          )}
         </div>
       </div>
     </OrganiserLayout>
