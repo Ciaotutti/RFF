@@ -1,7 +1,13 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertTraderSchema, insertEmployeeSchema, insertMarketEventSchema, insertMarketSchema, insertTraderMarketInvitationSchema, insertMarketCategorySchema, insertTraderCategoryAccessSchema, insertStallSchema, insertMessageTemplateSchema, insertMessageSchema, insertTraderApplicationSchema } from "@shared/schema";
+import { 
+  insertTraderSchema, insertEmployeeSchema, insertMarketEventSchema, insertMarketSchema, 
+  insertTraderMarketInvitationSchema, insertMarketCategorySchema, insertTraderCategoryAccessSchema, 
+  insertStallSchema, insertMessageTemplateSchema, insertMessageSchema, insertTraderApplicationSchema,
+  insertTraderCheckInSchema, insertMarketIncidentSchema, insertSiteDiaryEntrySchema, 
+  insertMarketPhotoSchema, insertMarketChecklistSchema, insertDailySummarySchema
+} from "@shared/schema";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -849,6 +855,268 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error deleting trader application:", error);
       res.status(500).json({ error: "Failed to delete trader application" });
+    }
+  });
+
+  // Market Manager - Trader Check-ins
+  app.get("/api/markets/:marketId/check-ins", async (req, res) => {
+    try {
+      const checkIns = await storage.getCheckInsByMarketId(req.params.marketId);
+      res.json(checkIns);
+    } catch (error) {
+      console.error("Error fetching check-ins:", error);
+      res.status(500).json({ error: "Failed to fetch check-ins" });
+    }
+  });
+
+  app.post("/api/markets/:marketId/check-ins", async (req, res) => {
+    try {
+      const validatedData = insertTraderCheckInSchema.parse({
+        ...req.body,
+        marketId: req.params.marketId
+      });
+      const checkIn = await storage.createCheckIn(validatedData);
+      res.status(201).json(checkIn);
+    } catch (error) {
+      console.error("Error creating check-in:", error);
+      res.status(400).json({ error: "Invalid check-in data" });
+    }
+  });
+
+  app.patch("/api/check-ins/:id", async (req, res) => {
+    try {
+      const checkIn = await storage.updateCheckIn(req.params.id, req.body);
+      if (!checkIn) {
+        return res.status(404).json({ error: "Check-in not found" });
+      }
+      res.json(checkIn);
+    } catch (error) {
+      console.error("Error updating check-in:", error);
+      res.status(500).json({ error: "Failed to update check-in" });
+    }
+  });
+
+  // Market Manager - Incidents
+  app.get("/api/markets/:marketId/incidents", async (req, res) => {
+    try {
+      const incidents = await storage.getIncidentsByMarketId(req.params.marketId);
+      res.json(incidents);
+    } catch (error) {
+      console.error("Error fetching incidents:", error);
+      res.status(500).json({ error: "Failed to fetch incidents" });
+    }
+  });
+
+  app.post("/api/markets/:marketId/incidents", async (req, res) => {
+    try {
+      const validatedData = insertMarketIncidentSchema.parse({
+        ...req.body,
+        marketId: req.params.marketId
+      });
+      const incident = await storage.createIncident(validatedData);
+      res.status(201).json(incident);
+    } catch (error) {
+      console.error("Error creating incident:", error);
+      res.status(400).json({ error: "Invalid incident data" });
+    }
+  });
+
+  app.patch("/api/incidents/:id", async (req, res) => {
+    try {
+      const incident = await storage.updateIncident(req.params.id, req.body);
+      if (!incident) {
+        return res.status(404).json({ error: "Incident not found" });
+      }
+      res.json(incident);
+    } catch (error) {
+      console.error("Error updating incident:", error);
+      res.status(500).json({ error: "Failed to update incident" });
+    }
+  });
+
+  // Market Manager - Site Diary
+  app.get("/api/markets/:marketId/diary", async (req, res) => {
+    try {
+      const entries = await storage.getDiaryEntriesByMarketId(req.params.marketId);
+      res.json(entries);
+    } catch (error) {
+      console.error("Error fetching diary entries:", error);
+      res.status(500).json({ error: "Failed to fetch diary entries" });
+    }
+  });
+
+  app.post("/api/markets/:marketId/diary", async (req, res) => {
+    try {
+      const validatedData = insertSiteDiaryEntrySchema.parse({
+        ...req.body,
+        marketId: req.params.marketId
+      });
+      const entry = await storage.createDiaryEntry(validatedData);
+      res.status(201).json(entry);
+    } catch (error) {
+      console.error("Error creating diary entry:", error);
+      res.status(400).json({ error: "Invalid diary entry data" });
+    }
+  });
+
+  // Market Manager - Photos
+  app.get("/api/markets/:marketId/photos", async (req, res) => {
+    try {
+      const photos = await storage.getPhotosByMarketId(req.params.marketId);
+      res.json(photos);
+    } catch (error) {
+      console.error("Error fetching photos:", error);
+      res.status(500).json({ error: "Failed to fetch photos" });
+    }
+  });
+
+  app.post("/api/markets/:marketId/photos", async (req, res) => {
+    try {
+      const validatedData = insertMarketPhotoSchema.parse({
+        ...req.body,
+        marketId: req.params.marketId
+      });
+      const photo = await storage.createPhoto(validatedData);
+      res.status(201).json(photo);
+    } catch (error) {
+      console.error("Error creating photo:", error);
+      res.status(400).json({ error: "Invalid photo data" });
+    }
+  });
+
+  // Market Manager - Checklists
+  app.get("/api/markets/:marketId/checklists", async (req, res) => {
+    try {
+      const checklists = await storage.getChecklistsByMarketId(req.params.marketId);
+      res.json(checklists);
+    } catch (error) {
+      console.error("Error fetching checklists:", error);
+      res.status(500).json({ error: "Failed to fetch checklists" });
+    }
+  });
+
+  app.get("/api/markets/:marketId/checklists/:type", async (req, res) => {
+    try {
+      const checklist = await storage.getChecklistByMarketAndType(req.params.marketId, req.params.type);
+      res.json(checklist || null);
+    } catch (error) {
+      console.error("Error fetching checklist:", error);
+      res.status(500).json({ error: "Failed to fetch checklist" });
+    }
+  });
+
+  app.post("/api/markets/:marketId/checklists", async (req, res) => {
+    try {
+      const validatedData = insertMarketChecklistSchema.parse({
+        ...req.body,
+        marketId: req.params.marketId
+      });
+      const checklist = await storage.createChecklist(validatedData);
+      res.status(201).json(checklist);
+    } catch (error) {
+      console.error("Error creating checklist:", error);
+      res.status(400).json({ error: "Invalid checklist data" });
+    }
+  });
+
+  app.patch("/api/checklists/:id", async (req, res) => {
+    try {
+      const checklist = await storage.updateChecklist(req.params.id, req.body);
+      if (!checklist) {
+        return res.status(404).json({ error: "Checklist not found" });
+      }
+      res.json(checklist);
+    } catch (error) {
+      console.error("Error updating checklist:", error);
+      res.status(500).json({ error: "Failed to update checklist" });
+    }
+  });
+
+  // Market Manager - Daily Summary
+  app.get("/api/markets/:marketId/daily-summary", async (req, res) => {
+    try {
+      const summary = await storage.getDailySummaryByMarketId(req.params.marketId);
+      res.json(summary || null);
+    } catch (error) {
+      console.error("Error fetching daily summary:", error);
+      res.status(500).json({ error: "Failed to fetch daily summary" });
+    }
+  });
+
+  app.post("/api/markets/:marketId/daily-summary", async (req, res) => {
+    try {
+      const validatedData = insertDailySummarySchema.parse({
+        ...req.body,
+        marketId: req.params.marketId
+      });
+      const summary = await storage.createDailySummary(validatedData);
+      res.status(201).json(summary);
+    } catch (error) {
+      console.error("Error creating daily summary:", error);
+      res.status(400).json({ error: "Invalid daily summary data" });
+    }
+  });
+
+  app.patch("/api/daily-summaries/:id", async (req, res) => {
+    try {
+      const summary = await storage.updateDailySummary(req.params.id, req.body);
+      if (!summary) {
+        return res.status(404).json({ error: "Daily summary not found" });
+      }
+      res.json(summary);
+    } catch (error) {
+      console.error("Error updating daily summary:", error);
+      res.status(500).json({ error: "Failed to update daily summary" });
+    }
+  });
+
+  // Market Manager - Complete summary data in one call
+  app.get("/api/markets/:marketId/summary-data", async (req, res) => {
+    try {
+      const marketId = req.params.marketId;
+      const [market, checkIns, incidents, diaryEntries, photos, checklists, existingSummary] = await Promise.all([
+        storage.getMarketById(marketId),
+        storage.getCheckInsByMarketId(marketId),
+        storage.getIncidentsByMarketId(marketId),
+        storage.getDiaryEntriesByMarketId(marketId),
+        storage.getPhotosByMarketId(marketId),
+        storage.getChecklistsByMarketId(marketId),
+        storage.getDailySummaryByMarketId(marketId)
+      ]);
+      
+      if (!market) {
+        return res.status(404).json({ error: "Market not found" });
+      }
+
+      // Get category if exists
+      let category = null;
+      if (market.categoryId) {
+        category = await storage.getMarketCategoryById(market.categoryId);
+      }
+
+      // Get trader info for check-ins
+      const traderIds = checkIns.map(c => c.traderId);
+      const traders = await Promise.all(traderIds.map(id => storage.getTraderById(id)));
+      const tradersMap = Object.fromEntries(traders.filter(Boolean).map(t => [t!.id, t]));
+
+      const checkInsWithTraders = checkIns.map(checkIn => ({
+        ...checkIn,
+        trader: tradersMap[checkIn.traderId] || null
+      }));
+
+      res.json({
+        market,
+        category,
+        checkIns: checkInsWithTraders,
+        incidents,
+        diaryEntries,
+        photos,
+        checklists,
+        existingSummary
+      });
+    } catch (error) {
+      console.error("Error fetching summary data:", error);
+      res.status(500).json({ error: "Failed to fetch summary data" });
     }
   });
 
