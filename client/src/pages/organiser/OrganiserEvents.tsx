@@ -15,22 +15,32 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import type { Market } from "@shared/schema";
+import type { Market, MarketCategory } from "@shared/schema";
 
 const ORGANISER_ID = "organiser-1";
 
 export default function OrganiserEvents() {
   const [markets, setMarkets] = useState<Market[]>([]);
+  const [marketCategories, setMarketCategories] = useState<MarketCategory[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>("");
   const { toast } = useToast();
 
   useEffect(() => {
     fetchMarkets();
+    fetchMarketCategories();
   }, []);
 
   const fetchMarkets = async () => {
@@ -47,20 +57,44 @@ export default function OrganiserEvents() {
     }
   };
 
+  const fetchMarketCategories = async () => {
+    try {
+      const response = await fetch('/api/market-categories');
+      if (response.ok) {
+        const data = await response.json();
+        setMarketCategories(data);
+      }
+    } catch (error) {
+      console.error("Error fetching market categories:", error);
+    }
+  };
+
   const handleCreateMarket = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
     const form = e.target as HTMLFormElement;
     const formData = new FormData(form);
     
+    const selectedCategory = marketCategories.find(c => c.id === selectedCategoryId);
+    if (!selectedCategory) {
+      toast({
+        title: "Error",
+        description: "Please select a market.",
+        variant: "destructive"
+      });
+      setIsSubmitting(false);
+      return;
+    }
+
     try {
       const response = await fetch('/api/markets', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           organiserId: ORGANISER_ID,
-          name: formData.get('name'),
-          location: formData.get('location'),
+          categoryId: selectedCategoryId,
+          name: selectedCategory.name,
+          location: selectedCategory.location || '',
           date: formData.get('nextDate'),
           startTime: formData.get('startTime') || '09:00',
           endTime: formData.get('endTime') || '17:00',
@@ -73,17 +107,18 @@ export default function OrganiserEvents() {
         const newMarket = await response.json();
         setMarkets([...markets, newMarket]);
         setIsCreateOpen(false);
+        setSelectedCategoryId("");
         toast({
-          title: "Market Created",
-          description: `${newMarket.name} has been successfully added.`,
+          title: "Event Created",
+          description: `${newMarket.name} event has been successfully added.`,
         });
       } else {
-        throw new Error('Failed to create market');
+        throw new Error('Failed to create event');
       }
     } catch (error) {
       toast({
         title: "Error",
-        description: "Failed to create market. Please try again.",
+        description: "Failed to create event. Please try again.",
         variant: "destructive"
       });
     } finally {
@@ -115,36 +150,49 @@ export default function OrganiserEvents() {
               </DialogHeader>
               <form onSubmit={handleCreateMarket} className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="name">Event Name</Label>
-                  <Input id="name" name="name" placeholder="e.g. Summer Food Festival" required />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="location">Location</Label>
-                  <Input id="location" name="location" placeholder="e.g. City Square" required />
+                  <Label htmlFor="market">Market</Label>
+                  <Select value={selectedCategoryId} onValueChange={setSelectedCategoryId}>
+                    <SelectTrigger data-testid="select-market">
+                      <SelectValue placeholder="Select a market..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {marketCategories.length === 0 ? (
+                        <div className="p-2 text-sm text-muted-foreground text-center">
+                          No markets available. Add markets first.
+                        </div>
+                      ) : (
+                        marketCategories.map((category) => (
+                          <SelectItem key={category.id} value={category.id} data-testid={`select-market-option-${category.id}`}>
+                            {category.name} {category.location && `- ${category.location}`}
+                          </SelectItem>
+                        ))
+                      )}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="nextDate">Date</Label>
-                    <Input id="nextDate" name="nextDate" type="date" required />
+                    <Input id="nextDate" name="nextDate" type="date" required data-testid="input-event-date" />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="capacity">Capacity (Stalls)</Label>
-                    <Input id="capacity" name="capacity" type="number" min="1" placeholder="50" required />
+                    <Input id="capacity" name="capacity" type="number" min="1" placeholder="50" required data-testid="input-event-capacity" />
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="startTime">Start Time</Label>
-                    <Input id="startTime" name="startTime" type="time" defaultValue="09:00" required />
+                    <Input id="startTime" name="startTime" type="time" defaultValue="09:00" required data-testid="input-event-start" />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="endTime">End Time</Label>
-                    <Input id="endTime" name="endTime" type="time" defaultValue="17:00" required />
+                    <Input id="endTime" name="endTime" type="time" defaultValue="17:00" required data-testid="input-event-end" />
                   </div>
                 </div>
                 <DialogFooter>
                   <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)}>Cancel</Button>
-                  <Button type="submit" disabled={isSubmitting}>
+                  <Button type="submit" disabled={isSubmitting || !selectedCategoryId} data-testid="button-create-event">
                     {isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creating...</> : 'Create Event'}
                   </Button>
                 </DialogFooter>
