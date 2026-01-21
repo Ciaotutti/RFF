@@ -261,12 +261,12 @@ export default function OrganiserTraders() {
                       );
                     }
                     return (
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      <div className="flex flex-wrap gap-2">
                         {traderCategories.map(cat => (
                           <div key={cat.id} className="group bg-white border border-slate-200 hover:border-blue-300 hover:bg-blue-50/50 rounded-md px-3 py-2 transition-all cursor-default">
                             <div className="flex items-center gap-2">
                               <MapPin className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-500 shrink-0" />
-                              <span className="text-sm font-medium text-slate-700 group-hover:text-blue-700 truncate">{cat.name}</span>
+                              <span className="text-sm font-medium text-slate-700 group-hover:text-blue-700 whitespace-nowrap">{cat.name}</span>
                             </div>
                           </div>
                         ))}
