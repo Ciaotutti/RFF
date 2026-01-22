@@ -403,65 +403,203 @@ export default function StallMap() {
             </CardHeader>
             <CardContent className="p-6 overflow-auto">
               <div 
-                className="bg-muted/30 rounded-xl p-8 border-2 border-dashed min-w-[600px] transition-transform origin-top-left"
+                className="transition-transform origin-top-left"
                 style={{ transform: `scale(${zoom})` }}
               >
-                <div className="text-center mb-2 text-lg font-semibold text-foreground">
-                  {category?.name || 'Market'} - Piazza Retail Pitches
-                </div>
-                <div className="text-center mb-6 text-sm text-muted-foreground uppercase tracking-wider font-medium border-b pb-4">
-                  Main Entrance / Station Side
-                </div>
-                
-                <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(6, minmax(80px, 1fr))' }}>
-                  {displayStalls.map((stall) => (
-                    <Tooltip key={stall.id}>
-                      <TooltipTrigger asChild>
-                        <button
-                          onClick={() => handleStallClick(stall)}
-                          className={cn(
-                            "rounded-md p-3 transition-all flex flex-col items-center justify-center text-xs font-medium min-h-[80px]",
-                            getStallColor(stall.status),
-                            stall.size === 'large' && 'col-span-2',
-                            editMode && 'cursor-move'
-                          )}
-                          style={{ 
-                            gridColumn: stall.size === 'large' ? `span ${stall.width}` : undefined 
-                          }}
-                          data-testid={`stall-${stall.number}`}
-                        >
-                          <span className="font-bold text-sm">{stall.number}</span>
-                          {stall.traderName && (
-                            <span className="text-[10px] opacity-80 truncate max-w-full mt-0.5">
-                              {stall.traderName}
-                            </span>
-                          )}
-                          <div className="flex gap-1 mt-1">
-                            {stall.amenities.includes('power') && (
-                              <Zap className="h-3 w-3" />
-                            )}
-                            {stall.amenities.includes('water') && (
-                              <Droplets className="h-3 w-3" />
-                            )}
-                          </div>
-                        </button>
-                      </TooltipTrigger>
-                      <TooltipContent>
-                        <p className="font-semibold">Stall {stall.number} - {stall.size}</p>
-                        {stall.traderName && <p>{stall.traderName}</p>}
-                        <p className="text-xs capitalize">{stall.status}</p>
-                      </TooltipContent>
-                    </Tooltip>
-                  ))}
-                </div>
-                
-                <div className="text-center mt-6 text-sm text-muted-foreground uppercase tracking-wider font-medium border-t pt-4">
-                  Piazza Seating Area
-                </div>
-                <div className="flex justify-between mt-4 text-xs text-muted-foreground">
-                  <span>Building West</span>
-                  <span>Building East</span>
-                </div>
+                {category?.name?.toLowerCase().includes('euston') ? (
+                  <div className="relative bg-stone-100 rounded-xl min-w-[700px] min-h-[500px] border-2 border-stone-300">
+                    <div className="absolute top-0 left-0 right-0 bg-stone-400 h-12 rounded-t-xl flex items-center justify-center">
+                      <span className="text-white font-semibold text-sm uppercase tracking-wider">Euston Station Building</span>
+                    </div>
+                    
+                    <div className="absolute top-14 left-4 text-xs text-stone-500 font-medium">Station Entrance</div>
+                    <div className="absolute top-14 right-4 text-xs text-stone-500 font-medium">Station Entrance</div>
+                    
+                    <div className="absolute top-20 left-1/2 -translate-x-1/2 bg-amber-100 border-2 border-amber-300 rounded-lg px-4 py-2">
+                      <span className="text-amber-800 font-semibold text-sm">EUSTON PIAZZA</span>
+                      <p className="text-amber-700 text-xs">Retail Pitches Area</p>
+                    </div>
+                    
+                    <div className="absolute left-0 top-12 bottom-12 w-16 bg-stone-300 flex items-center justify-center">
+                      <span className="text-stone-600 text-xs font-medium rotate-[-90deg] whitespace-nowrap">Retail Units</span>
+                    </div>
+                    
+                    <div className="absolute right-0 top-12 bottom-12 w-16 bg-stone-300 flex items-center justify-center">
+                      <span className="text-stone-600 text-xs font-medium rotate-90 whitespace-nowrap">Retail Units</span>
+                    </div>
+                    
+                    <div className="absolute bottom-0 left-0 right-0 bg-stone-400 h-12 rounded-b-xl flex items-center justify-center">
+                      <span className="text-white font-semibold text-sm uppercase tracking-wider">Eversholt Street</span>
+                    </div>
+                    
+                    <div className="absolute top-[140px] left-1/2 -translate-x-1/2 flex gap-3">
+                      {displayStalls.filter(s => ['1', '2', '3'].includes(s.number)).map((stall, index) => (
+                        <Tooltip key={stall.id}>
+                          <TooltipTrigger asChild>
+                            <button
+                              onClick={() => handleStallClick(stall)}
+                              className={cn(
+                                "rounded-md p-2 transition-all flex flex-col items-center justify-center text-xs font-medium w-[90px] h-[70px]",
+                                getStallColor(stall.status),
+                                editMode && 'cursor-move'
+                              )}
+                              style={{ transform: `rotate(${-8 + index * 3}deg)` }}
+                              data-testid={`stall-${stall.number}`}
+                            >
+                              <span className="font-bold text-sm">{stall.number}</span>
+                              {stall.traderName && (
+                                <span className="text-[9px] opacity-80 truncate max-w-full mt-0.5">
+                                  {stall.traderName}
+                                </span>
+                              )}
+                              <div className="flex gap-1 mt-1">
+                                {stall.amenities.includes('power') && <Zap className="h-3 w-3" />}
+                                {stall.amenities.includes('water') && <Droplets className="h-3 w-3" />}
+                              </div>
+                            </button>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            <p className="font-semibold">Stall {stall.number} - {stall.size}</p>
+                            {stall.traderName && <p>{stall.traderName}</p>}
+                            <p className="text-xs capitalize">{stall.status}</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      ))}
+                    </div>
+                    
+                    <div className="absolute top-[230px] left-1/2 -translate-x-1/2 flex gap-3">
+                      {displayStalls.filter(s => ['4', '5', '6'].includes(s.number)).map((stall, index) => (
+                        <Tooltip key={stall.id}>
+                          <TooltipTrigger asChild>
+                            <button
+                              onClick={() => handleStallClick(stall)}
+                              className={cn(
+                                "rounded-md p-2 transition-all flex flex-col items-center justify-center text-xs font-medium w-[90px] h-[70px]",
+                                getStallColor(stall.status),
+                                editMode && 'cursor-move'
+                              )}
+                              style={{ transform: `rotate(${5 - index * 2}deg)` }}
+                              data-testid={`stall-${stall.number}`}
+                            >
+                              <span className="font-bold text-sm">{stall.number}</span>
+                              {stall.traderName && (
+                                <span className="text-[9px] opacity-80 truncate max-w-full mt-0.5">
+                                  {stall.traderName}
+                                </span>
+                              )}
+                              <div className="flex gap-1 mt-1">
+                                {stall.amenities.includes('power') && <Zap className="h-3 w-3" />}
+                                {stall.amenities.includes('water') && <Droplets className="h-3 w-3" />}
+                              </div>
+                            </button>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            <p className="font-semibold">Stall {stall.number} - {stall.size}</p>
+                            {stall.traderName && <p>{stall.traderName}</p>}
+                            <p className="text-xs capitalize">{stall.status}</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      ))}
+                    </div>
+                    
+                    {displayStalls.filter(s => !['1', '2', '3', '4', '5', '6'].includes(s.number)).length > 0 && (
+                      <div className="absolute top-[320px] left-1/2 -translate-x-1/2 flex flex-wrap gap-2 justify-center max-w-[400px]">
+                        {displayStalls.filter(s => !['1', '2', '3', '4', '5', '6'].includes(s.number)).map((stall) => (
+                          <Tooltip key={stall.id}>
+                            <TooltipTrigger asChild>
+                              <button
+                                onClick={() => handleStallClick(stall)}
+                                className={cn(
+                                  "rounded-md p-2 transition-all flex flex-col items-center justify-center text-xs font-medium w-[80px] h-[60px]",
+                                  getStallColor(stall.status),
+                                  editMode && 'cursor-move'
+                                )}
+                                data-testid={`stall-${stall.number}`}
+                              >
+                                <span className="font-bold text-sm">{stall.number}</span>
+                                {stall.traderName && (
+                                  <span className="text-[9px] opacity-80 truncate max-w-full mt-0.5">
+                                    {stall.traderName}
+                                  </span>
+                                )}
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              <p className="font-semibold">Stall {stall.number} - {stall.size}</p>
+                              {stall.traderName && <p>{stall.traderName}</p>}
+                              <p className="text-xs capitalize">{stall.status}</p>
+                            </TooltipContent>
+                          </Tooltip>
+                        ))}
+                      </div>
+                    )}
+                    
+                    <div className="absolute top-[380px] left-1/2 -translate-x-1/2 flex items-center gap-2">
+                      <div className="w-3 h-3 rounded-full bg-stone-400" />
+                      <div className="w-3 h-3 rounded-full bg-stone-400" />
+                      <div className="w-3 h-3 rounded-full bg-stone-400" />
+                      <span className="text-stone-500 text-xs ml-2">Seating Area</span>
+                      <div className="w-3 h-3 rounded-full bg-stone-400" />
+                      <div className="w-3 h-3 rounded-full bg-stone-400" />
+                      <div className="w-3 h-3 rounded-full bg-stone-400" />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="bg-muted/30 rounded-xl p-8 border-2 border-dashed min-w-[600px]">
+                    <div className="text-center mb-2 text-lg font-semibold text-foreground">
+                      {category?.name || 'Market'} - Floor Plan
+                    </div>
+                    <div className="text-center mb-6 text-sm text-muted-foreground uppercase tracking-wider font-medium border-b pb-4">
+                      Main Entrance
+                    </div>
+                    
+                    <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(6, minmax(80px, 1fr))' }}>
+                      {displayStalls.map((stall) => (
+                        <Tooltip key={stall.id}>
+                          <TooltipTrigger asChild>
+                            <button
+                              onClick={() => handleStallClick(stall)}
+                              className={cn(
+                                "rounded-md p-3 transition-all flex flex-col items-center justify-center text-xs font-medium min-h-[80px]",
+                                getStallColor(stall.status),
+                                stall.size === 'large' && 'col-span-2',
+                                editMode && 'cursor-move'
+                              )}
+                              style={{ 
+                                gridColumn: stall.size === 'large' ? `span ${stall.width}` : undefined 
+                              }}
+                              data-testid={`stall-${stall.number}`}
+                            >
+                              <span className="font-bold text-sm">{stall.number}</span>
+                              {stall.traderName && (
+                                <span className="text-[10px] opacity-80 truncate max-w-full mt-0.5">
+                                  {stall.traderName}
+                                </span>
+                              )}
+                              <div className="flex gap-1 mt-1">
+                                {stall.amenities.includes('power') && (
+                                  <Zap className="h-3 w-3" />
+                                )}
+                                {stall.amenities.includes('water') && (
+                                  <Droplets className="h-3 w-3" />
+                                )}
+                              </div>
+                            </button>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            <p className="font-semibold">Stall {stall.number} - {stall.size}</p>
+                            {stall.traderName && <p>{stall.traderName}</p>}
+                            <p className="text-xs capitalize">{stall.status}</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      ))}
+                    </div>
+                    
+                    <div className="text-center mt-6 text-sm text-muted-foreground uppercase tracking-wider font-medium border-t pt-4">
+                      Seating Area
+                    </div>
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>
