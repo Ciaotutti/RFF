@@ -822,16 +822,52 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Application not found" });
       }
 
-      // Create a new trader from the application data
+      // Create a new trader from the application data with all profile fields
+      // Map stallPreference to stallSize enum values
+      const stallSizeMap: Record<string, string> = {
+        'stall': 'medium',
+        'small': 'small',
+        'medium': 'medium',
+        'large': 'large',
+        'extra-large': 'extra-large',
+        'truck': 'large',
+        'trailer': 'large',
+      };
+      
+      // Build notes from all application context
+      const noteParts: string[] = [];
+      if (application.experience) noteParts.push(`Experience: ${application.experience}`);
+      if (application.tradingDates) noteParts.push(`Trading preference: ${application.tradingDates}`);
+      if (application.qualityStandards && application.qualityStandards.length > 0) {
+        noteParts.push(`Quality standards: ${application.qualityStandards.join(', ')}`);
+      }
+      
       const traderData = {
         businessName: application.companyName,
         contactName: application.contactName,
         email: application.email,
         phone: application.phone,
+        contactNames: [application.contactName],
+        emails: [application.email],
+        phones: [application.phone],
         category: application.proposedOffer.substring(0, 50),
         status: "active" as const,
         markets: application.selectedMarkets,
-        notes: `Approved from application. Website: ${application.website}, Social: ${application.socialMedia}`,
+        
+        // Business profile from application
+        description: application.uniqueDescription,
+        websiteUrl: application.website || undefined,
+        // Store social media in instagram field (most common format) - trader can edit later
+        instagram: application.socialMedia || undefined,
+        foodSpecialization: application.proposedOffer,
+        
+        // Operational requirements from application
+        stallSize: stallSizeMap[application.stallPreference] || 'medium',
+        powerRequirements: application.powerRequirements,
+        gasUsage: application.gasUsage === 'yes',
+        vehicleDimensions: application.vehicleDimensions || undefined,
+        
+        notes: noteParts.length > 0 ? noteParts.join('\n') : undefined,
       };
 
       const trader = await storage.createTrader(traderData);
