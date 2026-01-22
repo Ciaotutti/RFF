@@ -420,13 +420,6 @@ export default function StallMap() {
                       <p className="text-amber-700 text-xs">Retail Pitches Area</p>
                     </div>
                     
-                    <div className="absolute left-0 top-12 bottom-12 w-16 bg-stone-300 flex items-center justify-center">
-                      <span className="text-stone-600 text-xs font-medium rotate-[-90deg] whitespace-nowrap">Retail Units</span>
-                    </div>
-                    
-                    <div className="absolute right-0 top-12 bottom-12 w-16 bg-stone-300 flex items-center justify-center">
-                      <span className="text-stone-600 text-xs font-medium rotate-90 whitespace-nowrap">Retail Units</span>
-                    </div>
                     
                     <div className="absolute bottom-0 left-0 right-0 bg-stone-400 h-12 rounded-b-xl flex items-center justify-center">
                       <span className="text-white font-semibold text-sm uppercase tracking-wider">Eversholt Street</span>
@@ -542,15 +535,6 @@ export default function StallMap() {
                       </div>
                     )}
                     
-                    <div className="absolute top-[380px] left-1/2 -translate-x-1/2 flex items-center gap-2">
-                      <div className="w-3 h-3 rounded-full bg-stone-400" />
-                      <div className="w-3 h-3 rounded-full bg-stone-400" />
-                      <div className="w-3 h-3 rounded-full bg-stone-400" />
-                      <span className="text-stone-500 text-xs ml-2">Seating Area</span>
-                      <div className="w-3 h-3 rounded-full bg-stone-400" />
-                      <div className="w-3 h-3 rounded-full bg-stone-400" />
-                      <div className="w-3 h-3 rounded-full bg-stone-400" />
-                    </div>
                   </div>
                 ) : (
                   <div className="bg-muted/30 rounded-xl p-8 border-2 border-dashed min-w-[600px]">
@@ -603,9 +587,6 @@ export default function StallMap() {
                       ))}
                     </div>
                     
-                    <div className="text-center mt-6 text-sm text-muted-foreground uppercase tracking-wider font-medium border-t pt-4">
-                      Seating Area
-                    </div>
                   </div>
                 )}
               </div>
