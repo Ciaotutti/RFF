@@ -22,12 +22,18 @@ import {
   TrendingUp,
   ShieldCheck,
   ShieldAlert,
-  ShieldX
+  ShieldX,
+  Send,
+  Plus
 } from "lucide-react";
 import { Link, useRoute } from "wouter";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import type { Trader, MarketCategory, TraderCategoryAccess } from "@shared/schema";
 
 export default function OrganiserTraderDetail() {
@@ -39,6 +45,15 @@ export default function OrganiserTraderDetail() {
   const [marketsAttended, setMarketsAttended] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [togglingCategory, setTogglingCategory] = useState<string | null>(null);
+  
+  const [messageDialogOpen, setMessageDialogOpen] = useState(false);
+  const [messageSubject, setMessageSubject] = useState("");
+  const [messageContent, setMessageContent] = useState("");
+  const [sendingMessage, setSendingMessage] = useState(false);
+  
+  const [noteDialogOpen, setNoteDialogOpen] = useState(false);
+  const [noteContent, setNoteContent] = useState("");
+  const [savingNote, setSavingNote] = useState(false);
   
   const traderId = params?.id;
 
@@ -156,6 +171,86 @@ export default function OrganiserTraderDetail() {
     });
   };
 
+  const handleSendMessage = async () => {
+    if (!traderId || !messageSubject.trim() || !messageContent.trim()) return;
+    
+    setSendingMessage(true);
+    try {
+      const res = await fetch('/api/messages/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subject: messageSubject,
+          content: messageContent,
+          category: 'general',
+          traderIds: [traderId],
+        })
+      });
+      
+      if (res.ok) {
+        toast({
+          title: "Message Sent",
+          description: `Your message has been sent to ${trader?.businessName}.`,
+        });
+        setMessageDialogOpen(false);
+        setMessageSubject("");
+        setMessageContent("");
+      } else {
+        throw new Error('Failed to send message');
+      }
+    } catch (error) {
+      console.error('Failed to send message:', error);
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to send message. Please try again.",
+      });
+    } finally {
+      setSendingMessage(false);
+    }
+  };
+
+  const handleSaveNote = async () => {
+    if (!traderId) return;
+    
+    setSavingNote(true);
+    try {
+      const existingNotes = trader?.notes || '';
+      const timestamp = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+      const newNote = existingNotes 
+        ? `${existingNotes}\n\n[${timestamp}] ${noteContent}`
+        : `[${timestamp}] ${noteContent}`;
+      
+      const res = await fetch(`/api/traders/${traderId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ notes: newNote })
+      });
+      
+      if (res.ok) {
+        const updatedTrader = await res.json();
+        setTrader(updatedTrader);
+        toast({
+          title: "Note Added",
+          description: "Your note has been saved.",
+        });
+        setNoteDialogOpen(false);
+        setNoteContent("");
+      } else {
+        throw new Error('Failed to save note');
+      }
+    } catch (error) {
+      console.error('Failed to save note:', error);
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to save note. Please try again.",
+      });
+    } finally {
+      setSavingNote(false);
+    }
+  };
+
   if (isLoading) {
     return (
       <OrganiserLayout>
@@ -196,7 +291,7 @@ export default function OrganiserTraderDetail() {
               <Badge>{trader.status}</Badge>
             </div>
           </div>
-          <Button variant="outline">
+          <Button variant="outline" onClick={() => setMessageDialogOpen(true)} data-testid="button-message-trader">
             <Mail className="mr-2 h-4 w-4" /> Message Trader
           </Button>
         </div>
@@ -306,10 +401,23 @@ export default function OrganiserTraderDetail() {
                 <CardTitle>Notes</CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-sm text-muted-foreground italic">
-                  No notes added for this trader.
-                </p>
-                <Button variant="link" className="px-0 mt-2 h-auto text-xs">Add Note</Button>
+                {trader.notes ? (
+                  <div className="text-sm text-muted-foreground whitespace-pre-line">
+                    {trader.notes}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground italic">
+                    No notes added for this trader.
+                  </p>
+                )}
+                <Button 
+                  variant="link" 
+                  className="px-0 mt-2 h-auto text-xs"
+                  onClick={() => setNoteDialogOpen(true)}
+                  data-testid="button-add-note"
+                >
+                  <Plus className="h-3 w-3 mr-1" /> Add Note
+                </Button>
               </CardContent>
             </Card>
           </div>
@@ -457,6 +565,98 @@ export default function OrganiserTraderDetail() {
           </div>
         </div>
       </div>
+
+        <Dialog open={messageDialogOpen} onOpenChange={setMessageDialogOpen}>
+          <DialogContent className="sm:max-w-[500px]">
+            <DialogHeader>
+              <DialogTitle>Message {trader.businessName}</DialogTitle>
+              <DialogDescription>
+                Send a message to this trader. They will receive it in their inbox.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="subject">Subject</Label>
+                <Input
+                  id="subject"
+                  placeholder="Enter message subject..."
+                  value={messageSubject}
+                  onChange={(e) => setMessageSubject(e.target.value)}
+                  data-testid="input-message-subject"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="content">Message</Label>
+                <Textarea
+                  id="content"
+                  placeholder="Type your message here..."
+                  rows={5}
+                  value={messageContent}
+                  onChange={(e) => setMessageContent(e.target.value)}
+                  data-testid="input-message-content"
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setMessageDialogOpen(false)} data-testid="button-cancel-message">
+                Cancel
+              </Button>
+              <Button 
+                onClick={handleSendMessage} 
+                disabled={sendingMessage || !messageSubject.trim() || !messageContent.trim()}
+                data-testid="button-send-message"
+              >
+                {sendingMessage ? (
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                ) : (
+                  <Send className="h-4 w-4 mr-2" />
+                )}
+                Send Message
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={noteDialogOpen} onOpenChange={setNoteDialogOpen}>
+          <DialogContent className="sm:max-w-[400px]">
+            <DialogHeader>
+              <DialogTitle>Add Note</DialogTitle>
+              <DialogDescription>
+                Add an internal note about this trader. Only organisers can see these notes.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="note">Note</Label>
+                <Textarea
+                  id="note"
+                  placeholder="Enter your note..."
+                  rows={4}
+                  value={noteContent}
+                  onChange={(e) => setNoteContent(e.target.value)}
+                  data-testid="input-note-content"
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setNoteDialogOpen(false)} data-testid="button-cancel-note">
+                Cancel
+              </Button>
+              <Button 
+                onClick={handleSaveNote} 
+                disabled={savingNote || !noteContent.trim()}
+                data-testid="button-save-note"
+              >
+                {savingNote ? (
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                ) : (
+                  <Plus className="h-4 w-4 mr-2" />
+                )}
+                Save Note
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
     </OrganiserLayout>
   );
 }
