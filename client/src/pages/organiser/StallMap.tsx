@@ -140,6 +140,26 @@ export default function StallMap() {
     },
   });
 
+  const deleteStallMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const response = await fetch(`/api/stalls/${id}`, {
+        method: 'DELETE',
+      });
+      if (!response.ok) {
+        throw new Error('Failed to delete stall');
+      }
+      return { success: true };
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['stalls', categoryId] });
+      toast({ title: 'Stall deleted', description: 'Stall has been removed.' });
+      setDialogOpen(false);
+    },
+    onError: () => {
+      toast({ title: 'Error', description: 'Failed to delete stall.', variant: 'destructive' });
+    },
+  });
+
   const displayStalls: DisplayStall[] = stalls.map(s => ({
     id: s.id,
     number: s.number,
@@ -207,22 +227,12 @@ export default function StallMap() {
     if (!categoryId || isCreatingRef.current) return;
     isCreatingRef.current = true;
     
-    const existingNumbers = new Set(displayStalls.map(s => s.number));
-    let newNumber = '';
-    let row = 0;
-    while (!newNumber) {
-      for (let col = 1; col <= 6; col++) {
-        const candidate = `${String.fromCharCode(65 + row)}${col}`;
-        if (!existingNumbers.has(candidate)) {
-          newNumber = candidate;
-          break;
-        }
-      }
-      row++;
-      if (row > 25) break;
-    }
-    
-    const finalNumber = newNumber || `X${displayStalls.length + 1}`;
+    const existingNumbers = displayStalls.map(s => {
+      const num = parseInt(s.number, 10);
+      return isNaN(num) ? 0 : num;
+    });
+    const maxNumber = existingNumbers.length > 0 ? Math.max(...existingNumbers) : 0;
+    const finalNumber = String(maxNumber + 1);
     const newStall = {
       categoryId,
       number: finalNumber,
@@ -396,8 +406,11 @@ export default function StallMap() {
                 className="bg-muted/30 rounded-xl p-8 border-2 border-dashed min-w-[600px] transition-transform origin-top-left"
                 style={{ transform: `scale(${zoom})` }}
               >
+                <div className="text-center mb-2 text-lg font-semibold text-foreground">
+                  {category?.name || 'Market'} - Piazza Retail Pitches
+                </div>
                 <div className="text-center mb-6 text-sm text-muted-foreground uppercase tracking-wider font-medium border-b pb-4">
-                  Main Entrance
+                  Main Entrance / Station Side
                 </div>
                 
                 <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(6, minmax(80px, 1fr))' }}>
@@ -407,7 +420,7 @@ export default function StallMap() {
                         <button
                           onClick={() => handleStallClick(stall)}
                           className={cn(
-                            "rounded-lg p-3 transition-all flex flex-col items-center justify-center text-xs font-medium min-h-[80px]",
+                            "rounded-md p-3 transition-all flex flex-col items-center justify-center text-xs font-medium min-h-[80px]",
                             getStallColor(stall.status),
                             stall.size === 'large' && 'col-span-2',
                             editMode && 'cursor-move'
@@ -434,7 +447,7 @@ export default function StallMap() {
                         </button>
                       </TooltipTrigger>
                       <TooltipContent>
-                        <p className="font-semibold">{stall.number} - {stall.size}</p>
+                        <p className="font-semibold">Stall {stall.number} - {stall.size}</p>
                         {stall.traderName && <p>{stall.traderName}</p>}
                         <p className="text-xs capitalize">{stall.status}</p>
                       </TooltipContent>
@@ -443,7 +456,11 @@ export default function StallMap() {
                 </div>
                 
                 <div className="text-center mt-6 text-sm text-muted-foreground uppercase tracking-wider font-medium border-t pt-4">
-                  Food Court / Seating Area
+                  Piazza Seating Area
+                </div>
+                <div className="flex justify-between mt-4 text-xs text-muted-foreground">
+                  <span>Building West</span>
+                  <span>Building East</span>
                 </div>
               </div>
             </CardContent>
@@ -594,11 +611,22 @@ export default function StallMap() {
               </div>
             </div>
           )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
-            <Button onClick={handleSaveStall} disabled={updateStallMutation.isPending} data-testid="button-save-stall">
-              {updateStallMutation.isPending ? 'Saving...' : 'Save Changes'}
+          <DialogFooter className="flex justify-between sm:justify-between">
+            <Button 
+              variant="destructive" 
+              onClick={() => selectedStall && deleteStallMutation.mutate(selectedStall.id)}
+              disabled={deleteStallMutation.isPending}
+              data-testid="button-delete-stall"
+            >
+              <Trash2 className="h-4 w-4 mr-2" />
+              {deleteStallMutation.isPending ? 'Deleting...' : 'Delete Stall'}
             </Button>
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+              <Button onClick={handleSaveStall} disabled={updateStallMutation.isPending} data-testid="button-save-stall">
+                {updateStallMutation.isPending ? 'Saving...' : 'Save Changes'}
+              </Button>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>
