@@ -97,9 +97,34 @@ The system includes a comprehensive daily summary feature for market managers to
 3. Click "Save & Submit" to save the summary
 4. Organisers can view submitted summaries in the Events page
 
+### Organiser Notifications Feature (Jan 2026)
+Real-time notification system for organisers to receive messages from traders:
+
+**Database Table:**
+- `organiser_notifications` - Stores notifications for organisers with type, title, content, trader reference, and read status
+
+**Notification Types:**
+- `message` - Direct messages from traders
+- `application` - New trader applications
+- `document` - Document submission updates
+- `system` - System-generated alerts
+
+**Key API endpoints:**
+- `GET /api/organiser-notifications` - List all notifications
+- `GET /api/organiser-notifications/unread` - List unread notifications
+- `GET /api/organiser-notifications/count` - Get unread count
+- `POST /api/organiser-notifications` - Create new notification
+- `PATCH /api/organiser-notifications/:id/read` - Mark as read
+- `POST /api/organiser-notifications/mark-all-read` - Mark all as read
+
+**Trader Messaging:**
+- Traders can send messages to organisers via "Contact Organiser" button in their Messages page
+- Traders can reply to organiser messages, which creates a notification
+- Notifications appear in real-time in the organiser's header bell icon
+
 ### Route Structure
 - `/` and `/login` - Authentication
-- `/dashboard`, `/schedule`, `/documents` - Trader portal
+- `/dashboard`, `/schedule`, `/documents`, `/messages` - Trader portal
 - `/organiser/*` - Organiser admin panel
 - `/market-manager/:marketId/*` - Market manager operations
 
