@@ -4,6 +4,7 @@ import {
   marketCategories, traderCategoryAccess, stalls,
   messageTemplates, messages, traderMessages, traderApplications,
   traderCheckIns, marketIncidents, siteDiaryEntries, marketPhotos, marketChecklists, dailySummaries,
+  organiserNotifications,
   type User, type InsertUser,
   type Trader, type InsertTrader,
   type Employee, type InsertEmployee,
@@ -22,7 +23,8 @@ import {
   type SiteDiaryEntry, type InsertSiteDiaryEntry,
   type MarketPhoto, type InsertMarketPhoto,
   type MarketChecklist, type InsertMarketChecklist,
-  type DailySummary, type InsertDailySummary
+  type DailySummary, type InsertDailySummary,
+  type OrganiserNotification, type InsertOrganiserNotification
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, ilike, sql, inArray, and, desc } from "drizzle-orm";
@@ -129,6 +131,14 @@ export interface IStorage {
   getCheckInsByTraderId(traderId: string): Promise<TraderCheckIn[]>;
   createCheckIn(checkIn: InsertTraderCheckIn): Promise<TraderCheckIn>;
   updateCheckIn(id: string, checkIn: Partial<InsertTraderCheckIn>): Promise<TraderCheckIn | undefined>;
+  
+  // Organiser notification operations
+  getAllOrganiserNotifications(): Promise<OrganiserNotification[]>;
+  getUnreadOrganiserNotifications(): Promise<OrganiserNotification[]>;
+  getOrganiserNotificationCount(): Promise<number>;
+  createOrganiserNotification(notification: InsertOrganiserNotification): Promise<OrganiserNotification>;
+  markOrganiserNotificationAsRead(id: string): Promise<OrganiserNotification | undefined>;
+  markAllOrganiserNotificationsAsRead(): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -690,6 +700,43 @@ export class DatabaseStorage implements IStorage {
   async updateDailySummary(id: string, summary: Partial<InsertDailySummary>): Promise<DailySummary | undefined> {
     const [updated] = await db.update(dailySummaries).set(summary).where(eq(dailySummaries.id, id)).returning();
     return updated || undefined;
+  }
+
+  // Organiser notification operations
+  async getAllOrganiserNotifications(): Promise<OrganiserNotification[]> {
+    return await db.select().from(organiserNotifications).orderBy(desc(organiserNotifications.createdAt));
+  }
+
+  async getUnreadOrganiserNotifications(): Promise<OrganiserNotification[]> {
+    return await db.select().from(organiserNotifications)
+      .where(eq(organiserNotifications.isRead, false))
+      .orderBy(desc(organiserNotifications.createdAt));
+  }
+
+  async getOrganiserNotificationCount(): Promise<number> {
+    const result = await db.select({ count: sql<number>`count(*)` })
+      .from(organiserNotifications)
+      .where(eq(organiserNotifications.isRead, false));
+    return Number(result[0]?.count || 0);
+  }
+
+  async createOrganiserNotification(notification: InsertOrganiserNotification): Promise<OrganiserNotification> {
+    const [created] = await db.insert(organiserNotifications).values(notification).returning();
+    return created;
+  }
+
+  async markOrganiserNotificationAsRead(id: string): Promise<OrganiserNotification | undefined> {
+    const [updated] = await db.update(organiserNotifications)
+      .set({ isRead: true, readAt: new Date() })
+      .where(eq(organiserNotifications.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async markAllOrganiserNotificationsAsRead(): Promise<void> {
+    await db.update(organiserNotifications)
+      .set({ isRead: true, readAt: new Date() })
+      .where(eq(organiserNotifications.isRead, false));
   }
 }
 

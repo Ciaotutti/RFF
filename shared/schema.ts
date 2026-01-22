@@ -542,3 +542,32 @@ export const insertDailySummarySchema = createInsertSchema(dailySummaries).omit(
 
 export type InsertDailySummary = z.infer<typeof insertDailySummarySchema>;
 export type DailySummary = typeof dailySummaries.$inferSelect;
+
+// Organiser notifications table (notifications for organisers from traders/system)
+export const organiserNotifications = pgTable("organiser_notifications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  type: text("type").notNull().default("message"), // 'message' | 'application' | 'document' | 'system'
+  title: text("title").notNull(),
+  content: text("content").notNull(),
+  traderId: varchar("trader_id").references(() => traders.id, { onDelete: "cascade" }),
+  traderName: text("trader_name"),
+  relatedId: varchar("related_id"), // ID of related entity (application, document, etc.)
+  isRead: boolean("is_read").notNull().default(false),
+  readAt: timestamp("read_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertOrganiserNotificationSchema = createInsertSchema(organiserNotifications).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertOrganiserNotification = z.infer<typeof insertOrganiserNotificationSchema>;
+export type OrganiserNotification = typeof organiserNotifications.$inferSelect;
+
+export const organiserNotificationsRelations = relations(organiserNotifications, ({ one }) => ({
+  trader: one(traders, {
+    fields: [organiserNotifications.traderId],
+    references: [traders.id],
+  }),
+}));

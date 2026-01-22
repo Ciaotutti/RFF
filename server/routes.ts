@@ -1131,5 +1131,69 @@ export async function registerRoutes(
     }
   });
 
+  // Organiser notifications API
+  app.get("/api/organiser-notifications", async (req, res) => {
+    try {
+      const notifications = await storage.getAllOrganiserNotifications();
+      res.json(notifications);
+    } catch (error) {
+      console.error("Error fetching organiser notifications:", error);
+      res.status(500).json({ error: "Failed to fetch notifications" });
+    }
+  });
+
+  app.get("/api/organiser-notifications/unread", async (req, res) => {
+    try {
+      const notifications = await storage.getUnreadOrganiserNotifications();
+      res.json(notifications);
+    } catch (error) {
+      console.error("Error fetching unread notifications:", error);
+      res.status(500).json({ error: "Failed to fetch unread notifications" });
+    }
+  });
+
+  app.get("/api/organiser-notifications/count", async (req, res) => {
+    try {
+      const count = await storage.getOrganiserNotificationCount();
+      res.json({ count });
+    } catch (error) {
+      console.error("Error fetching notification count:", error);
+      res.status(500).json({ error: "Failed to fetch notification count" });
+    }
+  });
+
+  app.post("/api/organiser-notifications", async (req, res) => {
+    try {
+      const notification = await storage.createOrganiserNotification(req.body);
+      res.status(201).json(notification);
+    } catch (error) {
+      console.error("Error creating notification:", error);
+      res.status(500).json({ error: "Failed to create notification" });
+    }
+  });
+
+  app.patch("/api/organiser-notifications/:id/read", async (req, res) => {
+    try {
+      const notification = await storage.markOrganiserNotificationAsRead(req.params.id);
+      if (!notification) {
+        return res.status(404).json({ error: "Notification not found" });
+      }
+      res.json(notification);
+    } catch (error) {
+      console.error("Error marking notification as read:", error);
+      res.status(500).json({ error: "Failed to mark notification as read" });
+    }
+  });
+
+  app.post("/api/organiser-notifications/mark-all-read", async (req, res) => {
+    try {
+      await storage.markAllOrganiserNotificationsAsRead();
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error marking all notifications as read:", error);
+      res.status(500).json({ error: "Failed to mark all notifications as read" });
+    }
+  });
+
   return httpServer;
 }
