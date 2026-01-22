@@ -858,6 +858,17 @@ export async function registerRoutes(
     }
   });
 
+  // Trader check-ins by trader ID (for organiser stats)
+  app.get("/api/traders/:traderId/check-ins", async (req, res) => {
+    try {
+      const checkIns = await storage.getCheckInsByTraderId(req.params.traderId);
+      res.json(checkIns);
+    } catch (error) {
+      console.error("Error fetching trader check-ins:", error);
+      res.status(500).json({ error: "Failed to fetch trader check-ins" });
+    }
+  });
+
   // Market Manager - Trader Check-ins
   app.get("/api/markets/:marketId/check-ins", async (req, res) => {
     try {

@@ -123,6 +123,12 @@ export interface IStorage {
   createTraderApplication(application: InsertTraderApplication): Promise<TraderApplication>;
   updateTraderApplicationStatus(id: string, status: string): Promise<TraderApplication | undefined>;
   deleteTraderApplication(id: string): Promise<boolean>;
+  
+  // Trader check-in operations
+  getCheckInsByMarketId(marketId: string): Promise<TraderCheckIn[]>;
+  getCheckInsByTraderId(traderId: string): Promise<TraderCheckIn[]>;
+  createCheckIn(checkIn: InsertTraderCheckIn): Promise<TraderCheckIn>;
+  updateCheckIn(id: string, checkIn: Partial<InsertTraderCheckIn>): Promise<TraderCheckIn | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -598,6 +604,10 @@ export class DatabaseStorage implements IStorage {
   // Trader check-in operations
   async getCheckInsByMarketId(marketId: string): Promise<TraderCheckIn[]> {
     return await db.select().from(traderCheckIns).where(eq(traderCheckIns.marketId, marketId));
+  }
+
+  async getCheckInsByTraderId(traderId: string): Promise<TraderCheckIn[]> {
+    return await db.select().from(traderCheckIns).where(eq(traderCheckIns.traderId, traderId));
   }
 
   async createCheckIn(checkIn: InsertTraderCheckIn): Promise<TraderCheckIn> {

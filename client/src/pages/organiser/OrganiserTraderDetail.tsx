@@ -17,7 +17,12 @@ import {
   Users,
   Loader2,
   Calendar,
-  MapPin
+  MapPin,
+  CalendarDays,
+  TrendingUp,
+  ShieldCheck,
+  ShieldAlert,
+  ShieldX
 } from "lucide-react";
 import { Link, useRoute } from "wouter";
 import { Separator } from "@/components/ui/separator";
@@ -31,6 +36,7 @@ export default function OrganiserTraderDetail() {
   const [trader, setTrader] = useState<Trader | null>(null);
   const [categories, setCategories] = useState<MarketCategory[]>([]);
   const [categoryAccess, setCategoryAccess] = useState<TraderCategoryAccess[]>([]);
+  const [marketsAttended, setMarketsAttended] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [togglingCategory, setTogglingCategory] = useState<string | null>(null);
   
@@ -44,10 +50,11 @@ export default function OrganiserTraderDetail() {
 
   const fetchData = async () => {
     try {
-      const [traderRes, categoriesRes, accessRes] = await Promise.all([
+      const [traderRes, categoriesRes, accessRes, checkInsRes] = await Promise.all([
         fetch(`/api/traders/${traderId}`),
         fetch('/api/market-categories'),
-        fetch(`/api/category-access/trader/${traderId}`)
+        fetch(`/api/category-access/trader/${traderId}`),
+        fetch(`/api/traders/${traderId}/check-ins`)
       ]);
       
       if (traderRes.ok) {
@@ -61,6 +68,11 @@ export default function OrganiserTraderDetail() {
       if (accessRes.ok) {
         const accessData = await accessRes.json();
         setCategoryAccess(accessData);
+      }
+      if (checkInsRes.ok) {
+        const checkInsData = await checkInsRes.json();
+        const attended = checkInsData.filter((c: { status: string }) => c.status === 'checked-in').length;
+        setMarketsAttended(attended);
       }
     } catch (error) {
       console.error('Failed to fetch data:', error);
@@ -188,6 +200,60 @@ export default function OrganiserTraderDetail() {
             <Mail className="mr-2 h-4 w-4" /> Message Trader
           </Button>
         </div>
+
+        <Card className="bg-muted/30">
+          <CardContent className="py-4">
+            <div className="grid grid-cols-3 gap-4">
+              <div className="flex items-center gap-3" data-testid="stat-date-joined">
+                <div className="bg-background p-2 rounded-lg">
+                  <CalendarDays className="h-5 w-5 text-muted-foreground" />
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Date Joined</p>
+                  <p className="font-medium">
+                    {trader.createdAt ? new Date(trader.createdAt).toLocaleDateString('en-GB', { 
+                      day: 'numeric', 
+                      month: 'short', 
+                      year: 'numeric' 
+                    }) : 'Unknown'}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3" data-testid="stat-markets-attended">
+                <div className="bg-background p-2 rounded-lg">
+                  <TrendingUp className="h-5 w-5 text-muted-foreground" />
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Markets Attended</p>
+                  <p className="font-medium">{marketsAttended}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3" data-testid="stat-compliance">
+                <div className="bg-background p-2 rounded-lg">
+                  {trader.pli && trader.rams ? (
+                    <ShieldCheck className="h-5 w-5 text-green-600" />
+                  ) : trader.pli || trader.rams ? (
+                    <ShieldAlert className="h-5 w-5 text-amber-600" />
+                  ) : (
+                    <ShieldX className="h-5 w-5 text-red-600" />
+                  )}
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Compliance</p>
+                  <p className="font-medium">
+                    {trader.pli && trader.rams ? (
+                      <span className="text-green-600">Fully Compliant</span>
+                    ) : trader.pli || trader.rams ? (
+                      <span className="text-amber-600">Partially Compliant</span>
+                    ) : (
+                      <span className="text-red-600">Not Compliant</span>
+                    )}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div className="space-y-6">
