@@ -29,15 +29,6 @@ export const traders = pgTable("traders", {
   status: text("status").notNull().default("pending"), // 'pending' | 'active' | 'incomplete' | 'suspended'
   markets: text("markets").array().notNull().default(sql`ARRAY[]::text[]`), // Array of market names
   
-  // Documents
-  induction: boolean("induction").notNull().default(false),
-  healthSafety: boolean("health_safety").notNull().default(false),
-  rams: boolean("rams").notNull().default(false),
-  ramsStatus: text("rams_status").notNull().default("pending"), // 'pending' | 'approved' | 'rejected'
-  pli: boolean("pli").notNull().default(false),
-  pliExpiry: text("pli_expiry"),
-  pliStatus: text("pli_status").notNull().default("pending"), // 'pending' | 'valid' | 'expired' | 'rejected'
-  
   notes: text("notes"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -50,18 +41,77 @@ export const insertTraderSchema = createInsertSchema(traders).omit({
 }).partial({
   status: true,
   markets: true,
-  induction: true,
-  healthSafety: true,
-  rams: true,
-  ramsStatus: true,
-  pli: true,
-  pliExpiry: true,
-  pliStatus: true,
   notes: true,
 });
 
 export type InsertTrader = z.infer<typeof insertTraderSchema>;
 export type Trader = typeof traders.$inferSelect;
+
+// Official compliance document types
+export const DOCUMENT_TYPES = [
+  'insurance',
+  'food_hygiene_certificate',
+  'haccp',
+  'risk_assessment',
+  'fire_risk_assessment',
+  'food_business_registration',
+  'food_hygiene_rating',
+  'gas_safety_certificate',
+  'pat_certificate'
+] as const;
+
+export type DocumentType = typeof DOCUMENT_TYPES[number];
+
+export const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
+  insurance: 'Insurance',
+  food_hygiene_certificate: 'Food Hygiene Certificate',
+  haccp: 'HACCP',
+  risk_assessment: 'Risk Assessment',
+  fire_risk_assessment: 'Fire Risk Assessment',
+  food_business_registration: 'Food Business Registration',
+  food_hygiene_rating: 'Food Hygiene Rating',
+  gas_safety_certificate: 'Gas Safety Certificate',
+  pat_certificate: 'PAT Certificate'
+};
+
+export const DOCUMENT_TYPE_DESCRIPTIONS: Record<DocumentType, string> = {
+  insurance: 'Public Liability Insurance - minimum coverage of £5m required',
+  food_hygiene_certificate: 'Level 2 or higher food hygiene certification',
+  haccp: 'Hazard Analysis and Critical Control Points documentation',
+  risk_assessment: 'Risk assessment for your stall setup and operations',
+  fire_risk_assessment: 'Fire safety risk assessment for your trading setup',
+  food_business_registration: 'Food Business Registration with local authority',
+  food_hygiene_rating: 'Current food hygiene rating certificate',
+  gas_safety_certificate: 'Required for any gas equipment (LPG)',
+  pat_certificate: 'Portable Appliance Testing certificate for electrical equipment'
+};
+
+// Compliance documents table
+export const complianceDocuments = pgTable("compliance_documents", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  traderId: varchar("trader_id").notNull().references(() => traders.id, { onDelete: "cascade" }),
+  documentType: text("document_type").notNull(), // One of DOCUMENT_TYPES
+  fileName: text("file_name").notNull(),
+  fileUrl: text("file_url").notNull(),
+  expiryDate: text("expiry_date"), // Optional expiry date
+  status: text("status").notNull().default("pending"), // 'pending' | 'approved' | 'rejected'
+  reviewNotes: text("review_notes"), // Feedback from organiser when approving/rejecting
+  uploadedAt: timestamp("uploaded_at").notNull().defaultNow(),
+  reviewedAt: timestamp("reviewed_at"),
+});
+
+export const insertComplianceDocumentSchema = createInsertSchema(complianceDocuments).omit({
+  id: true,
+  uploadedAt: true,
+  reviewedAt: true,
+}).partial({
+  expiryDate: true,
+  status: true,
+  reviewNotes: true,
+});
+
+export type InsertComplianceDocument = z.infer<typeof insertComplianceDocumentSchema>;
+export type ComplianceDocument = typeof complianceDocuments.$inferSelect;
 
 // Employees table
 export const employees = pgTable("employees", {
@@ -217,6 +267,14 @@ export const tradersRelations = relations(traders, ({ many }) => ({
   categoryAccess: many(traderCategoryAccess),
   marketInvitations: many(traderMarketInvitations),
   messages: many(traderMessages),
+  complianceDocuments: many(complianceDocuments),
+}));
+
+export const complianceDocumentsRelations = relations(complianceDocuments, ({ one }) => ({
+  trader: one(traders, {
+    fields: [complianceDocuments.traderId],
+    references: [traders.id],
+  }),
 }));
 
 export const employeesRelations = relations(employees, ({ one }) => ({

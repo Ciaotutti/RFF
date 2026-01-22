@@ -34,7 +34,31 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import type { Trader, MarketCategory, TraderCategoryAccess } from "@shared/schema";
+import type { Trader, MarketCategory, TraderCategoryAccess, ComplianceDocument } from "@shared/schema";
+
+const DOCUMENT_TYPE_LABELS: Record<string, string> = {
+  insurance: 'Insurance',
+  food_hygiene_certificate: 'Food Hygiene Certificate',
+  haccp: 'HACCP',
+  risk_assessment: 'Risk Assessment',
+  fire_risk_assessment: 'Fire Risk Assessment',
+  food_business_registration: 'Food Business Registration',
+  food_hygiene_rating: 'Food Hygiene Rating',
+  gas_safety_certificate: 'Gas Safety Certificate',
+  pat_certificate: 'PAT Certificate'
+};
+
+const DOCUMENT_TYPES = [
+  'insurance',
+  'food_hygiene_certificate',
+  'haccp',
+  'risk_assessment',
+  'fire_risk_assessment',
+  'food_business_registration',
+  'food_hygiene_rating',
+  'gas_safety_certificate',
+  'pat_certificate'
+] as const;
 
 export default function OrganiserTraderDetail() {
   const [match, params] = useRoute("/organiser/traders/:id");
@@ -55,6 +79,13 @@ export default function OrganiserTraderDetail() {
   const [noteContent, setNoteContent] = useState("");
   const [savingNote, setSavingNote] = useState(false);
   
+  const [complianceDocuments, setComplianceDocuments] = useState<ComplianceDocument[]>([]);
+  const [reviewingDocId, setReviewingDocId] = useState<string | null>(null);
+  const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
+  const [reviewStatus, setReviewStatus] = useState<'approved' | 'rejected'>('approved');
+  const [reviewNotes, setReviewNotes] = useState("");
+  const [selectedDocForReview, setSelectedDocForReview] = useState<ComplianceDocument | null>(null);
+  
   const traderId = params?.id;
 
   useEffect(() => {
@@ -65,11 +96,12 @@ export default function OrganiserTraderDetail() {
 
   const fetchData = async () => {
     try {
-      const [traderRes, categoriesRes, accessRes, checkInsRes] = await Promise.all([
+      const [traderRes, categoriesRes, accessRes, checkInsRes, documentsRes] = await Promise.all([
         fetch(`/api/traders/${traderId}`),
         fetch('/api/market-categories'),
         fetch(`/api/category-access/trader/${traderId}`),
-        fetch(`/api/traders/${traderId}/check-ins`)
+        fetch(`/api/traders/${traderId}/check-ins`),
+        fetch(`/api/documents/trader/${traderId}`)
       ]);
       
       if (traderRes.ok) {
@@ -88,6 +120,10 @@ export default function OrganiserTraderDetail() {
         const checkInsData = await checkInsRes.json();
         const attended = checkInsData.filter((c: { status: string }) => c.status === 'checked-in').length;
         setMarketsAttended(attended);
+      }
+      if (documentsRes.ok) {
+        const documentsData = await documentsRes.json();
+        setComplianceDocuments(documentsData);
       }
     } catch (error) {
       console.error('Failed to fetch data:', error);
@@ -156,20 +192,68 @@ export default function OrganiserTraderDetail() {
     }
   };
 
-  const handleApprove = (docType: string) => {
-    toast({
-      title: "Document Approved",
-      description: `${docType} has been approved.`,
-    });
+  const openReviewDialog = (doc: ComplianceDocument, status: 'approved' | 'rejected') => {
+    setSelectedDocForReview(doc);
+    setReviewStatus(status);
+    setReviewNotes("");
+    setReviewDialogOpen(true);
   };
 
-  const handleReject = (docType: string) => {
-    toast({
-      variant: "destructive",
-      title: "Document Rejected",
-      description: `${docType} has been rejected. Notification sent to trader.`,
-    });
+  const handleReviewSubmit = async () => {
+    if (!selectedDocForReview) return;
+    
+    setReviewingDocId(selectedDocForReview.id);
+    try {
+      const res = await fetch(`/api/documents/${selectedDocForReview.id}/review`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status: reviewStatus,
+          reviewNotes: reviewNotes || null
+        })
+      });
+      
+      if (res.ok) {
+        const updatedDoc = await res.json();
+        setComplianceDocuments(prev => 
+          prev.map(d => d.id === updatedDoc.id ? updatedDoc : d)
+        );
+        toast({
+          title: reviewStatus === 'approved' ? "Document Approved" : "Document Rejected",
+          description: `${DOCUMENT_TYPE_LABELS[selectedDocForReview.documentType]} has been ${reviewStatus}.`,
+          variant: reviewStatus === 'rejected' ? 'destructive' : 'default'
+        });
+        setReviewDialogOpen(false);
+      } else {
+        throw new Error('Failed to review document');
+      }
+    } catch (error) {
+      console.error('Failed to review document:', error);
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to update document status. Please try again.",
+      });
+    } finally {
+      setReviewingDocId(null);
+    }
   };
+
+  const getDocumentByType = (docType: string): ComplianceDocument | null => {
+    return complianceDocuments.find(d => d.documentType === docType) || null;
+  };
+
+  const getComplianceStats = () => {
+    const total = DOCUMENT_TYPES.length;
+    const approved = complianceDocuments.filter(d => d.status === 'approved').length;
+    const pending = complianceDocuments.filter(d => d.status === 'pending').length;
+    const rejected = complianceDocuments.filter(d => d.status === 'rejected').length;
+    const missing = total - complianceDocuments.length;
+    
+    return { total, approved, pending, rejected, missing };
+  };
+
+  const stats = getComplianceStats();
 
   const handleSendMessage = async () => {
     if (!traderId || !messageSubject.trim() || !messageContent.trim()) return;
@@ -370,9 +454,9 @@ export default function OrganiserTraderDetail() {
                     </div>
                     <div className="flex items-start gap-3" data-testid="stat-compliance">
                       <div className="mt-1 bg-muted p-1.5 rounded">
-                        {trader.pli && trader.rams ? (
+                        {stats.approved === stats.total ? (
                           <ShieldCheck className="h-4 w-4 text-green-600" />
-                        ) : trader.pli || trader.rams ? (
+                        ) : stats.approved > 0 || stats.pending > 0 ? (
                           <ShieldAlert className="h-4 w-4 text-amber-600" />
                         ) : (
                           <ShieldX className="h-4 w-4 text-red-600" />
@@ -381,10 +465,10 @@ export default function OrganiserTraderDetail() {
                       <div>
                         <p className="text-sm font-medium">Compliance</p>
                         <p className="text-sm">
-                          {trader.pli && trader.rams ? (
+                          {stats.approved === stats.total ? (
                             <span className="text-green-600">Fully Compliant</span>
-                          ) : trader.pli || trader.rams ? (
-                            <span className="text-amber-600">Partially Compliant</span>
+                          ) : stats.approved > 0 || stats.pending > 0 ? (
+                            <span className="text-amber-600">{stats.approved}/{stats.total} Approved</span>
                           ) : (
                             <span className="text-red-600">Not Compliant</span>
                           )}
@@ -523,30 +607,136 @@ export default function OrganiserTraderDetail() {
 
               <TabsContent value="documents" className="space-y-6 mt-6">
                 <Card>
-                  <CardHeader className="pb-3">
-                    <div className="flex justify-between">
-                      <CardTitle className="flex items-center gap-2 text-base">
-                        <FileText className="h-5 w-5" /> Public Liability Insurance
-                      </CardTitle>
-                      <Badge className="bg-amber-500">Pending Upload</Badge>
-                    </div>
+                  <CardHeader>
+                    <CardTitle>Compliance Status</CardTitle>
+                    <CardDescription>Overview of document compliance</CardDescription>
                   </CardHeader>
                   <CardContent>
-                    <p className="text-sm text-muted-foreground">No document uploaded yet.</p>
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
+                      <div className="text-center p-3 bg-muted/50 rounded-lg">
+                        <div className="text-2xl font-bold">{stats.total}</div>
+                        <div className="text-xs text-muted-foreground">Total Required</div>
+                      </div>
+                      <div className="text-center p-3 bg-emerald-50 rounded-lg">
+                        <div className="text-2xl font-bold text-emerald-600">{stats.approved}</div>
+                        <div className="text-xs text-emerald-600">Approved</div>
+                      </div>
+                      <div className="text-center p-3 bg-blue-50 rounded-lg">
+                        <div className="text-2xl font-bold text-blue-600">{stats.pending}</div>
+                        <div className="text-xs text-blue-600">Pending</div>
+                      </div>
+                      <div className="text-center p-3 bg-red-50 rounded-lg">
+                        <div className="text-2xl font-bold text-red-600">{stats.rejected}</div>
+                        <div className="text-xs text-red-600">Rejected</div>
+                      </div>
+                      <div className="text-center p-3 bg-amber-50 rounded-lg">
+                        <div className="text-2xl font-bold text-amber-600">{stats.missing}</div>
+                        <div className="text-xs text-amber-600">Missing</div>
+                      </div>
+                    </div>
                   </CardContent>
                 </Card>
 
                 <Card>
-                  <CardHeader className="pb-3">
-                    <div className="flex justify-between">
-                      <CardTitle className="flex items-center gap-2 text-base">
-                        <AlertTriangle className="h-5 w-5" /> Risk Assessment (RAMS)
-                      </CardTitle>
-                      <Badge className="bg-amber-500">Pending Upload</Badge>
-                    </div>
+                  <CardHeader>
+                    <CardTitle>Required Documents</CardTitle>
+                    <CardDescription>Review and approve or reject uploaded documents</CardDescription>
                   </CardHeader>
-                  <CardContent>
-                    <p className="text-sm text-muted-foreground">No document uploaded yet.</p>
+                  <CardContent className="space-y-3">
+                    {DOCUMENT_TYPES.map((docType) => {
+                      const doc = getDocumentByType(docType);
+                      const isReviewing = reviewingDocId === doc?.id;
+                      
+                      return (
+                        <div 
+                          key={docType}
+                          className="flex flex-col sm:flex-row sm:items-center justify-between p-4 border rounded-lg gap-4"
+                          data-testid={`organiser-document-${docType}`}
+                        >
+                          <div className="flex items-start gap-3">
+                            <div className="p-2 bg-muted rounded-md mt-1">
+                              <FileText className="h-5 w-5 text-foreground/70" />
+                            </div>
+                            <div>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <h4 className="font-medium">{DOCUMENT_TYPE_LABELS[docType]}</h4>
+                                {doc ? (
+                                  <Badge 
+                                    variant="outline" 
+                                    className={
+                                      doc.status === 'approved' 
+                                        ? 'bg-emerald-50 text-emerald-600 border-emerald-200' 
+                                        : doc.status === 'rejected'
+                                        ? 'bg-red-50 text-red-600 border-red-200'
+                                        : 'bg-blue-50 text-blue-600 border-blue-200'
+                                    }
+                                  >
+                                    {doc.status === 'approved' && <CheckCircle2 className="h-3 w-3 mr-1" />}
+                                    {doc.status === 'rejected' && <XCircle className="h-3 w-3 mr-1" />}
+                                    {doc.status === 'pending' && <AlertTriangle className="h-3 w-3 mr-1" />}
+                                    {doc.status.charAt(0).toUpperCase() + doc.status.slice(1)}
+                                  </Badge>
+                                ) : (
+                                  <Badge variant="outline" className="bg-amber-50 text-amber-600 border-amber-200">
+                                    Not Uploaded
+                                  </Badge>
+                                )}
+                              </div>
+                              {doc && (
+                                <div className="text-xs text-muted-foreground mt-1 space-y-0.5">
+                                  <p>File: {doc.fileName}</p>
+                                  {doc.expiryDate && <p>Expires: {doc.expiryDate}</p>}
+                                  {doc.reviewNotes && (
+                                    <p className={doc.status === 'rejected' ? 'text-red-600' : ''}>
+                                      Notes: {doc.reviewNotes}
+                                    </p>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex gap-2">
+                            {doc && doc.status === 'pending' && (
+                              <>
+                                <Button 
+                                  size="sm" 
+                                  variant="outline"
+                                  className="text-emerald-600 hover:bg-emerald-50"
+                                  onClick={() => openReviewDialog(doc, 'approved')}
+                                  disabled={isReviewing}
+                                  data-testid={`approve-document-${docType}`}
+                                >
+                                  <CheckCircle2 className="h-4 w-4 mr-1" />
+                                  Approve
+                                </Button>
+                                <Button 
+                                  size="sm" 
+                                  variant="outline"
+                                  className="text-red-600 hover:bg-red-50"
+                                  onClick={() => openReviewDialog(doc, 'rejected')}
+                                  disabled={isReviewing}
+                                  data-testid={`reject-document-${docType}`}
+                                >
+                                  <XCircle className="h-4 w-4 mr-1" />
+                                  Reject
+                                </Button>
+                              </>
+                            )}
+                            {doc && doc.fileUrl && (
+                              <Button 
+                                size="sm" 
+                                variant="ghost"
+                                onClick={() => window.open(doc.fileUrl, '_blank')}
+                                data-testid={`view-document-${docType}`}
+                              >
+                                <ExternalLink className="h-4 w-4 mr-1" />
+                                View
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </CardContent>
                 </Card>
               </TabsContent>
@@ -653,6 +843,61 @@ export default function OrganiserTraderDetail() {
                   <Plus className="h-4 w-4 mr-2" />
                 )}
                 Save Note
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={reviewDialogOpen} onOpenChange={setReviewDialogOpen}>
+          <DialogContent className="sm:max-w-[400px]">
+            <DialogHeader>
+              <DialogTitle>
+                {reviewStatus === 'approved' ? 'Approve Document' : 'Reject Document'}
+              </DialogTitle>
+              <DialogDescription>
+                {selectedDocForReview && (
+                  <>
+                    {reviewStatus === 'approved' 
+                      ? `Approve the ${DOCUMENT_TYPE_LABELS[selectedDocForReview.documentType]} document.`
+                      : `Reject the ${DOCUMENT_TYPE_LABELS[selectedDocForReview.documentType]} document. Please provide a reason.`
+                    }
+                  </>
+                )}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="reviewNotes">
+                  {reviewStatus === 'approved' ? 'Notes (optional)' : 'Reason for rejection'}
+                </Label>
+                <Textarea
+                  id="reviewNotes"
+                  placeholder={reviewStatus === 'approved' ? 'Optional notes...' : 'Please explain why this document was rejected...'}
+                  rows={3}
+                  value={reviewNotes}
+                  onChange={(e) => setReviewNotes(e.target.value)}
+                  data-testid="input-review-notes"
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setReviewDialogOpen(false)} data-testid="button-cancel-review">
+                Cancel
+              </Button>
+              <Button 
+                onClick={handleReviewSubmit}
+                disabled={reviewingDocId !== null || (reviewStatus === 'rejected' && !reviewNotes.trim())}
+                variant={reviewStatus === 'approved' ? 'default' : 'destructive'}
+                data-testid="button-submit-review"
+              >
+                {reviewingDocId ? (
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                ) : reviewStatus === 'approved' ? (
+                  <CheckCircle2 className="h-4 w-4 mr-2" />
+                ) : (
+                  <XCircle className="h-4 w-4 mr-2" />
+                )}
+                {reviewStatus === 'approved' ? 'Approve' : 'Reject'}
               </Button>
             </DialogFooter>
           </DialogContent>

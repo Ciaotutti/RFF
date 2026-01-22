@@ -4,7 +4,7 @@ import {
   marketCategories, traderCategoryAccess, stalls,
   messageTemplates, messages, traderMessages, traderApplications,
   traderCheckIns, marketIncidents, siteDiaryEntries, marketPhotos, marketChecklists, dailySummaries,
-  organiserNotifications,
+  organiserNotifications, complianceDocuments,
   type User, type InsertUser,
   type Trader, type InsertTrader,
   type Employee, type InsertEmployee,
@@ -24,7 +24,8 @@ import {
   type MarketPhoto, type InsertMarketPhoto,
   type MarketChecklist, type InsertMarketChecklist,
   type DailySummary, type InsertDailySummary,
-  type OrganiserNotification, type InsertOrganiserNotification
+  type OrganiserNotification, type InsertOrganiserNotification,
+  type ComplianceDocument, type InsertComplianceDocument
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, ilike, sql, inArray, and, desc } from "drizzle-orm";
@@ -139,6 +140,16 @@ export interface IStorage {
   createOrganiserNotification(notification: InsertOrganiserNotification): Promise<OrganiserNotification>;
   markOrganiserNotificationAsRead(id: string): Promise<OrganiserNotification | undefined>;
   markAllOrganiserNotificationsAsRead(): Promise<void>;
+  
+  // Compliance document operations
+  getDocumentsByTraderId(traderId: string): Promise<ComplianceDocument[]>;
+  getDocumentById(id: string): Promise<ComplianceDocument | undefined>;
+  getDocumentByTraderAndType(traderId: string, documentType: string): Promise<ComplianceDocument | undefined>;
+  createDocument(document: InsertComplianceDocument): Promise<ComplianceDocument>;
+  updateDocument(id: string, document: Partial<InsertComplianceDocument>): Promise<ComplianceDocument | undefined>;
+  deleteDocument(id: string): Promise<boolean>;
+  getAllPendingDocuments(): Promise<(ComplianceDocument & { trader: Trader })[]>;
+  reviewDocument(id: string, status: string, reviewNotes?: string): Promise<ComplianceDocument | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -737,6 +748,70 @@ export class DatabaseStorage implements IStorage {
     await db.update(organiserNotifications)
       .set({ isRead: true, readAt: new Date() })
       .where(eq(organiserNotifications.isRead, false));
+  }
+
+  // Compliance document operations
+  async getDocumentsByTraderId(traderId: string): Promise<ComplianceDocument[]> {
+    return await db.select().from(complianceDocuments)
+      .where(eq(complianceDocuments.traderId, traderId))
+      .orderBy(complianceDocuments.documentType);
+  }
+
+  async getDocumentById(id: string): Promise<ComplianceDocument | undefined> {
+    const [document] = await db.select().from(complianceDocuments).where(eq(complianceDocuments.id, id));
+    return document || undefined;
+  }
+
+  async getDocumentByTraderAndType(traderId: string, documentType: string): Promise<ComplianceDocument | undefined> {
+    const [document] = await db.select().from(complianceDocuments)
+      .where(and(
+        eq(complianceDocuments.traderId, traderId),
+        eq(complianceDocuments.documentType, documentType)
+      ));
+    return document || undefined;
+  }
+
+  async createDocument(document: InsertComplianceDocument): Promise<ComplianceDocument> {
+    const [created] = await db.insert(complianceDocuments).values(document).returning();
+    return created;
+  }
+
+  async updateDocument(id: string, document: Partial<InsertComplianceDocument>): Promise<ComplianceDocument | undefined> {
+    const [updated] = await db.update(complianceDocuments)
+      .set(document)
+      .where(eq(complianceDocuments.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async deleteDocument(id: string): Promise<boolean> {
+    const result = await db.delete(complianceDocuments).where(eq(complianceDocuments.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async getAllPendingDocuments(): Promise<(ComplianceDocument & { trader: Trader })[]> {
+    const results = await db.select()
+      .from(complianceDocuments)
+      .innerJoin(traders, eq(complianceDocuments.traderId, traders.id))
+      .where(eq(complianceDocuments.status, 'pending'))
+      .orderBy(desc(complianceDocuments.uploadedAt));
+    
+    return results.map(r => ({
+      ...r.compliance_documents,
+      trader: r.traders
+    }));
+  }
+
+  async reviewDocument(id: string, status: string, reviewNotes?: string): Promise<ComplianceDocument | undefined> {
+    const [updated] = await db.update(complianceDocuments)
+      .set({ 
+        status, 
+        reviewNotes: reviewNotes || null,
+        reviewedAt: new Date() 
+      })
+      .where(eq(complianceDocuments.id, id))
+      .returning();
+    return updated || undefined;
   }
 }
 

@@ -6,7 +6,8 @@ import {
   insertTraderMarketInvitationSchema, insertMarketCategorySchema, insertTraderCategoryAccessSchema, 
   insertStallSchema, insertMessageTemplateSchema, insertMessageSchema, insertTraderApplicationSchema,
   insertTraderCheckInSchema, insertMarketIncidentSchema, insertSiteDiaryEntrySchema, 
-  insertMarketPhotoSchema, insertMarketChecklistSchema, insertDailySummarySchema
+  insertMarketPhotoSchema, insertMarketChecklistSchema, insertDailySummarySchema,
+  insertComplianceDocumentSchema, DOCUMENT_TYPES
 } from "@shared/schema";
 
 export async function registerRoutes(
@@ -1192,6 +1193,168 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error marking all notifications as read:", error);
       res.status(500).json({ error: "Failed to mark all notifications as read" });
+    }
+  });
+
+  // Compliance document routes
+  app.get("/api/documents/types", async (req, res) => {
+    res.json(DOCUMENT_TYPES);
+  });
+
+  app.get("/api/documents/trader/:traderId", async (req, res) => {
+    try {
+      const documents = await storage.getDocumentsByTraderId(req.params.traderId);
+      res.json(documents);
+    } catch (error) {
+      console.error("Error fetching trader documents:", error);
+      res.status(500).json({ error: "Failed to fetch documents" });
+    }
+  });
+
+  app.get("/api/documents/:id", async (req, res) => {
+    try {
+      const document = await storage.getDocumentById(req.params.id);
+      if (!document) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+      res.json(document);
+    } catch (error) {
+      console.error("Error fetching document:", error);
+      res.status(500).json({ error: "Failed to fetch document" });
+    }
+  });
+
+  app.get("/api/documents/pending", async (req, res) => {
+    try {
+      const documents = await storage.getAllPendingDocuments();
+      res.json(documents);
+    } catch (error) {
+      console.error("Error fetching pending documents:", error);
+      res.status(500).json({ error: "Failed to fetch pending documents" });
+    }
+  });
+
+  app.post("/api/documents", async (req, res) => {
+    try {
+      const validatedData = insertComplianceDocumentSchema.parse(req.body);
+      
+      // Validate document type is one of the official types
+      if (!DOCUMENT_TYPES.includes(validatedData.documentType as typeof DOCUMENT_TYPES[number])) {
+        return res.status(400).json({ error: `Invalid document type. Must be one of: ${DOCUMENT_TYPES.join(', ')}` });
+      }
+      
+      // Verify trader exists
+      const trader = await storage.getTraderById(validatedData.traderId);
+      if (!trader) {
+        return res.status(404).json({ error: "Trader not found" });
+      }
+      
+      // Check if document of this type already exists for trader
+      const existing = await storage.getDocumentByTraderAndType(
+        validatedData.traderId, 
+        validatedData.documentType
+      );
+      
+      if (existing) {
+        // Update existing document instead
+        const updated = await storage.updateDocument(existing.id, {
+          fileName: validatedData.fileName,
+          fileUrl: validatedData.fileUrl,
+          expiryDate: validatedData.expiryDate,
+          status: 'pending' // Reset to pending on re-upload
+        });
+        
+        // Create notification for organiser
+        await storage.createOrganiserNotification({
+          type: 'document',
+          title: 'Document Updated',
+          content: `${trader.businessName} has updated their ${validatedData.documentType.replace(/_/g, ' ')} document.`,
+          traderId: validatedData.traderId,
+          traderName: trader.businessName,
+          relatedId: existing.id
+        });
+        
+        return res.json(updated);
+      }
+      
+      const document = await storage.createDocument(validatedData);
+      
+      // Create notification for organiser
+      await storage.createOrganiserNotification({
+        type: 'document',
+        title: 'New Document Uploaded',
+        content: `${trader.businessName} has uploaded a new ${validatedData.documentType.replace(/_/g, ' ')} document for review.`,
+        traderId: validatedData.traderId,
+        traderName: trader.businessName,
+        relatedId: document.id
+      });
+      
+      res.status(201).json(document);
+    } catch (error) {
+      console.error("Error creating document:", error);
+      res.status(400).json({ error: "Invalid document data" });
+    }
+  });
+
+  app.patch("/api/documents/:id", async (req, res) => {
+    try {
+      const document = await storage.updateDocument(req.params.id, req.body);
+      if (!document) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+      res.json(document);
+    } catch (error) {
+      console.error("Error updating document:", error);
+      res.status(500).json({ error: "Failed to update document" });
+    }
+  });
+
+  app.delete("/api/documents/:id", async (req, res) => {
+    try {
+      // Verify document exists first
+      const existingDoc = await storage.getDocumentById(req.params.id);
+      if (!existingDoc) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+      
+      const success = await storage.deleteDocument(req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting document:", error);
+      res.status(500).json({ error: "Failed to delete document" });
+    }
+  });
+
+  app.post("/api/documents/:id/review", async (req, res) => {
+    try {
+      const { status, reviewNotes } = req.body;
+      
+      if (!status || !['approved', 'rejected'].includes(status)) {
+        return res.status(400).json({ error: "Status must be 'approved' or 'rejected'" });
+      }
+      
+      // Require notes for rejection
+      if (status === 'rejected' && (!reviewNotes || !reviewNotes.trim())) {
+        return res.status(400).json({ error: "Review notes are required when rejecting a document" });
+      }
+      
+      // Verify document exists
+      const existingDoc = await storage.getDocumentById(req.params.id);
+      if (!existingDoc) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+      
+      const document = await storage.reviewDocument(req.params.id, status, reviewNotes);
+      if (!document) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+      res.json(document);
+    } catch (error) {
+      console.error("Error reviewing document:", error);
+      res.status(500).json({ error: "Failed to review document" });
     }
   });
 
