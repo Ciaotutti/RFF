@@ -122,10 +122,26 @@ Real-time notification system for organisers to receive messages from traders:
 - Traders can reply to organiser messages, which creates a notification
 - Notifications appear in real-time in the organiser's header bell icon
 
-### Multiple Contact Support (Jan 2026)
-Traders can have multiple contact people associated with their business:
+### Trader Profile Features (Jan 2026)
+Traders have a comprehensive profile with business information and operational requirements:
 
-**Database Fields (traders table):**
+**Business Profile Fields (traders table):**
+- `description` - About the business
+- `logoUrl` - Logo/profile photo URL
+- `websiteUrl` - Business website
+- `instagram` - Instagram handle
+- `facebook` - Facebook page
+- `foodSpecialization` - Type of food offered
+- `dietaryOptions` - Array of dietary options (vegan, gluten-free, halal, etc.)
+
+**Operational Requirements:**
+- `stallSize` - Preferred stall size (small/medium/large/extra-large)
+- `powerRequirements` - Power needs (none/0-500w/500-1000w/1000-2000w/2000w+)
+- `waterRequired` - Boolean for water/sink needs
+- `gasUsage` - Boolean for LPG usage
+- `vehicleDimensions` - Vehicle dimensions for food trucks
+
+**Multiple Contact Support:**
 - `contactNames` - Array of contact person names
 - `emails` - Array of email addresses
 - `phones` - Array of phone numbers
@@ -133,9 +149,11 @@ Traders can have multiple contact people associated with their business:
 The legacy single fields (`contactName`, `email`, `phone`) are retained for backwards compatibility.
 
 **Trader Profile Page (`/profile`):**
-- Traders can add, edit, and remove multiple contacts
-- Each contact has name, email, and phone fields
-- Changes are saved via `PATCH /api/traders/:id`
+- Business Information section (name, description, logo, website, social links)
+- Food Details section (specialization, dietary options)
+- Contact Information section (multiple contacts)
+- Operational Requirements section (stall, power, water, gas, vehicle)
+- All changes saved via `PATCH /api/traders/:id`
 
 **Organiser Trader Matrix:**
 - Contact names are displayed stacked (one below another)
