@@ -66,6 +66,7 @@ function Router() {
       <Route path="/notifications" component={Notifications} />
 
       {/* Organiser Routes */}
+      <Route path="/organiser" component={OrganiserDashboard} />
       <Route path="/organiser/dashboard" component={OrganiserDashboard} />
       <Route path="/organiser/traders" component={OrganiserTraders} />
       <Route path="/organiser/traders/:id" component={OrganiserTraderDetail} />
