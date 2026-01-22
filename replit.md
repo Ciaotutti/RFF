@@ -122,9 +122,29 @@ Real-time notification system for organisers to receive messages from traders:
 - Traders can reply to organiser messages, which creates a notification
 - Notifications appear in real-time in the organiser's header bell icon
 
+### Multiple Contact Support (Jan 2026)
+Traders can have multiple contact people associated with their business:
+
+**Database Fields (traders table):**
+- `contactNames` - Array of contact person names
+- `emails` - Array of email addresses
+- `phones` - Array of phone numbers
+
+The legacy single fields (`contactName`, `email`, `phone`) are retained for backwards compatibility.
+
+**Trader Profile Page (`/profile`):**
+- Traders can add, edit, and remove multiple contacts
+- Each contact has name, email, and phone fields
+- Changes are saved via `PATCH /api/traders/:id`
+
+**Organiser Trader Matrix:**
+- Contact names are displayed stacked (one below another)
+- Each contact shows their associated email
+- Search includes all contact names, not just the primary one
+
 ### Route Structure
 - `/` and `/login` - Authentication
-- `/dashboard`, `/schedule`, `/documents`, `/messages` - Trader portal
+- `/dashboard`, `/schedule`, `/documents`, `/messages`, `/profile` - Trader portal
 - `/organiser/*` - Organiser admin panel
 - `/market-manager/:marketId/*` - Market manager operations
 
