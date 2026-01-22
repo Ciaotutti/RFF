@@ -61,6 +61,21 @@ export const insertTraderSchema = createInsertSchema(traders).omit({
   status: true,
   markets: true,
   notes: true,
+  contactNames: true,
+  emails: true,
+  phones: true,
+  description: true,
+  logoUrl: true,
+  websiteUrl: true,
+  instagram: true,
+  facebook: true,
+  foodSpecialization: true,
+  dietaryOptions: true,
+  stallSize: true,
+  powerRequirements: true,
+  waterRequired: true,
+  gasUsage: true,
+  vehicleDimensions: true,
 });
 
 export type InsertTrader = z.infer<typeof insertTraderSchema>;

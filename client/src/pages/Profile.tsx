@@ -257,7 +257,7 @@ export default function Profile() {
               />
               {logoUrl && (
                 <div className="mt-2">
-                  <img src={logoUrl} alt="Logo preview" className="h-20 w-20 rounded-lg object-cover border" />
+                  <img src={logoUrl} alt="Logo preview" className="h-20 w-20 rounded-lg object-cover border" data-testid="img-logo-preview" />
                 </div>
               )}
             </div>
