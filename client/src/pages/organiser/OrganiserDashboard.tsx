@@ -9,14 +9,38 @@ import {
   FileCheck, 
   AlertCircle,
   Clock,
-  Loader2
+  Loader2,
+  ExternalLink
 } from "lucide-react";
 import { Link } from "wouter";
-import type { Market, Trader } from "@shared/schema";
+import type { Market, Trader, ComplianceDocument } from "@shared/schema";
+
+interface PendingDocument extends ComplianceDocument {
+  trader: Trader;
+}
+
+interface DocumentStats {
+  pending: number;
+  expired: number;
+}
+
+const DOCUMENT_TYPE_LABELS: Record<string, string> = {
+  insurance: 'Insurance',
+  food_hygiene_certificate: 'Food Hygiene Certificate',
+  haccp: 'HACCP',
+  risk_assessment: 'Risk Assessment',
+  fire_risk_assessment: 'Fire Risk Assessment',
+  food_business_registration: 'Food Business Registration',
+  food_hygiene_rating: 'Food Hygiene Rating',
+  gas_safety_certificate: 'Gas Safety Certificate',
+  pat_certificate: 'PAT Certificate'
+};
 
 export default function OrganiserDashboard() {
   const [markets, setMarkets] = useState<Market[]>([]);
   const [traders, setTraders] = useState<Trader[]>([]);
+  const [documentStats, setDocumentStats] = useState<DocumentStats>({ pending: 0, expired: 0 });
+  const [pendingDocuments, setPendingDocuments] = useState<PendingDocument[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const organiserId = 'organiser-1';
 
@@ -26,9 +50,11 @@ export default function OrganiserDashboard() {
 
   const fetchData = async () => {
     try {
-      const [marketsRes, tradersRes] = await Promise.all([
+      const [marketsRes, tradersRes, statsRes, pendingRes] = await Promise.all([
         fetch(`/api/markets?organiserId=${organiserId}`),
-        fetch('/api/traders')
+        fetch('/api/traders'),
+        fetch('/api/documents/stats'),
+        fetch('/api/documents/pending')
       ]);
       
       if (marketsRes.ok) {
@@ -38,6 +64,14 @@ export default function OrganiserDashboard() {
       if (tradersRes.ok) {
         const tradersData = await tradersRes.json();
         setTraders(tradersData);
+      }
+      if (statsRes.ok) {
+        const statsData = await statsRes.json();
+        setDocumentStats(statsData);
+      }
+      if (pendingRes.ok) {
+        const pendingData = await pendingRes.json();
+        setPendingDocuments(pendingData);
       }
     } catch (error) {
       console.error('Failed to fetch data:', error);
@@ -84,8 +118,8 @@ export default function OrganiserDashboard() {
               <FileCheck className="h-4 w-4 text-amber-500" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-amber-600">0</div>
-              <p className="text-xs text-muted-foreground">RAMS & PLI reviews needed</p>
+              <div className="text-2xl font-bold text-amber-600">{documentStats.pending}</div>
+              <p className="text-xs text-muted-foreground">Documents awaiting review</p>
             </CardContent>
           </Card>
           <Card className="shadow-sm">
@@ -104,7 +138,7 @@ export default function OrganiserDashboard() {
               <AlertCircle className="h-4 w-4 text-destructive" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-destructive">0</div>
+              <div className="text-2xl font-bold text-destructive">{documentStats.expired}</div>
               <p className="text-xs text-muted-foreground">Expired documents</p>
             </CardContent>
           </Card>
@@ -172,7 +206,30 @@ export default function OrganiserDashboard() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                <p className="text-sm text-muted-foreground">No pending approvals at this time.</p>
+                {pendingDocuments.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No pending approvals at this time.</p>
+                ) : (
+                  <>
+                    {pendingDocuments.slice(0, 5).map(doc => (
+                      <div key={doc.id} className="flex items-start justify-between border-b border-amber-200 pb-3 last:border-0 last:pb-0">
+                        <div className="space-y-1">
+                          <p className="text-sm font-medium text-amber-900">{doc.trader.businessName}</p>
+                          <p className="text-xs text-amber-700">{DOCUMENT_TYPE_LABELS[doc.documentType] || doc.documentType}</p>
+                        </div>
+                        <Link href={`/organiser/traders/${doc.traderId}`}>
+                          <Button variant="ghost" size="sm" className="text-amber-700 hover:text-amber-900 hover:bg-amber-100">
+                            <ExternalLink className="h-4 w-4" />
+                          </Button>
+                        </Link>
+                      </div>
+                    ))}
+                    {pendingDocuments.length > 5 && (
+                      <p className="text-xs text-amber-600 text-center">
+                        +{pendingDocuments.length - 5} more pending
+                      </p>
+                    )}
+                  </>
+                )}
               </CardContent>
             </Card>
 

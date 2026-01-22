@@ -149,6 +149,8 @@ export interface IStorage {
   updateDocument(id: string, document: Partial<InsertComplianceDocument>): Promise<ComplianceDocument | undefined>;
   deleteDocument(id: string): Promise<boolean>;
   getAllPendingDocuments(): Promise<(ComplianceDocument & { trader: Trader })[]>;
+  getAllExpiredDocuments(): Promise<(ComplianceDocument & { trader: Trader })[]>;
+  getDocumentStats(): Promise<{ pending: number; expired: number }>;
   reviewDocument(id: string, status: string, reviewNotes?: string): Promise<ComplianceDocument | undefined>;
 }
 
@@ -800,6 +802,37 @@ export class DatabaseStorage implements IStorage {
       ...r.compliance_documents,
       trader: r.traders
     }));
+  }
+
+  async getAllExpiredDocuments(): Promise<(ComplianceDocument & { trader: Trader })[]> {
+    const now = new Date().toISOString().split('T')[0];
+    const results = await db.select()
+      .from(complianceDocuments)
+      .innerJoin(traders, eq(complianceDocuments.traderId, traders.id))
+      .where(sql`${complianceDocuments.expiryDate} IS NOT NULL AND ${complianceDocuments.expiryDate} < ${now}`)
+      .orderBy(complianceDocuments.expiryDate);
+    
+    return results.map(r => ({
+      ...r.compliance_documents,
+      trader: r.traders
+    }));
+  }
+
+  async getDocumentStats(): Promise<{ pending: number; expired: number }> {
+    const now = new Date().toISOString().split('T')[0];
+    
+    const [pendingResult] = await db.select({ count: sql<number>`count(*)::int` })
+      .from(complianceDocuments)
+      .where(eq(complianceDocuments.status, 'pending'));
+    
+    const [expiredResult] = await db.select({ count: sql<number>`count(*)::int` })
+      .from(complianceDocuments)
+      .where(sql`${complianceDocuments.expiryDate} IS NOT NULL AND ${complianceDocuments.expiryDate} < ${now}`);
+    
+    return {
+      pending: pendingResult?.count || 0,
+      expired: expiredResult?.count || 0
+    };
   }
 
   async reviewDocument(id: string, status: string, reviewNotes?: string): Promise<ComplianceDocument | undefined> {

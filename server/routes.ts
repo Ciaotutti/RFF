@@ -1358,5 +1358,38 @@ export async function registerRoutes(
     }
   });
 
+  // Get all pending documents for organiser dashboard
+  app.get("/api/documents/pending", async (req, res) => {
+    try {
+      const documents = await storage.getAllPendingDocuments();
+      res.json(documents);
+    } catch (error) {
+      console.error("Error fetching pending documents:", error);
+      res.status(500).json({ error: "Failed to fetch pending documents" });
+    }
+  });
+
+  // Get all expired documents for organiser dashboard
+  app.get("/api/documents/expired", async (req, res) => {
+    try {
+      const documents = await storage.getAllExpiredDocuments();
+      res.json(documents);
+    } catch (error) {
+      console.error("Error fetching expired documents:", error);
+      res.status(500).json({ error: "Failed to fetch expired documents" });
+    }
+  });
+
+  // Get document stats for organiser dashboard
+  app.get("/api/documents/stats", async (req, res) => {
+    try {
+      const stats = await storage.getDocumentStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching document stats:", error);
+      res.status(500).json({ error: "Failed to fetch document stats" });
+    }
+  });
+
   return httpServer;
 }
