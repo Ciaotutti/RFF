@@ -8,7 +8,6 @@ import {
   Settings,
   LogOut,
   Menu,
-  Bell,
   Search,
   Map,
   ClipboardList,
@@ -20,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useQuery } from "@tanstack/react-query";
+import OrganiserNotifications from "@/components/OrganiserNotifications";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -136,10 +136,7 @@ export default function OrganiserLayout({ children }: LayoutProps) {
             </div>
           </div>
           <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" className="relative">
-              <Bell className="h-5 w-5" />
-              <span className="absolute top-2 right-2 h-2 w-2 bg-red-500 rounded-full" />
-            </Button>
+            <OrganiserNotifications />
           </div>
         </header>
 

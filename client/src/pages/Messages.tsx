@@ -4,10 +4,13 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { useToast } from "@/hooks/use-toast";
 import { 
   Search, 
   Mail,
@@ -19,7 +22,11 @@ import {
   Inbox,
   CheckCircle2,
   Clock,
-  Filter
+  Filter,
+  Reply,
+  MessageSquare,
+  Loader2,
+  Plus
 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { TraderMessage, Message, Trader } from "@shared/schema";
@@ -46,11 +53,19 @@ const CATEGORY_COLORS: Record<string, string> = {
 
 export default function Messages() {
   const queryClient = useQueryClient();
+  const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState('');
   const [filterCategory, setFilterCategory] = useState('all');
   const [filterStatus, setFilterStatus] = useState('all');
   const [selectedMessage, setSelectedMessage] = useState<TraderMessageWithDetails | null>(null);
   const [messageDialogOpen, setMessageDialogOpen] = useState(false);
+  const [replyDialogOpen, setReplyDialogOpen] = useState(false);
+  const [composeDialogOpen, setComposeDialogOpen] = useState(false);
+  const [replySubject, setReplySubject] = useState('');
+  const [replyContent, setReplyContent] = useState('');
+  const [composeSubject, setComposeSubject] = useState('');
+  const [composeContent, setComposeContent] = useState('');
+  const [sendingMessage, setSendingMessage] = useState(false);
 
   const { data: traders = [] } = useQuery<Trader[]>({
     queryKey: ["/api/traders"],
@@ -97,6 +112,63 @@ export default function Messages() {
     },
   });
 
+  const currentTrader = traders.find(t => t.id === currentTraderId);
+
+  const handleSendToOrganiser = async (subject: string, content: string, isReply: boolean) => {
+    if (!currentTrader || !subject.trim() || !content.trim()) return;
+    
+    setSendingMessage(true);
+    try {
+      const res = await fetch('/api/organiser-notifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'message',
+          title: subject.trim(),
+          content: content.trim(),
+          traderId: currentTrader.id,
+          traderName: currentTrader.businessName,
+        }),
+      });
+      
+      if (!res.ok) throw new Error('Failed to send message');
+      
+      toast({
+        title: "Message Sent",
+        description: "Your message has been sent to the organiser.",
+      });
+      
+      if (isReply) {
+        setReplyDialogOpen(false);
+        setReplySubject('');
+        setReplyContent('');
+      } else {
+        setComposeDialogOpen(false);
+        setComposeSubject('');
+        setComposeContent('');
+      }
+      
+      queryClient.invalidateQueries({ queryKey: ["/api/organiser-notifications"] });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to send message. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setSendingMessage(false);
+    }
+  };
+
+  const openReplyDialog = () => {
+    if (selectedMessage) {
+      setReplySubject(`Re: ${selectedMessage.message.subject}`);
+      setReplyContent('');
+      setMessageDialogOpen(false);
+      setReplyDialogOpen(true);
+    }
+  };
+
   const filteredMessages = messages.filter(tm => {
     const matchesSearch = tm.message.subject.toLowerCase().includes(searchQuery.toLowerCase()) ||
                           tm.message.content.toLowerCase().includes(searchQuery.toLowerCase());
@@ -140,9 +212,15 @@ export default function Messages() {
 
   return (
     <Layout>
-      <div className="mb-6">
-        <h1 className="text-3xl font-serif font-bold text-foreground">Inbox</h1>
-        <p className="text-muted-foreground mt-1">Messages from organisers and announcements</p>
+      <div className="mb-6 flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-serif font-bold text-foreground">Inbox</h1>
+          <p className="text-muted-foreground mt-1">Messages from organisers and announcements</p>
+        </div>
+        <Button onClick={() => setComposeDialogOpen(true)} data-testid="button-contact-organiser">
+          <Plus className="h-4 w-4 mr-2" />
+          Contact Organiser
+        </Button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
@@ -333,9 +411,114 @@ export default function Messages() {
                 <Button variant="outline" onClick={() => setMessageDialogOpen(false)}>
                   Close
                 </Button>
+                <Button onClick={openReplyDialog} data-testid="button-reply-message">
+                  <Reply className="h-4 w-4 mr-2" />
+                  Reply
+                </Button>
               </DialogFooter>
             </>
           )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={replyDialogOpen} onOpenChange={setReplyDialogOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>Reply to Organiser</DialogTitle>
+            <DialogDescription>
+              Send a reply regarding this message. The organiser will receive it in their notifications.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="reply-subject">Subject</Label>
+              <Input
+                id="reply-subject"
+                value={replySubject}
+                onChange={(e) => setReplySubject(e.target.value)}
+                data-testid="input-reply-subject"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="reply-content">Message</Label>
+              <Textarea
+                id="reply-content"
+                placeholder="Type your reply here..."
+                rows={5}
+                value={replyContent}
+                onChange={(e) => setReplyContent(e.target.value)}
+                data-testid="input-reply-content"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setReplyDialogOpen(false)} data-testid="button-cancel-reply">
+              Cancel
+            </Button>
+            <Button 
+              onClick={() => handleSendToOrganiser(replySubject, replyContent, true)}
+              disabled={sendingMessage || !replySubject.trim() || !replyContent.trim()}
+              data-testid="button-send-reply"
+            >
+              {sendingMessage ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : (
+                <Send className="h-4 w-4 mr-2" />
+              )}
+              Send Reply
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={composeDialogOpen} onOpenChange={setComposeDialogOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>Contact Organiser</DialogTitle>
+            <DialogDescription>
+              Send a message to the organiser. They will receive it in their notifications.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="compose-subject">Subject</Label>
+              <Input
+                id="compose-subject"
+                placeholder="Enter message subject..."
+                value={composeSubject}
+                onChange={(e) => setComposeSubject(e.target.value)}
+                data-testid="input-compose-subject"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="compose-content">Message</Label>
+              <Textarea
+                id="compose-content"
+                placeholder="Type your message here..."
+                rows={5}
+                value={composeContent}
+                onChange={(e) => setComposeContent(e.target.value)}
+                data-testid="input-compose-content"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setComposeDialogOpen(false)} data-testid="button-cancel-compose">
+              Cancel
+            </Button>
+            <Button 
+              onClick={() => handleSendToOrganiser(composeSubject, composeContent, false)}
+              disabled={sendingMessage || !composeSubject.trim() || !composeContent.trim()}
+              data-testid="button-send-compose"
+            >
+              {sendingMessage ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : (
+                <Send className="h-4 w-4 mr-2" />
+              )}
+              Send Message
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </Layout>
