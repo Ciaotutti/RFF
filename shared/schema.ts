@@ -25,6 +25,9 @@ export const traders = pgTable("traders", {
   contactName: text("contact_name").notNull(),
   email: text("email").notNull(),
   phone: text("phone").notNull(),
+  contactNames: text("contact_names").array().notNull().default(sql`ARRAY[]::text[]`),
+  emails: text("emails").array().notNull().default(sql`ARRAY[]::text[]`),
+  phones: text("phones").array().notNull().default(sql`ARRAY[]::text[]`),
   category: text("category").notNull(),
   status: text("status").notNull().default("pending"), // 'pending' | 'active' | 'incomplete' | 'suspended'
   markets: text("markets").array().notNull().default(sql`ARRAY[]::text[]`), // Array of market names
