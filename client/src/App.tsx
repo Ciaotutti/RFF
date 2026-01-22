@@ -8,6 +8,7 @@ import Login from "@/pages/Login";
 import Register from "@/pages/Register";
 import Showcase from "@/pages/Showcase";
 import Dashboard from "@/pages/Dashboard";
+import Profile from "@/pages/Profile";
 import StaffInductions from "@/pages/StaffInductions";
 import Schedule from "@/pages/Schedule";
 import MarketDetails from "@/pages/MarketDetails";
@@ -58,7 +59,7 @@ function Router() {
       <Route path="/documents" component={Documents} />
       <Route path="/schedule" component={Schedule} />
       <Route path="/staff-inductions" component={StaffInductions} />
-      <Route path="/profile" component={Dashboard} />
+      <Route path="/profile" component={Profile} />
       <Route path="/messages" component={Messages} />
       <Route path="/analytics" component={Analytics} />
       <Route path="/products" component={ProductCatalog} />

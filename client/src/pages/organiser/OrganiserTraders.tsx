@@ -74,8 +74,11 @@ export default function OrganiserTraders() {
 
   const filteredTraders = useMemo(() => 
     traders.filter(t => {
-      const matchesSearch = t.businessName.toLowerCase().includes(search.toLowerCase()) || 
-                            t.contactName.toLowerCase().includes(search.toLowerCase());
+      const searchLower = search.toLowerCase();
+      const contactNamesMatch = t.contactNames && t.contactNames.some(name => name.toLowerCase().includes(searchLower));
+      const matchesSearch = t.businessName.toLowerCase().includes(searchLower) || 
+                            t.contactName.toLowerCase().includes(searchLower) ||
+                            contactNamesMatch;
       const matchesStatus = statusFilter === "all" || t.status === statusFilter;
       const matchesCategory = categoryFilter === "all" || t.category === categoryFilter;
       const traderCategoryIds = traderCategoryAccessMap[t.id] || [];
@@ -226,13 +229,19 @@ export default function OrganiserTraders() {
                   </div>
 
                   <div className="space-y-1.5 text-sm text-muted-foreground">
-                    <div className="flex items-center gap-2">
-                      <div className="h-6 w-6 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 text-xs">
-                        {trader.contactName.charAt(0)}
+                    {(trader.contactNames && trader.contactNames.length > 0 ? trader.contactNames : [trader.contactName]).map((name, idx) => (
+                      <div key={idx} className="flex items-center gap-2" data-testid={`contact-row-${trader.id}-${idx}`}>
+                        <div className="h-6 w-6 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 text-xs">
+                          {name.charAt(0)}
+                        </div>
+                        <div>
+                          <span className="font-medium text-slate-700 block" data-testid={`text-contact-name-${trader.id}-${idx}`}>{name}</span>
+                          {trader.emails && trader.emails[idx] && (
+                            <span className="text-xs text-muted-foreground" data-testid={`text-contact-email-${trader.id}-${idx}`}>{trader.emails[idx]}</span>
+                          )}
+                        </div>
                       </div>
-                      <span className="font-medium text-slate-700">{trader.contactName}</span>
-                    </div>
-                    <div className="pl-8 text-xs">{trader.email}</div>
+                    ))}
                   </div>
                 </div>
 
