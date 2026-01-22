@@ -32,6 +32,22 @@ export const traders = pgTable("traders", {
   status: text("status").notNull().default("pending"), // 'pending' | 'active' | 'incomplete' | 'suspended'
   markets: text("markets").array().notNull().default(sql`ARRAY[]::text[]`), // Array of market names
   
+  // Business profile fields
+  description: text("description"),
+  logoUrl: text("logo_url"),
+  websiteUrl: text("website_url"),
+  instagram: text("instagram"),
+  facebook: text("facebook"),
+  foodSpecialization: text("food_specialization"),
+  dietaryOptions: text("dietary_options").array().notNull().default(sql`ARRAY[]::text[]`),
+  
+  // Operational requirements
+  stallSize: text("stall_size"), // 'small' | 'medium' | 'large' | 'extra-large'
+  powerRequirements: text("power_requirements"), // '0-500w' | '500-1000w' | '1000-2000w' | '2000w+'
+  waterRequired: boolean("water_required").default(false),
+  gasUsage: boolean("gas_usage").default(false),
+  vehicleDimensions: text("vehicle_dimensions"),
+  
   notes: text("notes"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),

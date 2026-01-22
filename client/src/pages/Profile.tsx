@@ -3,8 +3,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useState, useEffect } from "react";
-import { Plus, Trash2, Loader2, Save, User, Mail, Phone } from "lucide-react";
+import { Plus, Trash2, Loader2, Save, User, Mail, Phone, Globe, Instagram, Facebook, Utensils, Zap, Droplets, Flame, Truck } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { Trader } from "@shared/schema";
 
@@ -14,12 +17,52 @@ interface Contact {
   phone: string;
 }
 
+const DIETARY_OPTIONS = [
+  { value: "vegan", label: "Vegan" },
+  { value: "vegetarian", label: "Vegetarian" },
+  { value: "gluten-free", label: "Gluten-Free" },
+  { value: "halal", label: "Halal" },
+  { value: "kosher", label: "Kosher" },
+  { value: "dairy-free", label: "Dairy-Free" },
+  { value: "nut-free", label: "Nut-Free" },
+];
+
+const STALL_SIZES = [
+  { value: "small", label: "Small (2m x 2m)" },
+  { value: "medium", label: "Medium (3m x 3m)" },
+  { value: "large", label: "Large (4m x 3m)" },
+  { value: "extra-large", label: "Extra Large (6m x 3m)" },
+];
+
+const POWER_OPTIONS = [
+  { value: "none", label: "No power needed" },
+  { value: "0-500w", label: "0-500W (Light use)" },
+  { value: "500-1000w", label: "500W-1kW (Standard)" },
+  { value: "1000-2000w", label: "1kW-2kW (Heavy use)" },
+  { value: "2000w+", label: "2kW+ (Industrial)" },
+];
+
 export default function Profile() {
   const [trader, setTrader] = useState<Trader | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [contacts, setContacts] = useState<Contact[]>([]);
+  
   const [businessName, setBusinessName] = useState("");
+  const [description, setDescription] = useState("");
+  const [logoUrl, setLogoUrl] = useState("");
+  const [websiteUrl, setWebsiteUrl] = useState("");
+  const [instagram, setInstagram] = useState("");
+  const [facebook, setFacebook] = useState("");
+  const [foodSpecialization, setFoodSpecialization] = useState("");
+  const [dietaryOptions, setDietaryOptions] = useState<string[]>([]);
+  
+  const [stallSize, setStallSize] = useState("");
+  const [powerRequirements, setPowerRequirements] = useState("");
+  const [waterRequired, setWaterRequired] = useState(false);
+  const [gasUsage, setGasUsage] = useState(false);
+  const [vehicleDimensions, setVehicleDimensions] = useState("");
+  
   const { toast } = useToast();
 
   useEffect(() => {
@@ -31,7 +74,19 @@ export default function Profile() {
           if (traders.length > 0) {
             const t = traders[0];
             setTrader(t);
-            setBusinessName(t.businessName);
+            setBusinessName(t.businessName || "");
+            setDescription(t.description || "");
+            setLogoUrl(t.logoUrl || "");
+            setWebsiteUrl(t.websiteUrl || "");
+            setInstagram(t.instagram || "");
+            setFacebook(t.facebook || "");
+            setFoodSpecialization(t.foodSpecialization || "");
+            setDietaryOptions(t.dietaryOptions || []);
+            setStallSize(t.stallSize || "");
+            setPowerRequirements(t.powerRequirements || "");
+            setWaterRequired(t.waterRequired || false);
+            setGasUsage(t.gasUsage || false);
+            setVehicleDimensions(t.vehicleDimensions || "");
             
             const names = t.contactNames && t.contactNames.length > 0 ? t.contactNames : [t.contactName];
             const emails = t.emails && t.emails.length > 0 ? t.emails : [t.email];
@@ -74,6 +129,14 @@ export default function Profile() {
     setContacts(updated);
   };
 
+  const toggleDietaryOption = (option: string) => {
+    if (dietaryOptions.includes(option)) {
+      setDietaryOptions(dietaryOptions.filter(o => o !== option));
+    } else {
+      setDietaryOptions([...dietaryOptions, option]);
+    }
+  };
+
   const handleSave = async () => {
     if (!trader) return;
     
@@ -99,14 +162,26 @@ export default function Profile() {
           phone: validContacts[0].phone,
           contactNames: validContacts.map(c => c.name),
           emails: validContacts.map(c => c.email),
-          phones: validContacts.map(c => c.phone)
+          phones: validContacts.map(c => c.phone),
+          description,
+          logoUrl,
+          websiteUrl,
+          instagram,
+          facebook,
+          foodSpecialization,
+          dietaryOptions,
+          stallSize,
+          powerRequirements,
+          waterRequired,
+          gasUsage,
+          vehicleDimensions
         })
       });
 
       if (res.ok) {
         toast({
           title: "Profile Updated",
-          description: "Your contact information has been saved"
+          description: "Your business profile has been saved"
         });
       } else {
         throw new Error("Failed to save");
@@ -137,25 +212,139 @@ export default function Profile() {
       <div className="space-y-6 max-w-3xl">
         <div>
           <h1 className="text-3xl font-serif font-bold text-foreground">Business Profile</h1>
-          <p className="text-muted-foreground mt-1">Manage your business and contact information</p>
+          <p className="text-muted-foreground mt-1">Manage your business details, contact information, and operational requirements</p>
         </div>
 
         <Card>
           <CardHeader>
             <CardTitle>Business Information</CardTitle>
-            <CardDescription>Your trading business details</CardDescription>
+            <CardDescription>Tell customers about your business</CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
+          <CardContent className="space-y-4">
+            <div>
+              <Label htmlFor="businessName">Business Name</Label>
+              <Input
+                id="businessName"
+                value={businessName}
+                onChange={(e) => setBusinessName(e.target.value)}
+                placeholder="Your business name"
+                data-testid="input-business-name"
+              />
+            </div>
+            
+            <div>
+              <Label htmlFor="description">About Your Business</Label>
+              <Textarea
+                id="description"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Describe your food offering, your story, what makes you unique..."
+                rows={4}
+                data-testid="input-description"
+              />
+            </div>
+            
+            <div>
+              <Label htmlFor="logoUrl" className="flex items-center gap-1.5">
+                Logo/Profile Photo URL
+              </Label>
+              <Input
+                id="logoUrl"
+                value={logoUrl}
+                onChange={(e) => setLogoUrl(e.target.value)}
+                placeholder="https://example.com/your-logo.jpg"
+                data-testid="input-logo-url"
+              />
+              {logoUrl && (
+                <div className="mt-2">
+                  <img src={logoUrl} alt="Logo preview" className="h-20 w-20 rounded-lg object-cover border" />
+                </div>
+              )}
+            </div>
+            
+            <div className="grid gap-4 md:grid-cols-3">
               <div>
-                <Label htmlFor="businessName">Business Name</Label>
+                <Label htmlFor="websiteUrl" className="flex items-center gap-1.5">
+                  <Globe className="h-3.5 w-3.5" /> Website
+                </Label>
                 <Input
-                  id="businessName"
-                  value={businessName}
-                  onChange={(e) => setBusinessName(e.target.value)}
-                  placeholder="Your business name"
-                  data-testid="input-business-name"
+                  id="websiteUrl"
+                  value={websiteUrl}
+                  onChange={(e) => setWebsiteUrl(e.target.value)}
+                  placeholder="https://yourwebsite.com"
+                  data-testid="input-website-url"
                 />
+              </div>
+              <div>
+                <Label htmlFor="instagram" className="flex items-center gap-1.5">
+                  <Instagram className="h-3.5 w-3.5" /> Instagram
+                </Label>
+                <Input
+                  id="instagram"
+                  value={instagram}
+                  onChange={(e) => setInstagram(e.target.value)}
+                  placeholder="@yourbusiness"
+                  data-testid="input-instagram"
+                />
+              </div>
+              <div>
+                <Label htmlFor="facebook" className="flex items-center gap-1.5">
+                  <Facebook className="h-3.5 w-3.5" /> Facebook
+                </Label>
+                <Input
+                  id="facebook"
+                  value={facebook}
+                  onChange={(e) => setFacebook(e.target.value)}
+                  placeholder="facebook.com/yourbusiness"
+                  data-testid="input-facebook"
+                />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Utensils className="h-5 w-5" /> Food Details
+            </CardTitle>
+            <CardDescription>What type of food do you offer?</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div>
+              <Label htmlFor="foodSpecialization">Food Category / Specialization</Label>
+              <Input
+                id="foodSpecialization"
+                value={foodSpecialization}
+                onChange={(e) => setFoodSpecialization(e.target.value)}
+                placeholder="e.g., Mexican Street Food, Artisan Bakery, Korean BBQ..."
+                data-testid="input-food-specialization"
+              />
+            </div>
+            
+            <div>
+              <Label>Dietary Options Available</Label>
+              <p className="text-sm text-muted-foreground mb-2">Select all that apply to your menu</p>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                {DIETARY_OPTIONS.map((option) => (
+                  <div 
+                    key={option.value}
+                    className="flex items-center space-x-2"
+                  >
+                    <Checkbox
+                      id={`dietary-${option.value}`}
+                      checked={dietaryOptions.includes(option.value)}
+                      onCheckedChange={() => toggleDietaryOption(option.value)}
+                      data-testid={`checkbox-dietary-${option.value}`}
+                    />
+                    <Label 
+                      htmlFor={`dietary-${option.value}`}
+                      className="text-sm font-normal cursor-pointer"
+                    >
+                      {option.label}
+                    </Label>
+                  </div>
+                ))}
               </div>
             </div>
           </CardContent>
@@ -236,14 +425,100 @@ export default function Profile() {
           </CardContent>
         </Card>
 
-        <div className="flex justify-end">
-          <Button onClick={handleSave} disabled={isSaving} data-testid="button-save-profile">
+        <Card>
+          <CardHeader>
+            <CardTitle>Operational Requirements</CardTitle>
+            <CardDescription>What do you need to set up at a market?</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-4 md:grid-cols-2">
+              <div>
+                <Label htmlFor="stallSize" className="flex items-center gap-1.5">
+                  Stall Size Preference
+                </Label>
+                <Select value={stallSize} onValueChange={setStallSize}>
+                  <SelectTrigger data-testid="select-stall-size">
+                    <SelectValue placeholder="Select stall size" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {STALL_SIZES.map((size) => (
+                      <SelectItem key={size.value} value={size.value}>
+                        {size.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              <div>
+                <Label htmlFor="powerRequirements" className="flex items-center gap-1.5">
+                  <Zap className="h-3.5 w-3.5" /> Power Requirements
+                </Label>
+                <Select value={powerRequirements} onValueChange={setPowerRequirements}>
+                  <SelectTrigger data-testid="select-power-requirements">
+                    <SelectValue placeholder="Select power needs" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {POWER_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            
+            <div className="flex flex-wrap gap-6">
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="waterRequired"
+                  checked={waterRequired}
+                  onCheckedChange={(checked) => setWaterRequired(checked === true)}
+                  data-testid="checkbox-water-required"
+                />
+                <Label htmlFor="waterRequired" className="flex items-center gap-1.5 cursor-pointer">
+                  <Droplets className="h-4 w-4 text-blue-500" /> Water/Sink Required
+                </Label>
+              </div>
+              
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="gasUsage"
+                  checked={gasUsage}
+                  onCheckedChange={(checked) => setGasUsage(checked === true)}
+                  data-testid="checkbox-gas-usage"
+                />
+                <Label htmlFor="gasUsage" className="flex items-center gap-1.5 cursor-pointer">
+                  <Flame className="h-4 w-4 text-orange-500" /> Uses Gas (LPG)
+                </Label>
+              </div>
+            </div>
+            
+            <div>
+              <Label htmlFor="vehicleDimensions" className="flex items-center gap-1.5">
+                <Truck className="h-3.5 w-3.5" /> Vehicle Dimensions
+              </Label>
+              <Input
+                id="vehicleDimensions"
+                value={vehicleDimensions}
+                onChange={(e) => setVehicleDimensions(e.target.value)}
+                placeholder="e.g., 4m x 2.5m van, or food truck 6m x 2.2m"
+                data-testid="input-vehicle-dimensions"
+              />
+              <p className="text-xs text-muted-foreground mt-1">Only required if you use a vehicle for trading</p>
+            </div>
+          </CardContent>
+        </Card>
+
+        <div className="flex justify-end pb-8">
+          <Button onClick={handleSave} disabled={isSaving} size="lg" data-testid="button-save-profile">
             {isSaving ? (
               <Loader2 className="h-4 w-4 mr-2 animate-spin" />
             ) : (
               <Save className="h-4 w-4 mr-2" />
             )}
-            Save Changes
+            Save All Changes
           </Button>
         </div>
       </div>
