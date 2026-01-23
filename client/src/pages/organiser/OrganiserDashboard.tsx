@@ -349,7 +349,7 @@ export default function OrganiserDashboard() {
         </div>
 
         {/* Gradient Stat Cards - Compact */}
-        <div className="grid grid-cols-4 gap-2 max-w-2xl">
+        <div className="grid grid-cols-4 gap-3">
           <Card className="relative overflow-hidden border-0 shadow-sm bg-gradient-to-br from-emerald-500 to-emerald-600 text-white" data-testid="card-total-traders">
             <div className="absolute top-0 right-0 w-12 h-12 bg-white/10 rounded-full -mr-6 -mt-6"></div>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 p-3 pb-1">
