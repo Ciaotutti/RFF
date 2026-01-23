@@ -18,10 +18,35 @@ import {
 } from "lucide-react";
 import { Link } from "wouter";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import type { Market, TraderMarketInvitation } from "@shared/schema";
+import type { Market, TraderMarketInvitation, ComplianceDocument } from "@shared/schema";
+
+const DOCUMENT_TYPES = [
+  'insurance',
+  'food_hygiene_certificate',
+  'haccp',
+  'risk_assessment',
+  'fire_risk_assessment',
+  'food_business_registration',
+  'food_hygiene_rating',
+  'gas_safety_certificate',
+  'pat_certificate'
+] as const;
+
+const DOCUMENT_TYPE_LABELS: Record<string, string> = {
+  insurance: 'Insurance',
+  food_hygiene_certificate: 'Food Hygiene Certificate',
+  haccp: 'HACCP',
+  risk_assessment: 'Risk Assessment',
+  fire_risk_assessment: 'Fire Risk Assessment',
+  food_business_registration: 'Food Business Registration',
+  food_hygiene_rating: 'Food Hygiene Rating',
+  gas_safety_certificate: 'Gas Safety Certificate',
+  pat_certificate: 'PAT Certificate'
+};
 
 export default function Dashboard() {
   const [markets, setMarkets] = useState<Market[]>([]);
+  const [documents, setDocuments] = useState<ComplianceDocument[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [traderId, setTraderId] = useState<string | null>(null);
 
@@ -52,6 +77,7 @@ export default function Dashboard() {
   useEffect(() => {
     if (traderId) {
       fetchMarkets();
+      fetchDocuments();
     }
   }, [traderId]);
 
@@ -70,8 +96,34 @@ export default function Dashboard() {
     }
   };
 
+  const fetchDocuments = async () => {
+    if (!traderId) return;
+    try {
+      const res = await fetch(`/api/documents/trader/${traderId}`);
+      if (res.ok) {
+        const data = await res.json();
+        setDocuments(data);
+      }
+    } catch (error) {
+      console.error('Failed to fetch compliance documents:', error);
+    }
+  };
+
+  const getComplianceStats = () => {
+    const total = DOCUMENT_TYPES.length;
+    const approved = documents.filter(d => d.status === 'approved').length;
+    const pending = documents.filter(d => d.status === 'pending').length;
+    const rejected = documents.filter(d => d.status === 'rejected').length;
+    const missing = total - documents.length;
+    
+    return { total, approved, pending, rejected, missing };
+  };
+
+  const stats = getComplianceStats();
+  const completedCount = stats.approved;
+  const progress = stats.total > 0 ? Math.round((completedCount / stats.total) * 100) : 0;
+
   const upcomingMarket = markets[0];
-  const progress = 60;
 
   if (isLoading) {
     return (
@@ -132,19 +184,45 @@ export default function Dashboard() {
             <CardContent>
               <div className="space-y-4">
                 <div className="text-sm">
-                  <span>4 of 7 completed</span>
+                  <span>{completedCount} of {stats.total} completed</span>
                 </div>
                 <Progress value={progress} className="h-2" />
-                <div className="space-y-2 text-sm">
-                  <div className="flex items-center gap-2 text-emerald-600">
-                    <CheckCircle2 className="h-4 w-4" /> Induction Complete
-                  </div>
-                  <div className="flex items-center gap-2 text-emerald-600">
-                    <CheckCircle2 className="h-4 w-4" /> H&S Form
-                  </div>
-                  <div className="flex items-center gap-2 text-amber-600">
-                    <Clock className="h-4 w-4" /> PLI Pending
-                  </div>
+                <div className="space-y-2 text-sm max-h-32 overflow-y-auto">
+                  {DOCUMENT_TYPES.slice(0, 5).map((docType) => {
+                    const doc = documents.find(d => d.documentType === docType);
+                    const status = doc ? doc.status : 'missing';
+                    
+                    if (status === 'approved') {
+                      return (
+                        <div key={docType} className="flex items-center gap-2 text-emerald-600">
+                          <CheckCircle2 className="h-4 w-4" /> {DOCUMENT_TYPE_LABELS[docType]}
+                        </div>
+                      );
+                    } else if (status === 'pending') {
+                      return (
+                        <div key={docType} className="flex items-center gap-2 text-amber-600">
+                          <Clock className="h-4 w-4" /> {DOCUMENT_TYPE_LABELS[docType]} (Pending)
+                        </div>
+                      );
+                    } else if (status === 'rejected') {
+                      return (
+                        <div key={docType} className="flex items-center gap-2 text-red-600">
+                          <AlertTriangle className="h-4 w-4" /> {DOCUMENT_TYPE_LABELS[docType]} (Rejected)
+                        </div>
+                      );
+                    } else {
+                      return (
+                        <div key={docType} className="flex items-center gap-2 text-muted-foreground">
+                          <Clock className="h-4 w-4" /> {DOCUMENT_TYPE_LABELS[docType]} (Missing)
+                        </div>
+                      );
+                    }
+                  })}
+                  {stats.total > 5 && (
+                    <Link href="/documents" className="text-primary hover:underline text-xs">
+                      View all {stats.total} documents...
+                    </Link>
+                  )}
                 </div>
               </div>
             </CardContent>
