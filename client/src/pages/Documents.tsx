@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { FileText, Upload, CheckCircle2, AlertTriangle, XCircle, Clock, Trash2, Loader2, Eye, Download, Plus, Sparkles } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { useState, useRef, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Dialog,
@@ -227,12 +227,7 @@ function DocItem({ documentType, document, onUpload, onDelete, onReview, isDelet
 export default function Documents() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
   const [selectedDocType, setSelectedDocType] = useState<string | null>(null);
-  const [fileName, setFileName] = useState("");
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [expiryDate, setExpiryDate] = useState("");
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const [traderId, setTraderId] = useState<string | null>(null);
   const [traderLoading, setTraderLoading] = useState(true);
   const [addCategoryDialogOpen, setAddCategoryDialogOpen] = useState(false);
@@ -244,6 +239,13 @@ export default function Documents() {
 
   const handleReviewDocument = (doc: ComplianceDocument) => {
     setReviewDocument(doc);
+    setSelectedDocType(null);
+    setReviewDialogOpen(true);
+  };
+
+  const handleUploadClick = (docType: string) => {
+    setSelectedDocType(docType);
+    setReviewDocument(null);
     setReviewDialogOpen(true);
   };
 
@@ -277,49 +279,6 @@ export default function Documents() {
     enabled: !!traderId
   });
 
-  const uploadMutation = useMutation({
-    mutationFn: async (data: { documentType: string; file: File; expiryDate: string }) => {
-      if (!traderId) throw new Error('No trader selected');
-      
-      const formData = new FormData();
-      formData.append('file', data.file);
-      formData.append('traderId', traderId);
-      formData.append('documentType', data.documentType);
-      if (data.expiryDate) {
-        formData.append('expiryDate', data.expiryDate);
-      }
-      
-      const res = await fetch('/api/documents/upload', {
-        method: 'POST',
-        body: formData
-      });
-      if (!res.ok) {
-        const error = await res.json();
-        throw new Error(error.error || 'Failed to upload document');
-      }
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/documents/trader', traderId] });
-      toast({
-        title: "Document Uploaded",
-        description: "Your document has been uploaded and is pending review.",
-      });
-      setUploadDialogOpen(false);
-      setFileName("");
-      setSelectedFile(null);
-      setExpiryDate("");
-      setSelectedDocType(null);
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Upload Failed",
-        description: error.message || "There was a problem uploading your document. Please try again.",
-        variant: "destructive"
-      });
-    }
-  });
-
   const deleteMutation = useMutation({
     mutationFn: async (docId: string) => {
       const res = await fetch(`/api/documents/${docId}`, {
@@ -342,36 +301,6 @@ export default function Documents() {
       });
     }
   });
-
-  const handleUploadClick = (docType: string) => {
-    setSelectedDocType(docType);
-    setUploadDialogOpen(true);
-  };
-
-  const handleUploadSubmit = () => {
-    if (!selectedDocType || !selectedFile) {
-      toast({
-        title: "Missing Information",
-        description: "Please select a file to upload.",
-        variant: "destructive"
-      });
-      return;
-    }
-    
-    uploadMutation.mutate({
-      documentType: selectedDocType,
-      file: selectedFile,
-      expiryDate
-    });
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setFileName(file.name);
-      setSelectedFile(file);
-    }
-  };
 
   const getDocumentByType = (docType: string): ComplianceDocument | null => {
     return documents.find(d => d.documentType === docType) || null;
@@ -577,57 +506,6 @@ export default function Documents() {
         </Card>
       </div>
 
-      <Dialog open={uploadDialogOpen} onOpenChange={setUploadDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              Upload {selectedDocType ? getDocumentLabel(selectedDocType) : 'Document'}
-            </DialogTitle>
-            <DialogDescription>
-              Upload your document for review. Once approved, it will be marked as valid.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 mt-4">
-            <div>
-              <Label htmlFor="file">Select File</Label>
-              <Input
-                id="file"
-                type="file"
-                ref={fileInputRef}
-                onChange={handleFileChange}
-                accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
-                data-testid="file-input"
-              />
-              {fileName && (
-                <p className="text-sm text-muted-foreground mt-1">Selected: {fileName}</p>
-              )}
-            </div>
-            <div>
-              <Label htmlFor="expiry">Expiry Date (optional)</Label>
-              <Input
-                id="expiry"
-                type="date"
-                value={expiryDate}
-                onChange={(e) => setExpiryDate(e.target.value)}
-                data-testid="expiry-input"
-              />
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setUploadDialogOpen(false)}>
-                Cancel
-              </Button>
-              <Button 
-                onClick={handleUploadSubmit}
-                disabled={!selectedFile || uploadMutation.isPending}
-                data-testid="submit-upload"
-              >
-                {uploadMutation.isPending ? 'Uploading...' : 'Upload Document'}
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
       <Dialog open={addCategoryDialogOpen} onOpenChange={setAddCategoryDialogOpen}>
         <DialogContent>
           <DialogHeader>
@@ -677,6 +555,8 @@ export default function Documents() {
         document={reviewDocument}
         open={reviewDialogOpen}
         onOpenChange={setReviewDialogOpen}
+        documentType={selectedDocType || undefined}
+        traderId={traderId || undefined}
       />
     </Layout>
   );

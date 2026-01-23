@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Dialog,
   DialogContent,
@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, CheckCircle2, AlertTriangle, Sparkles, FileText } from "lucide-react";
+import { Loader2, CheckCircle2, AlertTriangle, Sparkles, FileText, Upload } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -55,18 +55,27 @@ const DOCUMENT_TYPE_LABELS: Record<string, string> = {
 };
 
 interface DocumentReviewDialogProps {
-  document: ComplianceDocument | null;
+  document?: ComplianceDocument | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  documentType?: string;
+  traderId?: string;
 }
 
 export default function DocumentReviewDialog({ 
-  document, 
+  document: initialDocument, 
   open, 
-  onOpenChange 
+  onOpenChange,
+  documentType,
+  traderId
 }: DocumentReviewDialogProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [document, setDocument] = useState<ComplianceDocument | null>(initialDocument || null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [fileName, setFileName] = useState<string>("");
 
   const [formData, setFormData] = useState({
     expiryDate: "",
@@ -83,22 +92,83 @@ export default function DocumentReviewDialog({
   });
 
   useEffect(() => {
-    if (document) {
+    if (initialDocument) {
+      setDocument(initialDocument);
       setFormData({
-        expiryDate: document.expiryDate || "",
-        issueDate: document.issueDate || "",
-        extractedBusinessName: document.extractedBusinessName || "",
-        coverageAmount: document.coverageAmount || "",
-        insurerName: document.insurerName || "",
-        policyNumber: document.policyNumber || "",
-        insuredPartyName: document.insuredPartyName || "",
-        certificateNumber: document.certificateNumber || "",
-        issuingAuthority: document.issuingAuthority || "",
-        hygieneRating: document.hygieneRating || "",
-        engineerName: document.engineerName || "",
+        expiryDate: initialDocument.expiryDate || "",
+        issueDate: initialDocument.issueDate || "",
+        extractedBusinessName: initialDocument.extractedBusinessName || "",
+        coverageAmount: initialDocument.coverageAmount || "",
+        insurerName: initialDocument.insurerName || "",
+        policyNumber: initialDocument.policyNumber || "",
+        insuredPartyName: initialDocument.insuredPartyName || "",
+        certificateNumber: initialDocument.certificateNumber || "",
+        issuingAuthority: initialDocument.issuingAuthority || "",
+        hygieneRating: initialDocument.hygieneRating || "",
+        engineerName: initialDocument.engineerName || "",
       });
     }
-  }, [document]);
+  }, [initialDocument]);
+
+  useEffect(() => {
+    if (!open) {
+      setDocument(initialDocument || null);
+      setSelectedFile(null);
+      setFileName("");
+      setFormData({
+        expiryDate: "",
+        issueDate: "",
+        extractedBusinessName: "",
+        coverageAmount: "",
+        insurerName: "",
+        policyNumber: "",
+        insuredPartyName: "",
+        certificateNumber: "",
+        issuingAuthority: "",
+        hygieneRating: "",
+        engineerName: "",
+      });
+    }
+  }, [open, initialDocument]);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setSelectedFile(file);
+      setFileName(file.name);
+    }
+  };
+
+  const uploadMutation = useMutation({
+    mutationFn: async ({ file, docType, traderId }: { file: File; docType: string; traderId: string }) => {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("documentType", docType);
+      formData.append("traderId", traderId);
+      
+      const res = await fetch("/api/documents/upload", {
+        method: "POST",
+        body: formData,
+      });
+      if (!res.ok) throw new Error("Upload failed");
+      return res.json();
+    },
+    onSuccess: (data) => {
+      setDocument(data);
+      queryClient.invalidateQueries({ queryKey: ["documents"] });
+      toast({
+        title: "Document uploaded",
+        description: "Now you can analyze it with AI or fill in the details manually.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Upload failed",
+        description: "Could not upload the document. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
 
   const parseMutation = useMutation({
     mutationFn: async ({ docId, traderId }: { docId: string; traderId: string }) => {
@@ -152,7 +222,7 @@ export default function DocumentReviewDialog({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["documents"] });
       toast({
-        title: "Document confirmed",
+        title: "Document saved",
         description: "Document information has been saved successfully.",
       });
       onOpenChange(false);
@@ -170,6 +240,12 @@ export default function DocumentReviewDialog({
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
+  const handleUpload = () => {
+    if (selectedFile && documentType && traderId) {
+      uploadMutation.mutate({ file: selectedFile, docType: documentType, traderId });
+    }
+  };
+
   const handleConfirm = () => {
     if (document) {
       confirmMutation.mutate({ docId: document.id, traderId: document.traderId, data: formData });
@@ -182,11 +258,17 @@ export default function DocumentReviewDialog({
     }
   };
 
-  if (!document) return null;
+  const docTypeLabel = documentType 
+    ? DOCUMENT_TYPE_LABELS[documentType] || documentType
+    : document 
+      ? DOCUMENT_TYPE_LABELS[document.documentType] || document.documentType
+      : 'Document';
 
-  const isInsurance = document.documentType === "insurance";
-  const isCertificate = ["food_hygiene_certificate", "haccp", "gas_safety_certificate", "pat_certificate"].includes(document.documentType);
-  const isHygieneRating = document.documentType === "food_hygiene_rating";
+  const currentDocType = document?.documentType || documentType || '';
+  const isInsurance = currentDocType === "insurance";
+  const isCertificate = ["food_hygiene_certificate", "haccp", "gas_safety_certificate", "pat_certificate"].includes(currentDocType);
+  const isHygieneRating = currentDocType === "food_hygiene_rating";
+  const hasUploadedFile = !!document;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -194,43 +276,94 @@ export default function DocumentReviewDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FileText className="h-5 w-5" />
-            Review: {DOCUMENT_TYPE_LABELS[document.documentType] || document.documentType}
+            {hasUploadedFile ? `Review: ${docTypeLabel}` : `Upload ${docTypeLabel}`}
           </DialogTitle>
-          <DialogDescription className="flex items-center justify-between">
-            <span>Review and confirm the extracted information</span>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => window.open(document.fileUrl, "_blank")}
-              data-testid="view-document-btn"
-            >
-              <FileText className="h-4 w-4 mr-2" />
-              View Document
-            </Button>
+          <DialogDescription>
+            {hasUploadedFile 
+              ? "Review the information and confirm, or use AI to extract details automatically."
+              : "Upload your document, then analyze with AI or fill in the details manually."
+            }
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex-1 overflow-y-auto">
-          <div className="flex flex-col">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="font-semibold text-sm">Extracted Information</h3>
-              <div className="flex items-center gap-2">
-                {document.confirmedByTrader && (
-                  <Badge className="bg-emerald-100 text-emerald-700" variant="outline">
-                    <CheckCircle2 className="h-3 w-3 mr-1" />
-                    Confirmed
-                  </Badge>
-                )}
-                {document.aiExtractionStatus === "completed" && !document.confirmedByTrader && (
-                  <Badge className="bg-amber-100 text-amber-700" variant="outline">
-                    <AlertTriangle className="h-3 w-3 mr-1" />
-                    Pending Review
-                  </Badge>
-                )}
-              </div>
+        <div className="flex-1 overflow-y-auto space-y-4">
+          {!hasUploadedFile && (
+            <div className="border-2 border-dashed rounded-lg p-6 text-center bg-muted/30">
+              <Upload className="h-10 w-10 mx-auto mb-3 text-muted-foreground" />
+              <p className="text-sm text-muted-foreground mb-3">
+                Select a file to upload (PDF, JPG, PNG)
+              </p>
+              <Input
+                type="file"
+                ref={fileInputRef}
+                onChange={handleFileChange}
+                accept=".pdf,.jpg,.jpeg,.png,.gif,.webp"
+                className="max-w-xs mx-auto"
+                data-testid="file-input"
+              />
+              {fileName && (
+                <p className="text-sm text-foreground mt-2 font-medium">
+                  Selected: {fileName}
+                </p>
+              )}
+              {selectedFile && (
+                <Button
+                  onClick={handleUpload}
+                  disabled={uploadMutation.isPending}
+                  className="mt-4"
+                  data-testid="upload-file-btn"
+                >
+                  {uploadMutation.isPending ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Uploading...
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="h-4 w-4 mr-2" />
+                      Upload File
+                    </>
+                  )}
+                </Button>
+              )}
             </div>
+          )}
 
-            <div className="space-y-4 pr-2">
+          {hasUploadedFile && (
+            <>
+              <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg">
+                <div className="flex items-center gap-2">
+                  <FileText className="h-5 w-5 text-muted-foreground" />
+                  <span className="text-sm font-medium">{document.fileName}</span>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => window.open(document.fileUrl, "_blank")}
+                  data-testid="view-document-btn"
+                >
+                  View Document
+                </Button>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <h3 className="font-semibold text-sm">Document Details</h3>
+                <div className="flex items-center gap-2">
+                  {document.confirmedByTrader && (
+                    <Badge className="bg-emerald-100 text-emerald-700" variant="outline">
+                      <CheckCircle2 className="h-3 w-3 mr-1" />
+                      Confirmed
+                    </Badge>
+                  )}
+                  {document.aiExtractionStatus === "completed" && !document.confirmedByTrader && (
+                    <Badge className="bg-amber-100 text-amber-700" variant="outline">
+                      <AlertTriangle className="h-3 w-3 mr-1" />
+                      Pending Review
+                    </Badge>
+                  )}
+                </div>
+              </div>
+
               <Button
                 onClick={handleAnalyze}
                 disabled={parseMutation.isPending}
@@ -250,6 +383,10 @@ export default function DocumentReviewDialog({
                   </>
                 )}
               </Button>
+
+              <div className="text-xs text-center text-muted-foreground">
+                Or fill in the details manually below
+              </div>
 
               <div className="space-y-3">
                 <div className="grid grid-cols-2 gap-3">
@@ -371,7 +508,7 @@ export default function DocumentReviewDialog({
                   </div>
                 )}
 
-                {document.documentType === "gas_safety_certificate" && (
+                {currentDocType === "gas_safety_certificate" && (
                   <div>
                     <Label htmlFor="engineerName">Engineer Name</Label>
                     <Input
@@ -384,31 +521,33 @@ export default function DocumentReviewDialog({
                   </div>
                 )}
               </div>
-            </div>
-          </div>
+            </>
+          )}
         </div>
 
         <DialogFooter className="mt-4">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => onOpenChange(false)} data-testid="cancel-btn">
             Cancel
           </Button>
-          <Button
-            onClick={handleConfirm}
-            disabled={confirmMutation.isPending}
-            data-testid="confirm-document-btn"
-          >
-            {confirmMutation.isPending ? (
-              <>
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                Saving...
-              </>
-            ) : (
-              <>
-                <CheckCircle2 className="h-4 w-4 mr-2" />
-                Confirm & Save
-              </>
-            )}
-          </Button>
+          {hasUploadedFile && (
+            <Button
+              onClick={handleConfirm}
+              disabled={confirmMutation.isPending}
+              data-testid="confirm-document-btn"
+            >
+              {confirmMutation.isPending ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="h-4 w-4 mr-2" />
+                  Confirm & Save
+                </>
+              )}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
