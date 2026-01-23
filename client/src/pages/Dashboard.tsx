@@ -615,36 +615,6 @@ export default function Dashboard() {
           </CardContent>
         </Card>
 
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-          <Link href="/documents" className="bg-white p-4 rounded-xl border shadow-sm hover:shadow-md hover:border-primary/30 transition-all flex flex-col items-center justify-center gap-3 text-center h-32 group">
-              <div className="h-10 w-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center group-hover:scale-110 transition-transform">
-                <FileText className="h-5 w-5" />
-              </div>
-              <span className="font-medium text-sm">Manage Documents</span>
-          </Link>
-          <Link href="/schedule" className="bg-white p-4 rounded-xl border shadow-sm hover:shadow-md hover:border-primary/30 transition-all flex flex-col items-center justify-center gap-3 text-center h-32 group">
-              <div className="h-10 w-10 rounded-full bg-purple-50 text-purple-600 flex items-center justify-center group-hover:scale-110 transition-transform">
-                <Calendar className="h-5 w-5" />
-              </div>
-              <span className="font-medium text-sm">Full Schedule</span>
-          </Link>
-          <Link href="/staff-inductions" className="bg-white p-4 rounded-xl border shadow-sm hover:shadow-md hover:border-primary/30 transition-all flex flex-col items-center justify-center gap-3 text-center h-32 group">
-              <div className="h-10 w-10 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center group-hover:scale-110 transition-transform">
-                <CheckCircle2 className="h-5 w-5" />
-              </div>
-              <span className="font-medium text-sm">Staff Inductions</span>
-          </Link>
-          <Link href="/profile" className="bg-white p-4 rounded-xl border shadow-sm hover:shadow-md hover:border-primary/30 transition-all flex flex-col items-center justify-center gap-3 text-center h-32 group">
-              <div className="h-10 w-10 rounded-full bg-orange-50 text-orange-600 flex items-center justify-center group-hover:scale-110 transition-transform">
-                <User className="h-5 w-5" />
-              </div>
-              <span className="font-medium text-sm">Trader Profile</span>
-          </Link>
-          <div className="bg-muted/30 p-4 rounded-xl border border-dashed flex flex-col items-center justify-center gap-2 text-center h-32 text-muted-foreground">
-            <span className="text-xs">Need help?</span>
-            <a href="mailto:support@realfoodfestival.co.uk" className="text-sm font-medium underline hover:text-primary">Contact Support</a>
-          </div>
-        </div>
       </div>
     </Layout>
   );
