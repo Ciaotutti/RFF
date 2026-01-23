@@ -359,69 +359,63 @@ export default function OrganiserDashboard() {
           </div>
         </div>
 
-        {/* Gradient Stat Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card className="relative overflow-hidden border-0 shadow-md bg-gradient-to-br from-emerald-500 to-emerald-600 text-white" data-testid="card-total-traders">
-            <div className="absolute top-0 right-0 w-20 h-20 bg-white/10 rounded-full -mr-10 -mt-10"></div>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium text-white/90">Total Traders</CardTitle>
-              <div className="h-8 w-8 rounded-full bg-white/20 flex items-center justify-center">
-                <Users className="h-4 w-4" />
+        {/* Gradient Stat Cards - Compact */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <Card className="relative overflow-hidden border-0 shadow-sm bg-gradient-to-br from-emerald-500 to-emerald-600 text-white" data-testid="card-total-traders">
+            <div className="absolute top-0 right-0 w-12 h-12 bg-white/10 rounded-full -mr-6 -mt-6"></div>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 p-3 pb-1">
+              <CardTitle className="text-xs font-medium text-white/90">Total Traders</CardTitle>
+              <div className="h-6 w-6 rounded-full bg-white/20 flex items-center justify-center">
+                <Users className="h-3 w-3" />
               </div>
             </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold" data-testid="text-total-traders-count">{totalTraders}</div>
-              <div className="flex items-center gap-1 mt-1">
-                <TrendingUp className="h-3 w-3" />
-                <p className="text-xs text-white/80">Active in your network</p>
-              </div>
+            <CardContent className="p-3 pt-0">
+              <div className="text-xl font-bold" data-testid="text-total-traders-count">{totalTraders}</div>
+              <p className="text-[10px] text-white/80">Active in your network</p>
             </CardContent>
           </Card>
           
-          <Card className="relative overflow-hidden border-0 shadow-md bg-gradient-to-br from-amber-500 to-orange-500 text-white" data-testid="card-pending-approvals">
-            <div className="absolute top-0 right-0 w-20 h-20 bg-white/10 rounded-full -mr-10 -mt-10"></div>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium text-white/90">Pending Approvals</CardTitle>
-              <div className="h-8 w-8 rounded-full bg-white/20 flex items-center justify-center">
-                <FileCheck className="h-4 w-4" />
+          <Card className="relative overflow-hidden border-0 shadow-sm bg-gradient-to-br from-amber-500 to-orange-500 text-white" data-testid="card-pending-approvals">
+            <div className="absolute top-0 right-0 w-12 h-12 bg-white/10 rounded-full -mr-6 -mt-6"></div>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 p-3 pb-1">
+              <CardTitle className="text-xs font-medium text-white/90">Pending Approvals</CardTitle>
+              <div className="h-6 w-6 rounded-full bg-white/20 flex items-center justify-center">
+                <FileCheck className="h-3 w-3" />
               </div>
             </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold" data-testid="text-pending-count">{documentStats.pending}</div>
-              <div className="flex items-center gap-1 mt-1">
-                <Clock className="h-3 w-3" />
-                <p className="text-xs text-white/80">Awaiting your review</p>
-              </div>
+            <CardContent className="p-3 pt-0">
+              <div className="text-xl font-bold" data-testid="text-pending-count">{documentStats.pending}</div>
+              <p className="text-[10px] text-white/80">Awaiting your review</p>
             </CardContent>
           </Card>
           
-          <Card className="relative overflow-hidden border-0 shadow-md bg-gradient-to-br from-blue-500 to-blue-600 text-white" data-testid="card-upcoming-events">
-            <div className="absolute top-0 right-0 w-20 h-20 bg-white/10 rounded-full -mr-10 -mt-10"></div>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium text-white/90">Upcoming Events</CardTitle>
-              <div className="h-8 w-8 rounded-full bg-white/20 flex items-center justify-center">
-                <Calendar className="h-4 w-4" />
+          <Card className="relative overflow-hidden border-0 shadow-sm bg-gradient-to-br from-blue-500 to-blue-600 text-white" data-testid="card-upcoming-events">
+            <div className="absolute top-0 right-0 w-12 h-12 bg-white/10 rounded-full -mr-6 -mt-6"></div>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 p-3 pb-1">
+              <CardTitle className="text-xs font-medium text-white/90">Upcoming Events</CardTitle>
+              <div className="h-6 w-6 rounded-full bg-white/20 flex items-center justify-center">
+                <Calendar className="h-3 w-3" />
               </div>
             </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold" data-testid="text-events-count">{upcomingEvents}</div>
-              <p className="text-xs text-white/80 mt-1">
+            <CardContent className="p-3 pt-0">
+              <div className="text-xl font-bold" data-testid="text-events-count">{upcomingEvents}</div>
+              <p className="text-[10px] text-white/80 truncate">
                 {markets.length > 0 ? `Next: ${markets[0].name}` : 'No events scheduled'}
               </p>
             </CardContent>
           </Card>
           
-          <Card className="relative overflow-hidden border-0 shadow-md bg-gradient-to-br from-rose-500 to-red-600 text-white" data-testid="card-compliance-alerts">
-            <div className="absolute top-0 right-0 w-20 h-20 bg-white/10 rounded-full -mr-10 -mt-10"></div>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium text-white/90">Compliance Alerts</CardTitle>
-              <div className="h-8 w-8 rounded-full bg-white/20 flex items-center justify-center">
-                <AlertCircle className="h-4 w-4" />
+          <Card className="relative overflow-hidden border-0 shadow-sm bg-gradient-to-br from-rose-500 to-red-600 text-white" data-testid="card-compliance-alerts">
+            <div className="absolute top-0 right-0 w-12 h-12 bg-white/10 rounded-full -mr-6 -mt-6"></div>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 p-3 pb-1">
+              <CardTitle className="text-xs font-medium text-white/90">Compliance Alerts</CardTitle>
+              <div className="h-6 w-6 rounded-full bg-white/20 flex items-center justify-center">
+                <AlertCircle className="h-3 w-3" />
               </div>
             </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold" data-testid="text-expired-count">{documentStats.expired}</div>
-              <p className="text-xs text-white/80 mt-1">Expired documents</p>
+            <CardContent className="p-3 pt-0">
+              <div className="text-xl font-bold" data-testid="text-expired-count">{documentStats.expired}</div>
+              <p className="text-[10px] text-white/80">Expired documents</p>
             </CardContent>
           </Card>
         </div>
