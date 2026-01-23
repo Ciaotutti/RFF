@@ -147,7 +147,19 @@ export default function Dashboard() {
   const completedCount = stats.approved;
   const progress = stats.total > 0 ? Math.round((completedCount / stats.total) * 100) : 0;
 
-  const upcomingMarket = markets[0];
+  // Filter to only show markets that are today or in the future, sorted by date
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  
+  const futureMarkets = markets
+    .filter(m => {
+      const marketDate = new Date(m.date);
+      marketDate.setHours(0, 0, 0, 0);
+      return marketDate >= today;
+    })
+    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  
+  const upcomingMarket = futureMarkets[0];
 
   const traderMarketIds = new Set(markets.map(m => m.id));
 
