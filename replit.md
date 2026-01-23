@@ -160,6 +160,50 @@ The legacy single fields (`contactName`, `email`, `phone`) are retained for back
 - Each contact shows their associated email
 - Search includes all contact names, not just the primary one
 
+### Interest Request & Invitation System (Jan 2026)
+The system implements a two-stage booking workflow:
+
+**Stage 1: Interest Requests**
+Traders browse available markets and register interest. Organisers review and accept/reject requests.
+
+**Database Table:**
+- `trader_interest_requests` - Tracks interest registrations with status, organiser response, and assigned stall
+
+**Interest Request Fields:**
+- `traderId`, `marketId` - Links to trader and market
+- `status` - pending, accepted, rejected
+- `message` - Trader's message when registering interest
+- `organiserResponse` - Organiser's message when accepting/rejecting
+- `assignedStallNumber` - Stall assigned when accepting (creates invitation)
+
+**Stage 2: Invitation Details Submission**
+After accepting an invitation, traders are prompted to submit market-specific details.
+
+**New Invitation Fields:**
+- `productsToSell` - What they plan to sell at this specific market
+- `arrivalTime` - When they'll arrive for setup
+- `staffCount` - Number of staff attending
+- `specialRequests` - Any special requirements
+- `detailsSubmittedAt` - Timestamp of details submission
+
+**Key API endpoints:**
+- `GET /api/interest-requests/trader/:traderId` - Get trader's interest requests
+- `GET /api/interest-requests` - Get all interest requests (organisers)
+- `POST /api/interest-requests` - Submit new interest request
+- `PATCH /api/interest-requests/:id` - Update request (accept/reject)
+- `PATCH /api/invitations/:id/details` - Submit market-specific details (Zod validated)
+
+**Workflow:**
+1. Trader browses markets and clicks "Register Interest"
+2. Organiser receives notification and reviews request
+3. Organiser accepts (assigns stall, creates invitation) or rejects (with message)
+4. Trader receives notification of outcome
+5. If accepted, trader accepts invitation and submits market details
+
+**Organiser UI:**
+- `/organiser/interest-requests` - View all requests with tabs (Pending/Accepted/Rejected/All)
+- Each request shows trader info, market, dates, and action buttons
+
 ### Route Structure
 - `/` and `/login` - Authentication
 - `/dashboard`, `/schedule`, `/documents`, `/messages`, `/profile` - Trader portal
