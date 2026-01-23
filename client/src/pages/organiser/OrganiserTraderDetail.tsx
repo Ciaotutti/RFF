@@ -218,9 +218,11 @@ export default function OrganiserTraderDetail() {
         setComplianceDocuments(prev => 
           prev.map(d => d.id === updatedDoc.id ? updatedDoc : d)
         );
+        const docLabel = DOCUMENT_TYPE_LABELS[selectedDocForReview.documentType] || 
+          selectedDocForReview.documentType.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
         toast({
           title: reviewStatus === 'approved' ? "Document Approved" : "Document Rejected",
-          description: `${DOCUMENT_TYPE_LABELS[selectedDocForReview.documentType]} has been ${reviewStatus}.`,
+          description: `${docLabel} has been ${reviewStatus}.`,
           variant: reviewStatus === 'rejected' ? 'destructive' : 'default'
         });
         setReviewDialogOpen(false);
@@ -243,8 +245,16 @@ export default function OrganiserTraderDetail() {
     return complianceDocuments.find(d => d.documentType === docType) || null;
   };
 
+  // Derive custom document types from uploaded documents that aren't in the preset list
+  const customDocumentTypes = complianceDocuments
+    .filter(doc => !DOCUMENT_TYPES.includes(doc.documentType as any))
+    .map(doc => doc.documentType)
+    .filter((type, index, self) => self.indexOf(type) === index);
+
+  const allDocumentTypes = [...DOCUMENT_TYPES, ...customDocumentTypes];
+
   const getComplianceStats = () => {
-    const total = DOCUMENT_TYPES.length;
+    const total = allDocumentTypes.length;
     const approved = complianceDocuments.filter(d => d.status === 'approved').length;
     const pending = complianceDocuments.filter(d => d.status === 'pending').length;
     const rejected = complianceDocuments.filter(d => d.status === 'rejected').length;
@@ -643,7 +653,7 @@ export default function OrganiserTraderDetail() {
                     <CardDescription>Review and approve or reject uploaded documents</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-3">
-                    {DOCUMENT_TYPES.map((docType) => {
+                    {allDocumentTypes.map((docType) => {
                       const doc = getDocumentByType(docType);
                       const isReviewing = reviewingDocId === doc?.id;
                       
@@ -659,7 +669,9 @@ export default function OrganiserTraderDetail() {
                             </div>
                             <div>
                               <div className="flex items-center gap-2 flex-wrap">
-                                <h4 className="font-medium">{DOCUMENT_TYPE_LABELS[docType]}</h4>
+                                <h4 className="font-medium">
+                                {DOCUMENT_TYPE_LABELS[docType] || docType.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
+                              </h4>
                                 {doc ? (
                                   <Badge 
                                     variant="outline" 
@@ -723,15 +735,31 @@ export default function OrganiserTraderDetail() {
                               </>
                             )}
                             {doc && doc.fileUrl && (
-                              <Button 
-                                size="sm" 
-                                variant="ghost"
-                                onClick={() => window.open(doc.fileUrl, '_blank')}
-                                data-testid={`view-document-${docType}`}
-                              >
-                                <ExternalLink className="h-4 w-4 mr-1" />
-                                View
-                              </Button>
+                              <>
+                                <Button 
+                                  size="sm" 
+                                  variant="ghost"
+                                  onClick={() => window.open(doc.fileUrl, '_blank')}
+                                  data-testid={`view-document-${docType}`}
+                                >
+                                  <ExternalLink className="h-4 w-4 mr-1" />
+                                  View
+                                </Button>
+                                <Button 
+                                  size="sm" 
+                                  variant="ghost"
+                                  onClick={() => {
+                                    const link = document.createElement('a');
+                                    link.href = doc.fileUrl;
+                                    link.download = doc.fileName;
+                                    link.click();
+                                  }}
+                                  data-testid={`download-document-${docType}`}
+                                >
+                                  <Download className="h-4 w-4 mr-1" />
+                                  Download
+                                </Button>
+                              </>
                             )}
                           </div>
                         </div>
@@ -857,10 +885,13 @@ export default function OrganiserTraderDetail() {
               <DialogDescription>
                 {selectedDocForReview && (
                   <>
-                    {reviewStatus === 'approved' 
-                      ? `Approve the ${DOCUMENT_TYPE_LABELS[selectedDocForReview.documentType]} document.`
-                      : `Reject the ${DOCUMENT_TYPE_LABELS[selectedDocForReview.documentType]} document. Please provide a reason.`
-                    }
+                    {(() => {
+                      const label = DOCUMENT_TYPE_LABELS[selectedDocForReview.documentType] || 
+                        selectedDocForReview.documentType.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+                      return reviewStatus === 'approved' 
+                        ? `Approve the ${label} document.`
+                        : `Reject the ${label} document. Please provide a reason.`;
+                    })()}
                   </>
                 )}
               </DialogDescription>

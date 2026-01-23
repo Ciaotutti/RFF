@@ -2,7 +2,7 @@ import Layout from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { FileText, Upload, CheckCircle2, AlertTriangle, XCircle, Clock, Trash2, Loader2 } from "lucide-react";
+import { FileText, Upload, CheckCircle2, AlertTriangle, XCircle, Clock, Trash2, Loader2, Eye, Download, Plus } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -71,9 +71,11 @@ interface DocItemProps {
   onUpload: (docType: string) => void;
   onDelete: (docId: string) => void;
   isDeleting: boolean;
+  label: string;
+  description: string;
 }
 
-function DocItem({ documentType, document, onUpload, onDelete, isDeleting }: DocItemProps) {
+function DocItem({ documentType, document, onUpload, onDelete, isDeleting, label, description }: DocItemProps) {
   const getStatus = (): 'approved' | 'pending' | 'rejected' | 'missing' => {
     if (!document) return 'missing';
     return document.status as 'approved' | 'pending' | 'rejected';
@@ -122,13 +124,13 @@ function DocItem({ documentType, document, onUpload, onDelete, isDeleting }: Doc
         </div>
         <div className="flex-1">
           <div className="flex items-center gap-2 mb-1 flex-wrap">
-            <h3 className="font-medium text-lg leading-none">{DOCUMENT_TYPE_LABELS[documentType]}</h3>
+            <h3 className="font-medium text-lg leading-none">{label}</h3>
             <Badge variant="outline" className={`capitalize ${getStatusColor(status)}`}>
               <span className="mr-1">{getIcon(status)}</span>
               {getStatusLabel(status)}
             </Badge>
           </div>
-          <p className="text-sm text-muted-foreground">{DOCUMENT_TYPE_DESCRIPTIONS[documentType]}</p>
+          <p className="text-sm text-muted-foreground">{description}</p>
           {document && (
             <div className="mt-2 text-xs text-muted-foreground space-y-1">
               <p>File: {document.fileName}</p>
@@ -143,6 +145,33 @@ function DocItem({ documentType, document, onUpload, onDelete, isDeleting }: Doc
         </div>
       </div>
       <div className="flex gap-2 items-center">
+        {document && document.fileUrl && (
+          <>
+            <Button 
+              variant="ghost" 
+              size="icon"
+              onClick={() => window.open(document.fileUrl, '_blank')}
+              title="View document"
+              data-testid={`view-document-${documentType}`}
+            >
+              <Eye className="h-4 w-4" />
+            </Button>
+            <Button 
+              variant="ghost" 
+              size="icon"
+              onClick={() => {
+                const link = window.document.createElement('a');
+                link.href = document.fileUrl;
+                link.download = document.fileName;
+                link.click();
+              }}
+              title="Download document"
+              data-testid={`download-document-${documentType}`}
+            >
+              <Download className="h-4 w-4" />
+            </Button>
+          </>
+        )}
         {document && (
           <Button 
             variant="ghost" 
@@ -178,6 +207,10 @@ export default function Documents() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [traderId, setTraderId] = useState<string | null>(null);
   const [traderLoading, setTraderLoading] = useState(true);
+  const [addCategoryDialogOpen, setAddCategoryDialogOpen] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [newCategoryDescription, setNewCategoryDescription] = useState("");
+  const [localCustomTypes, setLocalCustomTypes] = useState<Array<{ type: string; label: string; description: string }>>([]);
 
   useEffect(() => {
     const fetchDemoTrader = async () => {
@@ -305,8 +338,44 @@ export default function Documents() {
     return documents.find(d => d.documentType === docType) || null;
   };
 
+  // Derive custom document types from uploaded documents that aren't in the preset list
+  const derivedCustomTypes = documents
+    .filter(doc => !DOCUMENT_TYPES.includes(doc.documentType as any))
+    .map(doc => doc.documentType)
+    .filter((type, index, self) => self.indexOf(type) === index); // unique only
+
+  // Combine local custom types with derived ones
+  const customDocumentTypes = [
+    ...localCustomTypes,
+    ...derivedCustomTypes
+      .filter(type => !localCustomTypes.some(c => c.type === type))
+      .map(type => ({
+        type,
+        label: type.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+        description: `Custom document: ${type.replace(/_/g, ' ')}`
+      }))
+  ];
+
+  const getDocumentLabel = (docType: string): string => {
+    if (DOCUMENT_TYPE_LABELS[docType]) {
+      return DOCUMENT_TYPE_LABELS[docType];
+    }
+    const custom = customDocumentTypes.find(c => c.type === docType);
+    return custom?.label || docType.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  };
+
+  const getDocumentDescription = (docType: string): string => {
+    if (DOCUMENT_TYPE_DESCRIPTIONS[docType]) {
+      return DOCUMENT_TYPE_DESCRIPTIONS[docType];
+    }
+    const custom = customDocumentTypes.find(c => c.type === docType);
+    return custom?.description || `Custom document: ${docType.replace(/_/g, ' ')}`;
+  };
+
+  const allDocumentTypes = [...DOCUMENT_TYPES, ...customDocumentTypes.map(c => c.type)];
+
   const getComplianceStats = () => {
-    const total = DOCUMENT_TYPES.length;
+    const total = allDocumentTypes.length;
     const uploaded = documents.length;
     const approved = documents.filter(d => d.status === 'approved').length;
     const pending = documents.filter(d => d.status === 'pending').length;
@@ -314,6 +383,43 @@ export default function Documents() {
     const missing = total - uploaded;
     
     return { total, uploaded, approved, pending, rejected, missing };
+  };
+
+  const handleAddCategory = () => {
+    if (!newCategoryName.trim()) {
+      toast({
+        title: "Missing Name",
+        description: "Please enter a name for the document category.",
+        variant: "destructive"
+      });
+      return;
+    }
+    
+    const typeKey = newCategoryName.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
+    
+    if (DOCUMENT_TYPES.includes(typeKey as any) || customDocumentTypes.some(c => c.type === typeKey)) {
+      toast({
+        title: "Category Exists",
+        description: "A document category with this name already exists.",
+        variant: "destructive"
+      });
+      return;
+    }
+    
+    setLocalCustomTypes(prev => [...prev, {
+      type: typeKey,
+      label: newCategoryName.trim(),
+      description: newCategoryDescription.trim() || `Custom document: ${newCategoryName.trim()}`
+    }]);
+    
+    toast({
+      title: "Category Added",
+      description: `"${newCategoryName}" has been added as a document category.`,
+    });
+    
+    setNewCategoryName("");
+    setNewCategoryDescription("");
+    setAddCategoryDialogOpen(false);
   };
 
   const stats = getComplianceStats();
@@ -383,10 +489,23 @@ export default function Documents() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Required Documents</CardTitle>
-            <CardDescription>
-              All documents must be uploaded and approved before you can trade.
-            </CardDescription>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle>Required Documents</CardTitle>
+                <CardDescription>
+                  All documents must be uploaded and approved before you can trade.
+                </CardDescription>
+              </div>
+              <Button 
+                variant="outline" 
+                size="sm"
+                onClick={() => setAddCategoryDialogOpen(true)}
+                data-testid="button-add-document-category"
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Add Category
+              </Button>
+            </div>
           </CardHeader>
           <CardContent className="space-y-4">
             {DOCUMENT_TYPES.map((docType) => (
@@ -397,6 +516,20 @@ export default function Documents() {
                 onUpload={handleUploadClick}
                 onDelete={(id) => deleteMutation.mutate(id)}
                 isDeleting={deleteMutation.isPending}
+                label={DOCUMENT_TYPE_LABELS[docType]}
+                description={DOCUMENT_TYPE_DESCRIPTIONS[docType]}
+              />
+            ))}
+            {customDocumentTypes.map((custom) => (
+              <DocItem 
+                key={custom.type}
+                documentType={custom.type}
+                document={getDocumentByType(custom.type)}
+                onUpload={handleUploadClick}
+                onDelete={(id) => deleteMutation.mutate(id)}
+                isDeleting={deleteMutation.isPending}
+                label={custom.label}
+                description={custom.description}
               />
             ))}
           </CardContent>
@@ -407,7 +540,7 @@ export default function Documents() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              Upload {selectedDocType ? DOCUMENT_TYPE_LABELS[selectedDocType] : 'Document'}
+              Upload {selectedDocType ? getDocumentLabel(selectedDocType) : 'Document'}
             </DialogTitle>
             <DialogDescription>
               Upload your document for review. Once approved, it will be marked as valid.
@@ -448,6 +581,51 @@ export default function Documents() {
                 data-testid="submit-upload"
               >
                 {uploadMutation.isPending ? 'Uploading...' : 'Upload Document'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={addCategoryDialogOpen} onOpenChange={setAddCategoryDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add Document Category</DialogTitle>
+            <DialogDescription>
+              Create a custom document category for additional compliance documents.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 mt-4">
+            <div>
+              <Label htmlFor="categoryName">Category Name</Label>
+              <Input
+                id="categoryName"
+                placeholder="e.g., Health & Safety Training"
+                value={newCategoryName}
+                onChange={(e) => setNewCategoryName(e.target.value)}
+                data-testid="input-category-name"
+              />
+            </div>
+            <div>
+              <Label htmlFor="categoryDescription">Description (optional)</Label>
+              <Input
+                id="categoryDescription"
+                placeholder="Brief description of this document type"
+                value={newCategoryDescription}
+                onChange={(e) => setNewCategoryDescription(e.target.value)}
+                data-testid="input-category-description"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setAddCategoryDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button 
+                onClick={handleAddCategory}
+                disabled={!newCategoryName.trim()}
+                data-testid="button-submit-category"
+              >
+                Add Category
               </Button>
             </div>
           </div>

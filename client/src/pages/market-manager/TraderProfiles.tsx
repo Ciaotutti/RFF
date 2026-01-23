@@ -1,5 +1,5 @@
 import MarketManagerLayout from "@/components/MarketManagerLayout";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -7,152 +7,111 @@ import {
   User, 
   Phone, 
   Mail, 
-  MapPin, 
   FileText,
-  Shield,
-  Calendar,
   Search,
-  Star,
   AlertTriangle,
   CheckCircle2,
   Clock,
-  ExternalLink
+  ExternalLink,
+  Download,
+  Loader2,
+  Eye,
+  XCircle
 } from "lucide-react";
-import { useState } from "react";
-import { cn } from "@/lib/utils";
+import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { Trader, ComplianceDocument } from "@shared/schema";
 
-interface Trader {
-  id: string;
-  name: string;
-  businessName: string;
-  category: string;
-  stall: string;
-  phone: string;
-  email: string;
-  emergencyContact: {
-    name: string;
-    phone: string;
-    relation: string;
-  };
-  status: "checked-in" | "assigned" | "not-arrived";
-  rating: number;
-  memberSince: string;
-  documents: {
-    name: string;
-    status: "valid" | "expiring" | "expired";
-    expiry?: string;
-  }[];
-  notes: string[];
-}
-
-const traders: Trader[] = [
-  {
-    id: "T001",
-    name: "Sarah Johnson",
-    businessName: "Sarah's Sourdough",
-    category: "Bakery",
-    stall: "A01",
-    phone: "07700 900111",
-    email: "sarah@sarahssourdough.co.uk",
-    emergencyContact: { name: "Tom Johnson", phone: "07700 900112", relation: "Spouse" },
-    status: "checked-in",
-    rating: 5,
-    memberSince: "March 2022",
-    documents: [
-      { name: "Food Hygiene Certificate", status: "valid", expiry: "Dec 2026" },
-      { name: "Public Liability Insurance", status: "valid", expiry: "Jun 2026" },
-      { name: "Trading License", status: "expiring", expiry: "Feb 2026" },
-    ],
-    notes: ["Excellent presentation", "Always on time", "Popular with customers"],
-  },
-  {
-    id: "T002",
-    name: "Mike Chen",
-    businessName: "Mike's Vintage Records",
-    category: "Music",
-    stall: "B05",
-    phone: "07700 900222",
-    email: "mike@vintagerecords.com",
-    emergencyContact: { name: "Lisa Chen", phone: "07700 900223", relation: "Sister" },
-    status: "not-arrived",
-    rating: 3,
-    memberSince: "September 2023",
-    documents: [
-      { name: "Public Liability Insurance", status: "valid", expiry: "Aug 2026" },
-      { name: "Trading License", status: "valid", expiry: "Sep 2026" },
-    ],
-    notes: ["Has had 3 no-shows", "Stock variety is good", "Can be late to pack down"],
-  },
-  {
-    id: "T003",
-    name: "Emma Wilson",
-    businessName: "The Olive Branch",
-    category: "Mediterranean",
-    stall: "A05",
-    phone: "07700 900333",
-    email: "emma@olivebranch.uk",
-    emergencyContact: { name: "David Wilson", phone: "07700 900334", relation: "Husband" },
-    status: "checked-in",
-    rating: 5,
-    memberSince: "January 2021",
-    documents: [
-      { name: "Food Hygiene Certificate", status: "valid", expiry: "Mar 2027" },
-      { name: "Public Liability Insurance", status: "valid", expiry: "Jan 2027" },
-      { name: "Trading License", status: "valid", expiry: "Jan 2027" },
-    ],
-    notes: ["Long-standing trader", "Great customer service", "Willing to help other traders"],
-  },
-  {
-    id: "T004",
-    name: "James Brown",
-    businessName: "Artisan Cheese Co",
-    category: "Dairy",
-    stall: "A03",
-    phone: "07700 900444",
-    email: "james@artisancheese.co",
-    emergencyContact: { name: "Anne Brown", phone: "07700 900445", relation: "Mother" },
-    status: "assigned",
-    rating: 4,
-    memberSince: "June 2022",
-    documents: [
-      { name: "Food Hygiene Certificate", status: "expired", expiry: "Dec 2025" },
-      { name: "Public Liability Insurance", status: "valid", expiry: "Jul 2026" },
-      { name: "Trading License", status: "valid", expiry: "Jun 2026" },
-    ],
-    notes: ["Need to chase up food hygiene renewal", "High quality products"],
-  },
-];
-
-const statusConfig = {
-  "checked-in": { label: "Checked In", color: "bg-green-100 text-green-700 border-green-200" },
-  "assigned": { label: "Assigned", color: "bg-amber-100 text-amber-700 border-amber-200" },
-  "not-arrived": { label: "Not Arrived", color: "bg-red-100 text-red-700 border-red-200" },
+const DOCUMENT_TYPE_LABELS: Record<string, string> = {
+  insurance: 'Insurance',
+  food_hygiene_certificate: 'Food Hygiene Certificate',
+  haccp: 'HACCP',
+  risk_assessment: 'Risk Assessment',
+  fire_risk_assessment: 'Fire Risk Assessment',
+  food_business_registration: 'Food Business Registration',
+  food_hygiene_rating: 'Food Hygiene Rating',
+  gas_safety_certificate: 'Gas Safety Certificate',
+  pat_certificate: 'PAT Certificate'
 };
 
 const docStatusConfig = {
-  valid: { label: "Valid", color: "bg-green-100 text-green-700" },
-  expiring: { label: "Expiring Soon", color: "bg-amber-100 text-amber-700" },
-  expired: { label: "Expired", color: "bg-red-100 text-red-700" },
+  approved: { label: "Approved", color: "bg-green-100 text-green-700", icon: CheckCircle2 },
+  pending: { label: "Pending", color: "bg-blue-100 text-blue-700", icon: Clock },
+  rejected: { label: "Rejected", color: "bg-red-100 text-red-700", icon: XCircle },
 };
 
 export default function TraderProfiles() {
   const [searchTerm, setSearchTerm] = useState("");
+  const [traders, setTraders] = useState<Trader[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [selectedTrader, setSelectedTrader] = useState<Trader | null>(null);
+  const [traderDocuments, setTraderDocuments] = useState<ComplianceDocument[]>([]);
+  const [loadingDocuments, setLoadingDocuments] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
+
+  useEffect(() => {
+    fetchTraders();
+  }, []);
+
+  const fetchTraders = async () => {
+    try {
+      const res = await fetch('/api/traders');
+      if (res.ok) {
+        const data = await res.json();
+        setTraders(data);
+      }
+    } catch (error) {
+      console.error('Failed to fetch traders:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const fetchTraderDocuments = async (traderId: string) => {
+    setLoadingDocuments(true);
+    try {
+      const res = await fetch(`/api/documents/trader/${traderId}`);
+      if (res.ok) {
+        const data = await res.json();
+        setTraderDocuments(data);
+      }
+    } catch (error) {
+      console.error('Failed to fetch documents:', error);
+    } finally {
+      setLoadingDocuments(false);
+    }
+  };
 
   const filteredTraders = traders.filter(trader => {
     return searchTerm === "" ||
-      trader.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      trader.contactName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       trader.businessName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      trader.stall.toLowerCase().includes(searchTerm.toLowerCase());
+      trader.category.toLowerCase().includes(searchTerm.toLowerCase());
   });
 
   const openTraderProfile = (trader: Trader) => {
     setSelectedTrader(trader);
     setDialogOpen(true);
+    fetchTraderDocuments(trader.id);
   };
+
+  const getDocumentStats = () => {
+    const approved = traderDocuments.filter(d => d.status === 'approved').length;
+    const pending = traderDocuments.filter(d => d.status === 'pending').length;
+    const rejected = traderDocuments.filter(d => d.status === 'rejected').length;
+    return { approved, pending, rejected, total: traderDocuments.length };
+  };
+
+  if (isLoading) {
+    return (
+      <MarketManagerLayout>
+        <div className="flex items-center justify-center min-h-[400px]">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      </MarketManagerLayout>
+    );
+  }
 
   return (
     <MarketManagerLayout>
@@ -180,12 +139,25 @@ export default function TraderProfiles() {
           <Card>
             <CardContent className="p-4">
               <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center">
+                  <User className="h-5 w-5 text-blue-600" />
+                </div>
+                <div>
+                  <p className="text-2xl font-bold">{traders.length}</p>
+                  <p className="text-sm text-muted-foreground">Total Traders</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4">
+              <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-lg bg-green-100 flex items-center justify-center">
                   <CheckCircle2 className="h-5 w-5 text-green-600" />
                 </div>
                 <div>
-                  <p className="text-2xl font-bold">{traders.filter(t => t.status === "checked-in").length}</p>
-                  <p className="text-sm text-muted-foreground">Checked In</p>
+                  <p className="text-2xl font-bold">{traders.filter(t => t.status === 'active').length}</p>
+                  <p className="text-sm text-muted-foreground">Active</p>
                 </div>
               </div>
             </CardContent>
@@ -197,8 +169,8 @@ export default function TraderProfiles() {
                   <Clock className="h-5 w-5 text-amber-600" />
                 </div>
                 <div>
-                  <p className="text-2xl font-bold">{traders.filter(t => t.status === "assigned").length}</p>
-                  <p className="text-sm text-muted-foreground">Awaiting</p>
+                  <p className="text-2xl font-bold">{traders.filter(t => t.status === 'pending').length}</p>
+                  <p className="text-sm text-muted-foreground">Pending</p>
                 </div>
               </div>
             </CardContent>
@@ -210,23 +182,8 @@ export default function TraderProfiles() {
                   <AlertTriangle className="h-5 w-5 text-red-600" />
                 </div>
                 <div>
-                  <p className="text-2xl font-bold">
-                    {traders.filter(t => t.documents.some(d => d.status === "expired" || d.status === "expiring")).length}
-                  </p>
-                  <p className="text-sm text-muted-foreground">Doc Issues</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center">
-                  <User className="h-5 w-5 text-blue-600" />
-                </div>
-                <div>
-                  <p className="text-2xl font-bold">{traders.length}</p>
-                  <p className="text-sm text-muted-foreground">Total Traders</p>
+                  <p className="text-2xl font-bold">{traders.filter(t => t.status === 'incomplete' || t.status === 'suspended').length}</p>
+                  <p className="text-sm text-muted-foreground">Issues</p>
                 </div>
               </div>
             </CardContent>
@@ -235,13 +192,14 @@ export default function TraderProfiles() {
 
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle>Today's Traders</CardTitle>
+            <CardTitle>All Traders</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-3">
-              {filteredTraders.map((trader) => {
-                const hasDocIssues = trader.documents.some(d => d.status === "expired" || d.status === "expiring");
-                return (
+            {filteredTraders.length === 0 ? (
+              <p className="text-center text-muted-foreground py-8">No traders found.</p>
+            ) : (
+              <div className="space-y-3">
+                {filteredTraders.map((trader) => (
                   <div 
                     key={trader.id}
                     onClick={() => openTraderProfile(trader)}
@@ -252,39 +210,31 @@ export default function TraderProfiles() {
                       <div className="flex items-start gap-4">
                         <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
                           <span className="text-lg font-bold text-primary">
-                            {trader.name.split(' ').map(n => n[0]).join('')}
+                            {trader.businessName.split(' ').slice(0, 2).map(n => n[0]).join('')}
                           </span>
                         </div>
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
                             <h3 className="font-medium">{trader.businessName}</h3>
-                            <Badge variant="outline" className={statusConfig[trader.status].color}>
-                              {statusConfig[trader.status].label}
+                            <Badge variant="outline" className={
+                              trader.status === 'active' 
+                                ? 'bg-green-100 text-green-700 border-green-200' 
+                                : trader.status === 'pending'
+                                ? 'bg-amber-100 text-amber-700 border-amber-200'
+                                : 'bg-red-100 text-red-700 border-red-200'
+                            }>
+                              {trader.status.charAt(0).toUpperCase() + trader.status.slice(1)}
                             </Badge>
-                            {hasDocIssues && (
-                              <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200 gap-1">
-                                <AlertTriangle className="h-3 w-3" />
-                                Doc Issue
-                              </Badge>
-                            )}
                           </div>
-                          <p className="text-sm text-muted-foreground">{trader.name} • {trader.category}</p>
+                          <p className="text-sm text-muted-foreground">{trader.contactName} - {trader.category}</p>
                           <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
-                            <span className="flex items-center gap-1">
-                              <MapPin className="h-3 w-3" />
-                              Stall {trader.stall}
-                            </span>
                             <span className="flex items-center gap-1">
                               <Phone className="h-3 w-3" />
                               {trader.phone}
                             </span>
                             <span className="flex items-center gap-1">
-                              {Array.from({ length: 5 }).map((_, i) => (
-                                <Star key={i} className={cn(
-                                  "h-3 w-3",
-                                  i < trader.rating ? "text-amber-400 fill-amber-400" : "text-gray-300"
-                                )} />
-                              ))}
+                              <Mail className="h-3 w-3" />
+                              {trader.email}
                             </span>
                           </div>
                         </div>
@@ -294,9 +244,9 @@ export default function TraderProfiles() {
                       </Button>
                     </div>
                   </div>
-                );
-              })}
-            </div>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -308,12 +258,12 @@ export default function TraderProfiles() {
                   <div className="flex items-center gap-4">
                     <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center">
                       <span className="text-2xl font-bold text-primary">
-                        {selectedTrader.name.split(' ').map(n => n[0]).join('')}
+                        {selectedTrader.businessName.split(' ').slice(0, 2).map(n => n[0]).join('')}
                       </span>
                     </div>
                     <div>
                       <DialogTitle className="text-xl font-serif">{selectedTrader.businessName}</DialogTitle>
-                      <p className="text-muted-foreground">{selectedTrader.name}</p>
+                      <p className="text-muted-foreground">{selectedTrader.contactName}</p>
                     </div>
                   </div>
                 </DialogHeader>
@@ -332,23 +282,20 @@ export default function TraderProfiles() {
                         <p className="font-medium mt-1">{selectedTrader.category}</p>
                       </div>
                       <div className="p-4 rounded-lg bg-muted/50">
-                        <p className="text-xs text-muted-foreground uppercase tracking-wide">Stall</p>
-                        <p className="font-medium mt-1">{selectedTrader.stall}</p>
+                        <p className="text-xs text-muted-foreground uppercase tracking-wide">Status</p>
+                        <p className="font-medium mt-1 capitalize">{selectedTrader.status}</p>
                       </div>
                       <div className="p-4 rounded-lg bg-muted/50">
                         <p className="text-xs text-muted-foreground uppercase tracking-wide">Member Since</p>
-                        <p className="font-medium mt-1">{selectedTrader.memberSince}</p>
+                        <p className="font-medium mt-1">
+                          {selectedTrader.createdAt 
+                            ? new Date(selectedTrader.createdAt).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })
+                            : 'Unknown'}
+                        </p>
                       </div>
                       <div className="p-4 rounded-lg bg-muted/50">
-                        <p className="text-xs text-muted-foreground uppercase tracking-wide">Rating</p>
-                        <div className="flex items-center gap-1 mt-1">
-                          {Array.from({ length: 5 }).map((_, i) => (
-                            <Star key={i} className={cn(
-                              "h-4 w-4",
-                              i < selectedTrader.rating ? "text-amber-400 fill-amber-400" : "text-gray-300"
-                            )} />
-                          ))}
-                        </div>
+                        <p className="text-xs text-muted-foreground uppercase tracking-wide">Documents</p>
+                        <p className="font-medium mt-1">{traderDocuments.length} uploaded</p>
                       </div>
                     </div>
 
@@ -365,63 +312,114 @@ export default function TraderProfiles() {
                         </a>
                       </div>
                     </div>
-
-                    <div className="space-y-3">
-                      <h4 className="font-medium flex items-center gap-2">
-                        <AlertTriangle className="h-4 w-4 text-amber-500" />
-                        Emergency Contact
-                      </h4>
-                      <div className="p-4 rounded-lg bg-amber-50 border border-amber-200">
-                        <p className="font-medium">{selectedTrader.emergencyContact.name}</p>
-                        <p className="text-sm text-muted-foreground">{selectedTrader.emergencyContact.relation}</p>
-                        <a href={`tel:${selectedTrader.emergencyContact.phone}`} className="text-sm text-primary hover:underline">
-                          {selectedTrader.emergencyContact.phone}
-                        </a>
-                      </div>
-                    </div>
                   </TabsContent>
 
                   <TabsContent value="documents" className="mt-4 space-y-3">
-                    {selectedTrader.documents.map((doc, index) => (
-                      <div key={index} className="flex items-center justify-between p-4 rounded-lg border">
-                        <div className="flex items-center gap-3">
-                          <FileText className="h-5 w-5 text-muted-foreground" />
-                          <div>
-                            <p className="font-medium">{doc.name}</p>
-                            {doc.expiry && <p className="text-sm text-muted-foreground">Expires: {doc.expiry}</p>}
+                    {loadingDocuments ? (
+                      <div className="flex items-center justify-center py-8">
+                        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                      </div>
+                    ) : traderDocuments.length === 0 ? (
+                      <p className="text-center text-muted-foreground py-8">No documents uploaded yet.</p>
+                    ) : (
+                      <>
+                        <div className="grid grid-cols-3 gap-2 mb-4">
+                          <div className="text-center p-2 bg-green-50 rounded-lg">
+                            <p className="text-lg font-bold text-green-600">{getDocumentStats().approved}</p>
+                            <p className="text-xs text-green-600">Approved</p>
+                          </div>
+                          <div className="text-center p-2 bg-blue-50 rounded-lg">
+                            <p className="text-lg font-bold text-blue-600">{getDocumentStats().pending}</p>
+                            <p className="text-xs text-blue-600">Pending</p>
+                          </div>
+                          <div className="text-center p-2 bg-red-50 rounded-lg">
+                            <p className="text-lg font-bold text-red-600">{getDocumentStats().rejected}</p>
+                            <p className="text-xs text-red-600">Rejected</p>
                           </div>
                         </div>
-                        <Badge className={docStatusConfig[doc.status].color}>
-                          {docStatusConfig[doc.status].label}
-                        </Badge>
-                      </div>
-                    ))}
-                    <Button variant="outline" className="w-full gap-2">
-                      <ExternalLink className="h-4 w-4" />
-                      View All Documents
-                    </Button>
+                        {traderDocuments.map((doc) => {
+                          const statusInfo = docStatusConfig[doc.status as keyof typeof docStatusConfig];
+                          const StatusIcon = statusInfo?.icon || Clock;
+                          return (
+                            <div key={doc.id} className="flex items-center justify-between p-4 rounded-lg border">
+                              <div className="flex items-center gap-3">
+                                <FileText className="h-5 w-5 text-muted-foreground" />
+                                <div>
+                                  <p className="font-medium">
+                                  {DOCUMENT_TYPE_LABELS[doc.documentType] || 
+                                    doc.documentType.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
+                                </p>
+                                  <p className="text-sm text-muted-foreground">{doc.fileName}</p>
+                                  {doc.expiryDate && <p className="text-xs text-muted-foreground">Expires: {doc.expiryDate}</p>}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <Badge className={statusInfo?.color || 'bg-gray-100 text-gray-700'}>
+                                  <StatusIcon className="h-3 w-3 mr-1" />
+                                  {statusInfo?.label || doc.status}
+                                </Badge>
+                                {doc.fileUrl && (
+                                  <>
+                                    <Button 
+                                      variant="ghost" 
+                                      size="icon"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        window.open(doc.fileUrl, '_blank');
+                                      }}
+                                      title="View document"
+                                      data-testid={`view-document-${doc.id}`}
+                                    >
+                                      <Eye className="h-4 w-4" />
+                                    </Button>
+                                    <Button 
+                                      variant="ghost" 
+                                      size="icon"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        const link = document.createElement('a');
+                                        link.href = doc.fileUrl;
+                                        link.download = doc.fileName;
+                                        link.click();
+                                      }}
+                                      title="Download document"
+                                      data-testid={`download-document-${doc.id}`}
+                                    >
+                                      <Download className="h-4 w-4" />
+                                    </Button>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </>
+                    )}
                   </TabsContent>
 
                   <TabsContent value="notes" className="mt-4 space-y-3">
-                    {selectedTrader.notes.map((note, index) => (
-                      <div key={index} className="p-3 rounded-lg bg-muted/50 text-sm">
-                        • {note}
+                    {selectedTrader.notes ? (
+                      <div className="p-3 rounded-lg bg-muted/50 text-sm whitespace-pre-line">
+                        {selectedTrader.notes}
                       </div>
-                    ))}
-                    <Button variant="outline" className="w-full gap-2">
-                      Add Note
-                    </Button>
+                    ) : (
+                      <p className="text-center text-muted-foreground py-8">No notes for this trader.</p>
+                    )}
                   </TabsContent>
                 </Tabs>
 
                 <div className="flex gap-2 mt-4 pt-4 border-t">
-                  <Button variant="outline" className="flex-1 gap-2">
-                    <Phone className="h-4 w-4" />
-                    Call
+                  <Button variant="outline" className="flex-1 gap-2" asChild>
+                    <a href={`tel:${selectedTrader.phone}`}>
+                      <Phone className="h-4 w-4" />
+                      Call
+                    </a>
                   </Button>
-                  <Button variant="outline" className="flex-1 gap-2">
-                    <Mail className="h-4 w-4" />
-                    Email
+                  <Button variant="outline" className="flex-1 gap-2" asChild>
+                    <a href={`mailto:${selectedTrader.email}`}>
+                      <Mail className="h-4 w-4" />
+                      Email
+                    </a>
                   </Button>
                 </div>
               </>
