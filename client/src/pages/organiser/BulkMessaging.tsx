@@ -496,18 +496,6 @@ export default function BulkMessaging() {
                       data-testid="input-message"
                     />
                   </div>
-                  <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                    <span>Available variables:</span>
-                    <Badge variant="outline" className="cursor-pointer" onClick={() => setMessage(m => m + '{trader_name}')}>
-                      {'{trader_name}'}
-                    </Badge>
-                    <Badge variant="outline" className="cursor-pointer" onClick={() => setMessage(m => m + '{market_name}')}>
-                      {'{market_name}'}
-                    </Badge>
-                    <Badge variant="outline" className="cursor-pointer" onClick={() => setMessage(m => m + '{date}')}>
-                      {'{date}'}
-                    </Badge>
-                  </div>
                 </CardContent>
                 <CardFooter className="border-t pt-4 flex justify-between">
                   <div className="flex gap-2">
