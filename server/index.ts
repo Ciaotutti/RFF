@@ -2,6 +2,7 @@ import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
+import { Server as SocketIOServer } from "socket.io";
 import path from "path";
 
 const app = express();
@@ -9,6 +10,22 @@ const app = express();
 // Serve uploaded files statically
 app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 const httpServer = createServer(app);
+
+// Set up Socket.io for real-time updates
+export const io = new SocketIOServer(httpServer, {
+  cors: {
+    origin: "*",
+    methods: ["GET", "POST"]
+  }
+});
+
+io.on("connection", (socket) => {
+  log(`Client connected: ${socket.id}`, "socket.io");
+  
+  socket.on("disconnect", () => {
+    log(`Client disconnected: ${socket.id}`, "socket.io");
+  });
+});
 
 declare module "http" {
   interface IncomingMessage {

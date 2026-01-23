@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { io } from "./index";
 import { 
   insertTraderSchema, insertEmployeeSchema, insertMarketEventSchema, insertMarketSchema, 
   insertTraderMarketInvitationSchema, insertMarketCategorySchema, insertTraderCategoryAccessSchema, 
@@ -642,6 +643,10 @@ export async function registerRoutes(
           relatedId: request.marketId,
           isRead: false
         });
+        
+        // Broadcast for live sync
+        io.emit('interest-request:updated', { traderId: request.traderId, requestId: request.id, status: 'accepted' });
+        io.emit('notifications:updated', { type: 'trader', traderId: request.traderId });
       }
       
       res.json(updatedRequest);
@@ -693,6 +698,10 @@ export async function registerRoutes(
           relatedId: request.marketId,
           isRead: false
         });
+        
+        // Broadcast for live sync
+        io.emit('interest-request:updated', { traderId: request.traderId, requestId: request.id, status: 'rejected' });
+        io.emit('notifications:updated', { type: 'trader', traderId: request.traderId });
       }
       
       res.json(updatedRequest);
@@ -1121,6 +1130,10 @@ export async function registerRoutes(
           relatedId: message.id,
           isRead: false
         });
+        
+        // Broadcast for live sync
+        io.emit('message:created', { traderId, messageId: message.id });
+        io.emit('notifications:updated', { type: 'trader', traderId });
       }
       
       res.status(201).json(message);
@@ -1856,6 +1869,10 @@ export async function registerRoutes(
           relatedId: existing.id
         });
 
+        // Broadcast document update for live sync
+        io.emit('document:updated', { traderId, documentId: existing.id });
+        io.emit('notifications:updated', { type: 'organiser' });
+
         return res.json(updated);
       }
 
@@ -1876,6 +1893,10 @@ export async function registerRoutes(
         traderName: trader.businessName,
         relatedId: document.id
       });
+
+      // Broadcast document create for live sync
+      io.emit('document:created', { traderId, documentId: document.id });
+      io.emit('notifications:updated', { type: 'organiser' });
 
       res.status(201).json(document);
     } catch (error) {
@@ -2018,6 +2039,10 @@ export async function registerRoutes(
         isRead: false
       });
       
+      // Broadcast for live sync
+      io.emit('document:reviewed', { traderId: document.traderId, documentId: document.id, status });
+      io.emit('notifications:updated', { type: 'trader', traderId: document.traderId });
+      
       res.json(document);
     } catch (error) {
       console.error("Error reviewing document:", error);
@@ -2102,6 +2127,10 @@ export async function registerRoutes(
         confirmedAt: new Date(),
         ...extractedData,
       });
+
+      // Broadcast for live sync
+      io.emit('document:updated', { traderId, documentId: req.params.id });
+      io.emit('notifications:updated', { type: 'organiser' });
 
       res.json(updatedDoc);
     } catch (error) {

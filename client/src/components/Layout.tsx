@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import MessageNotifications from "@/components/MessageNotifications";
 import TraderNotifications from "@/components/TraderNotifications";
+import { useLiveSync } from "@/hooks/useLiveSync";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -44,6 +45,9 @@ export default function Layout({ children }: LayoutProps) {
   });
 
   const currentTraderId = traders.find(t => t.businessName === "The Artisan Baker")?.id || traders[0]?.id;
+
+  // Enable live sync for real-time updates
+  useLiveSync({ traderId: currentTraderId });
 
   const { data: unreadCount = 0 } = useQuery<number>({
     queryKey: ["/api/trader-messages", currentTraderId, "count"],

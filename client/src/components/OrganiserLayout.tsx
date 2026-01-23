@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useQuery } from "@tanstack/react-query";
 import OrganiserNotifications from "@/components/OrganiserNotifications";
+import { useLiveSync } from "@/hooks/useLiveSync";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -29,6 +30,9 @@ interface LayoutProps {
 export default function OrganiserLayout({ children }: LayoutProps) {
   const [location] = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Enable live sync for real-time updates
+  useLiveSync({ isOrganiser: true });
 
   const { data: pendingApplications = [] } = useQuery<{ id: string }[]>({
     queryKey: ['/api/trader-applications', 'pending'],
