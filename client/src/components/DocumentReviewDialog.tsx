@@ -155,7 +155,7 @@ export default function DocumentReviewDialog({
     },
     onSuccess: (data) => {
       setDocument(data);
-      queryClient.invalidateQueries({ queryKey: ["documents"] });
+      queryClient.invalidateQueries({ queryKey: ['/api/documents/trader', data.traderId] });
       toast({
         title: "Document uploaded",
         description: "Now you can analyze it with AI or fill in the details manually.",
@@ -194,7 +194,7 @@ export default function DocumentReviewDialog({
         hygieneRating: data.hygieneRating || "",
         engineerName: data.engineerName || "",
       });
-      queryClient.invalidateQueries({ queryKey: ["documents"] });
+      queryClient.invalidateQueries({ queryKey: ['/api/documents/trader', document?.traderId || traderId] });
       toast({
         title: "Document analyzed",
         description: "AI has extracted the document information. Please review and confirm.",
@@ -220,7 +220,7 @@ export default function DocumentReviewDialog({
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["documents"] });
+      queryClient.invalidateQueries({ queryKey: ['/api/documents/trader', document?.traderId || traderId] });
       toast({
         title: "Document saved",
         description: "Document information has been saved successfully.",
