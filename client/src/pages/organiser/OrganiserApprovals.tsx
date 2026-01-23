@@ -11,10 +11,12 @@ import {
   ExternalLink,
   CheckCircle,
   XCircle,
-  Eye
+  Eye,
+  Sparkles
 } from "lucide-react";
 import { Link } from "wouter";
 import type { ComplianceDocument, Trader } from "@shared/schema";
+import OrganiserDocumentDetailsDialog from "@/components/OrganiserDocumentDetailsDialog";
 
 interface DocumentWithTrader extends ComplianceDocument {
   trader: Trader;
@@ -37,6 +39,13 @@ export default function OrganiserApprovals() {
   const [expiredDocuments, setExpiredDocuments] = useState<DocumentWithTrader[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("pending");
+  const [selectedDocument, setSelectedDocument] = useState<DocumentWithTrader | null>(null);
+  const [detailsDialogOpen, setDetailsDialogOpen] = useState(false);
+
+  const handleViewDetails = (doc: DocumentWithTrader) => {
+    setSelectedDocument(doc);
+    setDetailsDialogOpen(true);
+  };
 
   useEffect(() => {
     fetchDocuments();
@@ -160,15 +169,26 @@ export default function OrganiserApprovals() {
                 
                 <div className="flex items-center gap-2 flex-shrink-0">
                   {doc.fileUrl && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => window.open(doc.fileUrl!, '_blank')}
-                      data-testid={`button-view-file-${doc.id}`}
-                    >
-                      <Eye className="h-4 w-4 mr-1" />
-                      View
-                    </Button>
+                    <>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleViewDetails(doc)}
+                        data-testid={`button-view-details-${doc.id}`}
+                      >
+                        <Sparkles className="h-4 w-4 mr-1" />
+                        Details
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => window.open(doc.fileUrl!, '_blank')}
+                        data-testid={`button-view-file-${doc.id}`}
+                      >
+                        <Eye className="h-4 w-4 mr-1" />
+                        View
+                      </Button>
+                    </>
                   )}
                   
                   {type === 'pending' && (
@@ -287,6 +307,13 @@ export default function OrganiserApprovals() {
           </TabsContent>
         </Tabs>
       </div>
+
+      <OrganiserDocumentDetailsDialog
+        document={selectedDocument}
+        traderName={selectedDocument?.trader?.businessName}
+        open={detailsDialogOpen}
+        onOpenChange={setDetailsDialogOpen}
+      />
     </OrganiserLayout>
   );
 }

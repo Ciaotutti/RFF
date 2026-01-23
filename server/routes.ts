@@ -8,8 +8,30 @@ import {
   insertTraderCheckInSchema, insertMarketIncidentSchema, insertSiteDiaryEntrySchema, 
   insertMarketPhotoSchema, insertMarketChecklistSchema, insertDailySummarySchema,
   insertComplianceDocumentSchema, DOCUMENT_TYPES, insertTraderInterestRequestSchema,
-  updateInvitationDetailsSchema, insertTraderStaffSchema, insertStaffInductionSchema
+  updateInvitationDetailsSchema, insertTraderStaffSchema, insertStaffInductionSchema,
+  DocumentType
 } from "@shared/schema";
+import { parseDocument, isDocumentExpiringSoon, isDocumentExpired } from "./services/documentParser";
+import { z } from "zod";
+
+const documentConfirmSchema = z.object({
+  traderId: z.string().min(1, "traderId is required"),
+  expiryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "expiryDate must be in YYYY-MM-DD format").optional().nullable(),
+  issueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "issueDate must be in YYYY-MM-DD format").optional().nullable(),
+  extractedBusinessName: z.string().optional().nullable(),
+  coverageAmount: z.string().optional().nullable(),
+  insurerName: z.string().optional().nullable(),
+  policyNumber: z.string().optional().nullable(),
+  insuredPartyName: z.string().optional().nullable(),
+  certificateNumber: z.string().optional().nullable(),
+  issuingAuthority: z.string().optional().nullable(),
+  hygieneRating: z.string().optional().nullable(),
+  engineerName: z.string().optional().nullable(),
+});
+
+const documentParseRequestSchema = z.object({
+  traderId: z.string().min(1, "traderId is required"),
+});
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -1887,6 +1909,182 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error reviewing document:", error);
       res.status(500).json({ error: "Failed to review document" });
+    }
+  });
+
+  // AI Document Parsing Endpoints
+  
+  // Trigger AI parsing for a document
+  app.post("/api/documents/:id/parse", async (req, res) => {
+    try {
+      const parseResult = documentParseRequestSchema.safeParse(req.body);
+      if (!parseResult.success) {
+        return res.status(400).json({ error: "Invalid request", details: parseResult.error.format() });
+      }
+      
+      const { traderId } = parseResult.data;
+      
+      const document = await storage.getDocumentById(req.params.id);
+      if (!document) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+
+      if (document.traderId !== traderId) {
+        return res.status(403).json({ error: "You are not authorized to parse this document" });
+      }
+
+      // Update status to processing
+      await storage.updateDocument(req.params.id, {
+        aiExtractionStatus: "processing",
+      });
+
+      // Parse the document using AI
+      const extractedData = await parseDocument(
+        document.documentType as DocumentType,
+        document.fileUrl
+      );
+
+      // Update document with extracted data
+      const updatedDoc = await storage.updateDocument(req.params.id, {
+        aiExtractionStatus: "completed",
+        ...extractedData,
+      });
+
+      res.json(updatedDoc);
+    } catch (error) {
+      console.error("Error parsing document:", error);
+      // Update status to failed
+      await storage.updateDocument(req.params.id, {
+        aiExtractionStatus: "failed",
+        aiExtractionError: error instanceof Error ? error.message : "Unknown error",
+      });
+      res.status(500).json({ error: "Failed to parse document" });
+    }
+  });
+
+  // Confirm AI-extracted data (trader confirms/edits and saves)
+  app.post("/api/documents/:id/confirm", async (req, res) => {
+    try {
+      const validationResult = documentConfirmSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ 
+          error: "Invalid request data", 
+          details: validationResult.error.format() 
+        });
+      }
+
+      const { traderId, ...extractedData } = validationResult.data;
+
+      const document = await storage.getDocumentById(req.params.id);
+      if (!document) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+
+      if (document.traderId !== traderId) {
+        return res.status(403).json({ error: "You are not authorized to confirm this document" });
+      }
+
+      const updatedDoc = await storage.updateDocument(req.params.id, {
+        confirmedByTrader: true,
+        confirmedAt: new Date(),
+        ...extractedData,
+      });
+
+      res.json(updatedDoc);
+    } catch (error) {
+      console.error("Error confirming document:", error);
+      res.status(500).json({ error: "Failed to confirm document" });
+    }
+  });
+
+  // Get documents that are expiring soon (within 30 days)
+  app.get("/api/documents/expiring", async (_req, res) => {
+    try {
+      const allDocuments = await storage.getAllComplianceDocuments();
+      const expiringDocuments = allDocuments.filter((doc) => {
+        if (!doc.expiryDate) return false;
+        return isDocumentExpiringSoon(doc.expiryDate, 30);
+      });
+
+      // Group by trader for easier notification handling
+      const byTrader = new Map<string, typeof expiringDocuments>();
+      for (const doc of expiringDocuments) {
+        if (!byTrader.has(doc.traderId)) {
+          byTrader.set(doc.traderId, []);
+        }
+        byTrader.get(doc.traderId)!.push(doc);
+      }
+
+      res.json({
+        documents: expiringDocuments,
+        byTrader: Object.fromEntries(byTrader),
+        count: expiringDocuments.length,
+      });
+    } catch (error) {
+      console.error("Error fetching expiring documents:", error);
+      res.status(500).json({ error: "Failed to fetch expiring documents" });
+    }
+  });
+
+  // Get documents pending AI extraction confirmation
+  app.get("/api/documents/pending-confirmation", async (_req, res) => {
+    try {
+      const allDocuments = await storage.getAllComplianceDocuments();
+      const pendingConfirmation = allDocuments.filter(
+        (doc) => doc.aiExtractionStatus === "completed" && !doc.confirmedByTrader
+      );
+      res.json(pendingConfirmation);
+    } catch (error) {
+      console.error("Error fetching documents pending confirmation:", error);
+      res.status(500).json({ error: "Failed to fetch documents" });
+    }
+  });
+
+  // Create expiry notifications for traders and organisers
+  app.post("/api/documents/send-expiry-alerts", async (_req, res) => {
+    try {
+      const allDocuments = await storage.getAllComplianceDocuments();
+      const expiringDocuments = allDocuments.filter((doc) => {
+        if (!doc.expiryDate) return false;
+        return isDocumentExpiringSoon(doc.expiryDate, 30);
+      });
+
+      const notifications: Array<{ traderId: string; type: string; documentType: string; expiryDate: string }> = [];
+
+      for (const doc of expiringDocuments) {
+        // Create notification for trader
+        const trader = await storage.getTraderById(doc.traderId);
+        if (trader && doc.expiryDate) {
+          const daysUntilExpiry = Math.floor(
+            (new Date(doc.expiryDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24)
+          );
+          
+          // Create organiser notification
+          await storage.createOrganiserNotification({
+            type: "document",
+            title: `Document Expiring Soon: ${trader.businessName}`,
+            content: `${doc.documentType} for ${trader.businessName} expires in ${daysUntilExpiry} days (${doc.expiryDate})`,
+            traderId: doc.traderId,
+            traderName: trader.businessName,
+            relatedId: doc.id,
+          });
+
+          notifications.push({
+            traderId: doc.traderId,
+            type: "expiring",
+            documentType: doc.documentType,
+            expiryDate: doc.expiryDate,
+          });
+        }
+      }
+
+      res.json({
+        message: `Sent ${notifications.length} expiry alerts`,
+        notifications,
+      });
+    } catch (error) {
+      console.error("Error sending expiry alerts:", error);
+      res.status(500).json({ error: "Failed to send expiry alerts" });
     }
   });
 

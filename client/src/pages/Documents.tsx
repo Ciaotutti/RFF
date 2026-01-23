@@ -2,7 +2,7 @@ import Layout from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { FileText, Upload, CheckCircle2, AlertTriangle, XCircle, Clock, Trash2, Loader2, Eye, Download, Plus } from "lucide-react";
+import { FileText, Upload, CheckCircle2, AlertTriangle, XCircle, Clock, Trash2, Loader2, Eye, Download, Plus, Sparkles } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import DocumentReviewDialog from "@/components/DocumentReviewDialog";
 
 const DOCUMENT_TYPE_LABELS: Record<string, string> = {
   insurance: 'Insurance',
@@ -63,6 +64,20 @@ interface ComplianceDocument {
   reviewNotes: string | null;
   uploadedAt: string;
   reviewedAt: string | null;
+  aiExtractionStatus?: 'pending' | 'processing' | 'completed' | 'failed';
+  aiExtractionError?: string | null;
+  confirmedByTrader?: boolean;
+  confirmedAt?: string | null;
+  coverageAmount?: string | null;
+  insurerName?: string | null;
+  policyNumber?: string | null;
+  insuredPartyName?: string | null;
+  certificateNumber?: string | null;
+  issuingAuthority?: string | null;
+  hygieneRating?: string | null;
+  engineerName?: string | null;
+  issueDate?: string | null;
+  extractedBusinessName?: string | null;
 }
 
 interface DocItemProps {
@@ -70,12 +85,13 @@ interface DocItemProps {
   document: ComplianceDocument | null;
   onUpload: (docType: string) => void;
   onDelete: (docId: string) => void;
+  onReview: (doc: ComplianceDocument) => void;
   isDeleting: boolean;
   label: string;
   description: string;
 }
 
-function DocItem({ documentType, document, onUpload, onDelete, isDeleting, label, description }: DocItemProps) {
+function DocItem({ documentType, document, onUpload, onDelete, onReview, isDeleting, label, description }: DocItemProps) {
   const getStatus = (): 'approved' | 'pending' | 'rejected' | 'missing' => {
     if (!document) return 'missing';
     return document.status as 'approved' | 'pending' | 'rejected';
@@ -170,6 +186,17 @@ function DocItem({ documentType, document, onUpload, onDelete, isDeleting, label
             >
               <Download className="h-4 w-4" />
             </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onReview(document)}
+              title="Review with AI"
+              data-testid={`review-document-${documentType}`}
+              className="flex items-center gap-1"
+            >
+              <Sparkles className="h-4 w-4" />
+              {document.confirmedByTrader ? "View" : "Review"}
+            </Button>
           </>
         )}
         {document && (
@@ -212,6 +239,13 @@ export default function Documents() {
   const [newCategoryName, setNewCategoryName] = useState("");
   const [newCategoryDescription, setNewCategoryDescription] = useState("");
   const [localCustomTypes, setLocalCustomTypes] = useState<Array<{ type: string; label: string; description: string }>>([]);
+  const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
+  const [reviewDocument, setReviewDocument] = useState<ComplianceDocument | null>(null);
+
+  const handleReviewDocument = (doc: ComplianceDocument) => {
+    setReviewDocument(doc);
+    setReviewDialogOpen(true);
+  };
 
   useEffect(() => {
     const fetchDemoTrader = async () => {
@@ -520,6 +554,7 @@ export default function Documents() {
                 document={getDocumentByType(docType)}
                 onUpload={handleUploadClick}
                 onDelete={(id) => deleteMutation.mutate(id)}
+                onReview={handleReviewDocument}
                 isDeleting={deleteMutation.isPending}
                 label={DOCUMENT_TYPE_LABELS[docType]}
                 description={DOCUMENT_TYPE_DESCRIPTIONS[docType]}
@@ -532,6 +567,7 @@ export default function Documents() {
                 document={getDocumentByType(custom.type)}
                 onUpload={handleUploadClick}
                 onDelete={(id) => deleteMutation.mutate(id)}
+                onReview={handleReviewDocument}
                 isDeleting={deleteMutation.isPending}
                 label={custom.label}
                 description={custom.description}
@@ -636,6 +672,12 @@ export default function Documents() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <DocumentReviewDialog
+        document={reviewDocument}
+        open={reviewDialogOpen}
+        onOpenChange={setReviewDialogOpen}
+      />
     </Layout>
   );
 }

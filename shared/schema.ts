@@ -793,3 +793,6 @@ export const staffInductionsRelations = relations(staffInductions, ({ one }) => 
     references: [marketCategories.id],
   }),
 }));
+
+// Re-export chat models for AI integration
+export * from "./models/chat";
