@@ -2,25 +2,34 @@ import MarketManagerLayout from "@/components/MarketManagerLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { 
   Send, 
   MessageSquare, 
-  Users, 
   Clock, 
   AlertTriangle,
   Cloud,
   CheckCircle2,
   Zap,
   Bell,
-  ChevronRight,
-  MessageCircle
+  MessageCircle,
+  Loader2
 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
+import { useParams } from "wouter";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
+import type { MarketBroadcast, TraderMarketInvitation } from "@shared/schema";
+import { format } from "date-fns";
 
 interface QuickMessage {
   id: string;
@@ -28,15 +37,7 @@ interface QuickMessage {
   message: string;
   icon: React.ElementType;
   color: string;
-}
-
-interface SentMessage {
-  id: string;
-  message: string;
-  recipients: string;
-  time: string;
-  status: "sent" | "delivered" | "failed";
-  channel?: "sms" | "push" | "whatsapp";
+  urgency: "normal" | "urgent" | "emergency";
 }
 
 const quickMessages: QuickMessage[] = [
@@ -45,68 +46,120 @@ const quickMessages: QuickMessage[] = [
     label: "Weather Alert", 
     message: "Rain starting soon - please cover your stalls and secure loose items.", 
     icon: Cloud, 
-    color: "bg-blue-500" 
+    color: "bg-blue-500",
+    urgency: "urgent"
   },
   { 
     id: "closing", 
     label: "Closing Soon", 
     message: "Market closes in 30 minutes. Please start wrapping up and prepare for pack-down.", 
     icon: Clock, 
-    color: "bg-amber-500" 
+    color: "bg-amber-500",
+    urgency: "normal"
   },
   { 
     id: "emergency", 
     label: "Emergency Alert", 
     message: "Please stay calm and follow staff instructions. More information coming shortly.", 
     icon: AlertTriangle, 
-    color: "bg-red-500" 
+    color: "bg-red-500",
+    urgency: "emergency"
   },
   { 
     id: "power", 
     label: "Power Update", 
     message: "Temporary power outage in Section B. Electrician on site, estimated fix: 20 mins.", 
     icon: Zap, 
-    color: "bg-purple-500" 
+    color: "bg-purple-500",
+    urgency: "urgent"
   },
 ];
 
-const traderGroups = [
-  { id: "all", label: "All Traders", count: 32 },
-  { id: "checked-in", label: "Checked-In Only", count: 24 },
-  { id: "food", label: "Food & Drink", count: 12 },
-  { id: "retail", label: "Retail & Crafts", count: 14 },
-  { id: "section-a", label: "Section A", count: 8 },
-  { id: "section-b", label: "Section B", count: 8 },
-  { id: "section-c", label: "Section C", count: 8 },
-];
-
 export default function QuickComms() {
+  const { marketId } = useParams<{ marketId: string }>();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  
   const [selectedMessage, setSelectedMessage] = useState<QuickMessage | null>(null);
   const [customMessage, setCustomMessage] = useState("");
-  const [selectedGroups, setSelectedGroups] = useState<string[]>(["all"]);
+  const [customUrgency, setCustomUrgency] = useState<"normal" | "urgent" | "emergency">("normal");
   const [sendMethod, setSendMethod] = useState<"sms" | "push" | "whatsapp" | "all">("all");
 
-  const sentMessages: SentMessage[] = [
-    { id: "1", message: "Rain starting soon - please cover your stalls and secure loose items.", recipients: "All Traders (32)", time: "10:30 AM", status: "delivered", channel: "whatsapp" },
-    { id: "2", message: "Welcome to today's market! Please check in at the manager station.", recipients: "All Traders (32)", time: "08:00 AM", status: "delivered", channel: "push" },
-    { id: "3", message: "Reminder: Food traders - health inspector visiting today at 11am.", recipients: "Food & Drink (12)", time: "Yesterday", status: "delivered", channel: "sms" },
-  ];
+  const { data: invitations = [] } = useQuery<TraderMarketInvitation[]>({
+    queryKey: ["/api/invitations/market", marketId],
+    queryFn: async () => {
+      const res = await fetch(`/api/invitations/market/${marketId}`);
+      if (!res.ok) throw new Error("Failed to fetch invitations");
+      const all = await res.json();
+      return all.filter((inv: TraderMarketInvitation) => inv.status === 'accepted');
+    },
+    enabled: !!marketId,
+  });
 
-  const toggleGroup = (groupId: string) => {
-    if (groupId === "all") {
-      setSelectedGroups(["all"]);
-    } else {
-      const newGroups = selectedGroups.includes(groupId)
-        ? selectedGroups.filter(g => g !== groupId)
-        : [...selectedGroups.filter(g => g !== "all"), groupId];
-      setSelectedGroups(newGroups.length ? newGroups : ["all"]);
-    }
+  const { data: broadcasts = [], isLoading: broadcastsLoading } = useQuery<MarketBroadcast[]>({
+    queryKey: ["/api/markets", marketId, "broadcasts"],
+    queryFn: async () => {
+      const res = await fetch(`/api/markets/${marketId}/broadcasts`);
+      if (!res.ok) throw new Error("Failed to fetch broadcasts");
+      return res.json();
+    },
+    enabled: !!marketId,
+  });
+
+  const sendBroadcastMutation = useMutation({
+    mutationFn: async (data: { message: string; channel: string; urgency: string }) => {
+      const res = await fetch(`/api/markets/${marketId}/broadcasts`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: data.message,
+          recipientGroup: "all",
+          channel: data.channel,
+          urgency: data.urgency
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to send broadcast");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/markets", marketId, "broadcasts"] });
+      setSelectedMessage(null);
+      setCustomMessage("");
+      toast({
+        title: "Message sent!",
+        description: `Your message has been sent to ${recipientCount} traders.`,
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Failed to send message",
+        description: "Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const recipientCount = invitations.length;
+  const messageToSend = selectedMessage?.message || customMessage;
+  const urgency = selectedMessage?.urgency || customUrgency;
+
+  const handleSend = () => {
+    if (!messageToSend.trim()) return;
+    sendBroadcastMutation.mutate({
+      message: messageToSend,
+      channel: sendMethod,
+      urgency: urgency,
+    });
   };
 
-  const messageToSend = selectedMessage?.message || customMessage;
-  const recipientCount = selectedGroups.includes("all") 
-    ? 32 
-    : traderGroups.filter(g => selectedGroups.includes(g.id)).reduce((sum, g) => sum + g.count, 0);
+  const getChannelIcon = (channel: string) => {
+    switch (channel) {
+      case 'whatsapp': return <MessageCircle className="h-3 w-3 text-green-500" />;
+      case 'sms': return <MessageSquare className="h-3 w-3 text-blue-500" />;
+      case 'push': return <Bell className="h-3 w-3 text-purple-500" />;
+      default: return <Zap className="h-3 w-3 text-amber-500" />;
+    }
+  };
 
   return (
     <MarketManagerLayout>
@@ -115,7 +168,7 @@ export default function QuickComms() {
           <h1 className="text-3xl font-serif font-bold text-foreground" data-testid="text-page-title">
             Quick Communications
           </h1>
-          <p className="text-muted-foreground mt-1">Send instant notifications to traders via SMS or push notification</p>
+          <p className="text-muted-foreground mt-1">Send instant notifications to traders attending this market</p>
         </div>
 
         <div className="grid lg:grid-cols-3 gap-6">
@@ -183,35 +236,22 @@ export default function QuickComms() {
                   <span>{messageToSend.length} characters</span>
                   <span>SMS limit: 160 characters</span>
                 </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Users className="h-5 w-5" />
-                  Select Recipients
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="flex flex-wrap gap-2">
-                  {traderGroups.map((group) => (
-                    <button
-                      key={group.id}
-                      onClick={() => toggleGroup(group.id)}
-                      className={cn(
-                        "px-4 py-2 rounded-full text-sm font-medium transition-all border",
-                        selectedGroups.includes(group.id)
-                          ? "bg-primary text-primary-foreground border-primary"
-                          : "bg-muted text-muted-foreground border-transparent hover:border-primary/50"
-                      )}
-                      data-testid={`group-${group.id}`}
-                    >
-                      {group.label}
-                      <span className="ml-2 opacity-70">({group.count})</span>
-                    </button>
-                  ))}
-                </div>
+                
+                {!selectedMessage && (
+                  <div className="space-y-2">
+                    <Label>Message Urgency</Label>
+                    <Select value={customUrgency} onValueChange={(v) => setCustomUrgency(v as any)}>
+                      <SelectTrigger data-testid="select-urgency">
+                        <SelectValue placeholder="Select urgency level" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="normal">Normal - Regular update</SelectItem>
+                        <SelectItem value="urgent">Urgent - Time sensitive</SelectItem>
+                        <SelectItem value="emergency">Emergency - Immediate action needed</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
               </CardContent>
             </Card>
           </div>
@@ -275,15 +315,28 @@ export default function QuickComms() {
                     <span className="text-muted-foreground">Message length</span>
                     <span className="font-medium">{messageToSend.length} chars</span>
                   </div>
+                  {urgency !== "normal" && (
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-muted-foreground">Urgency</span>
+                      <Badge variant={urgency === "emergency" ? "destructive" : "secondary"}>
+                        {urgency.charAt(0).toUpperCase() + urgency.slice(1)}
+                      </Badge>
+                    </div>
+                  )}
                 </div>
 
                 <Button 
                   className="w-full gap-2" 
                   size="lg"
-                  disabled={!messageToSend.trim()}
+                  disabled={!messageToSend.trim() || sendBroadcastMutation.isPending}
+                  onClick={handleSend}
                   data-testid="button-send-message"
                 >
-                  <Send className="h-4 w-4" />
+                  {sendBroadcastMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4" />
+                  )}
                   Send to {recipientCount} Traders
                 </Button>
               </CardContent>
@@ -297,25 +350,33 @@ export default function QuickComms() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="space-y-3">
-                  {sentMessages.map((msg) => (
-                    <div key={msg.id} className="p-3 rounded-lg bg-muted/50 space-y-2">
-                      <p className="text-sm line-clamp-2">{msg.message}</p>
-                      <div className="flex items-center justify-between text-xs text-muted-foreground">
-                        <span className="flex items-center gap-1.5">
-                          {msg.channel === 'whatsapp' && <MessageCircle className="h-3 w-3 text-green-500" />}
-                          {msg.channel === 'sms' && <MessageSquare className="h-3 w-3 text-blue-500" />}
-                          {msg.channel === 'push' && <Bell className="h-3 w-3 text-purple-500" />}
-                          {msg.recipients}
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <CheckCircle2 className="h-3 w-3 text-green-500" />
-                          {msg.time}
-                        </span>
+                {broadcastsLoading ? (
+                  <div className="flex justify-center py-4">
+                    <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                  </div>
+                ) : broadcasts.length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-4">
+                    No messages sent yet today
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {broadcasts.slice(0, 5).map((broadcast) => (
+                      <div key={broadcast.id} className="p-3 rounded-lg bg-muted/50 space-y-2">
+                        <p className="text-sm line-clamp-2">{broadcast.message}</p>
+                        <div className="flex items-center justify-between text-xs text-muted-foreground">
+                          <span className="flex items-center gap-1.5">
+                            {getChannelIcon(broadcast.channel)}
+                            {broadcast.recipientCount} traders
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <CheckCircle2 className="h-3 w-3 text-green-500" />
+                            {format(new Date(broadcast.sentAt), "h:mm a")}
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </CardContent>
             </Card>
           </div>

@@ -5,7 +5,7 @@ import {
   messageTemplates, messages, traderMessages, traderApplications,
   traderCheckIns, marketIncidents, siteDiaryEntries, marketPhotos, marketChecklists, dailySummaries,
   organiserNotifications, traderNotifications, complianceDocuments, traderInterestRequests,
-  traderStaff, staffInductions,
+  traderStaff, staffInductions, marketBroadcasts,
   type User, type InsertUser,
   type Trader, type InsertTrader,
   type Employee, type InsertEmployee,
@@ -30,7 +30,8 @@ import {
   type ComplianceDocument, type InsertComplianceDocument,
   type TraderInterestRequest, type InsertTraderInterestRequest,
   type TraderStaff, type InsertTraderStaff,
-  type StaffInduction, type InsertStaffInduction
+  type StaffInduction, type InsertStaffInduction,
+  type MarketBroadcast, type InsertMarketBroadcast
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, ilike, sql, inArray, and, desc } from "drizzle-orm";
@@ -192,6 +193,10 @@ export interface IStorage {
   createInduction(induction: InsertStaffInduction): Promise<StaffInduction>;
   updateInduction(id: string, data: Partial<InsertStaffInduction>): Promise<StaffInduction | undefined>;
   deleteInduction(id: string): Promise<boolean>;
+  
+  // Market Broadcast operations
+  getBroadcastsByMarketId(marketId: string): Promise<MarketBroadcast[]>;
+  createBroadcast(broadcast: InsertMarketBroadcast): Promise<MarketBroadcast>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1068,6 +1073,18 @@ export class DatabaseStorage implements IStorage {
   async deleteInduction(id: string): Promise<boolean> {
     const result = await db.delete(staffInductions).where(eq(staffInductions.id, id));
     return (result.rowCount ?? 0) > 0;
+  }
+  
+  // Market Broadcast operations
+  async getBroadcastsByMarketId(marketId: string): Promise<MarketBroadcast[]> {
+    return await db.select().from(marketBroadcasts)
+      .where(eq(marketBroadcasts.marketId, marketId))
+      .orderBy(desc(marketBroadcasts.sentAt));
+  }
+
+  async createBroadcast(broadcast: InsertMarketBroadcast): Promise<MarketBroadcast> {
+    const [newBroadcast] = await db.insert(marketBroadcasts).values(broadcast).returning();
+    return newBroadcast;
   }
 }
 

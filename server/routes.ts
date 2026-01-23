@@ -2288,5 +2288,75 @@ export async function registerRoutes(
     }
   });
 
+  // Market Broadcast API - for quick comms to traders at a market
+  app.get("/api/markets/:marketId/broadcasts", async (req, res) => {
+    try {
+      const broadcasts = await storage.getBroadcastsByMarketId(req.params.marketId);
+      res.json(broadcasts);
+    } catch (error) {
+      console.error("Error fetching market broadcasts:", error);
+      res.status(500).json({ error: "Failed to fetch broadcasts" });
+    }
+  });
+
+  app.post("/api/markets/:marketId/broadcasts", async (req, res) => {
+    try {
+      const { marketId } = req.params;
+      const { message, recipientGroup, channel, urgency } = req.body;
+      
+      // Validate required fields
+      if (!message || typeof message !== 'string' || !message.trim()) {
+        return res.status(400).json({ error: "Message is required" });
+      }
+      
+      const validChannels = ['all', 'sms', 'push', 'whatsapp'];
+      const validUrgency = ['normal', 'urgent', 'emergency'];
+      
+      if (channel && !validChannels.includes(channel)) {
+        return res.status(400).json({ error: "Invalid channel" });
+      }
+      if (urgency && !validUrgency.includes(urgency)) {
+        return res.status(400).json({ error: "Invalid urgency level" });
+      }
+      
+      // Get confirmed traders - use market invitations with accepted status
+      const invitations = await storage.getInvitationsByMarketId(marketId);
+      const confirmedInvitations = invitations.filter(inv => inv.status === 'accepted');
+      
+      let recipientCount = confirmedInvitations.length;
+      
+      // Create the broadcast record
+      const broadcast = await storage.createBroadcast({
+        marketId,
+        message: message.trim(),
+        recipientGroup: recipientGroup || 'all',
+        recipientCount,
+        channel: channel || 'all',
+        urgency: urgency || 'normal',
+        status: 'sent'
+      });
+      
+      // Create notifications for each confirmed trader
+      for (const invitation of confirmedInvitations) {
+        await storage.createTraderNotification({
+          traderId: invitation.traderId,
+          type: 'message',
+          title: urgency === 'emergency' ? 'Emergency Alert' : urgency === 'urgent' ? 'Urgent Message' : 'Market Update',
+          content: message.trim(),
+          relatedId: marketId,
+          isRead: false
+        });
+      }
+      
+      // Emit socket event for real-time updates
+      io.emit('notifications:updated');
+      
+      res.status(201).json(broadcast);
+    } catch (error) {
+      console.error("Error sending market broadcast:", error);
+      res.status(500).json({ error: "Failed to send broadcast" });
+    }
+  });
+
   return httpServer;
 }

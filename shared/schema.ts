@@ -822,5 +822,33 @@ export const staffInductionsRelations = relations(staffInductions, ({ one }) => 
   }),
 }));
 
+// Market Broadcast Messages - messages sent by market managers to traders
+export const marketBroadcasts = pgTable("market_broadcasts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  marketId: varchar("market_id").notNull().references(() => markets.id, { onDelete: "cascade" }),
+  message: text("message").notNull(),
+  recipientGroup: text("recipient_group").notNull().default("all"), // 'all' | 'checked-in' | 'food' | 'retail' | section IDs
+  recipientCount: integer("recipient_count").notNull().default(0),
+  channel: text("channel").notNull().default("all"), // 'all' | 'sms' | 'push' | 'whatsapp'
+  urgency: text("urgency").notNull().default("normal"), // 'normal' | 'urgent' | 'emergency'
+  status: text("status").notNull().default("sent"), // 'sent' | 'delivered' | 'failed'
+  sentAt: timestamp("sent_at").notNull().defaultNow(),
+});
+
+export const insertMarketBroadcastSchema = createInsertSchema(marketBroadcasts).omit({
+  id: true,
+  sentAt: true,
+});
+
+export type InsertMarketBroadcast = z.infer<typeof insertMarketBroadcastSchema>;
+export type MarketBroadcast = typeof marketBroadcasts.$inferSelect;
+
+export const marketBroadcastsRelations = relations(marketBroadcasts, ({ one }) => ({
+  market: one(markets, {
+    fields: [marketBroadcasts.marketId],
+    references: [markets.id],
+  }),
+}));
+
 // Re-export chat models for AI integration
 export * from "./models/chat";
