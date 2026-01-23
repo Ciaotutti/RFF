@@ -833,9 +833,18 @@ export default function OrganiserDashboard() {
                 </div>
               </CardHeader>
               <CardContent>
-                {markets.length > 0 ? (
+                {(() => {
+                  const today = new Date();
+                  today.setHours(0, 0, 0, 0);
+                  const upcomingMarkets = markets.filter(m => {
+                    const marketDate = new Date(m.date);
+                    marketDate.setHours(0, 0, 0, 0);
+                    return marketDate >= today;
+                  }).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+                  
+                  return upcomingMarkets.length > 0 ? (
                   <div className="space-y-3">
-                    {markets.slice(0, 3).map(market => (
+                    {upcomingMarkets.slice(0, 3).map(market => (
                       <div key={market.id} className="flex items-center gap-3 p-2 rounded-lg bg-muted/30" data-testid={`card-market-${market.id}`}>
                         <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
                           <Calendar className="h-5 w-5" />
@@ -857,7 +866,8 @@ export default function OrganiserDashboard() {
                       <Button variant="link" size="sm" data-testid="button-create-first-market">Create your first market</Button>
                     </Link>
                   </div>
-                )}
+                );
+                })()}
               </CardContent>
             </Card>
           </div>
