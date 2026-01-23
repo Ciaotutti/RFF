@@ -3,19 +3,34 @@ import { Link } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import { 
   MapPin, 
   Calendar, 
   Users, 
   Clock, 
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
   Sun,
   Cloud,
   LogOut,
-  Loader2
+  Loader2,
+  Filter
 } from "lucide-react";
-import type { Market } from "@shared/schema";
-import { isToday, parseISO, isFuture } from "date-fns";
+import type { Market, MarketCategory } from "@shared/schema";
+import { isToday, parseISO, isFuture, isPast } from "date-fns";
 
 const getStatusBadge = (status: string, date: string) => {
   const marketDate = parseISO(date);
@@ -30,10 +45,20 @@ const getStatusBadge = (status: string, date: string) => {
 
 export default function MarketSelect() {
   const [markets, setMarkets] = useState<Market[]>([]);
+  const [categories, setCategories] = useState<MarketCategory[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [previousMarketsOpen, setPreviousMarketsOpen] = useState(false);
+  const [previousMarketsVisible, setPreviousMarketsVisible] = useState(7);
+
+  const handleCategoryChange = (value: string) => {
+    setSelectedCategory(value);
+    setPreviousMarketsVisible(7);
+  };
 
   useEffect(() => {
     fetchAllMarkets();
+    fetchCategories();
   }, []);
 
   const fetchAllMarkets = async () => {
@@ -50,10 +75,48 @@ export default function MarketSelect() {
     }
   };
 
-  const todaysMarkets = markets.filter(market => isToday(parseISO(market.date)));
-  const upcomingMarkets = markets.filter(market => 
+  const fetchCategories = async () => {
+    try {
+      const response = await fetch('/api/market-categories');
+      if (response.ok) {
+        const data = await response.json();
+        setCategories(data);
+      }
+    } catch (error) {
+      console.error("Error fetching categories:", error);
+    }
+  };
+
+  const filterByCategory = (marketList: Market[]) => {
+    if (selectedCategory === "all") return marketList;
+    return marketList.filter(market => market.categoryId === selectedCategory);
+  };
+
+  const allPreviousMarkets = markets.filter(market => 
+    isPast(parseISO(market.date)) && !isToday(parseISO(market.date))
+  ).sort((a, b) => parseISO(b.date).getTime() - parseISO(a.date).getTime());
+
+  const allTodaysMarkets = markets.filter(market => isToday(parseISO(market.date)));
+  const allUpcomingMarkets = markets.filter(market => 
     isFuture(parseISO(market.date)) && !isToday(parseISO(market.date))
   );
+
+  const previousMarkets = filterByCategory(allPreviousMarkets);
+  const todaysMarkets = filterByCategory(allTodaysMarkets);
+  const upcomingMarkets = filterByCategory(allUpcomingMarkets);
+
+  const visiblePreviousMarkets = previousMarkets.slice(0, previousMarketsVisible);
+  const hasMorePreviousMarkets = previousMarkets.length > previousMarketsVisible;
+
+  const handleShowMore = () => {
+    setPreviousMarketsVisible(prev => prev + 7);
+  };
+
+  const getCategoryName = (categoryId: string | null) => {
+    if (!categoryId) return null;
+    const category = categories.find(c => c.id === categoryId);
+    return category?.name;
+  };
 
   return (
     <div className="min-h-screen bg-muted/20">
@@ -84,6 +147,28 @@ export default function MarketSelect() {
           </div>
         ) : (
           <>
+            <div className="flex items-center gap-3">
+              <Filter className="h-4 w-4 text-muted-foreground" />
+              <Select value={selectedCategory} onValueChange={handleCategoryChange}>
+                <SelectTrigger className="w-[200px]" data-testid="select-category-filter">
+                  <SelectValue placeholder="Filter by category" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all" data-testid="option-category-all">All Categories</SelectItem>
+                  {categories.map((category) => (
+                    <SelectItem key={category.id} value={category.id} data-testid={`option-category-${category.id}`}>
+                      {category.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {selectedCategory !== "all" && (
+                <Badge variant="secondary" className="text-xs">
+                  Filtered: {getCategoryName(selectedCategory)}
+                </Badge>
+              )}
+            </div>
+
             <section>
               <div className="flex items-center gap-2 mb-4">
                 <Calendar className="h-5 w-5 text-primary" />
@@ -206,6 +291,89 @@ export default function MarketSelect() {
                   <p className="text-muted-foreground">No upcoming markets scheduled</p>
                 </div>
               )}
+            </section>
+
+            <section>
+              <Collapsible open={previousMarketsOpen} onOpenChange={setPreviousMarketsOpen}>
+                <CollapsibleTrigger asChild>
+                  <button 
+                    className="w-full flex items-center justify-between p-4 bg-muted/30 rounded-lg border hover:bg-muted/50 transition-colors"
+                    data-testid="button-toggle-previous-markets"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Calendar className="h-5 w-5 text-muted-foreground" />
+                      <h2 className="text-xl font-serif font-bold text-foreground">Previous Markets</h2>
+                      <Badge variant="outline" className="ml-2">{previousMarkets.length}</Badge>
+                    </div>
+                    {previousMarketsOpen ? (
+                      <ChevronUp className="h-5 w-5 text-muted-foreground" />
+                    ) : (
+                      <ChevronDown className="h-5 w-5 text-muted-foreground" />
+                    )}
+                  </button>
+                </CollapsibleTrigger>
+                <CollapsibleContent className="mt-4">
+                  {previousMarkets.length > 0 ? (
+                    <div className="space-y-4">
+                      <div className="grid gap-4">
+                        {visiblePreviousMarkets.map((market) => (
+                          <Link key={market.id} href={`/market-manager/${market.id}`}>
+                            <Card 
+                              className="cursor-pointer transition-all duration-200 hover:shadow-md opacity-70 hover:opacity-90"
+                              data-testid={`card-previous-market-${market.id}`}
+                            >
+                              <CardContent className="p-5">
+                                <div className="flex items-center justify-between">
+                                  <div className="flex-1">
+                                    <div className="flex items-center gap-3 mb-1">
+                                      <h3 className="font-semibold text-foreground">{market.name}</h3>
+                                      <Badge variant="outline" className="text-muted-foreground">{market.date}</Badge>
+                                      {getCategoryName(market.categoryId) && (
+                                        <Badge variant="secondary" className="text-xs">{getCategoryName(market.categoryId)}</Badge>
+                                      )}
+                                    </div>
+                                    <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
+                                      <span className="flex items-center gap-1">
+                                        <MapPin className="h-3 w-3" />
+                                        {market.location}
+                                      </span>
+                                      <span className="flex items-center gap-1">
+                                        <Clock className="h-3 w-3" />
+                                        {market.startTime} - {market.endTime}
+                                      </span>
+                                      <span className="flex items-center gap-1">
+                                        <Users className="h-3 w-3" />
+                                        {market.capacity} stalls
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <ChevronRight className="h-5 w-5 text-muted-foreground" />
+                                </div>
+                              </CardContent>
+                            </Card>
+                          </Link>
+                        ))}
+                      </div>
+                      {hasMorePreviousMarkets && (
+                        <div className="flex justify-center">
+                          <Button 
+                            variant="outline" 
+                            onClick={handleShowMore}
+                            data-testid="button-show-more-previous"
+                          >
+                            Show More ({previousMarkets.length - previousMarketsVisible} remaining)
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="text-center py-8 bg-muted/20 rounded-lg border border-dashed">
+                      <Calendar className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
+                      <p className="text-muted-foreground">No previous markets found</p>
+                    </div>
+                  )}
+                </CollapsibleContent>
+              </Collapsible>
             </section>
           </>
         )}
