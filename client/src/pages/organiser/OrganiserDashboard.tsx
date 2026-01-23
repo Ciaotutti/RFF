@@ -350,7 +350,7 @@ export default function OrganiserDashboard() {
 
         {/* Gradient Stat Cards - Compact & Clickable */}
         <div className="grid grid-cols-4 gap-3">
-          <Link href="/organiser/traders">
+          <Link href="/organiser/traders" className="block">
             <Card className="relative overflow-hidden border-0 shadow-sm bg-gradient-to-br from-emerald-500 to-emerald-600 text-white cursor-pointer hover:shadow-lg hover:scale-[1.02] transition-all" data-testid="card-total-traders">
               <div className="absolute top-0 right-0 w-12 h-12 bg-white/10 rounded-full -mr-6 -mt-6"></div>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 p-3 pb-1">
@@ -366,7 +366,7 @@ export default function OrganiserDashboard() {
             </Card>
           </Link>
           
-          <Link href="/organiser/approvals">
+          <Link href="/organiser/approvals" className="block">
             <Card className="relative overflow-hidden border-0 shadow-sm bg-gradient-to-br from-amber-500 to-orange-500 text-white cursor-pointer hover:shadow-lg hover:scale-[1.02] transition-all" data-testid="card-pending-approvals">
               <div className="absolute top-0 right-0 w-12 h-12 bg-white/10 rounded-full -mr-6 -mt-6"></div>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 p-3 pb-1">
@@ -382,7 +382,7 @@ export default function OrganiserDashboard() {
             </Card>
           </Link>
           
-          <Link href="/organiser/events">
+          <Link href="/organiser/events" className="block">
             <Card className="relative overflow-hidden border-0 shadow-sm bg-gradient-to-br from-blue-500 to-blue-600 text-white cursor-pointer hover:shadow-lg hover:scale-[1.02] transition-all" data-testid="card-upcoming-events">
               <div className="absolute top-0 right-0 w-12 h-12 bg-white/10 rounded-full -mr-6 -mt-6"></div>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 p-3 pb-1">
@@ -400,7 +400,7 @@ export default function OrganiserDashboard() {
             </Card>
           </Link>
           
-          <Link href="/organiser/approvals">
+          <Link href="/organiser/approvals" className="block">
             <Card className="relative overflow-hidden border-0 shadow-sm bg-gradient-to-br from-rose-500 to-red-600 text-white cursor-pointer hover:shadow-lg hover:scale-[1.02] transition-all" data-testid="card-compliance-alerts">
               <div className="absolute top-0 right-0 w-12 h-12 bg-white/10 rounded-full -mr-6 -mt-6"></div>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 p-3 pb-1">
