@@ -8,7 +8,7 @@ import {
   insertTraderCheckInSchema, insertMarketIncidentSchema, insertSiteDiaryEntrySchema, 
   insertMarketPhotoSchema, insertMarketChecklistSchema, insertDailySummarySchema,
   insertComplianceDocumentSchema, DOCUMENT_TYPES, insertTraderInterestRequestSchema,
-  updateInvitationDetailsSchema
+  updateInvitationDetailsSchema, insertTraderStaffSchema, insertStaffInductionSchema
 } from "@shared/schema";
 import multer from "multer";
 import path from "path";
@@ -670,6 +670,128 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error deleting interest request:", error);
       res.status(500).json({ error: "Failed to delete interest request" });
+    }
+  });
+
+  // Trader Staff routes
+  app.get("/api/traders/:traderId/staff", async (req, res) => {
+    try {
+      const staff = await storage.getStaffByTraderId(req.params.traderId);
+      res.json(staff);
+    } catch (error) {
+      console.error("Error fetching trader staff:", error);
+      res.status(500).json({ error: "Failed to fetch staff" });
+    }
+  });
+
+  app.get("/api/staff/:id", async (req, res) => {
+    try {
+      const staff = await storage.getStaffById(req.params.id);
+      if (!staff) {
+        return res.status(404).json({ error: "Staff member not found" });
+      }
+      res.json(staff);
+    } catch (error) {
+      console.error("Error fetching staff member:", error);
+      res.status(500).json({ error: "Failed to fetch staff member" });
+    }
+  });
+
+  app.post("/api/traders/:traderId/staff", async (req, res) => {
+    try {
+      const data = insertTraderStaffSchema.parse({
+        ...req.body,
+        traderId: req.params.traderId
+      });
+      const staff = await storage.createStaff(data);
+      res.status(201).json(staff);
+    } catch (error) {
+      console.error("Error creating staff member:", error);
+      res.status(500).json({ error: "Failed to create staff member" });
+    }
+  });
+
+  app.patch("/api/staff/:id", async (req, res) => {
+    try {
+      const staff = await storage.updateStaff(req.params.id, req.body);
+      if (!staff) {
+        return res.status(404).json({ error: "Staff member not found" });
+      }
+      res.json(staff);
+    } catch (error) {
+      console.error("Error updating staff member:", error);
+      res.status(500).json({ error: "Failed to update staff member" });
+    }
+  });
+
+  app.delete("/api/staff/:id", async (req, res) => {
+    try {
+      const deleted = await storage.deleteStaff(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Staff member not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting staff member:", error);
+      res.status(500).json({ error: "Failed to delete staff member" });
+    }
+  });
+
+  // Staff Induction routes
+  app.get("/api/traders/:traderId/inductions", async (req, res) => {
+    try {
+      const inductions = await storage.getInductionsByTraderId(req.params.traderId);
+      res.json(inductions);
+    } catch (error) {
+      console.error("Error fetching inductions:", error);
+      res.status(500).json({ error: "Failed to fetch inductions" });
+    }
+  });
+
+  app.get("/api/staff/:staffId/inductions", async (req, res) => {
+    try {
+      const inductions = await storage.getInductionsByStaffId(req.params.staffId);
+      res.json(inductions);
+    } catch (error) {
+      console.error("Error fetching staff inductions:", error);
+      res.status(500).json({ error: "Failed to fetch staff inductions" });
+    }
+  });
+
+  app.post("/api/inductions", async (req, res) => {
+    try {
+      const data = insertStaffInductionSchema.parse(req.body);
+      const induction = await storage.createInduction(data);
+      res.status(201).json(induction);
+    } catch (error) {
+      console.error("Error creating induction:", error);
+      res.status(500).json({ error: "Failed to create induction" });
+    }
+  });
+
+  app.patch("/api/inductions/:id", async (req, res) => {
+    try {
+      const induction = await storage.updateInduction(req.params.id, req.body);
+      if (!induction) {
+        return res.status(404).json({ error: "Induction not found" });
+      }
+      res.json(induction);
+    } catch (error) {
+      console.error("Error updating induction:", error);
+      res.status(500).json({ error: "Failed to update induction" });
+    }
+  });
+
+  app.delete("/api/inductions/:id", async (req, res) => {
+    try {
+      const deleted = await storage.deleteInduction(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Induction not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting induction:", error);
+      res.status(500).json({ error: "Failed to delete induction" });
     }
   });
 

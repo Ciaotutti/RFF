@@ -5,6 +5,7 @@ import {
   messageTemplates, messages, traderMessages, traderApplications,
   traderCheckIns, marketIncidents, siteDiaryEntries, marketPhotos, marketChecklists, dailySummaries,
   organiserNotifications, complianceDocuments, traderInterestRequests,
+  traderStaff, staffInductions,
   type User, type InsertUser,
   type Trader, type InsertTrader,
   type Employee, type InsertEmployee,
@@ -26,7 +27,9 @@ import {
   type DailySummary, type InsertDailySummary,
   type OrganiserNotification, type InsertOrganiserNotification,
   type ComplianceDocument, type InsertComplianceDocument,
-  type TraderInterestRequest, type InsertTraderInterestRequest
+  type TraderInterestRequest, type InsertTraderInterestRequest,
+  type TraderStaff, type InsertTraderStaff,
+  type StaffInduction, type InsertStaffInduction
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, ilike, sql, inArray, and, desc } from "drizzle-orm";
@@ -166,6 +169,20 @@ export interface IStorage {
   updateInterestRequest(id: string, data: Partial<InsertTraderInterestRequest>): Promise<TraderInterestRequest | undefined>;
   deleteInterestRequest(id: string): Promise<boolean>;
   getInterestRequestByTraderAndMarket(traderId: string, marketId: string): Promise<TraderInterestRequest | undefined>;
+  
+  // Trader Staff operations
+  getStaffByTraderId(traderId: string): Promise<TraderStaff[]>;
+  getStaffById(id: string): Promise<TraderStaff | undefined>;
+  createStaff(staff: InsertTraderStaff): Promise<TraderStaff>;
+  updateStaff(id: string, staff: Partial<InsertTraderStaff>): Promise<TraderStaff | undefined>;
+  deleteStaff(id: string): Promise<boolean>;
+  
+  // Staff Induction operations
+  getInductionsByStaffId(staffId: string): Promise<StaffInduction[]>;
+  getInductionsByTraderId(traderId: string): Promise<StaffInduction[]>;
+  createInduction(induction: InsertStaffInduction): Promise<StaffInduction>;
+  updateInduction(id: string, data: Partial<InsertStaffInduction>): Promise<StaffInduction | undefined>;
+  deleteInduction(id: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -925,6 +942,75 @@ export class DatabaseStorage implements IStorage {
         eq(traderInterestRequests.marketId, marketId)
       ));
     return request || undefined;
+  }
+
+  // Trader Staff operations
+  async getStaffByTraderId(traderId: string): Promise<TraderStaff[]> {
+    return await db.select().from(traderStaff)
+      .where(eq(traderStaff.traderId, traderId))
+      .orderBy(traderStaff.name);
+  }
+
+  async getStaffById(id: string): Promise<TraderStaff | undefined> {
+    const [staff] = await db.select().from(traderStaff).where(eq(traderStaff.id, id));
+    return staff || undefined;
+  }
+
+  async createStaff(staff: InsertTraderStaff): Promise<TraderStaff> {
+    const [newStaff] = await db.insert(traderStaff).values(staff).returning();
+    return newStaff;
+  }
+
+  async updateStaff(id: string, data: Partial<InsertTraderStaff>): Promise<TraderStaff | undefined> {
+    const [updated] = await db.update(traderStaff)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(traderStaff.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async deleteStaff(id: string): Promise<boolean> {
+    // First delete related inductions
+    await db.delete(staffInductions).where(eq(staffInductions.staffId, id));
+    const result = await db.delete(traderStaff).where(eq(traderStaff.id, id));
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  // Staff Induction operations
+  async getInductionsByStaffId(staffId: string): Promise<StaffInduction[]> {
+    return await db.select().from(staffInductions)
+      .where(eq(staffInductions.staffId, staffId));
+  }
+
+  async getInductionsByTraderId(traderId: string): Promise<StaffInduction[]> {
+    const staffMembers = await this.getStaffByTraderId(traderId);
+    if (staffMembers.length === 0) return [];
+    
+    const staffIds = staffMembers.map(s => s.id);
+    return await db.select().from(staffInductions)
+      .where(inArray(staffInductions.staffId, staffIds));
+  }
+
+  async createInduction(induction: InsertStaffInduction): Promise<StaffInduction> {
+    const [newInduction] = await db.insert(staffInductions).values(induction).returning();
+    return newInduction;
+  }
+
+  async updateInduction(id: string, data: Partial<InsertStaffInduction>): Promise<StaffInduction | undefined> {
+    const updateData: any = { ...data, updatedAt: new Date() };
+    if (data.status === 'completed' && !data.completedAt) {
+      updateData.completedAt = new Date();
+    }
+    const [updated] = await db.update(staffInductions)
+      .set(updateData)
+      .where(eq(staffInductions.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async deleteInduction(id: string): Promise<boolean> {
+    const result = await db.delete(staffInductions).where(eq(staffInductions.id, id));
+    return (result.rowCount ?? 0) > 0;
   }
 }
 
