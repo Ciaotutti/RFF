@@ -1768,5 +1768,63 @@ export async function registerRoutes(
     }
   });
 
+  // Export traders endpoint - returns all data needed for CSV export
+  app.get("/api/traders/export/data", async (_req, res) => {
+    try {
+      const [traders, allDocuments, allCategoryAccess, allInvitations, marketCategories] = await Promise.all([
+        storage.getAllTraders(),
+        storage.getAllComplianceDocuments(),
+        storage.getAllCategoryAccess(),
+        storage.getAllInvitations(),
+        storage.getAllMarketCategories()
+      ]);
+
+      // Create lookup maps for efficient data aggregation
+      const documentsByTrader = new Map<string, Map<string, { status: string; expiryDate?: string | null }>>();
+      for (const doc of allDocuments) {
+        if (!documentsByTrader.has(doc.traderId)) {
+          documentsByTrader.set(doc.traderId, new Map());
+        }
+        documentsByTrader.get(doc.traderId)!.set(doc.documentType, {
+          status: doc.status,
+          expiryDate: doc.expiryDate
+        });
+      }
+
+      const categoryAccessByTrader = new Map<string, Set<string>>();
+      for (const access of allCategoryAccess) {
+        if (!categoryAccessByTrader.has(access.traderId)) {
+          categoryAccessByTrader.set(access.traderId, new Set());
+        }
+        categoryAccessByTrader.get(access.traderId)!.add(access.categoryId);
+      }
+
+      const attendedCountByTrader = new Map<string, number>();
+      for (const invitation of allInvitations) {
+        if (invitation.status === 'accepted') {
+          attendedCountByTrader.set(
+            invitation.traderId,
+            (attendedCountByTrader.get(invitation.traderId) || 0) + 1
+          );
+        }
+      }
+
+      res.json({
+        traders,
+        documentsByTrader: Object.fromEntries(
+          Array.from(documentsByTrader.entries()).map(([k, v]) => [k, Object.fromEntries(v)])
+        ),
+        categoryAccessByTrader: Object.fromEntries(
+          Array.from(categoryAccessByTrader.entries()).map(([k, v]) => [k, Array.from(v)])
+        ),
+        attendedCountByTrader: Object.fromEntries(attendedCountByTrader),
+        marketCategories
+      });
+    } catch (error) {
+      console.error("Error fetching export data:", error);
+      res.status(500).json({ error: "Failed to fetch export data" });
+    }
+  });
+
   return httpServer;
 }

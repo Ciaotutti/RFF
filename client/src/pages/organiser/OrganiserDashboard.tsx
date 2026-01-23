@@ -10,10 +10,11 @@ import {
   AlertCircle,
   Clock,
   Loader2,
-  ExternalLink
+  ExternalLink,
+  Download
 } from "lucide-react";
 import { Link } from "wouter";
-import type { Market, Trader, ComplianceDocument } from "@shared/schema";
+import type { Market, Trader, ComplianceDocument, MarketCategory } from "@shared/schema";
 
 interface PendingDocument extends ComplianceDocument {
   trader: Trader;
@@ -42,6 +43,7 @@ export default function OrganiserDashboard() {
   const [documentStats, setDocumentStats] = useState<DocumentStats>({ pending: 0, expired: 0 });
   const [pendingDocuments, setPendingDocuments] = useState<PendingDocument[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isExporting, setIsExporting] = useState(false);
   const organiserId = 'organiser-1';
 
   useEffect(() => {
@@ -77,6 +79,86 @@ export default function OrganiserDashboard() {
       console.error('Failed to fetch data:', error);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleExportTraders = async () => {
+    setIsExporting(true);
+    try {
+      const response = await fetch('/api/traders/export/data');
+      if (!response.ok) throw new Error('Failed to fetch export data');
+      
+      const data = await response.json();
+      const { traders: exportTraders, documentsByTrader, categoryAccessByTrader, attendedCountByTrader, marketCategories } = data;
+
+      const documentTypes = [
+        'insurance', 'food_hygiene_certificate', 'haccp', 'risk_assessment',
+        'fire_risk_assessment', 'food_business_registration', 'food_hygiene_rating',
+        'gas_safety_certificate', 'pat_certificate'
+      ];
+
+      const headers = [
+        'Business Name',
+        'Contact Name',
+        'Email',
+        'Phone',
+        ...documentTypes.map(type => DOCUMENT_TYPE_LABELS[type] || type),
+        ...marketCategories.map((cat: MarketCategory) => cat.name),
+        'Total Markets Attended'
+      ];
+
+      const escapeCSV = (value: string | undefined | null): string => {
+        if (value === undefined || value === null) return '';
+        const str = String(value);
+        if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+          return `"${str.replace(/"/g, '""')}"`;
+        }
+        return str;
+      };
+
+      const rows = exportTraders.map((trader: Trader) => {
+        const traderDocs = documentsByTrader[trader.id] || {};
+        const traderCategories = new Set(categoryAccessByTrader[trader.id] || []);
+        const attendedCount = attendedCountByTrader[trader.id] || 0;
+
+        const docColumns = documentTypes.map(type => {
+          const doc = traderDocs[type];
+          if (!doc) return 'Not Uploaded';
+          if (doc.status === 'approved') return 'Approved';
+          if (doc.status === 'rejected') return 'Rejected';
+          return 'Pending';
+        });
+
+        const categoryColumns = marketCategories.map((cat: MarketCategory) => 
+          traderCategories.has(cat.id) ? 'Yes' : 'No'
+        );
+
+        return [
+          escapeCSV(trader.businessName),
+          escapeCSV(trader.contactName),
+          escapeCSV(trader.email),
+          escapeCSV(trader.phone),
+          ...docColumns,
+          ...categoryColumns,
+          attendedCount.toString()
+        ].join(',');
+      });
+
+      const csv = [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.setAttribute('href', url);
+      link.setAttribute('download', `trader-list-${new Date().toISOString().split('T')[0]}.csv`);
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error('Failed to export traders:', error);
+    } finally {
+      setIsExporting(false);
     }
   };
 
@@ -243,8 +325,19 @@ export default function OrganiserDashboard() {
                     <Calendar className="mr-2 h-4 w-4" /> Create New Event
                   </Button>
                 </Link>
-                <Button variant="outline" className="w-full justify-start">
-                  <Users className="mr-2 h-4 w-4" /> Export Trader List
+                <Button 
+                  variant="outline" 
+                  className="w-full justify-start"
+                  onClick={handleExportTraders}
+                  disabled={isExporting}
+                  data-testid="button-export-traders"
+                >
+                  {isExporting ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Download className="mr-2 h-4 w-4" />
+                  )}
+                  {isExporting ? 'Exporting...' : 'Export Trader List'}
                 </Button>
                 <Button variant="outline" className="w-full justify-start">
                   <AlertCircle className="mr-2 h-4 w-4" /> Send Compliance Reminders

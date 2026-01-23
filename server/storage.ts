@@ -84,6 +84,7 @@ export interface IStorage {
   // Trader market invitation operations (for specific event bookings)
   getInvitationsByTraderId(traderId: string): Promise<TraderMarketInvitation[]>;
   getInvitationsByMarketId(marketId: string): Promise<TraderMarketInvitation[]>;
+  getAllInvitations(): Promise<TraderMarketInvitation[]>;
   createInvitation(invitation: InsertTraderMarketInvitation): Promise<TraderMarketInvitation>;
   updateInvitation(id: string, invitation: Partial<InsertTraderMarketInvitation>): Promise<TraderMarketInvitation | undefined>;
   deleteInvitation(id: string): Promise<boolean>;
@@ -153,6 +154,7 @@ export interface IStorage {
   getAllExpiredDocuments(): Promise<(ComplianceDocument & { trader: Trader })[]>;
   getDocumentStats(): Promise<{ pending: number; expired: number }>;
   reviewDocument(id: string, status: string, reviewNotes?: string): Promise<ComplianceDocument | undefined>;
+  getAllComplianceDocuments(): Promise<ComplianceDocument[]>;
   
   // Trader interest request operations
   getAllInterestRequests(): Promise<TraderInterestRequest[]>;
@@ -398,6 +400,10 @@ export class DatabaseStorage implements IStorage {
 
   async getInvitationsByMarketId(marketId: string): Promise<TraderMarketInvitation[]> {
     return await db.select().from(traderMarketInvitations).where(eq(traderMarketInvitations.marketId, marketId));
+  }
+
+  async getAllInvitations(): Promise<TraderMarketInvitation[]> {
+    return await db.select().from(traderMarketInvitations);
   }
 
   async createInvitation(invitation: InsertTraderMarketInvitation): Promise<TraderMarketInvitation> {
@@ -801,6 +807,10 @@ export class DatabaseStorage implements IStorage {
   async deleteDocument(id: string): Promise<boolean> {
     const result = await db.delete(complianceDocuments).where(eq(complianceDocuments.id, id)).returning();
     return result.length > 0;
+  }
+
+  async getAllComplianceDocuments(): Promise<ComplianceDocument[]> {
+    return await db.select().from(complianceDocuments);
   }
 
   async getAllPendingDocuments(): Promise<(ComplianceDocument & { trader: Trader })[]> {
