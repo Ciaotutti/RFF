@@ -132,6 +132,28 @@ export const complianceDocuments = pgTable("compliance_documents", {
   reviewNotes: text("review_notes"), // Feedback from organiser when approving/rejecting
   uploadedAt: timestamp("uploaded_at").notNull().defaultNow(),
   reviewedAt: timestamp("reviewed_at"),
+  
+  // AI-extracted fields
+  aiExtractionStatus: text("ai_extraction_status").default("pending"), // 'pending' | 'processing' | 'completed' | 'failed'
+  aiExtractionError: text("ai_extraction_error"),
+  confirmedByTrader: boolean("confirmed_by_trader").default(false),
+  confirmedAt: timestamp("confirmed_at"),
+  
+  // Insurance-specific fields
+  coverageAmount: text("coverage_amount"), // e.g. "£5,000,000"
+  insurerName: text("insurer_name"),
+  policyNumber: text("policy_number"),
+  insuredPartyName: text("insured_party_name"),
+  
+  // Certificate-specific fields (food hygiene, gas, PAT)
+  certificateNumber: text("certificate_number"),
+  issuingAuthority: text("issuing_authority"),
+  hygieneRating: text("hygiene_rating"), // e.g. "5" for food hygiene
+  engineerName: text("engineer_name"), // for gas safety
+  
+  // Common extracted fields
+  issueDate: text("issue_date"),
+  extractedBusinessName: text("extracted_business_name"),
 });
 
 export const insertComplianceDocumentSchema = createInsertSchema(complianceDocuments).omit({
