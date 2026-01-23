@@ -323,15 +323,27 @@ export default function DocumentReviewDialog({
 
                 {isInsurance && (
                   <>
-                    <div>
-                      <Label htmlFor="coverageAmount">Coverage Amount</Label>
-                      <Input
-                        id="coverageAmount"
-                        value={formData.coverageAmount}
-                        onChange={(e) => handleInputChange("coverageAmount", e.target.value)}
-                        placeholder="e.g., £5,000,000"
-                        data-testid="input-coverage-amount"
-                      />
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <Label htmlFor="coverageAmount">Coverage Amount</Label>
+                        <Input
+                          id="coverageAmount"
+                          value={formData.coverageAmount}
+                          onChange={(e) => handleInputChange("coverageAmount", e.target.value)}
+                          placeholder="e.g., £5,000,000"
+                          data-testid="input-coverage-amount"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="policyNumber">Policy Number</Label>
+                        <Input
+                          id="policyNumber"
+                          value={formData.policyNumber}
+                          onChange={(e) => handleInputChange("policyNumber", e.target.value)}
+                          placeholder="Policy reference"
+                          data-testid="input-policy-number"
+                        />
+                      </div>
                     </div>
                     <div>
                       <Label htmlFor="insurerName">Insurer Name</Label>
@@ -341,16 +353,6 @@ export default function DocumentReviewDialog({
                         onChange={(e) => handleInputChange("insurerName", e.target.value)}
                         placeholder="Insurance company name"
                         data-testid="input-insurer-name"
-                      />
-                    </div>
-                    <div>
-                      <Label htmlFor="policyNumber">Policy Number</Label>
-                      <Input
-                        id="policyNumber"
-                        value={formData.policyNumber}
-                        onChange={(e) => handleInputChange("policyNumber", e.target.value)}
-                        placeholder="Policy reference number"
-                        data-testid="input-policy-number"
                       />
                     </div>
                     <div>
