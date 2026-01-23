@@ -1568,14 +1568,14 @@ export async function registerRoutes(
       
       if (!traderId || !documentType) {
         // Delete uploaded file if validation fails
-        fs.unlinkSync(req.file.path);
+        try { fs.unlinkSync(req.file.path); } catch (e) { /* ignore */ }
         return res.status(400).json({ error: "traderId and documentType are required" });
       }
 
       // Verify trader exists
       const trader = await storage.getTraderById(traderId);
       if (!trader) {
-        fs.unlinkSync(req.file.path);
+        try { fs.unlinkSync(req.file.path); } catch (e) { /* ignore */ }
         return res.status(404).json({ error: "Trader not found" });
       }
 
@@ -1589,9 +1589,11 @@ export async function registerRoutes(
         // Delete old file if it exists
         if (existing.fileUrl) {
           const oldPath = path.join(uploadsDir, path.basename(existing.fileUrl));
-          if (fs.existsSync(oldPath)) {
-            fs.unlinkSync(oldPath);
-          }
+          try {
+            if (fs.existsSync(oldPath)) {
+              fs.unlinkSync(oldPath);
+            }
+          } catch (e) { /* ignore file cleanup errors */ }
         }
 
         // Update existing document
@@ -1636,9 +1638,11 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error uploading document:", error);
       // Clean up file on error
-      if (req.file && fs.existsSync(req.file.path)) {
-        fs.unlinkSync(req.file.path);
-      }
+      try {
+        if (req.file && fs.existsSync(req.file.path)) {
+          fs.unlinkSync(req.file.path);
+        }
+      } catch (e) { /* ignore file cleanup errors */ }
       res.status(500).json({ error: "Failed to upload document" });
     }
   });
