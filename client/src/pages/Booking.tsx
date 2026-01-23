@@ -16,10 +16,15 @@ import {
   Info,
   ChevronRight,
   LayoutGrid,
-  Loader2
+  Loader2,
+  ArrowLeft,
+  Mail,
+  X,
+  Check
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { Market } from "@shared/schema";
+import { useToast } from "@/hooks/use-toast";
+import type { Market, TraderMarketInvitation } from "@shared/schema";
 
 interface Stall {
   id: string;
@@ -40,18 +45,24 @@ interface Booking {
   price: number;
 }
 
+interface InvitationWithMarket extends TraderMarketInvitation {
+  market?: Market;
+}
+
 export default function Booking() {
+  const { toast } = useToast();
   const [markets, setMarkets] = useState<Market[]>([]);
+  const [allMarkets, setAllMarkets] = useState<Market[]>([]);
+  const [invitations, setInvitations] = useState<InvitationWithMarket[]>([]);
   const [myBookings, setMyBookings] = useState<Booking[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedMarket, setSelectedMarket] = useState<Market | null>(null);
   const [selectedStall, setSelectedStall] = useState<Stall | null>(null);
   const [bookingDialogOpen, setBookingDialogOpen] = useState(false);
   const [traderId, setTraderId] = useState<string | null>(null);
+  const [respondingToId, setRespondingToId] = useState<string | null>(null);
 
   useEffect(() => {
-    // TODO: Replace with actual authenticated user ID when auth is implemented
-    // For demo purposes, fetch the first trader from the database
     const fetchDemoTrader = async () => {
       try {
         const res = await fetch('/api/traders');
@@ -76,6 +87,8 @@ export default function Booking() {
   useEffect(() => {
     if (traderId) {
       fetchMarkets();
+      fetchInvitations();
+      fetchAllMarkets();
     }
   }, [traderId]);
 
@@ -91,6 +104,61 @@ export default function Booking() {
       console.error('Failed to fetch markets:', error);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const fetchAllMarkets = async () => {
+    try {
+      const res = await fetch('/api/markets');
+      if (res.ok) {
+        const data = await res.json();
+        setAllMarkets(data);
+      }
+    } catch (error) {
+      console.error('Failed to fetch all markets:', error);
+    }
+  };
+
+  const fetchInvitations = async () => {
+    if (!traderId) return;
+    try {
+      const res = await fetch(`/api/invitations/trader/${traderId}`);
+      if (res.ok) {
+        const data: TraderMarketInvitation[] = await res.json();
+        setInvitations(data);
+      }
+    } catch (error) {
+      console.error('Failed to fetch invitations:', error);
+    }
+  };
+
+  const handleRespondToInvite = async (invitationId: string, response: 'accepted' | 'declined') => {
+    setRespondingToId(invitationId);
+    try {
+      const res = await fetch(`/api/invitations/${invitationId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: response })
+      });
+      if (res.ok) {
+        toast({
+          title: response === 'accepted' ? 'Invitation Accepted' : 'Invitation Declined',
+          description: response === 'accepted' 
+            ? 'You have been added to this market.' 
+            : 'The invitation has been declined.',
+        });
+        fetchInvitations();
+        fetchMarkets();
+      }
+    } catch (error) {
+      console.error('Failed to respond to invitation:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to respond to invitation. Please try again.',
+        variant: 'destructive'
+      });
+    } finally {
+      setRespondingToId(null);
     }
   };
 
@@ -118,6 +186,12 @@ export default function Booking() {
     }
   };
 
+  const getMarketForInvitation = (invitation: TraderMarketInvitation): Market | undefined => {
+    return allMarkets.find(m => m.id === invitation.marketId);
+  };
+
+  const pendingInvitations = invitations.filter(i => i.status === 'pending');
+
   if (isLoading) {
     return (
       <Layout>
@@ -128,20 +202,221 @@ export default function Booking() {
     );
   }
 
+  if (selectedMarket) {
+    return (
+      <Layout>
+        <div className="space-y-6">
+          <div className="flex items-center gap-4">
+            <Button variant="ghost" size="icon" onClick={() => setSelectedMarket(null)} data-testid="button-back">
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+            <div>
+              <h1 className="text-3xl font-serif font-bold text-foreground">{selectedMarket.name}</h1>
+              <p className="text-muted-foreground mt-1">Market Details</p>
+            </div>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Market Information</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex items-center gap-3">
+                  <MapPin className="h-5 w-5 text-muted-foreground" />
+                  <div>
+                    <p className="text-sm text-muted-foreground">Location</p>
+                    <p className="font-medium">{selectedMarket.location}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <CalendarIcon className="h-5 w-5 text-muted-foreground" />
+                  <div>
+                    <p className="text-sm text-muted-foreground">Date</p>
+                    <p className="font-medium">{selectedMarket.date}</p>
+                  </div>
+                </div>
+                {selectedMarket.startTime && selectedMarket.endTime && (
+                  <div className="flex items-center gap-3">
+                    <Clock className="h-5 w-5 text-muted-foreground" />
+                    <div>
+                      <p className="text-sm text-muted-foreground">Trading Hours</p>
+                      <p className="font-medium">{selectedMarket.startTime} - {selectedMarket.endTime}</p>
+                    </div>
+                  </div>
+                )}
+                {selectedMarket.capacity && (
+                  <div className="flex items-center gap-3">
+                    <LayoutGrid className="h-5 w-5 text-muted-foreground" />
+                    <div>
+                      <p className="text-sm text-muted-foreground">Capacity</p>
+                      <p className="font-medium">{selectedMarket.capacity}</p>
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Stall Booking</CardTitle>
+                <CardDescription>
+                  Stall bookings are managed by the organiser via invitation
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                  <div className="flex items-start gap-3">
+                    <Info className="h-5 w-5 text-blue-600 mt-0.5" />
+                    <div>
+                      <p className="font-medium text-blue-900">How Stall Booking Works</p>
+                      <p className="text-sm text-blue-700 mt-1">
+                        The organiser will send you an invitation when a stall is available for you at this market. 
+                        Check the "Invites" tab to view and respond to any pending invitations.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <Button 
+                  variant="outline" 
+                  className="w-full"
+                  onClick={() => setSelectedMarket(null)}
+                >
+                  <ArrowLeft className="mr-2 h-4 w-4" />
+                  Back to Markets
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </Layout>
+    );
+  }
+
   return (
     <Layout>
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-3xl font-serif font-bold text-foreground">Stall Booking</h1>
-          <p className="text-muted-foreground mt-1">Browse available markets and book your stall</p>
+          <p className="text-muted-foreground mt-1">Browse available markets and manage your bookings</p>
         </div>
       </div>
 
-      <Tabs defaultValue="browse" className="space-y-6">
+      <Tabs defaultValue="invites" className="space-y-6">
         <TabsList className="bg-muted/50">
+          <TabsTrigger value="invites" data-testid="tab-invites" className="relative">
+            Invites
+            {pendingInvitations.length > 0 && (
+              <Badge className="ml-2 bg-primary text-primary-foreground h-5 w-5 p-0 flex items-center justify-center text-xs">
+                {pendingInvitations.length}
+              </Badge>
+            )}
+          </TabsTrigger>
           <TabsTrigger value="browse" data-testid="tab-browse">Browse Markets</TabsTrigger>
           <TabsTrigger value="bookings" data-testid="tab-bookings">My Bookings</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="invites">
+          {invitations.length === 0 ? (
+            <Card className="p-8 text-center">
+              <Mail className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
+              <p className="font-medium text-muted-foreground">No invitations yet</p>
+              <p className="text-sm text-muted-foreground mt-1">
+                When an organiser invites you to a market, it will appear here
+              </p>
+            </Card>
+          ) : (
+            <div className="space-y-4">
+              {invitations.map((invitation) => {
+                const market = getMarketForInvitation(invitation);
+                const isPending = invitation.status === 'pending';
+                const isResponding = respondingToId === invitation.id;
+                
+                return (
+                  <Card key={invitation.id} className={cn(
+                    "overflow-hidden",
+                    isPending && "border-primary/50"
+                  )} data-testid={`invitation-${invitation.id}`}>
+                    <CardContent className="p-4">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2">
+                            <h3 className="font-semibold text-lg">
+                              {market?.name || 'Unknown Market'}
+                            </h3>
+                            <Badge className={cn(
+                              invitation.status === 'pending' && "bg-amber-100 text-amber-700 border-amber-200",
+                              invitation.status === 'accepted' && "bg-green-100 text-green-700 border-green-200",
+                              invitation.status === 'declined' && "bg-red-100 text-red-700 border-red-200"
+                            )}>
+                              {invitation.status}
+                            </Badge>
+                          </div>
+                          {market && (
+                            <div className="flex items-center gap-4 mt-2 text-sm text-muted-foreground">
+                              <span className="flex items-center gap-1">
+                                <MapPin className="h-4 w-4" />
+                                {market.location}
+                              </span>
+                              <span className="flex items-center gap-1">
+                                <CalendarIcon className="h-4 w-4" />
+                                {market.date}
+                              </span>
+                            </div>
+                          )}
+                          {invitation.stallNumber && (
+                            <p className="text-sm text-muted-foreground mt-1">
+                              Assigned stall: <span className="font-medium">{invitation.stallNumber}</span>
+                            </p>
+                          )}
+                          <p className="text-xs text-muted-foreground mt-2">
+                            Invited on {new Date(invitation.invitedAt).toLocaleDateString()}
+                          </p>
+                        </div>
+                        
+                        {isPending && (
+                          <div className="flex gap-2 shrink-0">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleRespondToInvite(invitation.id, 'declined')}
+                              disabled={isResponding}
+                              data-testid={`button-decline-${invitation.id}`}
+                            >
+                              {isResponding ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <>
+                                  <X className="mr-1 h-4 w-4" />
+                                  Decline
+                                </>
+                              )}
+                            </Button>
+                            <Button
+                              size="sm"
+                              onClick={() => handleRespondToInvite(invitation.id, 'accepted')}
+                              disabled={isResponding}
+                              data-testid={`button-accept-${invitation.id}`}
+                            >
+                              {isResponding ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <>
+                                  <Check className="mr-1 h-4 w-4" />
+                                  Accept
+                                </>
+                              )}
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </TabsContent>
 
         <TabsContent value="browse">
           {markets.length === 0 ? (
@@ -175,7 +450,7 @@ export default function Booking() {
                   </CardHeader>
                   <CardFooter className="bg-muted/30 border-t">
                     <Button className="ml-auto" onClick={() => setSelectedMarket(market)} data-testid={`button-view-stalls-${market.id}`}>
-                      View Available Stalls <ChevronRight className="ml-2 h-4 w-4" />
+                      View Market Details <ChevronRight className="ml-2 h-4 w-4" />
                     </Button>
                   </CardFooter>
                 </Card>
@@ -189,7 +464,7 @@ export default function Booking() {
             <Card className="p-8 text-center">
               <LayoutGrid className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
               <p className="font-medium text-muted-foreground">No bookings yet</p>
-              <p className="text-sm text-muted-foreground mt-1">Browse available markets to make your first booking</p>
+              <p className="text-sm text-muted-foreground mt-1">Accept an invitation to book your stall</p>
             </Card>
           ) : (
             <div className="space-y-4">
