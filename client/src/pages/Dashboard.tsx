@@ -296,27 +296,43 @@ export default function Dashboard() {
         </div>
 
         <div className="grid gap-6 md:grid-cols-3">
-          <Card className="md:col-span-2 border-l-4 border-l-primary shadow-sm">
-            <CardHeader className="pb-2">
-              <div className="flex items-center gap-2 text-primary font-medium">
-                <CheckCircle2 className="h-5 w-5" />
-                Welcome
-              </div>
-              <CardTitle className="text-xl">Get Started</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-muted-foreground mb-4">
-                Check your schedule for upcoming markets and ensure your documents are up to date.
-              </p>
-              <Link href="/schedule">
-                <Button variant="outline">
-                  View Schedule
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
+          <div className="md:col-span-2 grid grid-cols-2 gap-4">
+            <Link href="/documents">
+              <Card className="shadow-sm hover:shadow-md transition-shadow cursor-pointer h-full flex flex-col items-center justify-center py-8" data-testid="link-manage-documents">
+                <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center mb-3">
+                  <FileText className="h-6 w-6 text-blue-600" />
+                </div>
+                <span className="font-medium text-foreground">Manage Documents</span>
+              </Card>
+            </Link>
+            <Link href="/schedule">
+              <Card className="shadow-sm hover:shadow-md transition-shadow cursor-pointer h-full flex flex-col items-center justify-center py-8" data-testid="link-full-schedule">
+                <div className="w-12 h-12 rounded-full bg-purple-100 flex items-center justify-center mb-3">
+                  <Calendar className="h-6 w-6 text-purple-600" />
+                </div>
+                <span className="font-medium text-foreground">Full Schedule</span>
+              </Card>
+            </Link>
+            <Link href="/staff-inductions">
+              <Card className="shadow-sm hover:shadow-md transition-shadow cursor-pointer h-full flex flex-col items-center justify-center py-8" data-testid="link-staff-inductions">
+                <div className="w-12 h-12 rounded-full bg-emerald-100 flex items-center justify-center mb-3">
+                  <CheckCircle2 className="h-6 w-6 text-emerald-600" />
+                </div>
+                <span className="font-medium text-foreground">Staff Inductions</span>
+              </Card>
+            </Link>
+            <Link href="/profile">
+              <Card className="shadow-sm hover:shadow-md transition-shadow cursor-pointer h-full flex flex-col items-center justify-center py-8" data-testid="link-trader-profile">
+                <div className="w-12 h-12 rounded-full bg-orange-100 flex items-center justify-center mb-3">
+                  <User className="h-6 w-6 text-orange-600" />
+                </div>
+                <span className="font-medium text-foreground">Trader Profile</span>
+              </Card>
+            </Link>
+          </div>
 
-          <Card className="shadow-sm">
+          <Link href="/documents">
+            <Card className="shadow-sm hover:shadow-md transition-shadow cursor-pointer h-full" data-testid="link-compliance-status">
             <CardHeader className="pb-2">
               <CardTitle className="text-lg">Compliance Status</CardTitle>
               <CardDescription>Document completion</CardDescription>
@@ -359,14 +375,15 @@ export default function Dashboard() {
                     }
                   })}
                   {stats.total > 5 && (
-                    <Link href="/documents" className="text-primary hover:underline text-xs">
+                    <span className="text-primary hover:underline text-xs">
                       View all {stats.total} documents...
-                    </Link>
+                    </span>
                   )}
                 </div>
               </div>
             </CardContent>
-          </Card>
+            </Card>
+          </Link>
         </div>
 
         <div className="space-y-4">
