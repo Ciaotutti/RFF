@@ -7,7 +7,8 @@ import {
   insertStallSchema, insertMessageTemplateSchema, insertMessageSchema, insertTraderApplicationSchema,
   insertTraderCheckInSchema, insertMarketIncidentSchema, insertSiteDiaryEntrySchema, 
   insertMarketPhotoSchema, insertMarketChecklistSchema, insertDailySummarySchema,
-  insertComplianceDocumentSchema, DOCUMENT_TYPES, insertTraderInterestRequestSchema
+  insertComplianceDocumentSchema, DOCUMENT_TYPES, insertTraderInterestRequestSchema,
+  updateInvitationDetailsSchema
 } from "@shared/schema";
 
 export async function registerRoutes(
@@ -404,6 +405,31 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error deleting invitation:", error);
       res.status(500).json({ error: "Failed to delete invitation" });
+    }
+  });
+
+  app.patch("/api/invitations/:id/details", async (req, res) => {
+    try {
+      const parseResult = updateInvitationDetailsSchema.safeParse(req.body);
+      if (!parseResult.success) {
+        return res.status(400).json({ error: "Invalid request body", details: parseResult.error.errors });
+      }
+      
+      const { productsToSell, arrivalTime, staffCount, specialRequests } = parseResult.data;
+      const invitation = await storage.updateInvitation(req.params.id, {
+        productsToSell,
+        arrivalTime,
+        staffCount,
+        specialRequests,
+        detailsSubmittedAt: new Date()
+      });
+      if (!invitation) {
+        return res.status(404).json({ error: "Invitation not found" });
+      }
+      res.json(invitation);
+    } catch (error) {
+      console.error("Error updating invitation details:", error);
+      res.status(500).json({ error: "Failed to update invitation details" });
     }
   });
 

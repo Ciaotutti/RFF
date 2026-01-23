@@ -27,7 +27,8 @@ import { useToast } from "@/hooks/use-toast";
 import type { Market, TraderMarketInvitation, TraderInterestRequest } from "@shared/schema";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { HandHeart } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { HandHeart, ClipboardCheck } from "lucide-react";
 
 interface Stall {
   id: string;
@@ -69,6 +70,14 @@ export default function Booking() {
   const [traderId, setTraderId] = useState<string | null>(null);
   const [respondingToId, setRespondingToId] = useState<string | null>(null);
   const [submittingInterest, setSubmittingInterest] = useState(false);
+  const [detailsDialogOpen, setDetailsDialogOpen] = useState(false);
+  const [acceptedInvitation, setAcceptedInvitation] = useState<InvitationWithMarket | null>(null);
+  const [productsToSell, setProductsToSell] = useState('');
+  const [arrivalTime, setArrivalTime] = useState('');
+  const [staffCount, setStaffCount] = useState('');
+  const [specialRequests, setSpecialRequests] = useState('');
+  const [submittingDetails, setSubmittingDetails] = useState(false);
+  const [detailsActionTaken, setDetailsActionTaken] = useState(false);
 
   useEffect(() => {
     const fetchDemoTrader = async () => {
@@ -217,12 +226,21 @@ export default function Booking() {
         body: JSON.stringify({ status: response })
       });
       if (res.ok) {
-        toast({
-          title: response === 'accepted' ? 'Invitation Accepted' : 'Invitation Declined',
-          description: response === 'accepted' 
-            ? 'You have been added to this market.' 
-            : 'The invitation has been declined.',
-        });
+        if (response === 'accepted') {
+          const invitation = invitations.find(i => i.id === invitationId);
+          const market = invitation ? allMarkets.find(m => m.id === invitation.marketId) : undefined;
+          setAcceptedInvitation(invitation ? { ...invitation, market } : null);
+          setProductsToSell('');
+          setArrivalTime('');
+          setStaffCount('');
+          setSpecialRequests('');
+          setDetailsDialogOpen(true);
+        } else {
+          toast({
+            title: 'Invitation Declined',
+            description: 'The invitation has been declined.',
+          });
+        }
         fetchInvitations();
         fetchMarkets();
       }
@@ -236,6 +254,74 @@ export default function Booking() {
     } finally {
       setRespondingToId(null);
     }
+  };
+
+  const handleSubmitDetails = async () => {
+    if (!acceptedInvitation) return;
+    
+    setSubmittingDetails(true);
+    try {
+      const res = await fetch(`/api/invitations/${acceptedInvitation.id}/details`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          productsToSell: productsToSell.trim() || undefined,
+          arrivalTime: arrivalTime.trim() || undefined,
+          staffCount: staffCount ? parseInt(staffCount) : undefined,
+          specialRequests: specialRequests.trim() || undefined
+        })
+      });
+      
+      if (res.ok) {
+        toast({
+          title: 'Details Submitted',
+          description: 'Your market details have been saved. You\'re all set!',
+        });
+        setDetailsActionTaken(true);
+        setDetailsDialogOpen(false);
+        setAcceptedInvitation(null);
+        fetchInvitations();
+      } else {
+        toast({
+          title: 'Error',
+          description: 'Failed to submit details. Please try again.',
+          variant: 'destructive'
+        });
+      }
+    } catch (error) {
+      console.error('Failed to submit details:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to submit details. Please try again.',
+        variant: 'destructive'
+      });
+    } finally {
+      setSubmittingDetails(false);
+    }
+  };
+
+  const handleDetailsDialogClose = (open: boolean) => {
+    if (!open) {
+      if (!detailsActionTaken) {
+        toast({
+          title: 'Invitation Accepted',
+          description: 'You can add your market details later from your bookings.',
+        });
+      }
+      setDetailsDialogOpen(false);
+      setAcceptedInvitation(null);
+      setDetailsActionTaken(false);
+    }
+  };
+
+  const handleSkipDetails = () => {
+    setDetailsActionTaken(true);
+    toast({
+      title: 'Invitation Accepted',
+      description: 'You can add your market details later from your bookings.',
+    });
+    setDetailsDialogOpen(false);
+    setAcceptedInvitation(null);
   };
 
   const handleStallClick = (stall: Stall) => {
@@ -718,6 +804,102 @@ export default function Booking() {
                 <HandHeart className="mr-2 h-4 w-4" />
               )}
               Register Interest
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={detailsDialogOpen} onOpenChange={handleDetailsDialogClose}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ClipboardCheck className="h-5 w-5 text-green-600" />
+              Invitation Accepted!
+            </DialogTitle>
+            <DialogDescription>
+              Please tell us a bit more about what you're planning for {acceptedInvitation?.market?.name}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            {acceptedInvitation && (
+              <div className="bg-green-50 border border-green-200 p-4 rounded-lg">
+                <div className="flex items-center gap-2 mb-2">
+                  <CheckCircle2 className="h-5 w-5 text-green-600" />
+                  <span className="font-medium">You're confirmed for stall {acceptedInvitation.stallNumber}</span>
+                </div>
+                <div className="text-sm text-muted-foreground">
+                  <span className="flex items-center gap-1">
+                    <CalendarIcon className="h-3 w-3" />
+                    {acceptedInvitation.market?.date}
+                  </span>
+                </div>
+              </div>
+            )}
+            
+            <div className="space-y-2">
+              <Label htmlFor="products-to-sell">What products will you be selling?</Label>
+              <Textarea
+                id="products-to-sell"
+                placeholder="e.g., Fresh pasta, artisan sauces, homemade pesto..."
+                value={productsToSell}
+                onChange={(e) => setProductsToSell(e.target.value)}
+                rows={2}
+                data-testid="input-products-to-sell"
+              />
+            </div>
+            
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="arrival-time">Planned arrival time</Label>
+                <Input
+                  id="arrival-time"
+                  placeholder="e.g., 7:00 AM"
+                  value={arrivalTime}
+                  onChange={(e) => setArrivalTime(e.target.value)}
+                  data-testid="input-arrival-time"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="staff-count">Number of staff</Label>
+                <Input
+                  id="staff-count"
+                  type="number"
+                  min="1"
+                  placeholder="e.g., 2"
+                  value={staffCount}
+                  onChange={(e) => setStaffCount(e.target.value)}
+                  data-testid="input-staff-count"
+                />
+              </div>
+            </div>
+            
+            <div className="space-y-2">
+              <Label htmlFor="special-requests">Any special requirements or notes?</Label>
+              <Textarea
+                id="special-requests"
+                placeholder="e.g., Need extra power, bringing a food truck, dietary allergy signage..."
+                value={specialRequests}
+                onChange={(e) => setSpecialRequests(e.target.value)}
+                rows={2}
+                data-testid="input-special-requests"
+              />
+            </div>
+          </div>
+          <DialogFooter className="flex-col sm:flex-row gap-2">
+            <Button variant="outline" onClick={handleSkipDetails}>
+              Skip for now
+            </Button>
+            <Button 
+              onClick={handleSubmitDetails} 
+              disabled={submittingDetails}
+              data-testid="button-submit-details"
+            >
+              {submittingDetails ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Check className="mr-2 h-4 w-4" />
+              )}
+              Submit Details
             </Button>
           </DialogFooter>
         </DialogContent>

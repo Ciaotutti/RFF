@@ -263,6 +263,11 @@ export const traderMarketInvitations = pgTable("trader_market_invitations", {
   stallNumber: text("stall_number"),
   invitedAt: timestamp("invited_at").notNull().defaultNow(),
   respondedAt: timestamp("responded_at"),
+  productsToSell: text("products_to_sell"), // What products they plan to bring
+  arrivalTime: text("arrival_time"), // Planned arrival time
+  staffCount: integer("staff_count"), // Number of staff attending
+  specialRequests: text("special_requests"), // Any special requirements or notes
+  detailsSubmittedAt: timestamp("details_submitted_at"), // When trader submitted market details
 });
 
 export const insertTraderMarketInvitationSchema = createInsertSchema(traderMarketInvitations).omit({
@@ -271,7 +276,15 @@ export const insertTraderMarketInvitationSchema = createInsertSchema(traderMarke
   respondedAt: true,
 });
 
+export const updateInvitationDetailsSchema = z.object({
+  productsToSell: z.string().optional(),
+  arrivalTime: z.string().optional(),
+  staffCount: z.number().int().min(1).optional(),
+  specialRequests: z.string().optional(),
+});
+
 export type InsertTraderMarketInvitation = z.infer<typeof insertTraderMarketInvitationSchema>;
+export type UpdateInvitationDetails = z.infer<typeof updateInvitationDetailsSchema>;
 export type TraderMarketInvitation = typeof traderMarketInvitations.$inferSelect;
 
 // Market events table (legacy - keeping for backwards compatibility)
