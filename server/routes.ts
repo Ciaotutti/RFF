@@ -7,7 +7,7 @@ import {
   insertStallSchema, insertMessageTemplateSchema, insertMessageSchema, insertTraderApplicationSchema,
   insertTraderCheckInSchema, insertMarketIncidentSchema, insertSiteDiaryEntrySchema, 
   insertMarketPhotoSchema, insertMarketChecklistSchema, insertDailySummarySchema,
-  insertComplianceDocumentSchema, DOCUMENT_TYPES
+  insertComplianceDocumentSchema, DOCUMENT_TYPES, insertTraderInterestRequestSchema
 } from "@shared/schema";
 
 export async function registerRoutes(
@@ -404,6 +404,209 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error deleting invitation:", error);
       res.status(500).json({ error: "Failed to delete invitation" });
+    }
+  });
+
+  // Trader interest request routes
+  app.get("/api/interest-requests/trader/:traderId", async (req, res) => {
+    try {
+      const requests = await storage.getInterestRequestsByTraderId(req.params.traderId);
+      res.json(requests);
+    } catch (error) {
+      console.error("Error fetching interest requests:", error);
+      res.status(500).json({ error: "Failed to fetch interest requests" });
+    }
+  });
+
+  app.get("/api/interest-requests/market/:marketId", async (req, res) => {
+    try {
+      const requests = await storage.getInterestRequestsByMarketId(req.params.marketId);
+      res.json(requests);
+    } catch (error) {
+      console.error("Error fetching interest requests:", error);
+      res.status(500).json({ error: "Failed to fetch interest requests" });
+    }
+  });
+
+  app.get("/api/interest-requests/all", async (req, res) => {
+    try {
+      const requests = await storage.getAllInterestRequests();
+      res.json(requests);
+    } catch (error) {
+      console.error("Error fetching all interest requests:", error);
+      res.status(500).json({ error: "Failed to fetch interest requests" });
+    }
+  });
+
+  app.get("/api/interest-requests/pending", async (req, res) => {
+    try {
+      const requests = await storage.getPendingInterestRequests();
+      res.json(requests);
+    } catch (error) {
+      console.error("Error fetching pending interest requests:", error);
+      res.status(500).json({ error: "Failed to fetch pending interest requests" });
+    }
+  });
+
+  app.get("/api/interest-requests/:id", async (req, res) => {
+    try {
+      const request = await storage.getInterestRequestById(req.params.id);
+      if (!request) {
+        return res.status(404).json({ error: "Interest request not found" });
+      }
+      res.json(request);
+    } catch (error) {
+      console.error("Error fetching interest request:", error);
+      res.status(500).json({ error: "Failed to fetch interest request" });
+    }
+  });
+
+  app.post("/api/interest-requests", async (req, res) => {
+    try {
+      // Check if trader already has a pending request for this market
+      const existing = await storage.getInterestRequestByTraderAndMarket(req.body.traderId, req.body.marketId);
+      if (existing) {
+        return res.status(400).json({ error: "You have already registered interest in this market" });
+      }
+      
+      const validatedData = insertTraderInterestRequestSchema.parse(req.body);
+      const request = await storage.createInterestRequest(validatedData);
+      
+      // Create a notification for the organiser
+      const trader = await storage.getTraderById(req.body.traderId);
+      const market = await storage.getMarketById(req.body.marketId);
+      if (trader && market) {
+        await storage.createOrganiserNotification({
+          type: 'application',
+          title: 'New Interest Request',
+          content: `${trader.businessName} has registered interest in ${market.name}`,
+          traderId: trader.id,
+          traderName: trader.businessName,
+          relatedId: request.id
+        });
+      }
+      
+      res.status(201).json(request);
+    } catch (error) {
+      console.error("Error creating interest request:", error);
+      res.status(500).json({ error: "Failed to create interest request" });
+    }
+  });
+
+  app.patch("/api/interest-requests/:id", async (req, res) => {
+    try {
+      const request = await storage.updateInterestRequest(req.params.id, req.body);
+      if (!request) {
+        return res.status(404).json({ error: "Interest request not found" });
+      }
+      res.json(request);
+    } catch (error) {
+      console.error("Error updating interest request:", error);
+      res.status(500).json({ error: "Failed to update interest request" });
+    }
+  });
+
+  // Accept interest request - creates an invitation automatically
+  app.post("/api/interest-requests/:id/accept", async (req, res) => {
+    try {
+      const request = await storage.getInterestRequestById(req.params.id);
+      if (!request) {
+        return res.status(404).json({ error: "Interest request not found" });
+      }
+      
+      const { stallNumber, message } = req.body;
+      
+      // Update the interest request status
+      const updatedRequest = await storage.updateInterestRequest(req.params.id, {
+        status: 'accepted',
+        organiserResponse: message || 'Your interest has been accepted!',
+        assignedStallNumber: stallNumber
+      });
+      
+      // Create an invitation for the trader
+      await storage.createInvitation({
+        traderId: request.traderId,
+        marketId: request.marketId,
+        stallNumber: stallNumber,
+        status: 'pending'
+      });
+      
+      // Notify the trader via message
+      const market = await storage.getMarketById(request.marketId);
+      if (market) {
+        const msgContent = message || `Great news! Your interest in ${market.name} has been accepted. You have been assigned stall ${stallNumber}. Please check your invitations to confirm.`;
+        const newMessage = await storage.createMessage({
+          subject: `Interest Accepted - ${market.name}`,
+          content: msgContent,
+          category: 'general',
+          recipientCount: 1,
+          status: 'sent',
+          sentAt: new Date()
+        });
+        await storage.createTraderMessage({
+          traderId: request.traderId,
+          messageId: newMessage.id
+        });
+      }
+      
+      res.json(updatedRequest);
+    } catch (error) {
+      console.error("Error accepting interest request:", error);
+      res.status(500).json({ error: "Failed to accept interest request" });
+    }
+  });
+
+  // Reject interest request
+  app.post("/api/interest-requests/:id/reject", async (req, res) => {
+    try {
+      const request = await storage.getInterestRequestById(req.params.id);
+      if (!request) {
+        return res.status(404).json({ error: "Interest request not found" });
+      }
+      
+      const { message } = req.body;
+      
+      // Update the interest request status
+      const updatedRequest = await storage.updateInterestRequest(req.params.id, {
+        status: 'rejected',
+        organiserResponse: message || 'Unfortunately, we cannot accommodate your request at this time.'
+      });
+      
+      // Notify the trader via message
+      const market = await storage.getMarketById(request.marketId);
+      if (market) {
+        const msgContent = message || `We regret to inform you that your interest request for ${market.name} could not be accommodated at this time.`;
+        const newMessage = await storage.createMessage({
+          subject: `Interest Request Update - ${market.name}`,
+          content: msgContent,
+          category: 'general',
+          recipientCount: 1,
+          status: 'sent',
+          sentAt: new Date()
+        });
+        await storage.createTraderMessage({
+          traderId: request.traderId,
+          messageId: newMessage.id
+        });
+      }
+      
+      res.json(updatedRequest);
+    } catch (error) {
+      console.error("Error rejecting interest request:", error);
+      res.status(500).json({ error: "Failed to reject interest request" });
+    }
+  });
+
+  app.delete("/api/interest-requests/:id", async (req, res) => {
+    try {
+      const success = await storage.deleteInterestRequest(req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Interest request not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting interest request:", error);
+      res.status(500).json({ error: "Failed to delete interest request" });
     }
   });
 

@@ -12,7 +12,8 @@ import {
   Map,
   ClipboardList,
   MessageSquare,
-  Store
+  Store,
+  HandHeart
 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -44,6 +45,7 @@ export default function OrganiserLayout({ children }: LayoutProps) {
     { icon: Calendar, label: "Events & Schedule", href: "/organiser/events" },
     { icon: Map, label: "Stall Map", href: "/organiser/stall-map" },
     { icon: ClipboardList, label: "Waitlist", href: "/organiser/waitlist", badge: pendingApplications.length > 0 ? pendingApplications.length : undefined },
+    { icon: HandHeart, label: "Interest Requests", href: "/organiser/interest-requests" },
     { icon: MessageSquare, label: "Bulk Messaging", href: "/organiser/messaging" },
     { icon: FileText, label: "Approvals", href: "/organiser/approvals" },
     { icon: Settings, label: "Settings", href: "/organiser/settings" },

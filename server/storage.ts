@@ -4,7 +4,7 @@ import {
   marketCategories, traderCategoryAccess, stalls,
   messageTemplates, messages, traderMessages, traderApplications,
   traderCheckIns, marketIncidents, siteDiaryEntries, marketPhotos, marketChecklists, dailySummaries,
-  organiserNotifications, complianceDocuments,
+  organiserNotifications, complianceDocuments, traderInterestRequests,
   type User, type InsertUser,
   type Trader, type InsertTrader,
   type Employee, type InsertEmployee,
@@ -25,7 +25,8 @@ import {
   type MarketChecklist, type InsertMarketChecklist,
   type DailySummary, type InsertDailySummary,
   type OrganiserNotification, type InsertOrganiserNotification,
-  type ComplianceDocument, type InsertComplianceDocument
+  type ComplianceDocument, type InsertComplianceDocument,
+  type TraderInterestRequest, type InsertTraderInterestRequest
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, ilike, sql, inArray, and, desc } from "drizzle-orm";
@@ -152,6 +153,17 @@ export interface IStorage {
   getAllExpiredDocuments(): Promise<(ComplianceDocument & { trader: Trader })[]>;
   getDocumentStats(): Promise<{ pending: number; expired: number }>;
   reviewDocument(id: string, status: string, reviewNotes?: string): Promise<ComplianceDocument | undefined>;
+  
+  // Trader interest request operations
+  getAllInterestRequests(): Promise<TraderInterestRequest[]>;
+  getInterestRequestsByTraderId(traderId: string): Promise<TraderInterestRequest[]>;
+  getInterestRequestsByMarketId(marketId: string): Promise<TraderInterestRequest[]>;
+  getInterestRequestById(id: string): Promise<TraderInterestRequest | undefined>;
+  getPendingInterestRequests(): Promise<TraderInterestRequest[]>;
+  createInterestRequest(request: InsertTraderInterestRequest): Promise<TraderInterestRequest>;
+  updateInterestRequest(id: string, data: Partial<InsertTraderInterestRequest>): Promise<TraderInterestRequest | undefined>;
+  deleteInterestRequest(id: string): Promise<boolean>;
+  getInterestRequestByTraderAndMarket(traderId: string, marketId: string): Promise<TraderInterestRequest | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -845,6 +857,64 @@ export class DatabaseStorage implements IStorage {
       .where(eq(complianceDocuments.id, id))
       .returning();
     return updated || undefined;
+  }
+
+  // Trader interest request operations
+  async getAllInterestRequests(): Promise<TraderInterestRequest[]> {
+    return await db.select().from(traderInterestRequests)
+      .orderBy(desc(traderInterestRequests.createdAt));
+  }
+
+  async getInterestRequestsByTraderId(traderId: string): Promise<TraderInterestRequest[]> {
+    return await db.select().from(traderInterestRequests)
+      .where(eq(traderInterestRequests.traderId, traderId))
+      .orderBy(desc(traderInterestRequests.createdAt));
+  }
+
+  async getInterestRequestsByMarketId(marketId: string): Promise<TraderInterestRequest[]> {
+    return await db.select().from(traderInterestRequests)
+      .where(eq(traderInterestRequests.marketId, marketId))
+      .orderBy(desc(traderInterestRequests.createdAt));
+  }
+
+  async getInterestRequestById(id: string): Promise<TraderInterestRequest | undefined> {
+    const [request] = await db.select().from(traderInterestRequests)
+      .where(eq(traderInterestRequests.id, id));
+    return request || undefined;
+  }
+
+  async getPendingInterestRequests(): Promise<TraderInterestRequest[]> {
+    return await db.select().from(traderInterestRequests)
+      .where(eq(traderInterestRequests.status, 'pending'))
+      .orderBy(desc(traderInterestRequests.createdAt));
+  }
+
+  async createInterestRequest(request: InsertTraderInterestRequest): Promise<TraderInterestRequest> {
+    const [newRequest] = await db.insert(traderInterestRequests).values(request).returning();
+    return newRequest;
+  }
+
+  async updateInterestRequest(id: string, data: Partial<InsertTraderInterestRequest>): Promise<TraderInterestRequest | undefined> {
+    const [updated] = await db.update(traderInterestRequests)
+      .set({ ...data, respondedAt: data.status && data.status !== 'pending' ? new Date() : undefined })
+      .where(eq(traderInterestRequests.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async deleteInterestRequest(id: string): Promise<boolean> {
+    const result = await db.delete(traderInterestRequests)
+      .where(eq(traderInterestRequests.id, id));
+    return true;
+  }
+
+  async getInterestRequestByTraderAndMarket(traderId: string, marketId: string): Promise<TraderInterestRequest | undefined> {
+    const [request] = await db.select().from(traderInterestRequests)
+      .where(and(
+        eq(traderInterestRequests.traderId, traderId),
+        eq(traderInterestRequests.marketId, marketId)
+      ));
+    return request || undefined;
   }
 }
 

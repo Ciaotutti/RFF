@@ -663,3 +663,36 @@ export const organiserNotificationsRelations = relations(organiserNotifications,
     references: [traders.id],
   }),
 }));
+
+// Trader Interest Requests table - tracks when traders register interest in markets
+export const traderInterestRequests = pgTable("trader_interest_requests", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  traderId: varchar("trader_id").notNull().references(() => traders.id, { onDelete: "cascade" }),
+  marketId: varchar("market_id").notNull().references(() => markets.id, { onDelete: "cascade" }),
+  status: text("status").notNull().default("pending"), // 'pending' | 'accepted' | 'rejected'
+  traderMessage: text("trader_message"), // Optional message from trader when registering interest
+  organiserResponse: text("organiser_response"), // Response message from organiser
+  assignedStallNumber: text("assigned_stall_number"), // Stall number assigned when accepted
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  respondedAt: timestamp("responded_at"),
+});
+
+export const insertTraderInterestRequestSchema = createInsertSchema(traderInterestRequests).omit({
+  id: true,
+  createdAt: true,
+  respondedAt: true,
+});
+
+export type InsertTraderInterestRequest = z.infer<typeof insertTraderInterestRequestSchema>;
+export type TraderInterestRequest = typeof traderInterestRequests.$inferSelect;
+
+export const traderInterestRequestsRelations = relations(traderInterestRequests, ({ one }) => ({
+  trader: one(traders, {
+    fields: [traderInterestRequests.traderId],
+    references: [traders.id],
+  }),
+  market: one(markets, {
+    fields: [traderInterestRequests.marketId],
+    references: [markets.id],
+  }),
+}));
