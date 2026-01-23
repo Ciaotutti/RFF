@@ -531,38 +531,47 @@ export default function OrganiserDashboard() {
           <CardContent>
             {calendarView === 'week' ? (
               <div className="grid grid-cols-7 gap-2">
-                {weekDays.map((day, index) => (
-                  <div 
-                    key={index}
-                    data-testid={`calendar-day-${index}`}
-                    className={`relative flex flex-col items-center p-3 rounded-lg transition-all ${
-                      day.isToday 
-                        ? 'bg-primary text-white shadow-md' 
-                        : day.hasMarket 
-                          ? 'bg-emerald-50 border-2 border-emerald-200' 
-                          : 'bg-muted/30 hover:bg-muted/50'
-                    }`}
-                  >
-                    <span className={`text-xs font-medium ${day.isToday ? 'text-white/80' : 'text-muted-foreground'}`}>
-                      {day.dayName}
-                    </span>
-                    <span className={`text-xl font-bold mt-1 ${day.isToday ? '' : ''}`}>
-                      {day.dayNumber}
-                    </span>
-                    {day.hasMarket && (
-                      <div className={`absolute -bottom-1 left-1/2 transform -translate-x-1/2 w-2 h-2 rounded-full ${
-                        day.isToday ? 'bg-white' : 'bg-emerald-500'
-                      }`}></div>
-                    )}
-                    {day.hasMarket && (
-                      <span className={`text-[10px] mt-2 text-center truncate w-full ${
-                        day.isToday ? 'text-white/90' : 'text-emerald-700'
-                      }`}>
-                        {day.markets[0]?.name}
+                {weekDays.map((day, index) => {
+                  const dayContent = (
+                    <div 
+                      data-testid={`calendar-day-${index}`}
+                      className={`relative flex flex-col items-center p-3 rounded-lg transition-all ${
+                        day.isToday 
+                          ? 'bg-primary text-white shadow-md' 
+                          : day.hasMarket 
+                            ? 'bg-emerald-50 border-2 border-emerald-200' 
+                            : 'bg-muted/30 hover:bg-muted/50'
+                      } ${day.hasMarket ? 'cursor-pointer hover:shadow-lg' : ''}`}
+                    >
+                      <span className={`text-xs font-medium ${day.isToday ? 'text-white/80' : 'text-muted-foreground'}`}>
+                        {day.dayName}
                       </span>
-                    )}
-                  </div>
-                ))}
+                      <span className={`text-xl font-bold mt-1 ${day.isToday ? '' : ''}`}>
+                        {day.dayNumber}
+                      </span>
+                      {day.hasMarket && (
+                        <div className={`absolute -bottom-1 left-1/2 transform -translate-x-1/2 w-2 h-2 rounded-full ${
+                          day.isToday ? 'bg-white' : 'bg-emerald-500'
+                        }`}></div>
+                      )}
+                      {day.hasMarket && (
+                        <span className={`text-[10px] mt-2 text-center truncate w-full ${
+                          day.isToday ? 'text-white/90' : 'text-emerald-700'
+                        }`}>
+                          {day.markets[0]?.name}
+                        </span>
+                      )}
+                    </div>
+                  );
+                  
+                  return day.hasMarket ? (
+                    <Link key={index} href="/organiser/events">
+                      {dayContent}
+                    </Link>
+                  ) : (
+                    <div key={index}>{dayContent}</div>
+                  );
+                })}
               </div>
             ) : (
               <div>
@@ -574,41 +583,48 @@ export default function OrganiserDashboard() {
                   ))}
                 </div>
                 <div className="grid grid-cols-7 gap-1">
-                  {monthDays.map((day, index) => (
-                    <div 
-                      key={index}
-                      data-testid={`calendar-month-day-${index}`}
-                      className={`relative flex flex-col items-center justify-center p-2 min-h-[60px] rounded-lg transition-all ${
-                        day === null 
-                          ? '' 
-                          : day.isToday 
+                  {monthDays.map((day, index) => {
+                    if (day === null) {
+                      return <div key={index} className="min-h-[60px]"></div>;
+                    }
+                    
+                    const dayContent = (
+                      <div 
+                        data-testid={`calendar-month-day-${index}`}
+                        className={`relative flex flex-col items-center justify-center p-2 min-h-[60px] rounded-lg transition-all ${
+                          day.isToday 
                             ? 'bg-primary text-white shadow-md' 
                             : day.hasMarket 
                               ? 'bg-emerald-50 border border-emerald-200' 
                               : 'bg-muted/20 hover:bg-muted/40'
-                      }`}
-                    >
-                      {day !== null && (
-                        <>
-                          <span className={`text-sm font-medium ${day.isToday ? '' : ''}`}>
-                            {day.dayNumber}
+                        } ${day.hasMarket ? 'cursor-pointer hover:shadow-md' : ''}`}
+                      >
+                        <span className={`text-sm font-medium ${day.isToday ? '' : ''}`}>
+                          {day.dayNumber}
+                        </span>
+                        {day.hasMarket && (
+                          <div className={`w-1.5 h-1.5 rounded-full mt-1 ${
+                            day.isToday ? 'bg-white' : 'bg-emerald-500'
+                          }`}></div>
+                        )}
+                        {day.hasMarket && (
+                          <span className={`text-[8px] mt-1 text-center truncate w-full ${
+                            day.isToday ? 'text-white/90' : 'text-emerald-700'
+                          }`}>
+                            {day.markets[0]?.name}
                           </span>
-                          {day.hasMarket && (
-                            <div className={`w-1.5 h-1.5 rounded-full mt-1 ${
-                              day.isToday ? 'bg-white' : 'bg-emerald-500'
-                            }`}></div>
-                          )}
-                          {day.hasMarket && (
-                            <span className={`text-[8px] mt-1 text-center truncate w-full ${
-                              day.isToday ? 'text-white/90' : 'text-emerald-700'
-                            }`}>
-                              {day.markets[0]?.name}
-                            </span>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  ))}
+                        )}
+                      </div>
+                    );
+                    
+                    return day.hasMarket ? (
+                      <Link key={index} href="/organiser/events">
+                        {dayContent}
+                      </Link>
+                    ) : (
+                      <div key={index}>{dayContent}</div>
+                    );
+                  })}
                 </div>
               </div>
             )}

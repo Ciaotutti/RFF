@@ -511,47 +511,56 @@ export default function Dashboard() {
             
             {calendarView === 'week' ? (
               <div className="grid grid-cols-7 gap-2">
-                {weekDays.map((day, index) => (
-                  <div 
-                    key={index}
-                    data-testid={`calendar-day-${index}`}
-                    className={`relative flex flex-col items-center p-3 rounded-lg transition-all ${
-                      day.isToday 
-                        ? 'ring-2 ring-primary ring-offset-2' 
-                        : ''
-                    } ${
-                      day.hasMyMarket
-                        ? 'bg-primary/10 border-2 border-primary'
-                        : day.markets.length > 0
-                          ? 'bg-gray-100 border border-gray-200'
-                          : 'bg-muted/30 hover:bg-muted/50'
-                    }`}
-                  >
-                    <span className="text-xs font-medium text-muted-foreground">
-                      {day.dayName}
-                    </span>
-                    <span className="text-xl font-bold mt-1">
-                      {day.dayNumber}
-                    </span>
-                    {day.markets.length > 0 && (
-                      <div className="flex gap-1 mt-1">
-                        {day.hasMyMarket && (
-                          <div className="w-2 h-2 rounded-full bg-primary"></div>
-                        )}
-                        {day.hasOtherMarket && (
-                          <div className="w-2 h-2 rounded-full bg-gray-400"></div>
-                        )}
-                      </div>
-                    )}
-                    {day.markets.length > 0 && (
-                      <span className={`text-[10px] mt-1 text-center truncate w-full ${
-                        day.hasMyMarket ? 'text-primary font-medium' : 'text-muted-foreground'
-                      }`}>
-                        {day.markets[0]?.name}
+                {weekDays.map((day, index) => {
+                  const dayContent = (
+                    <div 
+                      data-testid={`calendar-day-${index}`}
+                      className={`relative flex flex-col items-center p-3 rounded-lg transition-all ${
+                        day.isToday 
+                          ? 'ring-2 ring-primary ring-offset-2' 
+                          : ''
+                      } ${
+                        day.hasMyMarket
+                          ? 'bg-primary/10 border-2 border-primary'
+                          : day.markets.length > 0
+                            ? 'bg-gray-100 border border-gray-200'
+                            : 'bg-muted/30 hover:bg-muted/50'
+                      } ${day.markets.length > 0 ? 'cursor-pointer hover:shadow-md' : ''}`}
+                    >
+                      <span className="text-xs font-medium text-muted-foreground">
+                        {day.dayName}
                       </span>
-                    )}
-                  </div>
-                ))}
+                      <span className="text-xl font-bold mt-1">
+                        {day.dayNumber}
+                      </span>
+                      {day.markets.length > 0 && (
+                        <div className="flex gap-1 mt-1">
+                          {day.hasMyMarket && (
+                            <div className="w-2 h-2 rounded-full bg-primary"></div>
+                          )}
+                          {day.hasOtherMarket && (
+                            <div className="w-2 h-2 rounded-full bg-gray-400"></div>
+                          )}
+                        </div>
+                      )}
+                      {day.markets.length > 0 && (
+                        <span className={`text-[10px] mt-1 text-center truncate w-full ${
+                          day.hasMyMarket ? 'text-primary font-medium' : 'text-muted-foreground'
+                        }`}>
+                          {day.markets[0]?.name}
+                        </span>
+                      )}
+                    </div>
+                  );
+                  
+                  return day.markets.length > 0 ? (
+                    <Link key={index} href="/schedule">
+                      {dayContent}
+                    </Link>
+                  ) : (
+                    <div key={index}>{dayContent}</div>
+                  );
+                })}
               </div>
             ) : (
               <div>
@@ -563,52 +572,57 @@ export default function Dashboard() {
                   ))}
                 </div>
                 <div className="grid grid-cols-7 gap-1">
-                  {monthDays.map((day, index) => (
-                    <div 
-                      key={index}
-                      data-testid={`calendar-month-day-${index}`}
-                      className={`relative flex flex-col items-center justify-center p-2 min-h-[60px] rounded-lg transition-all ${
-                        day === null 
-                          ? '' 
-                          : day.isToday 
+                  {monthDays.map((day, index) => {
+                    if (day === null) {
+                      return <div key={index} className="min-h-[60px]"></div>;
+                    }
+                    
+                    const dayContent = (
+                      <div 
+                        data-testid={`calendar-month-day-${index}`}
+                        className={`relative flex flex-col items-center justify-center p-2 min-h-[60px] rounded-lg transition-all ${
+                          day.isToday 
                             ? 'ring-2 ring-primary ring-offset-1' 
                             : ''
-                      } ${
-                        day === null
-                          ? ''
-                          : day.hasMyMarket
+                        } ${
+                          day.hasMyMarket
                             ? 'bg-primary/10 border border-primary'
                             : day.markets.length > 0
                               ? 'bg-gray-100 border border-gray-200'
                               : 'bg-muted/20 hover:bg-muted/40'
-                      }`}
-                    >
-                      {day !== null && (
-                        <>
-                          <span className="text-sm font-medium">
-                            {day.dayNumber}
+                        } ${day.markets.length > 0 ? 'cursor-pointer hover:shadow-md' : ''}`}
+                      >
+                        <span className="text-sm font-medium">
+                          {day.dayNumber}
+                        </span>
+                        {day.markets.length > 0 && (
+                          <div className="flex gap-1 mt-1">
+                            {day.hasMyMarket && (
+                              <div className="w-1.5 h-1.5 rounded-full bg-primary"></div>
+                            )}
+                            {day.hasOtherMarket && (
+                              <div className="w-1.5 h-1.5 rounded-full bg-gray-400"></div>
+                            )}
+                          </div>
+                        )}
+                        {day.markets.length > 0 && (
+                          <span className={`text-[8px] mt-1 text-center truncate w-full ${
+                            day.hasMyMarket ? 'text-primary font-medium' : 'text-muted-foreground'
+                          }`}>
+                            {day.markets[0]?.name}
                           </span>
-                          {day.markets.length > 0 && (
-                            <div className="flex gap-1 mt-1">
-                              {day.hasMyMarket && (
-                                <div className="w-1.5 h-1.5 rounded-full bg-primary"></div>
-                              )}
-                              {day.hasOtherMarket && (
-                                <div className="w-1.5 h-1.5 rounded-full bg-gray-400"></div>
-                              )}
-                            </div>
-                          )}
-                          {day.markets.length > 0 && (
-                            <span className={`text-[8px] mt-1 text-center truncate w-full ${
-                              day.hasMyMarket ? 'text-primary font-medium' : 'text-muted-foreground'
-                            }`}>
-                              {day.markets[0]?.name}
-                            </span>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  ))}
+                        )}
+                      </div>
+                    );
+                    
+                    return day.markets.length > 0 ? (
+                      <Link key={index} href="/schedule">
+                        {dayContent}
+                      </Link>
+                    ) : (
+                      <div key={index}>{dayContent}</div>
+                    );
+                  })}
                 </div>
               </div>
             )}
