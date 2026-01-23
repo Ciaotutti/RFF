@@ -2,7 +2,6 @@ import OrganiserLayout from "@/components/OrganiserLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
 import { useState, useEffect } from "react";
 import { 
   Users, 
@@ -232,16 +231,6 @@ export default function OrganiserDashboard() {
   const totalTraders = traders.length;
   const upcomingEvents = markets.filter(m => m.status === 'upcoming').length;
   
-  // Calculate compliance rate
-  const complianceRate = documentStats.total > 0 
-    ? Math.round((documentStats.approved / documentStats.total) * 100) 
-    : 0;
-  
-  // Calculate fully documented traders percentage (mock calculation)
-  const fullyDocumentedTraders = Math.round(totalTraders * 0.7); // Placeholder
-  const documentedPercentage = totalTraders > 0 
-    ? Math.round((fullyDocumentedTraders / totalTraders) * 100) 
-    : 0;
 
   // Items needing attention
   const attentionItems = documentStats.pending + documentStats.expired;
@@ -360,7 +349,7 @@ export default function OrganiserDashboard() {
         </div>
 
         {/* Gradient Stat Cards - Compact */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-4 gap-2 max-w-2xl">
           <Card className="relative overflow-hidden border-0 shadow-sm bg-gradient-to-br from-emerald-500 to-emerald-600 text-white" data-testid="card-total-traders">
             <div className="absolute top-0 right-0 w-12 h-12 bg-white/10 rounded-full -mr-6 -mt-6"></div>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 p-3 pb-1">
@@ -416,39 +405,6 @@ export default function OrganiserDashboard() {
             <CardContent className="p-3 pt-0">
               <div className="text-xl font-bold" data-testid="text-expired-count">{documentStats.expired}</div>
               <p className="text-[10px] text-white/80">Expired documents</p>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Progress Indicators Row */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Card className="shadow-sm" data-testid="card-compliance-rate">
-            <CardHeader className="pb-2">
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-sm font-medium">Compliance Rate</CardTitle>
-                <span className="text-2xl font-bold text-emerald-600" data-testid="text-compliance-rate">{complianceRate}%</span>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <Progress value={complianceRate} className="h-3" data-testid="progress-compliance-rate" />
-              <p className="text-xs text-muted-foreground mt-2">
-                {documentStats.approved} of {documentStats.total} documents approved
-              </p>
-            </CardContent>
-          </Card>
-          
-          <Card className="shadow-sm" data-testid="card-documented-traders">
-            <CardHeader className="pb-2">
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-sm font-medium">Fully Documented Traders</CardTitle>
-                <span className="text-2xl font-bold text-blue-600" data-testid="text-documented-percentage">{documentedPercentage}%</span>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <Progress value={documentedPercentage} className="h-3" data-testid="progress-documented-traders" />
-              <p className="text-xs text-muted-foreground mt-2">
-                {fullyDocumentedTraders} of {totalTraders} traders have all documents
-              </p>
             </CardContent>
           </Card>
         </div>
