@@ -3,6 +3,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useState, useEffect } from "react";
 import { 
   AlertTriangle, 
@@ -14,7 +17,9 @@ import {
   FileText,
   Calendar,
   User,
-  Loader2
+  Loader2,
+  ChevronLeft,
+  ChevronRight
 } from "lucide-react";
 import { Link } from "wouter";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -46,9 +51,13 @@ const DOCUMENT_TYPE_LABELS: Record<string, string> = {
 
 export default function Dashboard() {
   const [markets, setMarkets] = useState<Market[]>([]);
+  const [allMarkets, setAllMarkets] = useState<Market[]>([]);
   const [documents, setDocuments] = useState<ComplianceDocument[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [traderId, setTraderId] = useState<string | null>(null);
+  const [calendarView, setCalendarView] = useState<'week' | 'month'>('month');
+  const [currentDate, setCurrentDate] = useState(new Date());
+  const [showOnlyMyMarkets, setShowOnlyMyMarkets] = useState(false);
 
   useEffect(() => {
     // TODO: Replace with actual authenticated user ID when auth is implemented
@@ -80,6 +89,21 @@ export default function Dashboard() {
       fetchDocuments();
     }
   }, [traderId]);
+
+  useEffect(() => {
+    const fetchAllMarkets = async () => {
+      try {
+        const res = await fetch('/api/markets');
+        if (res.ok) {
+          const data = await res.json();
+          setAllMarkets(data);
+        }
+      } catch (error) {
+        console.error('Failed to fetch all markets:', error);
+      }
+    };
+    fetchAllMarkets();
+  }, []);
 
   const fetchMarkets = async () => {
     if (!traderId) return;
@@ -124,6 +148,110 @@ export default function Dashboard() {
   const progress = stats.total > 0 ? Math.round((completedCount / stats.total) * 100) : 0;
 
   const upcomingMarket = markets[0];
+
+  const traderMarketIds = new Set(markets.map(m => m.id));
+
+  const generateWeekCalendar = () => {
+    const days = [];
+    const today = new Date();
+    const marketsToShow = showOnlyMyMarkets ? markets : allMarkets;
+    
+    for (let i = 0; i < 7; i++) {
+      const date = new Date(currentDate);
+      date.setDate(currentDate.getDate() + i);
+      const dayMarkets = marketsToShow.filter(m => {
+        const marketDate = new Date(m.date);
+        return marketDate.toDateString() === date.toDateString();
+      });
+      const myDayMarkets = markets.filter(m => {
+        const marketDate = new Date(m.date);
+        return marketDate.toDateString() === date.toDateString();
+      });
+      days.push({
+        date,
+        dayName: date.toLocaleDateString('en-GB', { weekday: 'short' }),
+        dayNumber: date.getDate(),
+        isToday: date.toDateString() === today.toDateString(),
+        markets: dayMarkets,
+        myMarkets: myDayMarkets,
+        hasMyMarket: myDayMarkets.length > 0,
+        hasOtherMarket: dayMarkets.some(m => !traderMarketIds.has(m.id))
+      });
+    }
+    return days;
+  };
+
+  const generateMonthCalendar = () => {
+    const today = new Date();
+    const year = currentDate.getFullYear();
+    const month = currentDate.getMonth();
+    const marketsToShow = showOnlyMyMarkets ? markets : allMarkets;
+    
+    const firstDay = new Date(year, month, 1);
+    const lastDay = new Date(year, month + 1, 0);
+    const startDayOfWeek = firstDay.getDay() === 0 ? 6 : firstDay.getDay() - 1;
+    
+    const days: (null | {
+      date: Date;
+      dayNumber: number;
+      isToday: boolean;
+      markets: Market[];
+      myMarkets: Market[];
+      hasMyMarket: boolean;
+      hasOtherMarket: boolean;
+    })[] = [];
+    
+    for (let i = 0; i < startDayOfWeek; i++) {
+      days.push(null);
+    }
+    
+    for (let day = 1; day <= lastDay.getDate(); day++) {
+      const date = new Date(year, month, day);
+      const dayMarkets = marketsToShow.filter(m => {
+        const marketDate = new Date(m.date);
+        return marketDate.toDateString() === date.toDateString();
+      });
+      const myDayMarkets = markets.filter(m => {
+        const marketDate = new Date(m.date);
+        return marketDate.toDateString() === date.toDateString();
+      });
+      days.push({
+        date,
+        dayNumber: day,
+        isToday: date.toDateString() === today.toDateString(),
+        markets: dayMarkets,
+        myMarkets: myDayMarkets,
+        hasMyMarket: myDayMarkets.length > 0,
+        hasOtherMarket: dayMarkets.some(m => !traderMarketIds.has(m.id))
+      });
+    }
+    
+    return days;
+  };
+
+  const navigatePrevious = () => {
+    const newDate = new Date(currentDate);
+    if (calendarView === 'week') {
+      newDate.setDate(newDate.getDate() - 7);
+    } else {
+      newDate.setMonth(newDate.getMonth() - 1);
+    }
+    setCurrentDate(newDate);
+  };
+
+  const navigateNext = () => {
+    const newDate = new Date(currentDate);
+    if (calendarView === 'week') {
+      newDate.setDate(newDate.getDate() + 7);
+    } else {
+      newDate.setMonth(newDate.getMonth() + 1);
+    }
+    setCurrentDate(newDate);
+  };
+
+  const weekDays = generateWeekCalendar();
+  const monthDays = generateMonthCalendar();
+  const weekdayHeaders = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
   if (isLoading) {
     return (
@@ -283,6 +411,180 @@ export default function Dashboard() {
             </Card>
           )}
         </div>
+
+        <Card>
+          <CardHeader className="pb-3">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <Calendar className="h-5 w-5" /> Market Calendar
+                </CardTitle>
+                <CardDescription>
+                  {calendarView === 'week' 
+                    ? `Week of ${currentDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`
+                    : currentDate.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
+                  }
+                </CardDescription>
+              </div>
+              <div className="flex items-center gap-4">
+                <div className="flex items-center gap-2">
+                  <Label htmlFor="show-my-markets" className="text-sm font-normal">
+                    My markets only
+                  </Label>
+                  <Switch
+                    id="show-my-markets"
+                    checked={showOnlyMyMarkets}
+                    onCheckedChange={setShowOnlyMyMarkets}
+                    data-testid="switch-my-markets"
+                  />
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button 
+                    variant="outline" 
+                    size="icon" 
+                    onClick={navigatePrevious}
+                    data-testid="button-calendar-prev"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                  <Select value={calendarView} onValueChange={(value: 'week' | 'month') => setCalendarView(value)}>
+                    <SelectTrigger className="w-[100px]" data-testid="select-calendar-view">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="week">Week</SelectItem>
+                      <SelectItem value="month">Month</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Button 
+                    variant="outline" 
+                    size="icon" 
+                    onClick={navigateNext}
+                    data-testid="button-calendar-next"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="mb-4 flex items-center gap-6 text-sm">
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 rounded-full bg-primary"></div>
+                <span className="text-muted-foreground">Your markets</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 rounded-full bg-gray-300"></div>
+                <span className="text-muted-foreground">Other markets</span>
+              </div>
+            </div>
+            
+            {calendarView === 'week' ? (
+              <div className="grid grid-cols-7 gap-2">
+                {weekDays.map((day, index) => (
+                  <div 
+                    key={index}
+                    data-testid={`calendar-day-${index}`}
+                    className={`relative flex flex-col items-center p-3 rounded-lg transition-all ${
+                      day.isToday 
+                        ? 'ring-2 ring-primary ring-offset-2' 
+                        : ''
+                    } ${
+                      day.hasMyMarket
+                        ? 'bg-primary/10 border-2 border-primary'
+                        : day.markets.length > 0
+                          ? 'bg-gray-100 border border-gray-200'
+                          : 'bg-muted/30 hover:bg-muted/50'
+                    }`}
+                  >
+                    <span className="text-xs font-medium text-muted-foreground">
+                      {day.dayName}
+                    </span>
+                    <span className="text-xl font-bold mt-1">
+                      {day.dayNumber}
+                    </span>
+                    {day.markets.length > 0 && (
+                      <div className="flex gap-1 mt-1">
+                        {day.hasMyMarket && (
+                          <div className="w-2 h-2 rounded-full bg-primary"></div>
+                        )}
+                        {day.hasOtherMarket && (
+                          <div className="w-2 h-2 rounded-full bg-gray-400"></div>
+                        )}
+                      </div>
+                    )}
+                    {day.markets.length > 0 && (
+                      <span className={`text-[10px] mt-1 text-center truncate w-full ${
+                        day.hasMyMarket ? 'text-primary font-medium' : 'text-muted-foreground'
+                      }`}>
+                        {day.markets[0]?.name}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div>
+                <div className="grid grid-cols-7 gap-1 mb-2">
+                  {weekdayHeaders.map((day) => (
+                    <div key={day} className="text-center text-xs font-medium text-muted-foreground py-2">
+                      {day}
+                    </div>
+                  ))}
+                </div>
+                <div className="grid grid-cols-7 gap-1">
+                  {monthDays.map((day, index) => (
+                    <div 
+                      key={index}
+                      data-testid={`calendar-month-day-${index}`}
+                      className={`relative flex flex-col items-center justify-center p-2 min-h-[60px] rounded-lg transition-all ${
+                        day === null 
+                          ? '' 
+                          : day.isToday 
+                            ? 'ring-2 ring-primary ring-offset-1' 
+                            : ''
+                      } ${
+                        day === null
+                          ? ''
+                          : day.hasMyMarket
+                            ? 'bg-primary/10 border border-primary'
+                            : day.markets.length > 0
+                              ? 'bg-gray-100 border border-gray-200'
+                              : 'bg-muted/20 hover:bg-muted/40'
+                      }`}
+                    >
+                      {day !== null && (
+                        <>
+                          <span className="text-sm font-medium">
+                            {day.dayNumber}
+                          </span>
+                          {day.markets.length > 0 && (
+                            <div className="flex gap-1 mt-1">
+                              {day.hasMyMarket && (
+                                <div className="w-1.5 h-1.5 rounded-full bg-primary"></div>
+                              )}
+                              {day.hasOtherMarket && (
+                                <div className="w-1.5 h-1.5 rounded-full bg-gray-400"></div>
+                              )}
+                            </div>
+                          )}
+                          {day.markets.length > 0 && (
+                            <span className={`text-[8px] mt-1 text-center truncate w-full ${
+                              day.hasMyMarket ? 'text-primary font-medium' : 'text-muted-foreground'
+                            }`}>
+                              {day.markets[0]?.name}
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
 
         <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
           <Link href="/documents" className="bg-white p-4 rounded-xl border shadow-sm hover:shadow-md hover:border-primary/30 transition-all flex flex-col items-center justify-center gap-3 text-center h-32 group">
