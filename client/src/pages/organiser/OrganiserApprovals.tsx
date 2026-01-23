@@ -106,12 +106,19 @@ export default function OrganiserApprovals() {
   const renderDocumentList = (documents: DocumentWithTrader[], type: 'pending' | 'expired') => {
     if (documents.length === 0) {
       return (
-        <div className="text-center py-12">
-          <CheckCircle className="h-12 w-12 mx-auto text-emerald-500 mb-3" />
-          <p className="text-muted-foreground">
-            {type === 'pending' ? 'No pending approvals' : 'No expired documents'}
-          </p>
-        </div>
+        <Card className="border-dashed">
+          <CardContent className="py-8 text-center">
+            <CheckCircle className="h-10 w-10 mx-auto text-emerald-500 mb-2" />
+            <p className="font-medium text-foreground mb-1">
+              {type === 'pending' ? 'All caught up!' : 'No expired documents'}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {type === 'pending' 
+                ? 'There are no documents waiting for your review.' 
+                : 'All trader documents are within their validity period.'}
+            </p>
+          </CardContent>
+        </Card>
       );
     }
 
@@ -221,38 +228,46 @@ export default function OrganiserApprovals() {
           <p className="text-muted-foreground mt-1" data-testid="text-page-description">Review and manage trader compliance documents</p>
         </div>
 
-        <div className="grid grid-cols-2 gap-4 max-w-md">
-          <Card 
-            className={`cursor-pointer transition-all ${activeTab === 'pending' ? 'ring-2 ring-amber-500' : ''}`} 
-            onClick={() => setActiveTab('pending')}
-            data-testid="card-pending-summary"
-          >
-            <CardContent className="p-4 text-center">
-              <div className="flex items-center justify-center gap-2">
-                <Clock className="h-5 w-5 text-amber-500" />
-                <span className="text-2xl font-bold text-amber-600" data-testid="text-pending-count">{pendingDocuments.length}</span>
-              </div>
-              <p className="text-sm text-muted-foreground mt-1" data-testid="label-pending-review">Pending Review</p>
-            </CardContent>
-          </Card>
-          
-          <Card 
-            className={`cursor-pointer transition-all ${activeTab === 'expired' ? 'ring-2 ring-red-500' : ''}`} 
-            onClick={() => setActiveTab('expired')}
-            data-testid="card-expired-summary"
-          >
-            <CardContent className="p-4 text-center">
-              <div className="flex items-center justify-center gap-2">
-                <AlertCircle className="h-5 w-5 text-red-500" />
-                <span className="text-2xl font-bold text-red-600" data-testid="text-expired-count">{expiredDocuments.length}</span>
-              </div>
-              <p className="text-sm text-muted-foreground mt-1" data-testid="label-expired">Expired</p>
-            </CardContent>
-          </Card>
-        </div>
-
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full max-w-md grid-cols-2">
+          <div className="grid grid-cols-2 gap-4 mb-4">
+            <Card 
+              className={`cursor-pointer transition-all hover:shadow-md ${activeTab === 'pending' ? 'ring-2 ring-amber-500 bg-amber-50/50' : ''}`} 
+              onClick={() => setActiveTab('pending')}
+              data-testid="card-pending-summary"
+            >
+              <CardContent className="p-5">
+                <div className="flex items-center gap-3">
+                  <div className="h-12 w-12 rounded-full bg-amber-100 flex items-center justify-center">
+                    <Clock className="h-6 w-6 text-amber-600" />
+                  </div>
+                  <div>
+                    <span className="text-3xl font-bold text-amber-600" data-testid="text-pending-count">{pendingDocuments.length}</span>
+                    <p className="text-sm text-muted-foreground" data-testid="label-pending-review">Pending Review</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+            
+            <Card 
+              className={`cursor-pointer transition-all hover:shadow-md ${activeTab === 'expired' ? 'ring-2 ring-red-500 bg-red-50/50' : ''}`} 
+              onClick={() => setActiveTab('expired')}
+              data-testid="card-expired-summary"
+            >
+              <CardContent className="p-5">
+                <div className="flex items-center gap-3">
+                  <div className="h-12 w-12 rounded-full bg-red-100 flex items-center justify-center">
+                    <AlertCircle className="h-6 w-6 text-red-600" />
+                  </div>
+                  <div>
+                    <span className="text-3xl font-bold text-red-600" data-testid="text-expired-count">{expiredDocuments.length}</span>
+                    <p className="text-sm text-muted-foreground" data-testid="label-expired">Expired Documents</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="pending" className="flex items-center gap-2" data-testid="tab-pending">
               <Clock className="h-4 w-4" />
               Pending ({pendingDocuments.length})
@@ -263,11 +278,11 @@ export default function OrganiserApprovals() {
             </TabsTrigger>
           </TabsList>
           
-          <TabsContent value="pending" className="mt-6">
+          <TabsContent value="pending" className="mt-4">
             {renderDocumentList(pendingDocuments, 'pending')}
           </TabsContent>
           
-          <TabsContent value="expired" className="mt-6">
+          <TabsContent value="expired" className="mt-4">
             {renderDocumentList(expiredDocuments, 'expired')}
           </TabsContent>
         </Tabs>
