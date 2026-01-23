@@ -632,6 +632,16 @@ export async function registerRoutes(
           traderId: request.traderId,
           messageId: newMessage.id
         });
+        
+        // Create a notification for the trader
+        await storage.createTraderNotification({
+          traderId: request.traderId,
+          type: 'market_accepted',
+          title: `Market Request Accepted`,
+          content: `Your interest in ${market.name} has been accepted! You've been assigned stall ${stallNumber}.`,
+          relatedId: request.marketId,
+          isRead: false
+        });
       }
       
       res.json(updatedRequest);
@@ -672,6 +682,16 @@ export async function registerRoutes(
         await storage.createTraderMessage({
           traderId: request.traderId,
           messageId: newMessage.id
+        });
+        
+        // Create a notification for the trader
+        await storage.createTraderNotification({
+          traderId: request.traderId,
+          type: 'market_rejected',
+          title: `Market Request Update`,
+          content: `Your interest request for ${market.name} could not be accommodated at this time.`,
+          relatedId: request.marketId,
+          isRead: false
         });
       }
       
@@ -1090,6 +1110,16 @@ export async function registerRoutes(
           messageId: message.id,
           isRead: false,
           isAcknowledged: false,
+        });
+        
+        // Create a notification for the trader
+        await storage.createTraderNotification({
+          traderId,
+          type: 'message',
+          title: 'New Message',
+          content: subject.length > 50 ? subject.substring(0, 50) + '...' : subject,
+          relatedId: message.id,
+          isRead: false
         });
       }
       
@@ -1642,6 +1672,75 @@ export async function registerRoutes(
     }
   });
 
+  // Trader notification routes
+  app.get("/api/trader-notifications/:traderId", async (req, res) => {
+    try {
+      const notifications = await storage.getTraderNotifications(req.params.traderId);
+      res.json(notifications);
+    } catch (error) {
+      console.error("Error fetching trader notifications:", error);
+      res.status(500).json({ error: "Failed to fetch notifications" });
+    }
+  });
+
+  app.get("/api/trader-notifications/:traderId/unread", async (req, res) => {
+    try {
+      const notifications = await storage.getUnreadTraderNotifications(req.params.traderId);
+      res.json(notifications);
+    } catch (error) {
+      console.error("Error fetching unread notifications:", error);
+      res.status(500).json({ error: "Failed to fetch unread notifications" });
+    }
+  });
+
+  app.get("/api/trader-notifications/:traderId/count", async (req, res) => {
+    try {
+      const count = await storage.getTraderNotificationCount(req.params.traderId);
+      res.json({ count });
+    } catch (error) {
+      console.error("Error fetching notification count:", error);
+      res.status(500).json({ error: "Failed to fetch notification count" });
+    }
+  });
+
+  app.post("/api/trader-notifications", async (req, res) => {
+    try {
+      const { insertTraderNotificationSchema } = await import("@shared/schema");
+      const validationResult = insertTraderNotificationSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ error: "Invalid notification data", details: validationResult.error.flatten() });
+      }
+      const notification = await storage.createTraderNotification(validationResult.data);
+      res.status(201).json(notification);
+    } catch (error) {
+      console.error("Error creating trader notification:", error);
+      res.status(500).json({ error: "Failed to create notification" });
+    }
+  });
+
+  app.patch("/api/trader-notifications/:id/read", async (req, res) => {
+    try {
+      const notification = await storage.markTraderNotificationAsRead(req.params.id);
+      if (!notification) {
+        return res.status(404).json({ error: "Notification not found" });
+      }
+      res.json(notification);
+    } catch (error) {
+      console.error("Error marking notification as read:", error);
+      res.status(500).json({ error: "Failed to mark notification as read" });
+    }
+  });
+
+  app.post("/api/trader-notifications/:traderId/mark-all-read", async (req, res) => {
+    try {
+      await storage.markAllTraderNotificationsAsRead(req.params.traderId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error marking all notifications as read:", error);
+      res.status(500).json({ error: "Failed to mark all notifications as read" });
+    }
+  });
+
   // Compliance document routes
   app.get("/api/documents/types", async (req, res) => {
     res.json(DOCUMENT_TYPES);
@@ -1905,6 +2004,20 @@ export async function registerRoutes(
       if (!document) {
         return res.status(404).json({ error: "Document not found" });
       }
+      
+      // Create a notification for the trader
+      const docTypeName = document.documentType.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+      await storage.createTraderNotification({
+        traderId: document.traderId,
+        type: status === 'approved' ? 'document_approved' : 'document_rejected',
+        title: status === 'approved' ? `Document Approved` : `Document Needs Attention`,
+        content: status === 'approved' 
+          ? `Your ${docTypeName} document has been approved.`
+          : `Your ${docTypeName} document was not approved. ${reviewNotes || 'Please check the feedback and resubmit.'}`,
+        relatedId: document.id,
+        isRead: false
+      });
+      
       res.json(document);
     } catch (error) {
       console.error("Error reviewing document:", error);

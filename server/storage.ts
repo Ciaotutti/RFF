@@ -4,7 +4,7 @@ import {
   marketCategories, traderCategoryAccess, stalls,
   messageTemplates, messages, traderMessages, traderApplications,
   traderCheckIns, marketIncidents, siteDiaryEntries, marketPhotos, marketChecklists, dailySummaries,
-  organiserNotifications, complianceDocuments, traderInterestRequests,
+  organiserNotifications, traderNotifications, complianceDocuments, traderInterestRequests,
   traderStaff, staffInductions,
   type User, type InsertUser,
   type Trader, type InsertTrader,
@@ -26,6 +26,7 @@ import {
   type MarketChecklist, type InsertMarketChecklist,
   type DailySummary, type InsertDailySummary,
   type OrganiserNotification, type InsertOrganiserNotification,
+  type TraderNotification, type InsertTraderNotification,
   type ComplianceDocument, type InsertComplianceDocument,
   type TraderInterestRequest, type InsertTraderInterestRequest,
   type TraderStaff, type InsertTraderStaff,
@@ -145,6 +146,14 @@ export interface IStorage {
   createOrganiserNotification(notification: InsertOrganiserNotification): Promise<OrganiserNotification>;
   markOrganiserNotificationAsRead(id: string): Promise<OrganiserNotification | undefined>;
   markAllOrganiserNotificationsAsRead(): Promise<void>;
+  
+  // Trader notification operations
+  getTraderNotifications(traderId: string): Promise<TraderNotification[]>;
+  getUnreadTraderNotifications(traderId: string): Promise<TraderNotification[]>;
+  getTraderNotificationCount(traderId: string): Promise<number>;
+  createTraderNotification(notification: InsertTraderNotification): Promise<TraderNotification>;
+  markTraderNotificationAsRead(id: string): Promise<TraderNotification | undefined>;
+  markAllTraderNotificationsAsRead(traderId: string): Promise<void>;
   
   // Compliance document operations
   getDocumentsByTraderId(traderId: string): Promise<ComplianceDocument[]>;
@@ -785,6 +794,54 @@ export class DatabaseStorage implements IStorage {
     await db.update(organiserNotifications)
       .set({ isRead: true, readAt: new Date() })
       .where(eq(organiserNotifications.isRead, false));
+  }
+
+  // Trader notification operations
+  async getTraderNotifications(traderId: string): Promise<TraderNotification[]> {
+    return await db.select().from(traderNotifications)
+      .where(eq(traderNotifications.traderId, traderId))
+      .orderBy(desc(traderNotifications.createdAt));
+  }
+
+  async getUnreadTraderNotifications(traderId: string): Promise<TraderNotification[]> {
+    return await db.select().from(traderNotifications)
+      .where(and(
+        eq(traderNotifications.traderId, traderId),
+        eq(traderNotifications.isRead, false)
+      ))
+      .orderBy(desc(traderNotifications.createdAt));
+  }
+
+  async getTraderNotificationCount(traderId: string): Promise<number> {
+    const result = await db.select({ count: sql<number>`count(*)` })
+      .from(traderNotifications)
+      .where(and(
+        eq(traderNotifications.traderId, traderId),
+        eq(traderNotifications.isRead, false)
+      ));
+    return Number(result[0]?.count || 0);
+  }
+
+  async createTraderNotification(notification: InsertTraderNotification): Promise<TraderNotification> {
+    const [created] = await db.insert(traderNotifications).values(notification).returning();
+    return created;
+  }
+
+  async markTraderNotificationAsRead(id: string): Promise<TraderNotification | undefined> {
+    const [updated] = await db.update(traderNotifications)
+      .set({ isRead: true, readAt: new Date() })
+      .where(eq(traderNotifications.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async markAllTraderNotificationsAsRead(traderId: string): Promise<void> {
+    await db.update(traderNotifications)
+      .set({ isRead: true, readAt: new Date() })
+      .where(and(
+        eq(traderNotifications.traderId, traderId),
+        eq(traderNotifications.isRead, false)
+      ));
   }
 
   // Compliance document operations

@@ -699,6 +699,34 @@ export const organiserNotificationsRelations = relations(organiserNotifications,
   }),
 }));
 
+// Trader Notifications table - notifications for traders
+export const traderNotifications = pgTable("trader_notifications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  traderId: varchar("trader_id").notNull().references(() => traders.id, { onDelete: "cascade" }),
+  type: text("type").notNull().default("message"), // 'message' | 'document_approved' | 'document_rejected' | 'market_accepted' | 'market_rejected' | 'system'
+  title: text("title").notNull(),
+  content: text("content").notNull(),
+  relatedId: varchar("related_id"), // ID of related entity (document, market, etc.)
+  isRead: boolean("is_read").notNull().default(false),
+  readAt: timestamp("read_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertTraderNotificationSchema = createInsertSchema(traderNotifications).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertTraderNotification = z.infer<typeof insertTraderNotificationSchema>;
+export type TraderNotification = typeof traderNotifications.$inferSelect;
+
+export const traderNotificationsRelations = relations(traderNotifications, ({ one }) => ({
+  trader: one(traders, {
+    fields: [traderNotifications.traderId],
+    references: [traders.id],
+  }),
+}));
+
 // Trader Interest Requests table - tracks when traders register interest in markets
 export const traderInterestRequests = pgTable("trader_interest_requests", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

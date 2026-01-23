@@ -19,6 +19,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import MessageNotifications from "@/components/MessageNotifications";
+import TraderNotifications from "@/components/TraderNotifications";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -89,14 +90,17 @@ export default function Layout({ children }: LayoutProps) {
       >
         <div className="h-full flex flex-col">
           <div className="p-6 border-b border-sidebar-border">
-            <h1 className="font-serif text-2xl font-bold tracking-tight text-sidebar-primary-foreground flex items-center gap-2">
-              <img 
-                src="https://www.realfoodfestival.co.uk/wp-content/uploads/2021/02/logo.svg" 
-                alt="Logo" 
-                className="h-8 w-8 brightness-0 invert" 
-              />
-              <span className="leading-none">Real Food<br/><span className="text-sm font-sans font-normal opacity-80">Trader Portal</span></span>
-            </h1>
+            <div className="flex items-center justify-between">
+              <h1 className="font-serif text-2xl font-bold tracking-tight text-sidebar-primary-foreground flex items-center gap-2">
+                <img 
+                  src="https://www.realfoodfestival.co.uk/wp-content/uploads/2021/02/logo.svg" 
+                  alt="Logo" 
+                  className="h-8 w-8 brightness-0 invert" 
+                />
+                <span className="leading-none">Real Food<br/><span className="text-sm font-sans font-normal opacity-80">Trader Portal</span></span>
+              </h1>
+              {currentTraderId && <TraderNotifications traderId={currentTraderId} />}
+            </div>
           </div>
 
           <nav className="flex-1 p-4 space-y-1">
@@ -154,6 +158,7 @@ export default function Layout({ children }: LayoutProps) {
             </Button>
             <span className="font-serif font-bold text-primary">Real Food Portal</span>
           </div>
+          {currentTraderId && <TraderNotifications traderId={currentTraderId} />}
         </div>
 
         <div className="flex-1 overflow-auto p-4 md:p-8 bg-muted/20">

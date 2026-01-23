@@ -122,6 +122,41 @@ Real-time notification system for organisers to receive messages from traders:
 - Traders can reply to organiser messages, which creates a notification
 - Notifications appear in real-time in the organiser's header bell icon
 
+### Trader Notifications Feature (Jan 2026)
+Real-time notification system for traders to receive updates about documents and markets:
+
+**Database Table:**
+- `trader_notifications` - Stores notifications for traders with type, title, content, related ID reference, and read status
+
+**Notification Types:**
+- `message` - New messages from organisers
+- `document_approved` - Document has been approved
+- `document_rejected` - Document was rejected and needs attention
+- `market_accepted` - Market interest request was accepted
+- `market_rejected` - Market interest request was rejected
+- `system` - System-generated alerts
+
+**Key API endpoints:**
+- `GET /api/trader-notifications/:traderId` - List all notifications for a trader
+- `GET /api/trader-notifications/:traderId/unread` - List unread notifications
+- `GET /api/trader-notifications/:traderId/count` - Get unread count
+- `POST /api/trader-notifications` - Create new notification (Zod validated)
+- `PATCH /api/trader-notifications/:id/read` - Mark as read
+- `POST /api/trader-notifications/:traderId/mark-all-read` - Mark all as read
+
+**Notification Triggers:**
+- When organiser approves/rejects a compliance document
+- When organiser accepts/rejects a market interest request
+- When organiser sends a message to traders
+
+**UI:**
+- Bell icon appears in trader sidebar header (desktop) and mobile header
+- Clicking bell shows dropdown with notification list
+- Red badge shows unread count
+- Clicking notification navigates to relevant page (documents, schedule, messages)
+
+**Note:** This app currently uses demo users without real authentication. In production, endpoints should be protected to ensure traders can only access their own notifications.
+
 ### Trader Profile Features (Jan 2026)
 Traders have a comprehensive profile with business information and operational requirements:
 
