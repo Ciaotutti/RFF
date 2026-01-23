@@ -271,7 +271,7 @@ export default function BulkMessaging() {
     <OrganiserLayout>
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-3xl font-serif font-bold text-foreground">Bulk Messaging</h1>
+          <h1 className="text-3xl font-serif font-bold text-foreground">Messaging</h1>
           <p className="text-muted-foreground mt-1">Send announcements and updates to traders</p>
         </div>
       </div>
