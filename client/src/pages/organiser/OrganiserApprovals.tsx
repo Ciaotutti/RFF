@@ -1,0 +1,277 @@
+import OrganiserLayout from "@/components/OrganiserLayout";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useState, useEffect } from "react";
+import { 
+  AlertCircle,
+  Clock,
+  Loader2,
+  ExternalLink,
+  CheckCircle,
+  XCircle,
+  Eye
+} from "lucide-react";
+import { Link } from "wouter";
+import type { ComplianceDocument, Trader } from "@shared/schema";
+
+interface DocumentWithTrader extends ComplianceDocument {
+  trader: Trader;
+}
+
+const DOCUMENT_TYPE_LABELS: Record<string, string> = {
+  insurance: 'Insurance',
+  food_hygiene_certificate: 'Food Hygiene Certificate',
+  haccp: 'HACCP',
+  risk_assessment: 'Risk Assessment',
+  fire_risk_assessment: 'Fire Risk Assessment',
+  food_business_registration: 'Food Business Registration',
+  food_hygiene_rating: 'Food Hygiene Rating',
+  gas_safety_certificate: 'Gas Safety Certificate',
+  pat_certificate: 'PAT Certificate'
+};
+
+export default function OrganiserApprovals() {
+  const [pendingDocuments, setPendingDocuments] = useState<DocumentWithTrader[]>([]);
+  const [expiredDocuments, setExpiredDocuments] = useState<DocumentWithTrader[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState("pending");
+
+  useEffect(() => {
+    fetchDocuments();
+  }, []);
+
+  const fetchDocuments = async () => {
+    try {
+      const [pendingRes, expiredRes] = await Promise.all([
+        fetch('/api/documents/pending'),
+        fetch('/api/documents/expired')
+      ]);
+      
+      if (pendingRes.ok) {
+        const pendingData = await pendingRes.json();
+        setPendingDocuments(pendingData);
+      }
+      if (expiredRes.ok) {
+        const expiredData = await expiredRes.json();
+        setExpiredDocuments(expiredData);
+      }
+    } catch (error) {
+      console.error('Failed to fetch documents:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleApprove = async (documentId: string) => {
+    try {
+      const res = await fetch(`/api/documents/${documentId}/review`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'approved' })
+      });
+      if (res.ok) {
+        fetchDocuments();
+      }
+    } catch (error) {
+      console.error('Failed to approve document:', error);
+    }
+  };
+
+  const handleReject = async (documentId: string) => {
+    try {
+      const res = await fetch(`/api/documents/${documentId}/review`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'rejected' })
+      });
+      if (res.ok) {
+        fetchDocuments();
+      }
+    } catch (error) {
+      console.error('Failed to reject document:', error);
+    }
+  };
+
+  const formatDate = (dateString: string | null) => {
+    if (!dateString) return 'N/A';
+    return new Date(dateString).toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric'
+    });
+  };
+
+  const renderDocumentList = (documents: DocumentWithTrader[], type: 'pending' | 'expired') => {
+    if (documents.length === 0) {
+      return (
+        <div className="text-center py-12">
+          <CheckCircle className="h-12 w-12 mx-auto text-emerald-500 mb-3" />
+          <p className="text-muted-foreground">
+            {type === 'pending' ? 'No pending approvals' : 'No expired documents'}
+          </p>
+        </div>
+      );
+    }
+
+    return (
+      <div className="space-y-3">
+        {documents.map((doc) => (
+          <Card key={doc.id} className="hover:shadow-md transition-shadow" data-testid={`card-document-${doc.id}`}>
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center gap-4 min-w-0 flex-1">
+                  <div className={`h-10 w-10 rounded-full flex items-center justify-center flex-shrink-0 ${
+                    type === 'pending' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'
+                  }`}>
+                    {type === 'pending' ? <Clock className="h-5 w-5" /> : <AlertCircle className="h-5 w-5" />}
+                  </div>
+                  
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-medium truncate" data-testid={`text-trader-name-${doc.id}`}>
+                        {doc.trader?.businessName || 'Unknown Trader'}
+                      </span>
+                      <Badge variant={type === 'pending' ? 'secondary' : 'destructive'} className="text-xs">
+                        {type === 'pending' ? 'Pending Review' : 'Expired'}
+                      </Badge>
+                    </div>
+                    <div className="flex items-center gap-3 mt-1 text-sm text-muted-foreground">
+                      <span className="font-medium text-foreground">
+                        {DOCUMENT_TYPE_LABELS[doc.documentType] || doc.documentType}
+                      </span>
+                      {doc.expiryDate && (
+                        <span>
+                          {type === 'expired' ? 'Expired: ' : 'Expires: '}
+                          {formatDate(doc.expiryDate)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  {doc.fileUrl && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => window.open(doc.fileUrl!, '_blank')}
+                      data-testid={`button-view-file-${doc.id}`}
+                    >
+                      <Eye className="h-4 w-4 mr-1" />
+                      View
+                    </Button>
+                  )}
+                  
+                  {type === 'pending' && (
+                    <>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
+                        onClick={() => handleApprove(doc.id)}
+                        data-testid={`button-approve-${doc.id}`}
+                      >
+                        <CheckCircle className="h-4 w-4 mr-1" />
+                        Approve
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                        onClick={() => handleReject(doc.id)}
+                        data-testid={`button-reject-${doc.id}`}
+                      >
+                        <XCircle className="h-4 w-4 mr-1" />
+                        Reject
+                      </Button>
+                    </>
+                  )}
+                  
+                  <Link href={`/organiser/traders/${doc.traderId}`}>
+                    <Button variant="ghost" size="sm" data-testid={`button-view-trader-${doc.id}`}>
+                      <ExternalLink className="h-4 w-4" />
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    );
+  };
+
+  if (isLoading) {
+    return (
+      <OrganiserLayout>
+        <div className="flex items-center justify-center min-h-[400px]">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      </OrganiserLayout>
+    );
+  }
+
+  return (
+    <OrganiserLayout>
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-3xl font-serif font-bold text-foreground" data-testid="text-page-title">Document Approvals</h1>
+          <p className="text-muted-foreground mt-1" data-testid="text-page-description">Review and manage trader compliance documents</p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4 max-w-md">
+          <Card 
+            className={`cursor-pointer transition-all ${activeTab === 'pending' ? 'ring-2 ring-amber-500' : ''}`} 
+            onClick={() => setActiveTab('pending')}
+            data-testid="card-pending-summary"
+          >
+            <CardContent className="p-4 text-center">
+              <div className="flex items-center justify-center gap-2">
+                <Clock className="h-5 w-5 text-amber-500" />
+                <span className="text-2xl font-bold text-amber-600" data-testid="text-pending-count">{pendingDocuments.length}</span>
+              </div>
+              <p className="text-sm text-muted-foreground mt-1" data-testid="label-pending-review">Pending Review</p>
+            </CardContent>
+          </Card>
+          
+          <Card 
+            className={`cursor-pointer transition-all ${activeTab === 'expired' ? 'ring-2 ring-red-500' : ''}`} 
+            onClick={() => setActiveTab('expired')}
+            data-testid="card-expired-summary"
+          >
+            <CardContent className="p-4 text-center">
+              <div className="flex items-center justify-center gap-2">
+                <AlertCircle className="h-5 w-5 text-red-500" />
+                <span className="text-2xl font-bold text-red-600" data-testid="text-expired-count">{expiredDocuments.length}</span>
+              </div>
+              <p className="text-sm text-muted-foreground mt-1" data-testid="label-expired">Expired</p>
+            </CardContent>
+          </Card>
+        </div>
+
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+          <TabsList className="grid w-full max-w-md grid-cols-2">
+            <TabsTrigger value="pending" className="flex items-center gap-2" data-testid="tab-pending">
+              <Clock className="h-4 w-4" />
+              Pending ({pendingDocuments.length})
+            </TabsTrigger>
+            <TabsTrigger value="expired" className="flex items-center gap-2" data-testid="tab-expired">
+              <AlertCircle className="h-4 w-4" />
+              Expired ({expiredDocuments.length})
+            </TabsTrigger>
+          </TabsList>
+          
+          <TabsContent value="pending" className="mt-6">
+            {renderDocumentList(pendingDocuments, 'pending')}
+          </TabsContent>
+          
+          <TabsContent value="expired" className="mt-6">
+            {renderDocumentList(expiredDocuments, 'expired')}
+          </TabsContent>
+        </Tabs>
+      </div>
+    </OrganiserLayout>
+  );
+}
