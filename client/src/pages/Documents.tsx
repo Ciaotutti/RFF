@@ -203,6 +203,7 @@ export default function Documents() {
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
   const [selectedDocType, setSelectedDocType] = useState<string | null>(null);
   const [fileName, setFileName] = useState("");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [expiryDate, setExpiryDate] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [traderId, setTraderId] = useState<string | null>(null);
@@ -243,18 +244,20 @@ export default function Documents() {
   });
 
   const uploadMutation = useMutation({
-    mutationFn: async (data: { documentType: string; fileName: string; expiryDate: string }) => {
+    mutationFn: async (data: { documentType: string; file: File; expiryDate: string }) => {
       if (!traderId) throw new Error('No trader selected');
-      const res = await fetch('/api/documents', {
+      
+      const formData = new FormData();
+      formData.append('file', data.file);
+      formData.append('traderId', traderId);
+      formData.append('documentType', data.documentType);
+      if (data.expiryDate) {
+        formData.append('expiryDate', data.expiryDate);
+      }
+      
+      const res = await fetch('/api/documents/upload', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          traderId,
-          documentType: data.documentType,
-          fileName: data.fileName,
-          fileUrl: `/uploads/${data.fileName}`,
-          expiryDate: data.expiryDate || null
-        })
+        body: formData
       });
       if (!res.ok) {
         const error = await res.json();
@@ -270,6 +273,7 @@ export default function Documents() {
       });
       setUploadDialogOpen(false);
       setFileName("");
+      setSelectedFile(null);
       setExpiryDate("");
       setSelectedDocType(null);
     },
@@ -311,7 +315,7 @@ export default function Documents() {
   };
 
   const handleUploadSubmit = () => {
-    if (!selectedDocType || !fileName) {
+    if (!selectedDocType || !selectedFile) {
       toast({
         title: "Missing Information",
         description: "Please select a file to upload.",
@@ -322,7 +326,7 @@ export default function Documents() {
     
     uploadMutation.mutate({
       documentType: selectedDocType,
-      fileName,
+      file: selectedFile,
       expiryDate
     });
   };
@@ -331,6 +335,7 @@ export default function Documents() {
     const file = e.target.files?.[0];
     if (file) {
       setFileName(file.name);
+      setSelectedFile(file);
     }
   };
 
@@ -577,7 +582,7 @@ export default function Documents() {
               </Button>
               <Button 
                 onClick={handleUploadSubmit}
-                disabled={!fileName || uploadMutation.isPending}
+                disabled={!selectedFile || uploadMutation.isPending}
                 data-testid="submit-upload"
               >
                 {uploadMutation.isPending ? 'Uploading...' : 'Upload Document'}
