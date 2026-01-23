@@ -709,3 +709,65 @@ export const traderInterestRequestsRelations = relations(traderInterestRequests,
     references: [markets.id],
   }),
 }));
+
+// Trader Staff Members table
+export const traderStaff = pgTable("trader_staff", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  traderId: varchar("trader_id").notNull().references(() => traders.id),
+  name: text("name").notNull(),
+  email: text("email"),
+  phone: text("phone"),
+  role: text("role"), // e.g., 'Manager', 'Server', 'Cook'
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertTraderStaffSchema = createInsertSchema(traderStaff).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertTraderStaff = z.infer<typeof insertTraderStaffSchema>;
+export type TraderStaff = typeof traderStaff.$inferSelect;
+
+// Staff Inductions per market category
+export const staffInductions = pgTable("staff_inductions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  staffId: varchar("staff_id").notNull().references(() => traderStaff.id),
+  categoryId: varchar("category_id").notNull().references(() => marketCategories.id),
+  status: text("status").notNull().default("not_started"), // 'not_started' | 'in_progress' | 'completed'
+  completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertStaffInductionSchema = createInsertSchema(staffInductions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).partial({
+  completedAt: true,
+});
+
+export type InsertStaffInduction = z.infer<typeof insertStaffInductionSchema>;
+export type StaffInduction = typeof staffInductions.$inferSelect;
+
+export const traderStaffRelations = relations(traderStaff, ({ one, many }) => ({
+  trader: one(traders, {
+    fields: [traderStaff.traderId],
+    references: [traders.id],
+  }),
+  inductions: many(staffInductions),
+}));
+
+export const staffInductionsRelations = relations(staffInductions, ({ one }) => ({
+  staff: one(traderStaff, {
+    fields: [staffInductions.staffId],
+    references: [traderStaff.id],
+  }),
+  category: one(marketCategories, {
+    fields: [staffInductions.categoryId],
+    references: [marketCategories.id],
+  }),
+}));
