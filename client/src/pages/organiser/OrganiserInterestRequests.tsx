@@ -311,7 +311,7 @@ export default function OrganiserInterestRequests() {
                           )}
                         </div>
                         
-                        {request.organiserMessage && request.status !== 'pending' && (
+                        {request.organiserResponse && request.status !== 'pending' && (
                           <div className={cn(
                             "rounded-lg p-3 mt-2",
                             request.status === 'accepted' ? "bg-green-50" : "bg-red-50"
@@ -319,7 +319,7 @@ export default function OrganiserInterestRequests() {
                             <p className="text-sm font-medium mb-1">
                               {request.status === 'accepted' ? 'Acceptance message:' : 'Rejection message:'}
                             </p>
-                            <p className="text-sm">{request.organiserMessage}</p>
+                            <p className="text-sm">{request.organiserResponse}</p>
                           </div>
                         )}
                       </div>
