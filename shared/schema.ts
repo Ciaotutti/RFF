@@ -48,15 +48,6 @@ export const traders = pgTable("traders", {
   gasUsage: boolean("gas_usage").default(false),
   vehicleDimensions: text("vehicle_dimensions"),
   
-  // FSA Compliance Verification
-  fsaEstablishmentId: text("fsa_establishment_id"),
-  fsaBusinessName: text("fsa_business_name"),
-  fsaRatingValue: text("fsa_rating_value"), // '0' to '5' or 'Exempt' or 'AwaitingInspection'
-  fsaRatingDate: text("fsa_rating_date"),
-  fsaLocalAuthority: text("fsa_local_authority"),
-  fsaVerificationStatus: text("fsa_verification_status"), // 'pending' | 'verified' | 'not_found' | 'failed'
-  fsaVerifiedAt: timestamp("fsa_verified_at"),
-  
   notes: text("notes"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -85,13 +76,6 @@ export const insertTraderSchema = createInsertSchema(traders).omit({
   waterRequired: true,
   gasUsage: true,
   vehicleDimensions: true,
-  fsaEstablishmentId: true,
-  fsaBusinessName: true,
-  fsaRatingValue: true,
-  fsaRatingDate: true,
-  fsaLocalAuthority: true,
-  fsaVerificationStatus: true,
-  fsaVerifiedAt: true,
 });
 
 export type InsertTrader = z.infer<typeof insertTraderSchema>;

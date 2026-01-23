@@ -12,7 +12,6 @@ import {
   DocumentType
 } from "@shared/schema";
 import { parseDocument, isDocumentExpiringSoon, isDocumentExpired } from "./services/documentParser";
-import { verifyFSACompliance, getRatingDescription } from "./services/complianceChecker";
 import { z } from "zod";
 
 const documentConfirmSchema = z.object({
@@ -144,54 +143,6 @@ export async function registerRoutes(
       console.error("Error searching traders:", error);
       res.status(500).json({ error: "Failed to search traders" });
     }
-  });
-
-  // FSA Compliance verification endpoint
-  app.post("/api/traders/:id/verify-compliance", async (req, res) => {
-    try {
-      const trader = await storage.getTrader(req.params.id);
-      if (!trader) {
-        return res.status(404).json({ error: "Trader not found" });
-      }
-
-      const postcode = req.body.postcode;
-      const result = await verifyFSACompliance(trader.businessName, postcode);
-
-      if (result.status === 'verified' && result.establishment) {
-        await storage.updateTrader(trader.id, {
-          fsaEstablishmentId: result.establishment.id,
-          fsaBusinessName: result.establishment.businessName,
-          fsaRatingValue: result.establishment.ratingValue,
-          fsaRatingDate: result.establishment.ratingDate,
-          fsaLocalAuthority: result.establishment.localAuthority,
-          fsaVerificationStatus: 'verified',
-          fsaVerifiedAt: new Date(),
-        });
-      } else {
-        await storage.updateTrader(trader.id, {
-          fsaVerificationStatus: result.status,
-          fsaVerifiedAt: new Date(),
-        });
-      }
-
-      const ratingInfo = result.establishment 
-        ? getRatingDescription(result.establishment.ratingValue)
-        : null;
-
-      res.json({
-        ...result,
-        ratingInfo,
-      });
-    } catch (error) {
-      console.error("Error verifying compliance:", error);
-      res.status(500).json({ error: "Failed to verify compliance" });
-    }
-  });
-
-  // Get FSA rating description
-  app.get("/api/fsa/rating/:rating", (req, res) => {
-    const ratingInfo = getRatingDescription(req.params.rating);
-    res.json(ratingInfo);
   });
 
   // Employee routes
