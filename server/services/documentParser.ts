@@ -2,6 +2,7 @@ import OpenAI from "openai";
 import { DocumentType } from "@shared/schema";
 import * as fs from "fs";
 import * as path from "path";
+import { fromPath } from "pdf2pic";
 
 const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
@@ -90,19 +91,6 @@ function getFileExtension(filePath: string): string {
   return path.extname(filePath).toLowerCase();
 }
 
-function getMimeType(filePath: string): string {
-  const ext = getFileExtension(filePath);
-  const mimeTypes: Record<string, string> = {
-    '.jpg': 'image/jpeg',
-    '.jpeg': 'image/jpeg',
-    '.png': 'image/png',
-    '.gif': 'image/gif',
-    '.webp': 'image/webp',
-    '.pdf': 'application/pdf',
-  };
-  return mimeTypes[ext] || 'application/octet-stream';
-}
-
 function isImageFile(filePath: string): boolean {
   const ext = getFileExtension(filePath);
   return ['.jpg', '.jpeg', '.png', '.gif', '.webp'].includes(ext);
@@ -112,10 +100,14 @@ function isPdfFile(filePath: string): boolean {
   return getFileExtension(filePath) === '.pdf';
 }
 
-async function readFileAsBase64(filePath: string): Promise<string> {
-  const absolutePath = filePath.startsWith('/uploads') 
+function getAbsolutePath(filePath: string): string {
+  return filePath.startsWith('/uploads') 
     ? path.join(process.cwd(), filePath) 
     : filePath;
+}
+
+async function readFileAsBase64(filePath: string): Promise<string> {
+  const absolutePath = getAbsolutePath(filePath);
   
   if (!fs.existsSync(absolutePath)) {
     throw new Error(`File not found: ${absolutePath}`);
@@ -125,38 +117,124 @@ async function readFileAsBase64(filePath: string): Promise<string> {
   return fileBuffer.toString('base64');
 }
 
+function cleanupTempFiles(filePaths: string[]): void {
+  for (const filePath of filePaths) {
+    try {
+      if (filePath && fs.existsSync(filePath)) {
+        fs.unlinkSync(filePath);
+      }
+    } catch {
+    }
+  }
+}
+
+async function convertPdfToImageBase64(filePath: string): Promise<string[]> {
+  const absolutePath = getAbsolutePath(filePath);
+  
+  if (!fs.existsSync(absolutePath)) {
+    throw new Error(`File not found: ${absolutePath}`);
+  }
+
+  const tempDir = path.join(process.cwd(), 'uploads', 'temp');
+  if (!fs.existsSync(tempDir)) {
+    fs.mkdirSync(tempDir, { recursive: true });
+  }
+
+  const uniqueId = `pdf-convert-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+  const options = {
+    density: 150,
+    saveFilename: uniqueId,
+    savePath: tempDir,
+    format: "png" as const,
+    width: 1200,
+    height: 1600,
+  };
+
+  const createdFiles: string[] = [];
+  const base64Images: string[] = [];
+
+  try {
+    const convert = fromPath(absolutePath, options);
+    
+    const result = await convert(1);
+    
+    if (!result.path) {
+      throw new Error("Failed to convert PDF to image. Please ensure the PDF is valid and not corrupted.");
+    }
+    
+    createdFiles.push(result.path);
+    const imageBuffer = fs.readFileSync(result.path);
+    base64Images.push(imageBuffer.toString('base64'));
+
+    try {
+      const result2 = await convert(2);
+      if (result2.path) {
+        createdFiles.push(result2.path);
+        const imageBuffer2 = fs.readFileSync(result2.path);
+        base64Images.push(imageBuffer2.toString('base64'));
+      }
+    } catch {
+    }
+
+    return base64Images;
+  } catch (error) {
+    if (error instanceof Error) {
+      if (error.message.includes('gm') || error.message.includes('GraphicsMagick') || error.message.includes('convert')) {
+        throw new Error("PDF conversion failed. The system may be missing required dependencies (GraphicsMagick/Ghostscript). Please try uploading an image instead.");
+      }
+      throw error;
+    }
+    throw new Error("Failed to convert PDF to image. Please try uploading an image file instead.");
+  } finally {
+    cleanupTempFiles(createdFiles);
+  }
+}
+
+async function getImageContent(fileUrl: string): Promise<{ type: "image_url"; image_url: { url: string; detail: "high" | "low" | "auto" } }[]> {
+  if (isPdfFile(fileUrl)) {
+    const base64Images = await convertPdfToImageBase64(fileUrl);
+    return base64Images.map(base64 => ({
+      type: "image_url" as const,
+      image_url: {
+        url: `data:image/png;base64,${base64}`,
+        detail: "high" as const,
+      },
+    }));
+  } else if (isImageFile(fileUrl)) {
+    const base64 = await readFileAsBase64(fileUrl);
+    const ext = getFileExtension(fileUrl);
+    const mimeTypes: Record<string, string> = {
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.png': 'image/png',
+      '.gif': 'image/gif',
+      '.webp': 'image/webp',
+    };
+    const mimeType = mimeTypes[ext] || 'image/png';
+    return [{
+      type: "image_url" as const,
+      image_url: {
+        url: `data:${mimeType};base64,${base64}`,
+        detail: "high" as const,
+      },
+    }];
+  } else {
+    throw new Error(`Unsupported file type: ${getFileExtension(fileUrl)}. Only images (jpg, png, gif, webp) and PDFs are supported for AI parsing.`);
+  }
+}
+
 export async function parseDocument(
   documentType: DocumentType,
   fileUrl: string
 ): Promise<ExtractedDocumentData> {
   const prompt = documentPrompts[documentType];
   
-  const ext = getFileExtension(fileUrl);
+  const imageContents = await getImageContent(fileUrl);
   
-  if (!isImageFile(fileUrl) && !isPdfFile(fileUrl)) {
-    throw new Error(`Unsupported file type: ${ext}. Only images (jpg, png, gif, webp) and PDFs are supported for AI parsing.`);
-  }
-  
-  const base64Data = await readFileAsBase64(fileUrl);
-  const mimeType = getMimeType(fileUrl);
-  const dataUrl = `data:${mimeType};base64,${base64Data}`;
-  
-  const response = await openai.chat.completions.create({
-    model: "gpt-4o",
-    messages: [
-      {
-        role: "system",
-        content: `You are a document analysis assistant. Extract information from compliance documents accurately.
-Always respond with a valid JSON object containing only the fields you can confidently extract.
-For dates, always use YYYY-MM-DD format. If you cannot determine a value, omit that field entirely.
-Do not make up or guess values - only include data you can clearly read from the document.`,
-      },
-      {
-        role: "user",
-        content: [
-          {
-            type: "text",
-            text: `${prompt}
+  const userContent: Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string; detail: "high" | "low" | "auto" } }> = [
+    {
+      type: "text",
+      text: `${prompt}
 
 Respond with a JSON object with these possible fields (include only the ones you can extract):
 {
@@ -172,15 +250,24 @@ Respond with a JSON object with these possible fields (include only the ones you
   "hygieneRating": "rating number",
   "engineerName": "engineer or tester name"
 }`,
-          },
-          {
-            type: "image_url",
-            image_url: {
-              url: dataUrl,
-              detail: "high",
-            },
-          },
-        ],
+    },
+    ...imageContents,
+  ];
+  
+  const response = await openai.chat.completions.create({
+    model: "gpt-4o",
+    messages: [
+      {
+        role: "system",
+        content: `You are a document analysis assistant. Extract information from compliance documents accurately.
+Always respond with a valid JSON object containing only the fields you can confidently extract.
+For dates, always use YYYY-MM-DD format. If you cannot determine a value, omit that field entirely.
+Do not make up or guess values - only include data you can clearly read from the document.
+If multiple pages are provided, analyze all of them to extract the most complete information.`,
+      },
+      {
+        role: "user",
+        content: userContent,
       },
     ],
     max_tokens: 1000,
