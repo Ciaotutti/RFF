@@ -28,7 +28,34 @@ Preferred communication style: Simple, everyday language.
 - **Runtime**: Node.js with Express
 - **Language**: TypeScript compiled with tsx
 - **API Pattern**: RESTful JSON endpoints under `/api/*`
+- **Real-time**: Socket.io WebSocket server for live updates
 - **Development**: Vite dev server proxied through Express for HMR
+
+### WebSocket Live Sync (Jan 2026)
+The application uses Socket.io for real-time updates across all connected clients:
+
+**Server Setup** (`server/index.ts`):
+- Socket.io server attached to HTTP server with CORS configured
+- `io` instance exported for use in routes
+
+**Broadcasted Events:**
+- `document:uploaded` - When a trader uploads a new document
+- `document:updated` - When a document is confirmed or reviewed
+- `notifications:updated` - When trader/organiser notifications change
+- `interest:updated` - When interest requests are accepted/rejected
+- `message:sent` - When messages are sent
+
+**Client Hook** (`client/src/hooks/useLiveSync.ts`):
+- Connects to Socket.io server on component mount
+- Listens for events and invalidates relevant React Query caches
+- Used in Layout.tsx (traders) and OrganiserLayout.tsx (organisers)
+
+**Usage:**
+```tsx
+// In Layout components
+useLiveSync({ traderId: currentTraderId }); // For traders
+useLiveSync({ isOrganiser: true }); // For organisers
+```
 
 ### Data Storage
 - **Database**: PostgreSQL via Drizzle ORM
