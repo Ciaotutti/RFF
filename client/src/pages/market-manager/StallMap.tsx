@@ -9,67 +9,123 @@ import {
   User, 
   CheckCircle2, 
   Clock, 
-  XCircle,
   MapPin,
-  Filter,
-  RotateCcw
+  RotateCcw,
+  Loader2,
+  AlertTriangle
 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
+import { useParams } from "wouter";
+import { useQuery } from "@tanstack/react-query";
+import type { Market, Stall as DbStall, Trader, TraderCheckIn } from "@shared/schema";
 
-interface Stall {
+interface DisplayStall {
   id: string;
+  dbId: string;
   row: string;
-  number: number;
+  number: string;
   trader?: {
+    id: string;
     name: string;
     category: string;
   };
-  status: "occupied" | "checked-in" | "available" | "reserved" | "maintenance";
+  status: "occupied" | "checked-in" | "available" | "reserved" | "blocked" | "late" | "no-show" | "booked";
 }
 
-const statusConfig = {
+const statusConfig: Record<string, { label: string; color: string; borderColor: string; textColor: string }> = {
   "checked-in": { label: "Checked In", color: "bg-green-500", borderColor: "border-green-500", textColor: "text-green-700" },
+  "late": { label: "Late", color: "bg-amber-500", borderColor: "border-amber-400", textColor: "text-amber-700" },
   "occupied": { label: "Assigned", color: "bg-amber-500", borderColor: "border-amber-400", textColor: "text-amber-700" },
+  "booked": { label: "Booked", color: "bg-amber-500", borderColor: "border-amber-400", textColor: "text-amber-700" },
   "available": { label: "Available", color: "bg-slate-200", borderColor: "border-slate-300", textColor: "text-slate-500" },
   "reserved": { label: "Reserved", color: "bg-blue-500", borderColor: "border-blue-500", textColor: "text-blue-700" },
-  "maintenance": { label: "Maintenance", color: "bg-red-500", borderColor: "border-red-500", textColor: "text-red-700" },
+  "blocked": { label: "Blocked", color: "bg-red-500", borderColor: "border-red-500", textColor: "text-red-700" },
+  "no-show": { label: "No Show", color: "bg-red-400", borderColor: "border-red-400", textColor: "text-red-700" },
 };
 
 export default function StallMapPage() {
+  const params = useParams<{ marketId: string }>();
+  const marketId = params.marketId;
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedStall, setSelectedStall] = useState<Stall | null>(null);
+  const [selectedStall, setSelectedStall] = useState<DisplayStall | null>(null);
   const [filterStatus, setFilterStatus] = useState<string | null>(null);
 
-  const stalls: Stall[] = [
-    { id: "A01", row: "A", number: 1, trader: { name: "Sarah's Sourdough", category: "Bakery" }, status: "checked-in" },
-    { id: "A02", row: "A", number: 2, trader: { name: "Fresh Farm Eggs", category: "Dairy" }, status: "checked-in" },
-    { id: "A03", row: "A", number: 3, trader: { name: "Artisan Cheese Co", category: "Dairy" }, status: "occupied" },
-    { id: "A04", row: "A", number: 4, trader: { name: "Honey Haven", category: "Produce" }, status: "checked-in" },
-    { id: "A05", row: "A", number: 5, trader: { name: "The Olive Branch", category: "Mediterranean" }, status: "checked-in" },
-    { id: "A06", row: "A", number: 6, status: "available" },
-    { id: "A07", row: "A", number: 7, trader: { name: "Spice World", category: "Spices" }, status: "occupied" },
-    { id: "A08", row: "A", number: 8, trader: { name: "Coffee Corner", category: "Beverages" }, status: "checked-in" },
-    { id: "B01", row: "B", number: 1, trader: { name: "Vintage Vinyl", category: "Music" }, status: "checked-in" },
-    { id: "B02", row: "B", number: 2, trader: { name: "Handmade Jewelry", category: "Accessories" }, status: "checked-in" },
-    { id: "B03", row: "B", number: 3, status: "maintenance" },
-    { id: "B04", row: "B", number: 4, trader: { name: "Craft Candles", category: "Home" }, status: "occupied" },
-    { id: "B05", row: "B", number: 5, trader: { name: "Mike's Vintage Records", category: "Music" }, status: "occupied" },
-    { id: "B06", row: "B", number: 6, trader: { name: "Leather Works", category: "Accessories" }, status: "checked-in" },
-    { id: "B07", row: "B", number: 7, status: "reserved" },
-    { id: "B08", row: "B", number: 8, trader: { name: "Plant Paradise", category: "Plants" }, status: "checked-in" },
-    { id: "C01", row: "C", number: 1, trader: { name: "Antique Books", category: "Books" }, status: "checked-in" },
-    { id: "C02", row: "C", number: 2, status: "available" },
-    { id: "C03", row: "C", number: 3, trader: { name: "Pottery Studio", category: "Art" }, status: "checked-in" },
-    { id: "C04", row: "C", number: 4, trader: { name: "Fresh Pasta Co", category: "Food" }, status: "checked-in" },
-    { id: "C05", row: "C", number: 5, trader: { name: "Tea Emporium", category: "Beverages" }, status: "occupied" },
-    { id: "C06", row: "C", number: 6, trader: { name: "Organic Veg Box", category: "Produce" }, status: "checked-in" },
-    { id: "C07", row: "C", number: 7, status: "available" },
-    { id: "C08", row: "C", number: 8, trader: { name: "Green Fingers Plants", category: "Plants" }, status: "occupied" },
-  ];
+  const { data: market, isLoading: marketLoading, isError: marketError } = useQuery<Market>({
+    queryKey: ["/api/markets", marketId],
+    queryFn: async () => {
+      const res = await fetch(`/api/markets/${marketId}`);
+      if (!res.ok) throw new Error("Failed to fetch market");
+      return res.json();
+    },
+    enabled: !!marketId,
+  });
 
-  const rows = ["A", "B", "C"];
-  const stallsPerRow = 8;
+  const { data: dbStalls = [], isLoading: stallsLoading, isError: stallsError } = useQuery<DbStall[]>({
+    queryKey: ["stalls", market?.categoryId],
+    queryFn: async () => {
+      const res = await fetch(`/api/stalls/category/${market?.categoryId}`);
+      if (!res.ok) throw new Error("Failed to fetch stalls");
+      return res.json();
+    },
+    enabled: !!market?.categoryId,
+  });
+
+  const { data: traders = [] } = useQuery<Trader[]>({
+    queryKey: ["/api/traders"],
+    queryFn: async () => {
+      const res = await fetch("/api/traders");
+      if (!res.ok) throw new Error("Failed to fetch traders");
+      return res.json();
+    },
+  });
+
+  const { data: checkIns = [] } = useQuery<TraderCheckIn[]>({
+    queryKey: ["/api/markets", marketId, "check-ins"],
+    queryFn: async () => {
+      const res = await fetch(`/api/markets/${marketId}/check-ins`);
+      if (!res.ok) throw new Error("Failed to fetch check-ins");
+      return res.json();
+    },
+  });
+
+  const stalls: DisplayStall[] = dbStalls.map(stall => {
+    const trader = stall.traderId ? traders.find(t => t.id === stall.traderId) : null;
+    const checkIn = checkIns.find(c => c.stallNumber === stall.number || c.traderId === stall.traderId);
+    
+    let status: DisplayStall["status"] = stall.status as DisplayStall["status"];
+    if (checkIn) {
+      if (checkIn.status === "checked-in") status = "checked-in";
+      else if (checkIn.status === "late") status = "late";
+      else if (checkIn.status === "no-show") status = "no-show";
+      else if (checkIn.status === "expected" && stall.traderId) status = "occupied";
+    } else if (stall.traderId) {
+      status = "occupied";
+    } else if (stall.status === "available" || !stall.status) {
+      status = "available";
+    }
+
+    const stallNumber = stall.number || stall.id;
+    const hasRowPrefix = /^[A-Za-z]/.test(stallNumber);
+    const row = hasRowPrefix ? stallNumber.charAt(0).toUpperCase() : "A";
+    const num = hasRowPrefix ? stallNumber.substring(1) : stallNumber;
+
+    return {
+      id: stallNumber,
+      dbId: stall.id,
+      row,
+      number: num,
+      trader: trader ? {
+        id: trader.id,
+        name: trader.businessName || "Unknown",
+        category: trader.category || "General",
+      } : undefined,
+      status,
+    };
+  });
+
+  const rows = Array.from(new Set(stalls.map(s => s.row))).sort();
+  const stallsPerRow = Math.max(...rows.map(row => stalls.filter(s => s.row === row).length), 8);
 
   const filteredStalls = stalls.filter(stall => {
     const matchesSearch = searchTerm === "" || 
@@ -81,10 +137,118 @@ export default function StallMapPage() {
 
   const stats = {
     total: stalls.length,
-    checkedIn: stalls.filter(s => s.status === "checked-in").length,
+    checkedIn: stalls.filter(s => s.status === "checked-in" || s.status === "late").length,
     assigned: stalls.filter(s => s.status === "occupied").length,
     available: stalls.filter(s => s.status === "available").length,
   };
+
+  const isLoading = marketLoading || stallsLoading;
+
+  if (!marketId) {
+    return (
+      <MarketManagerLayout>
+        <div className="space-y-6">
+          <div>
+            <h1 className="text-3xl font-serif font-bold text-foreground" data-testid="text-page-title">
+              Stall Assignment Map
+            </h1>
+            <p className="text-muted-foreground mt-1">Visual overview of stall allocations and check-ins</p>
+          </div>
+          <Card>
+            <CardContent className="p-12 text-center">
+              <AlertTriangle className="h-12 w-12 text-amber-500 mx-auto mb-4" />
+              <h3 className="text-lg font-semibold mb-2">No Market Selected</h3>
+              <p className="text-muted-foreground">
+                Please select a market from the dashboard to view its stall map.
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+      </MarketManagerLayout>
+    );
+  }
+
+  if (isLoading) {
+    return (
+      <MarketManagerLayout>
+        <div className="flex items-center justify-center h-64">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      </MarketManagerLayout>
+    );
+  }
+
+  if (marketError) {
+    return (
+      <MarketManagerLayout>
+        <div className="space-y-6">
+          <div>
+            <h1 className="text-3xl font-serif font-bold text-foreground" data-testid="text-page-title">
+              Stall Assignment Map
+            </h1>
+            <p className="text-muted-foreground mt-1">Visual overview of stall allocations and check-ins</p>
+          </div>
+          <Card>
+            <CardContent className="p-12 text-center">
+              <AlertTriangle className="h-12 w-12 text-red-500 mx-auto mb-4" />
+              <h3 className="text-lg font-semibold mb-2">Market Not Found</h3>
+              <p className="text-muted-foreground">
+                Could not load market data. Please check the market ID and try again.
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+      </MarketManagerLayout>
+    );
+  }
+
+  if (stallsError) {
+    return (
+      <MarketManagerLayout>
+        <div className="space-y-6">
+          <div>
+            <h1 className="text-3xl font-serif font-bold text-foreground" data-testid="text-page-title">
+              Stall Assignment Map
+            </h1>
+            <p className="text-muted-foreground mt-1">Visual overview of stall allocations and check-ins</p>
+          </div>
+          <Card>
+            <CardContent className="p-12 text-center">
+              <AlertTriangle className="h-12 w-12 text-red-500 mx-auto mb-4" />
+              <h3 className="text-lg font-semibold mb-2">Unable to Load Stalls</h3>
+              <p className="text-muted-foreground">
+                Could not load stall data. Please try again later.
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+      </MarketManagerLayout>
+    );
+  }
+
+  if (stalls.length === 0) {
+    return (
+      <MarketManagerLayout>
+        <div className="space-y-6">
+          <div>
+            <h1 className="text-3xl font-serif font-bold text-foreground" data-testid="text-page-title">
+              Stall Assignment Map
+            </h1>
+            <p className="text-muted-foreground mt-1">Visual overview of stall allocations and check-ins</p>
+          </div>
+          <Card>
+            <CardContent className="p-12 text-center">
+              <AlertTriangle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+              <h3 className="text-lg font-semibold mb-2">No Stalls Configured</h3>
+              <p className="text-muted-foreground">
+                Stalls need to be set up in the Organiser portal before they appear here.
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+      </MarketManagerLayout>
+    );
+  }
 
   return (
     <MarketManagerLayout>
@@ -200,45 +364,46 @@ export default function StallMapPage() {
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                {rows.map(row => (
-                  <div key={row} className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-muted flex items-center justify-center font-bold text-muted-foreground shrink-0">
-                      {row}
+                {rows.map(row => {
+                  const rowStalls = stalls.filter(s => s.row === row).sort((a, b) => 
+                    parseInt(a.number) - parseInt(b.number)
+                  );
+                  return (
+                    <div key={row} className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-lg bg-muted flex items-center justify-center font-bold text-muted-foreground shrink-0">
+                        {row}
+                      </div>
+                      <div className="flex-1 grid grid-cols-4 sm:grid-cols-8 gap-2">
+                        {rowStalls.map(stall => {
+                          const isFiltered = filteredStalls.includes(stall);
+                          const config = statusConfig[stall.status] || statusConfig.available;
+                          
+                          return (
+                            <button
+                              key={stall.dbId}
+                              onClick={() => setSelectedStall(stall)}
+                              className={cn(
+                                "relative aspect-square rounded-lg border-2 flex flex-col items-center justify-center p-1 transition-all hover:scale-105",
+                                config.borderColor,
+                                selectedStall?.id === stall.id ? "ring-2 ring-primary ring-offset-2" : "",
+                                !isFiltered && "opacity-30"
+                              )}
+                              data-testid={`stall-${stall.id}`}
+                            >
+                              <span className="text-xs font-bold">{stall.id}</span>
+                              {stall.trader && (
+                                <span className="text-[10px] text-muted-foreground truncate w-full text-center">
+                                  {stall.trader.name.split(' ')[0]}
+                                </span>
+                              )}
+                              <div className={cn("absolute bottom-1 right-1 w-2 h-2 rounded-full", config.color)} />
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                    <div className="flex-1 grid grid-cols-4 sm:grid-cols-8 gap-2">
-                      {Array.from({ length: stallsPerRow }, (_, i) => {
-                        const stallId = `${row}0${i + 1}`;
-                        const stall = stalls.find(s => s.id === stallId);
-                        if (!stall) return null;
-                        
-                        const isFiltered = filteredStalls.includes(stall);
-                        const config = statusConfig[stall.status];
-                        
-                        return (
-                          <button
-                            key={stallId}
-                            onClick={() => setSelectedStall(stall)}
-                            className={cn(
-                              "relative aspect-square rounded-lg border-2 flex flex-col items-center justify-center p-1 transition-all hover:scale-105",
-                              config.borderColor,
-                              selectedStall?.id === stallId ? "ring-2 ring-primary ring-offset-2" : "",
-                              !isFiltered && "opacity-30"
-                            )}
-                            data-testid={`stall-${stallId}`}
-                          >
-                            <span className="text-xs font-bold">{stallId}</span>
-                            {stall.trader && (
-                              <span className="text-[10px] text-muted-foreground truncate w-full text-center">
-                                {stall.trader.name.split(' ')[0]}
-                              </span>
-                            )}
-                            <div className={cn("absolute bottom-1 right-1 w-2 h-2 rounded-full", config.color)} />
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               <div className="mt-6 p-4 rounded-lg bg-muted/50 flex items-center justify-center gap-8 text-sm text-muted-foreground">
@@ -263,8 +428,8 @@ export default function StallMapPage() {
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-lg">Stall {selectedStall.id}</CardTitle>
-                  <Badge className={cn(statusConfig[selectedStall.status].color, "text-white")}>
-                    {statusConfig[selectedStall.status].label}
+                  <Badge className={cn((statusConfig[selectedStall.status] || statusConfig.available).color, "text-white")}>
+                    {(statusConfig[selectedStall.status] || statusConfig.available).label}
                   </Badge>
                 </div>
               </CardHeader>
