@@ -183,12 +183,52 @@ export default function DailySummaryPage() {
 
   const handleExportPDF = async () => {
     const doc = new jsPDF();
-    const primaryColor = [74, 124, 89];
+    const primaryColor: [number, number, number] = [74, 124, 89];
+    const accentColor: [number, number, number] = [194, 163, 100];
     const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const margin = 15;
+    const contentWidth = pageWidth - margin * 2;
     let y = 20;
 
+    const checkPageBreak = (neededSpace: number) => {
+      if (y + neededSpace > pageHeight - 25) {
+        doc.addPage();
+        y = 20;
+        return true;
+      }
+      return false;
+    };
+
+    const drawSectionHeader = (title: string, color: [number, number, number] = primaryColor) => {
+      checkPageBreak(20);
+      doc.setFillColor(color[0], color[1], color[2]);
+      doc.rect(margin, y - 4, contentWidth, 10, "F");
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(12);
+      doc.setFont("helvetica", "bold");
+      doc.text(title, margin + 4, y + 3);
+      y += 14;
+      doc.setTextColor(0, 0, 0);
+    };
+
+    const drawInfoRow = (label: string, value: string, indent: number = 0) => {
+      checkPageBreak(8);
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(100, 100, 100);
+      doc.text(label, margin + 4 + indent, y);
+      doc.setTextColor(0, 0, 0);
+      doc.setFont("helvetica", "bold");
+      doc.text(value, margin + 70 + indent, y);
+      y += 7;
+    };
+
     doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-    doc.rect(0, 0, pageWidth, 50, "F");
+    doc.rect(0, 0, pageWidth, 55, "F");
+
+    doc.setFillColor(accentColor[0], accentColor[1], accentColor[2]);
+    doc.rect(0, 55, pageWidth, 4, "F");
 
     try {
       const logoUrl = "https://www.realfoodfestival.co.uk/wp-content/uploads/2021/02/logo.svg";
@@ -196,8 +236,8 @@ export default function DailySummaryPage() {
       const svgText = await response.text();
       
       const canvas = document.createElement("canvas");
-      canvas.width = 200;
-      canvas.height = 60;
+      canvas.width = 300;
+      canvas.height = 100;
       const ctx = canvas.getContext("2d");
       
       const img = new Image();
@@ -211,195 +251,308 @@ export default function DailySummaryPage() {
       
       if (ctx && img.complete && img.naturalWidth > 0) {
         ctx.filter = "brightness(0) invert(1)";
-        ctx.drawImage(img, 0, 0, 180, 50);
+        ctx.drawImage(img, 0, 0, 280, 80);
         const logoData = canvas.toDataURL("image/png");
-        doc.addImage(logoData, "PNG", 15, 8, 50, 15);
+        doc.addImage(logoData, "PNG", margin, 8, 30, 20);
       }
     } catch (e) {
-      console.log("Could not load logo, using text fallback");
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(14);
+      doc.setFont("helvetica", "bold");
+      doc.text("REAL FOOD", margin, 22);
     }
 
     doc.setTextColor(255, 255, 255);
-    doc.setFontSize(20);
+    doc.setFontSize(22);
     doc.setFont("helvetica", "bold");
-    doc.text("Real Food Festival", 70, 18);
+    doc.text("DAILY SUMMARY REPORT", margin + 38, 18);
 
-    doc.setFontSize(12);
+    doc.setFontSize(14);
     doc.setFont("helvetica", "normal");
-    doc.text("Daily Summary Report", 70, 28);
+    doc.text(market.name, margin + 38, 28);
 
     doc.setFontSize(10);
-    doc.text(`Generated: ${new Date().toLocaleString()}`, 70, 38);
+    doc.text(formatDate(market.date), margin + 38, 38);
+    doc.text(`${category?.location || market.location} | ${market.startTime} - ${market.endTime}`, margin + 38, 46);
 
-    y = 65;
+    doc.setFontSize(9);
+    doc.text(`Report Generated: ${new Date().toLocaleString()}`, pageWidth - margin - 60, 46);
 
-    doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-    doc.setFontSize(20);
+    y = 70;
+
+    drawSectionHeader("MARKET OVERVIEW");
+    
+    doc.setFillColor(248, 250, 252);
+    doc.roundedRect(margin, y - 2, contentWidth, 32, 3, 3, "F");
+    
+    const boxWidth = contentWidth / 4;
+    const statsY = y + 8;
+    
+    const stats = [
+      { label: "Expected", value: totalTraders.toString(), color: primaryColor },
+      { label: "Checked In", value: tradersCheckedIn.toString(), color: [34, 139, 34] as [number, number, number] },
+      { label: "No-Show", value: tradersNoShow.toString(), color: [220, 53, 69] as [number, number, number] },
+      { label: "Late", value: tradersLate.toString(), color: [255, 193, 7] as [number, number, number] }
+    ];
+    
+    stats.forEach((stat, index) => {
+      const x = margin + (boxWidth * index) + boxWidth / 2;
+      doc.setFontSize(20);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(stat.color[0], stat.color[1], stat.color[2]);
+      doc.text(stat.value, x, statsY, { align: "center" });
+      
+      doc.setFontSize(9);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(100, 100, 100);
+      doc.text(stat.label, x, statsY + 10, { align: "center" });
+    });
+    
+    y += 38;
+
+    const rateText = `Check-in Rate: ${checkInRate}%`;
+    doc.setFontSize(11);
     doc.setFont("helvetica", "bold");
-    doc.text(market.name, 15, y);
-    y += 10;
-
-    doc.setTextColor(100, 100, 100);
-    doc.setFontSize(12);
-    doc.setFont("helvetica", "normal");
-    doc.text(formatDate(market.date), 15, y);
-    y += 6;
-    doc.text(`${category?.location || market.location} | ${market.startTime} - ${market.endTime}`, 15, y);
-    y += 15;
-
-    doc.setDrawColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-    doc.setLineWidth(0.5);
-    doc.line(15, y, pageWidth - 15, y);
+    doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+    doc.text(rateText, margin + 4, y);
     y += 12;
 
-    doc.setTextColor(0, 0, 0);
-    doc.setFontSize(14);
-    doc.setFont("helvetica", "bold");
-    doc.text("Attendance Summary", 15, y);
-    y += 10;
+    if (checkIns.length > 0) {
+      checkPageBreak(40);
+      drawSectionHeader("TRADER ATTENDANCE DETAILS");
+      
+      doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+      doc.rect(margin, y - 2, contentWidth, 8, "F");
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(9);
+      doc.setFont("helvetica", "bold");
+      doc.text("Trader Name", margin + 4, y + 4);
+      doc.text("Stall", margin + 90, y + 4);
+      doc.text("Status", margin + 115, y + 4);
+      doc.text("Time", margin + 145, y + 4);
+      y += 12;
+      
+      doc.setTextColor(0, 0, 0);
+      doc.setFont("helvetica", "normal");
+      
+      checkIns.forEach((checkIn, index) => {
+        if (checkPageBreak(8)) {
+          doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+          doc.rect(margin, y - 2, contentWidth, 8, "F");
+          doc.setTextColor(255, 255, 255);
+          doc.setFontSize(9);
+          doc.setFont("helvetica", "bold");
+          doc.text("Trader Name", margin + 4, y + 4);
+          doc.text("Stall", margin + 90, y + 4);
+          doc.text("Status", margin + 115, y + 4);
+          doc.text("Time", margin + 145, y + 4);
+          y += 12;
+          doc.setTextColor(0, 0, 0);
+          doc.setFont("helvetica", "normal");
+        }
+        
+        if (index % 2 === 0) {
+          doc.setFillColor(248, 250, 252);
+          doc.rect(margin, y - 4, contentWidth, 7, "F");
+        }
+        
+        doc.setFontSize(9);
+        const traderName = checkIn.trader?.businessName || "Unknown Trader";
+        doc.text(traderName.substring(0, 35), margin + 4, y);
+        doc.text(checkIn.stallNumber || "-", margin + 90, y);
+        
+        const statusColors: Record<string, [number, number, number]> = {
+          "checked-in": [34, 139, 34],
+          "late": [255, 193, 7],
+          "no-show": [220, 53, 69],
+          "expected": [100, 100, 100]
+        };
+        const statusColor = statusColors[checkIn.status] || [0, 0, 0];
+        doc.setTextColor(statusColor[0], statusColor[1], statusColor[2]);
+        doc.setFont("helvetica", "bold");
+        doc.text(checkIn.status.replace("-", " ").toUpperCase(), margin + 115, y);
+        doc.setTextColor(0, 0, 0);
+        doc.setFont("helvetica", "normal");
+        
+        const timeStr = checkIn.checkedInAt 
+          ? new Date(checkIn.checkedInAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+          : "-";
+        doc.text(timeStr, margin + 145, y);
+        y += 7;
+      });
+      y += 8;
+    }
 
-    doc.setFontSize(11);
-    doc.setFont("helvetica", "normal");
-    const attendanceData = [
-      ["Traders Expected", totalTraders.toString()],
-      ["Checked In", tradersCheckedIn.toString()],
-      ["No-Shows", tradersNoShow.toString()],
-      ["Late Arrivals", tradersLate.toString()],
-      ["Check-in Rate", `${checkInRate}%`]
-    ];
-
-    attendanceData.forEach(([label, value]) => {
-      doc.text(label, 20, y);
-      doc.text(value, 80, y);
-      y += 7;
-    });
+    checkPageBreak(30);
+    drawSectionHeader("OPERATIONS STATUS");
+    
+    drawInfoRow("Opening Checks:", openingChecklist?.completedAt ? "✓ Complete" : "○ Pending");
+    if (openingChecklist?.completedAt) {
+      drawInfoRow("  Completed At:", new Date(openingChecklist.completedAt).toLocaleTimeString());
+    }
+    drawInfoRow("Closing Checks:", closingChecklist?.completedAt ? "✓ Complete" : "○ Pending");
+    if (closingChecklist?.completedAt) {
+      drawInfoRow("  Completed At:", new Date(closingChecklist.completedAt).toLocaleTimeString());
+    }
+    
+    if (temperature || weatherConditions) {
+      y += 4;
+      drawInfoRow("Weather:", `${temperature}${temperature && weatherConditions ? ", " : ""}${weatherConditions}`);
+    }
     y += 8;
 
-    doc.setFontSize(14);
-    doc.setFont("helvetica", "bold");
-    doc.text("Operations", 15, y);
-    y += 10;
-
-    doc.setFontSize(11);
-    doc.setFont("helvetica", "normal");
-    doc.text("Opening Checks:", 20, y);
-    doc.text(openingChecklist?.completedAt ? "Complete" : "Pending", 80, y);
-    y += 7;
-    doc.text("Closing Checks:", 20, y);
-    doc.text(closingChecklist?.completedAt ? "Complete" : "Pending", 80, y);
-    y += 10;
-
-    if (temperature || weatherConditions) {
-      doc.text("Weather:", 20, y);
-      doc.text(`${temperature} ${weatherConditions}`.trim(), 80, y);
-      y += 10;
+    if (diaryEntries.length > 0) {
+      checkPageBreak(30);
+      drawSectionHeader("SITE DIARY ENTRIES", accentColor);
+      
+      diaryEntries.forEach((entry, index) => {
+        checkPageBreak(25);
+        
+        doc.setFillColor(252, 250, 245);
+        const entryHeight = 18;
+        doc.roundedRect(margin, y - 2, contentWidth, entryHeight, 2, 2, "F");
+        
+        doc.setFontSize(9);
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(accentColor[0], accentColor[1], accentColor[2]);
+        const entryTime = entry.createdAt 
+          ? new Date(entry.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+          : `Entry ${index + 1}`;
+        doc.text(entryTime, margin + 4, y + 4);
+        
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(0, 0, 0);
+        doc.setFontSize(9);
+        const entryLines = doc.splitTextToSize(entry.content || "", contentWidth - 50);
+        doc.text(entryLines.slice(0, 2), margin + 30, y + 4);
+        
+        y += entryHeight + 4;
+      });
+      y += 4;
     }
-    y += 5;
 
     if (incidents.length > 0) {
-      doc.setFontSize(14);
-      doc.setFont("helvetica", "bold");
-      doc.text(`Incidents (${incidents.length})`, 15, y);
-      y += 10;
-
-      doc.setFontSize(10);
-      doc.setFont("helvetica", "normal");
+      checkPageBreak(30);
+      drawSectionHeader("INCIDENTS REPORTED", [220, 53, 69]);
+      
       incidents.forEach((incident) => {
-        if (y > 260) {
-          doc.addPage();
-          y = 20;
-        }
+        checkPageBreak(35);
+        
+        doc.setFillColor(254, 242, 242);
+        doc.roundedRect(margin, y - 2, contentWidth, 28, 2, 2, "F");
+        
+        doc.setFontSize(10);
         doc.setFont("helvetica", "bold");
-        doc.text(`${incident.type} (${incident.severity})`, 20, y);
-        y += 6;
+        doc.setTextColor(220, 53, 69);
+        doc.text(`${incident.type}`, margin + 4, y + 5);
+        
+        const severityColors: Record<string, [number, number, number]> = {
+          "high": [220, 53, 69],
+          "medium": [255, 193, 7],
+          "low": [100, 100, 100]
+        };
+        const sevColor = severityColors[incident.severity] || [100, 100, 100];
+        doc.setFillColor(sevColor[0], sevColor[1], sevColor[2]);
+        doc.roundedRect(margin + 60, y - 1, 20, 6, 1, 1, "F");
+        doc.setTextColor(255, 255, 255);
+        doc.setFontSize(7);
+        doc.text(incident.severity.toUpperCase(), margin + 62, y + 4);
+        
+        doc.setTextColor(0, 0, 0);
         doc.setFont("helvetica", "normal");
-        const descLines = doc.splitTextToSize(incident.description, pageWidth - 40);
-        doc.text(descLines, 20, y);
-        y += descLines.length * 5 + 5;
+        doc.setFontSize(9);
+        const descLines = doc.splitTextToSize(incident.description, contentWidth - 10);
+        doc.text(descLines.slice(0, 3), margin + 4, y + 14);
+        
+        y += 32;
       });
-      y += 5;
+      y += 4;
     }
 
     if (highlights.length > 0) {
-      if (y > 240) {
-        doc.addPage();
-        y = 20;
-      }
-      doc.setFontSize(14);
-      doc.setFont("helvetica", "bold");
-      doc.setTextColor(34, 139, 34);
-      doc.text("Highlights", 15, y);
-      y += 10;
-
-      doc.setFontSize(11);
-      doc.setFont("helvetica", "normal");
-      doc.setTextColor(0, 0, 0);
+      checkPageBreak(30);
+      drawSectionHeader("TODAY'S HIGHLIGHTS", [34, 139, 34]);
+      
       highlights.forEach((h) => {
-        if (y > 270) {
-          doc.addPage();
-          y = 20;
-        }
-        const lines = doc.splitTextToSize(`• ${h}`, pageWidth - 40);
-        doc.text(lines, 20, y);
-        y += lines.length * 6;
+        checkPageBreak(12);
+        doc.setFillColor(240, 253, 244);
+        doc.circle(margin + 6, y - 1, 2, "F");
+        doc.setFontSize(10);
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(0, 0, 0);
+        const lines = doc.splitTextToSize(h, contentWidth - 15);
+        doc.text(lines, margin + 12, y);
+        y += lines.length * 5 + 4;
       });
-      y += 5;
+      y += 4;
     }
 
     if (issues.length > 0) {
-      if (y > 240) {
-        doc.addPage();
-        y = 20;
-      }
-      doc.setFontSize(14);
-      doc.setFont("helvetica", "bold");
-      doc.setTextColor(218, 165, 32);
-      doc.text("Issues to Address", 15, y);
-      y += 10;
-
-      doc.setFontSize(11);
-      doc.setFont("helvetica", "normal");
-      doc.setTextColor(0, 0, 0);
+      checkPageBreak(30);
+      drawSectionHeader("ISSUES TO ADDRESS", [255, 193, 7]);
+      
       issues.forEach((issue) => {
-        if (y > 270) {
-          doc.addPage();
-          y = 20;
-        }
-        const lines = doc.splitTextToSize(`• ${issue}`, pageWidth - 40);
-        doc.text(lines, 20, y);
-        y += lines.length * 6;
+        checkPageBreak(12);
+        doc.setFillColor(255, 251, 235);
+        doc.circle(margin + 6, y - 1, 2, "F");
+        doc.setFontSize(10);
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(0, 0, 0);
+        const lines = doc.splitTextToSize(issue, contentWidth - 15);
+        doc.text(lines, margin + 12, y);
+        y += lines.length * 5 + 4;
       });
-      y += 5;
+      y += 4;
+    }
+
+    if (photos.length > 0) {
+      checkPageBreak(20);
+      drawSectionHeader("SITE PHOTOS");
+      
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(100, 100, 100);
+      const photoCategories = photos.reduce((acc, p) => {
+        acc[p.category] = (acc[p.category] || 0) + 1;
+        return acc;
+      }, {} as Record<string, number>);
+      
+      const photoSummary = Object.entries(photoCategories)
+        .map(([cat, count]) => `${count} ${cat}`)
+        .join(" | ");
+      doc.text(`${photos.length} photos uploaded: ${photoSummary}`, margin + 4, y);
+      y += 12;
     }
 
     if (managerNotes) {
-      if (y > 220) {
-        doc.addPage();
-        y = 20;
-      }
-      doc.setFontSize(14);
-      doc.setFont("helvetica", "bold");
-      doc.setTextColor(0, 0, 0);
-      doc.text("Manager Notes", 15, y);
-      y += 10;
-
-      doc.setFontSize(11);
+      checkPageBreak(30);
+      drawSectionHeader("MANAGER NOTES");
+      
+      doc.setFillColor(248, 250, 252);
+      const noteLines = doc.splitTextToSize(managerNotes, contentWidth - 10);
+      const notesHeight = noteLines.length * 5 + 8;
+      doc.roundedRect(margin, y - 2, contentWidth, notesHeight, 2, 2, "F");
+      
+      doc.setFontSize(10);
       doc.setFont("helvetica", "normal");
-      const noteLines = doc.splitTextToSize(managerNotes, pageWidth - 40);
-      doc.text(noteLines, 20, y);
+      doc.setTextColor(0, 0, 0);
+      doc.text(noteLines, margin + 5, y + 4);
+      y += notesHeight + 4;
     }
 
     const pageCount = doc.getNumberOfPages();
     for (let i = 1; i <= pageCount; i++) {
       doc.setPage(i);
-      doc.setFontSize(9);
-      doc.setTextColor(150, 150, 150);
-      doc.text(
-        `Real Food Festival | ${market.name} | ${market.date} | Page ${i} of ${pageCount}`,
-        pageWidth / 2,
-        doc.internal.pageSize.getHeight() - 10,
-        { align: "center" }
-      );
+      
+      doc.setDrawColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+      doc.setLineWidth(0.5);
+      doc.line(margin, pageHeight - 18, pageWidth - margin, pageHeight - 18);
+      
+      doc.setFontSize(8);
+      doc.setTextColor(100, 100, 100);
+      doc.text("REAL FOOD FESTIVAL", margin, pageHeight - 10);
+      doc.text(`${market.name} | ${market.date}`, pageWidth / 2, pageHeight - 10, { align: "center" });
+      doc.text(`Page ${i} of ${pageCount}`, pageWidth - margin, pageHeight - 10, { align: "right" });
     }
 
     doc.save(`Daily-Summary-${market.name.replace(/\s+/g, "-")}-${market.date}.pdf`);

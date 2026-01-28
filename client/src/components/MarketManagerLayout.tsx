@@ -95,10 +95,12 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
       >
         <div className="p-6 border-b border-sidebar-border">
           <h1 className="font-serif text-2xl font-bold tracking-tight text-sidebar-primary-foreground flex items-center gap-2">
-            <div className="h-8 w-8 rounded-lg bg-amber-500 flex items-center justify-center">
-              <Sun className="h-5 w-5 text-white" />
-            </div>
-            <span className="leading-none">Market<br/><span className="text-sm font-sans font-normal opacity-80 text-secondary">Manager</span></span>
+            <img 
+              src="https://www.realfoodfestival.co.uk/wp-content/uploads/2021/02/logo.svg" 
+              alt="Logo" 
+              className="h-8 w-8 brightness-0 invert" 
+            />
+            <span className="leading-none">Real Food<br/><span className="text-sm font-sans font-normal opacity-80 text-secondary">Manager</span></span>
           </h1>
         </div>
 
