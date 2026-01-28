@@ -12,6 +12,7 @@ import Profile from "@/pages/Profile";
 import StaffInductions from "@/pages/StaffInductions";
 import Schedule from "@/pages/Schedule";
 import MarketDetails from "@/pages/MarketDetails";
+import TraderStallMap from "@/pages/TraderStallMap";
 import Documents from "@/pages/Documents";
 import Messages from "@/pages/Messages";
 import Analytics from "@/pages/Analytics";
@@ -58,6 +59,7 @@ function Router() {
       {/* Trader Routes */}
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/market/:id" component={MarketDetails} />
+      <Route path="/market/:marketId/stall-map" component={TraderStallMap} />
       <Route path="/documents" component={Documents} />
       <Route path="/schedule" component={Schedule} />
       <Route path="/staff-inductions" component={StaffInductions} />

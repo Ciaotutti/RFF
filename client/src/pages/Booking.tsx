@@ -22,6 +22,7 @@ import {
   X,
   Check
 } from "lucide-react";
+import { Link } from "wouter";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import type { Market, TraderMarketInvitation, TraderInterestRequest } from "@shared/schema";
@@ -536,7 +537,7 @@ export default function Booking() {
                           </p>
                         </div>
                         
-                        {isPending && (
+                        {isPending ? (
                           <div className="flex gap-2 shrink-0">
                             <Button
                               size="sm"
@@ -570,6 +571,13 @@ export default function Booking() {
                               )}
                             </Button>
                           </div>
+                        ) : invitation.status === 'accepted' && market && (
+                          <Link href={`/market/${market.id}/stall-map`}>
+                            <Button size="sm" variant="outline" data-testid={`button-stall-map-${invitation.id}`}>
+                              <LayoutGrid className="mr-1 h-4 w-4" />
+                              View Stall Map
+                            </Button>
+                          </Link>
                         )}
                       </div>
                     </CardContent>

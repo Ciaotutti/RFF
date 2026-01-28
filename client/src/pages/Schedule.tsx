@@ -11,7 +11,8 @@ import {
   ArrowLeft,
   Calendar,
   CheckCircle2,
-  Loader2
+  Loader2,
+  LayoutGrid
 } from "lucide-react";
 import { Link } from "wouter";
 import { format, parseISO, isToday, isFuture, isPast } from "date-fns";
@@ -62,7 +63,7 @@ const MarketCard = ({ market }: { market: Market }) => {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 pt-2">
+          <div className="flex items-center gap-3 pt-2 flex-wrap">
              {isLive ? (
                <Link href={`/market/${market.id}`}>
                  <Button className="w-full md:w-auto bg-emerald-600 hover:bg-emerald-700">
@@ -80,6 +81,12 @@ const MarketCard = ({ market }: { market: Market }) => {
                  View Summary
                </Button>
              )}
+             <Link href={`/market/${market.id}/stall-map`}>
+               <Button variant="outline" className="w-full md:w-auto" data-testid={`button-stall-map-${market.id}`}>
+                 <LayoutGrid className="mr-2 h-4 w-4" />
+                 View Stall Map
+               </Button>
+             </Link>
           </div>
         </div>
       </div>
