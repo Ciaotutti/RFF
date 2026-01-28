@@ -230,53 +230,51 @@ export default function DailySummaryPage() {
     doc.setFillColor(accentColor[0], accentColor[1], accentColor[2]);
     doc.rect(0, 55, pageWidth, 4, "F");
 
-    try {
-      const logoUrl = "https://www.realfoodfestival.co.uk/wp-content/uploads/2021/02/logo.svg";
-      const response = await fetch(logoUrl);
-      const svgText = await response.text();
-      
-      const canvas = document.createElement("canvas");
-      canvas.width = 300;
-      canvas.height = 100;
-      const ctx = canvas.getContext("2d");
-      
-      const img = new Image();
-      img.src = "data:image/svg+xml;base64," + btoa(svgText);
-      
-      await new Promise((resolve) => {
-        img.onload = resolve;
-        img.onerror = resolve;
-        setTimeout(resolve, 500);
-      });
-      
-      if (ctx && img.complete && img.naturalWidth > 0) {
-        ctx.filter = "brightness(0) invert(1)";
-        ctx.drawImage(img, 0, 0, 280, 80);
-        const logoData = canvas.toDataURL("image/png");
-        doc.addImage(logoData, "PNG", margin, 8, 30, 20);
-      }
-    } catch (e) {
-      doc.setTextColor(255, 255, 255);
-      doc.setFontSize(14);
-      doc.setFont("helvetica", "bold");
-      doc.text("REAL FOOD", margin, 22);
+    const logoX = margin + 12;
+    const logoY = 27;
+    const logoRadius = 10;
+    
+    doc.setFillColor(255, 255, 255);
+    doc.circle(logoX, logoY, logoRadius, "F");
+    
+    doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+    doc.circle(logoX, logoY, logoRadius - 2, "F");
+    
+    doc.setFillColor(255, 255, 255);
+    doc.circle(logoX, logoY, 4, "F");
+    
+    const numRays = 8;
+    for (let i = 0; i < numRays; i++) {
+      const angle = (i * Math.PI * 2) / numRays;
+      const innerR = 5;
+      const outerR = 8;
+      const x1 = logoX + Math.cos(angle) * innerR;
+      const y1 = logoY + Math.sin(angle) * innerR;
+      const x2 = logoX + Math.cos(angle) * outerR;
+      const y2 = logoY + Math.sin(angle) * outerR;
+      doc.setDrawColor(255, 255, 255);
+      doc.setLineWidth(1.5);
+      doc.line(x1, y1, x2, y2);
     }
 
     doc.setTextColor(255, 255, 255);
-    doc.setFontSize(22);
+    doc.setFontSize(18);
     doc.setFont("helvetica", "bold");
-    doc.text("DAILY SUMMARY REPORT", margin + 38, 18);
-
+    doc.text("REAL FOOD FESTIVAL", margin + 28, 22);
+    
     doc.setFontSize(14);
     doc.setFont("helvetica", "normal");
-    doc.text(market.name, margin + 38, 28);
+    doc.text("DAILY SUMMARY REPORT", margin + 28, 35);
 
-    doc.setFontSize(10);
-    doc.text(formatDate(market.date), margin + 38, 38);
-    doc.text(`${category?.location || market.location} | ${market.startTime} - ${market.endTime}`, margin + 38, 46);
+    doc.setFontSize(12);
+    doc.setFont("helvetica", "bold");
+    doc.text(market.name, margin + 28, 46);
 
     doc.setFontSize(9);
-    doc.text(`Report Generated: ${new Date().toLocaleString()}`, pageWidth - margin - 60, 46);
+    doc.setFont("helvetica", "normal");
+    doc.text(`${formatDate(market.date)} | ${category?.location || market.location}`, pageWidth - margin, 22, { align: "right" });
+    doc.text(`${market.startTime} - ${market.endTime}`, pageWidth - margin, 30, { align: "right" });
+    doc.text(`Generated: ${new Date().toLocaleString()}`, pageWidth - margin, 46, { align: "right" });
 
     y = 70;
 
