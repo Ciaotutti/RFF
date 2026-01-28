@@ -76,6 +76,25 @@ export default function TraderCheckIn() {
         ? { ...t, status: "no-show" }
         : t
     ));
+    const trader = traders.find(t => t.id === traderId);
+    toast({
+      title: "Marked as No Show",
+      description: `${trader?.name} has been marked as a no show`,
+      variant: "destructive",
+    });
+  };
+
+  const handleLateCheckIn = (traderId: string) => {
+    setTraders(traders.map(t => 
+      t.id === traderId 
+        ? { ...t, status: "checked-in", checkedInAt: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), notes: "Late arrival" }
+        : t
+    ));
+    const trader = traders.find(t => t.id === traderId);
+    toast({
+      title: "Late Check In",
+      description: `${trader?.name} checked in late at ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`,
+    });
   };
 
   const filteredTraders = traders.filter(t => {
@@ -247,6 +266,24 @@ export default function TraderCheckIn() {
                                 <UserCheck className="h-4 w-4 mr-2" />
                                 Check In
                               </Button>
+                              <Button 
+                                variant="outline"
+                                className="border-amber-300 text-amber-700 hover:bg-amber-50"
+                                onClick={() => handleLateCheckIn(trader.id)}
+                                data-testid={`button-late-${trader.id}`}
+                              >
+                                <Clock className="h-4 w-4 mr-2" />
+                                Late
+                              </Button>
+                              <Button 
+                                variant="outline"
+                                className="border-red-300 text-red-700 hover:bg-red-50"
+                                onClick={() => handleMarkNoShow(trader.id)}
+                                data-testid={`button-noshow-${trader.id}`}
+                              >
+                                <AlertTriangle className="h-4 w-4 mr-2" />
+                                No Show
+                              </Button>
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
                                   <Button variant="ghost" size="icon" data-testid={`button-more-${trader.id}`}>
@@ -254,10 +291,6 @@ export default function TraderCheckIn() {
                                   </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
-                                  <DropdownMenuItem onClick={() => handleMarkNoShow(trader.id)}>
-                                    <AlertTriangle className="h-4 w-4 mr-2" />
-                                    Mark as No Show
-                                  </DropdownMenuItem>
                                   <DropdownMenuItem>
                                     <Phone className="h-4 w-4 mr-2" />
                                     Call Trader
@@ -282,7 +315,13 @@ export default function TraderCheckIn() {
                             </DropdownMenu>
                           )}
                           {(trader.status === "no-show" || trader.status === "cancelled") && (
-                            <Button variant="outline" onClick={() => handleCheckIn(trader.id)} data-testid={`button-late-checkin-${trader.id}`}>
+                            <Button 
+                              variant="outline" 
+                              className="border-amber-300 text-amber-700 hover:bg-amber-50"
+                              onClick={() => handleLateCheckIn(trader.id)} 
+                              data-testid={`button-late-checkin-${trader.id}`}
+                            >
+                              <Clock className="h-4 w-4 mr-2" />
                               Late Check In
                             </Button>
                           )}

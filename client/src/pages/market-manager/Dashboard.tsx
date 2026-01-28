@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { Link, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import type { Market, MarketCategory } from "@shared/schema";
+import type { Market, MarketCategory, TraderCheckIn } from "@shared/schema";
 
 export default function MarketManagerDashboard() {
   const params = useParams<{ marketId: string }>();
@@ -45,9 +45,21 @@ export default function MarketManagerDashboard() {
     enabled: !!market?.categoryId,
   });
 
+  const { data: checkIns = [] } = useQuery<TraderCheckIn[]>({
+    queryKey: ["/api/markets", marketId, "check-ins"],
+    queryFn: async () => {
+      const res = await fetch(`/api/markets/${marketId}/check-ins`);
+      if (!res.ok) throw new Error("Failed to fetch check-ins");
+      return res.json();
+    },
+  });
+
+  const tradersCheckedIn = checkIns.filter(c => c.status === "checked-in" || c.status === "late").length;
+  const expectedTraders = checkIns.filter(c => c.status === "expected" || c.status === "checked-in" || c.status === "late").length;
+
   const stats = {
-    tradersCheckedIn: 0,
-    totalTraders: market?.capacity ? parseInt(market.capacity, 10) : 0,
+    tradersCheckedIn,
+    totalTraders: expectedTraders > 0 ? expectedTraders : (market?.capacity ? parseInt(market.capacity, 10) : 0),
     openingComplete: false,
     closingComplete: false,
     photosToday: 0,
