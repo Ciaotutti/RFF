@@ -1,4 +1,4 @@
-import MarketManagerLayout from "@/components/MarketManagerLayout";
+import OrganiserLayout from "@/components/OrganiserLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -15,10 +15,8 @@ import {
   Calendar,
   Search,
   Plus,
-  Filter,
   TrendingUp,
-  AlertTriangle,
-  CheckCircle2
+  AlertTriangle
 } from "lucide-react";
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -46,7 +44,7 @@ const noteCategories = [
   "General Feedback",
 ];
 
-export default function PerformanceNotes() {
+export default function OrganiserPerformanceNotes() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterType, setFilterType] = useState<string | null>(null);
@@ -146,7 +144,7 @@ export default function PerformanceNotes() {
   };
 
   return (
-    <MarketManagerLayout>
+    <OrganiserLayout>
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
@@ -162,7 +160,7 @@ export default function PerformanceNotes() {
                 Add Note
               </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[500px]">
+            <DialogContent className="sm:max-w-[500px]" data-testid="dialog-add-note">
               <DialogHeader>
                 <DialogTitle className="text-xl font-serif">Add Performance Note</DialogTitle>
               </DialogHeader>
@@ -192,6 +190,7 @@ export default function PerformanceNotes() {
                           "p-3 rounded-lg border text-center transition-all hover:shadow-sm",
                           "hover:border-primary/50"
                         )}
+                        data-testid={`button-type-${key}`}
                       >
                         <config.icon className={cn("h-5 w-5 mx-auto mb-1", config.iconColor)} />
                         <span className="text-xs">{config.label}</span>
@@ -224,7 +223,7 @@ export default function PerformanceNotes() {
                 </div>
 
                 <div className="flex justify-end gap-3 pt-4 border-t">
-                  <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+                  <Button variant="outline" onClick={() => setDialogOpen(false)} data-testid="button-cancel">Cancel</Button>
                   <Button onClick={() => setDialogOpen(false)} data-testid="button-submit-note">
                     Save Note
                   </Button>
@@ -235,53 +234,65 @@ export default function PerformanceNotes() {
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card>
+          <Card data-testid="card-total-notes">
             <CardContent className="p-4">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center">
                   <MessageSquare className="h-5 w-5 text-slate-600" />
                 </div>
                 <div>
-                  <p className="text-2xl font-bold">{stats.total}</p>
+                  <p className="text-2xl font-bold" data-testid="text-total-notes">{stats.total}</p>
                   <p className="text-sm text-muted-foreground">Total Notes</p>
                 </div>
               </div>
             </CardContent>
           </Card>
-          <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => setFilterType(filterType === "positive" ? null : "positive")}>
+          <Card 
+            className="cursor-pointer hover:shadow-md transition-shadow" 
+            onClick={() => setFilterType(filterType === "positive" ? null : "positive")}
+            data-testid="card-positive-notes"
+          >
             <CardContent className="p-4">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-lg bg-green-100 flex items-center justify-center">
                   <ThumbsUp className="h-5 w-5 text-green-600" />
                 </div>
                 <div>
-                  <p className="text-2xl font-bold">{stats.positive}</p>
+                  <p className="text-2xl font-bold" data-testid="text-positive-notes">{stats.positive}</p>
                   <p className="text-sm text-muted-foreground">Positive</p>
                 </div>
               </div>
             </CardContent>
           </Card>
-          <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => setFilterType(filterType === "negative" ? null : "negative")}>
+          <Card 
+            className="cursor-pointer hover:shadow-md transition-shadow" 
+            onClick={() => setFilterType(filterType === "negative" ? null : "negative")}
+            data-testid="card-negative-notes"
+          >
             <CardContent className="p-4">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-lg bg-red-100 flex items-center justify-center">
                   <ThumbsDown className="h-5 w-5 text-red-600" />
                 </div>
                 <div>
-                  <p className="text-2xl font-bold">{stats.negative}</p>
+                  <p className="text-2xl font-bold" data-testid="text-negative-notes">{stats.negative}</p>
                   <p className="text-sm text-muted-foreground">Needs Work</p>
                 </div>
               </div>
             </CardContent>
           </Card>
-          <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => setFilterType(filterType === "neutral" ? null : "neutral")}>
+          <Card 
+            className="cursor-pointer hover:shadow-md transition-shadow" 
+            onClick={() => setFilterType(filterType === "neutral" ? null : "neutral")}
+            data-testid="card-neutral-notes"
+          >
             <CardContent className="p-4">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center">
                   <MessageSquare className="h-5 w-5 text-blue-600" />
                 </div>
                 <div>
-                  <p className="text-2xl font-bold">{stats.neutral}</p>
+                  <p className="text-2xl font-bold" data-testid="text-neutral-notes">{stats.neutral}</p>
                   <p className="text-sm text-muted-foreground">General Notes</p>
                 </div>
               </div>
@@ -305,7 +316,7 @@ export default function PerformanceNotes() {
                   />
                 </div>
                 {filterType && (
-                  <Button variant="ghost" size="sm" onClick={() => setFilterType(null)}>
+                  <Button variant="ghost" size="sm" onClick={() => setFilterType(null)} data-testid="button-clear-filter">
                     Clear filter
                   </Button>
                 )}
@@ -332,22 +343,22 @@ export default function PerformanceNotes() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap mb-2">
-                          <h3 className="font-medium">{note.trader}</h3>
-                          <Badge variant="outline">{note.stall}</Badge>
-                          <Badge variant="outline" className={config.color}>
+                          <h3 className="font-medium" data-testid={`text-trader-${note.id}`}>{note.trader}</h3>
+                          <Badge variant="outline" data-testid={`badge-stall-${note.id}`}>{note.stall}</Badge>
+                          <Badge variant="outline" className={config.color} data-testid={`badge-type-${note.id}`}>
                             {config.label}
                           </Badge>
-                          <Badge variant="outline" className="bg-muted">
+                          <Badge variant="outline" className="bg-muted" data-testid={`badge-category-${note.id}`}>
                             {note.category}
                           </Badge>
                         </div>
-                        <p className="text-sm text-muted-foreground">{note.note}</p>
+                        <p className="text-sm text-muted-foreground" data-testid={`text-note-${note.id}`}>{note.note}</p>
                         <div className="flex items-center gap-4 mt-3 text-xs text-muted-foreground">
-                          <span className="flex items-center gap-1">
+                          <span className="flex items-center gap-1" data-testid={`text-author-${note.id}`}>
                             <User className="h-3 w-3" />
                             {note.author}
                           </span>
-                          <span className="flex items-center gap-1">
+                          <span className="flex items-center gap-1" data-testid={`text-date-${note.id}`}>
                             <Calendar className="h-3 w-3" />
                             {note.date}
                           </span>
@@ -362,7 +373,7 @@ export default function PerformanceNotes() {
         </Card>
 
         <div className="grid lg:grid-cols-2 gap-6">
-          <Card>
+          <Card data-testid="card-top-performers">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <TrendingUp className="h-5 w-5 text-green-600" />
@@ -377,12 +388,12 @@ export default function PerformanceNotes() {
                   { name: "The Olive Branch", notes: 6, rating: 5 },
                   { name: "Coffee Corner", notes: 5, rating: 4 },
                 ].map((trader, index) => (
-                  <div key={index} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
+                  <div key={index} className="flex items-center justify-between p-3 rounded-lg bg-muted/50" data-testid={`top-performer-${index}`}>
                     <div className="flex items-center gap-3">
                       <span className="w-6 h-6 rounded-full bg-green-100 text-green-700 flex items-center justify-center text-sm font-bold">
                         {index + 1}
                       </span>
-                      <span className="font-medium">{trader.name}</span>
+                      <span className="font-medium" data-testid={`text-performer-name-${index}`}>{trader.name}</span>
                     </div>
                     <div className="flex items-center gap-3">
                       <span className="text-sm text-muted-foreground">{trader.notes} notes</span>
@@ -398,7 +409,7 @@ export default function PerformanceNotes() {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card data-testid="card-needs-attention">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <AlertTriangle className="h-5 w-5 text-amber-600" />
@@ -412,15 +423,15 @@ export default function PerformanceNotes() {
                   { name: "Mike's Vintage Records", issues: 3, lastIssue: "Punctuality" },
                   { name: "Plant Paradise", issues: 1, lastIssue: "Pack-down" },
                 ].map((trader, index) => (
-                  <div key={index} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
+                  <div key={index} className="flex items-center justify-between p-3 rounded-lg bg-muted/50" data-testid={`needs-attention-${index}`}>
                     <div className="flex items-center gap-3">
                       <span className="w-6 h-6 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center text-sm font-bold">
                         !
                       </span>
-                      <span className="font-medium">{trader.name}</span>
+                      <span className="font-medium" data-testid={`text-attention-name-${index}`}>{trader.name}</span>
                     </div>
                     <div className="text-right">
-                      <p className="text-sm text-red-600">{trader.issues} issue{trader.issues > 1 ? 's' : ''}</p>
+                      <p className="text-sm text-red-600" data-testid={`text-issues-${index}`}>{trader.issues} issue{trader.issues > 1 ? 's' : ''}</p>
                       <p className="text-xs text-muted-foreground">{trader.lastIssue}</p>
                     </div>
                   </div>
@@ -430,6 +441,6 @@ export default function PerformanceNotes() {
           </Card>
         </div>
       </div>
-    </MarketManagerLayout>
+    </OrganiserLayout>
   );
 }

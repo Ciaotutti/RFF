@@ -31,6 +31,7 @@ import Waitlist from "@/pages/organiser/Waitlist";
 import BulkMessaging from "@/pages/organiser/BulkMessaging";
 import OrganiserInterestRequests from "@/pages/organiser/OrganiserInterestRequests";
 import OrganiserApprovals from "@/pages/organiser/OrganiserApprovals";
+import OrganiserPerformanceNotes from "@/pages/organiser/OrganiserPerformanceNotes";
 import MarketSelect from "@/pages/market-manager/MarketSelect";
 import MarketManagerDashboard from "@/pages/market-manager/Dashboard";
 import OpeningChecks from "@/pages/market-manager/OpeningChecks";
@@ -46,7 +47,6 @@ import EquipmentLog from "@/pages/market-manager/EquipmentLog";
 import DailySummary from "@/pages/market-manager/DailySummary";
 import EmergencyProcedures from "@/pages/market-manager/EmergencyProcedures";
 import TraderProfiles from "@/pages/market-manager/TraderProfiles";
-import PerformanceNotes from "@/pages/market-manager/PerformanceNotes";
 
 function Router() {
   return (
@@ -85,6 +85,7 @@ function Router() {
       <Route path="/organiser/waitlist" component={Waitlist} />
       <Route path="/organiser/messaging" component={BulkMessaging} />
       <Route path="/organiser/interest-requests" component={OrganiserInterestRequests} />
+      <Route path="/organiser/performance" component={OrganiserPerformanceNotes} />
 
       {/* Market Manager Routes */}
       <Route path="/market-manager" component={MarketSelect} />
@@ -102,7 +103,6 @@ function Router() {
       <Route path="/market-manager/:marketId/summary" component={DailySummary} />
       <Route path="/market-manager/:marketId/emergency" component={EmergencyProcedures} />
       <Route path="/market-manager/:marketId/profiles" component={TraderProfiles} />
-      <Route path="/market-manager/:marketId/notes" component={PerformanceNotes} />
 
       <Route component={NotFound} />
     </Switch>

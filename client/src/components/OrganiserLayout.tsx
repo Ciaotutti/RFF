@@ -13,7 +13,8 @@ import {
   ClipboardList,
   MessageSquare,
   Store,
-  Inbox
+  Inbox,
+  Star
 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -51,6 +52,7 @@ export default function OrganiserLayout({ children }: LayoutProps) {
     { icon: ClipboardList, label: "Waitlist", href: "/organiser/waitlist", badge: pendingApplications.length > 0 ? pendingApplications.length : undefined },
     { icon: Inbox, label: "Interest Requests", href: "/organiser/interest-requests" },
     { icon: MessageSquare, label: "Messaging", href: "/organiser/messaging" },
+    { icon: Star, label: "Performance", href: "/organiser/performance" },
     { icon: FileText, label: "Approvals", href: "/organiser/approvals" },
     { icon: Settings, label: "Settings", href: "/organiser/settings" },
   ];
@@ -87,12 +89,17 @@ export default function OrganiserLayout({ children }: LayoutProps) {
           {navItems.map((item) => {
             const isActive = location.startsWith(item.href);
             return (
-              <Link key={item.href} href={item.href} className={cn(
-                "flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-all duration-200",
-                isActive 
-                  ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm" 
-                  : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-white"
-              )}>
+              <Link 
+                key={item.href} 
+                href={item.href} 
+                className={cn(
+                  "flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-all duration-200",
+                  isActive 
+                    ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm" 
+                    : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-white"
+                )}
+                data-testid={`nav-${item.label.toLowerCase().replace(/\s+/g, '-')}`}
+              >
                   <item.icon className="h-5 w-5" />
                   {item.label}
                   {item.badge && (
