@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
-  HandHeart, 
+  Inbox, 
   Loader2, 
   Check, 
   X, 
@@ -230,7 +230,7 @@ export default function OrganiserInterestRequests() {
 
         {filteredRequests.length === 0 ? (
           <Card className="p-8 text-center">
-            <HandHeart className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
+            <Inbox className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
             <p className="font-medium text-muted-foreground">
               {activeTab === 'pending' ? 'No pending interest requests' : 
                activeTab === 'accepted' ? 'No accepted requests' :

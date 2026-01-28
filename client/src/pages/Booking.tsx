@@ -28,7 +28,7 @@ import type { Market, TraderMarketInvitation, TraderInterestRequest } from "@sha
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { HandHeart, ClipboardCheck } from "lucide-react";
+import { Inbox, ClipboardCheck } from "lucide-react";
 
 interface Stall {
   id: string;
@@ -650,7 +650,7 @@ export default function Booking() {
                           onClick={() => handleOpenInterestDialog(market)} 
                           data-testid={`button-register-interest-${market.id}`}
                         >
-                          <HandHeart className="mr-2 h-4 w-4" />
+                          <Inbox className="mr-2 h-4 w-4" />
                           Register Interest
                         </Button>
                       )}
@@ -801,7 +801,7 @@ export default function Booking() {
               {submittingInterest ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : (
-                <HandHeart className="mr-2 h-4 w-4" />
+                <Inbox className="mr-2 h-4 w-4" />
               )}
               Register Interest
             </Button>
