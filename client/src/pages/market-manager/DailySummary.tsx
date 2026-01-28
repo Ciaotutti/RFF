@@ -595,13 +595,31 @@ export default function DailySummaryPage() {
           </div>
         </div>
 
-        <Card className="border-2">
-          <CardHeader className="bg-muted/30 border-b">
+        <Card className="border-2 overflow-hidden">
+          <div className="bg-primary p-6 text-white">
+            <div className="flex items-center gap-4">
+              <img 
+                src="https://www.realfoodfestival.co.uk/wp-content/uploads/2021/02/logo.svg" 
+                alt="Real Food Festival" 
+                className="h-12 w-12 brightness-0 invert"
+              />
+              <div className="flex-1">
+                <h2 className="text-xl font-bold tracking-wide">DAILY SUMMARY REPORT</h2>
+                <p className="text-sm opacity-90 mt-0.5">{market.name}</p>
+              </div>
+              <div className="text-right text-sm opacity-90">
+                <p>{formatDate(market.date)}</p>
+                <p>{category?.location || market.location}</p>
+              </div>
+            </div>
+          </div>
+          <div className="h-1 bg-secondary"></div>
+          <CardHeader className="bg-muted/30 border-b pt-4">
             <div className="flex items-center justify-between">
               <div>
-                <CardTitle className="text-2xl font-serif">{market.name}</CardTitle>
-                <CardDescription className="text-base mt-1">
-                  {formatDate(market.date)} | {category?.location || market.location}
+                <CardTitle className="text-xl font-serif">Market Overview</CardTitle>
+                <CardDescription className="text-sm mt-1">
+                  {market.startTime} - {market.endTime}
                 </CardDescription>
               </div>
               <Badge className={cn(
