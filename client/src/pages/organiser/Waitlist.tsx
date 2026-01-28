@@ -102,6 +102,14 @@ export default function Waitlist() {
     }
   });
 
+  const { data: rejectedApplications = [], isLoading: loadingRejected } = useQuery<TraderApplication[]>({
+    queryKey: ['/api/trader-applications', 'rejected'],
+    queryFn: async () => {
+      const res = await fetch('/api/trader-applications?status=rejected');
+      return res.json();
+    }
+  });
+
   const approveMutation = useMutation({
     mutationFn: async (id: string) => {
       const res = await apiRequest('POST', `/api/trader-applications/${id}/approve`);
@@ -135,10 +143,11 @@ export default function Waitlist() {
 
   const rejectMutation = useMutation({
     mutationFn: async (id: string) => {
-      await apiRequest('DELETE', `/api/trader-applications/${id}`);
+      const res = await apiRequest('PATCH', `/api/trader-applications/${id}/status`, { status: 'rejected' });
+      return res.json();
     },
     onSuccess: () => {
-      toast({ title: "Application Rejected", description: "Application has been removed." });
+      toast({ title: "Application Rejected", description: "Application has been moved to rejected." });
       queryClient.invalidateQueries({ queryKey: ['/api/trader-applications'] });
       setDetailsDialogOpen(false);
     },
@@ -162,8 +171,12 @@ export default function Waitlist() {
     }
   });
 
-  const currentApplications = activeTab === 'pending' ? pendingApplications : savedApplications;
-  const isLoading = activeTab === 'pending' ? loadingPending : loadingSaved;
+  const currentApplications = activeTab === 'pending' ? pendingApplications : 
+                              activeTab === 'saved' ? savedApplications : 
+                              activeTab === 'rejected' ? rejectedApplications : pendingApplications;
+  const isLoading = activeTab === 'pending' ? loadingPending : 
+                    activeTab === 'saved' ? loadingSaved : 
+                    activeTab === 'rejected' ? loadingRejected : loadingPending;
 
   const filteredApplications = currentApplications.filter(app => 
     app.companyName.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -175,6 +188,7 @@ export default function Waitlist() {
     pending: pendingApplications.length,
     saved: savedApplications.length,
     approved: approvedApplications.length,
+    rejected: rejectedApplications.length,
   };
 
   const isPending = approveMutation.isPending || saveToRepositoryMutation.isPending || rejectMutation.isPending || restoreToPendingMutation.isPending;
@@ -188,7 +202,7 @@ export default function Waitlist() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
         <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
           <CardContent className="p-4 flex items-center gap-3">
             <div className="h-10 w-10 rounded-lg bg-blue-500/20 flex items-center justify-center">
@@ -222,6 +236,17 @@ export default function Waitlist() {
             </div>
           </CardContent>
         </Card>
+        <Card className="bg-gradient-to-br from-red-50 to-red-100 border-red-200">
+          <CardContent className="p-4 flex items-center gap-3">
+            <div className="h-10 w-10 rounded-lg bg-red-500/20 flex items-center justify-center">
+              <XCircle className="h-5 w-5 text-red-600" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold" data-testid="text-rejected-count">{stats.rejected}</p>
+              <p className="text-xs text-muted-foreground">Rejected</p>
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
       <Card>
@@ -239,6 +264,12 @@ export default function Waitlist() {
                   Trader Repository
                   {stats.saved > 0 && (
                     <Badge className="ml-2 bg-purple-500">{stats.saved}</Badge>
+                  )}
+                </TabsTrigger>
+                <TabsTrigger value="rejected" data-testid="tab-rejected">
+                  Rejected
+                  {stats.rejected > 0 && (
+                    <Badge className="ml-2 bg-red-500">{stats.rejected}</Badge>
                   )}
                 </TabsTrigger>
               </TabsList>
@@ -265,12 +296,16 @@ export default function Waitlist() {
             <div className="p-12 text-center">
               <FileText className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
               <p className="font-medium text-muted-foreground">
-                {activeTab === 'pending' ? 'No pending applications' : 'No saved applications'}
+                {activeTab === 'pending' ? 'No pending applications' : 
+                 activeTab === 'saved' ? 'No saved applications' :
+                 'No rejected applications'}
               </p>
               <p className="text-sm text-muted-foreground">
                 {activeTab === 'pending' 
                   ? 'New trader registrations will appear here' 
-                  : 'Applications saved for later will appear here'}
+                  : activeTab === 'saved'
+                  ? 'Applications saved for later will appear here'
+                  : 'Rejected applications will appear here'}
               </p>
             </div>
           ) : (
@@ -568,6 +603,27 @@ export default function Waitlist() {
                   onClick={() => selectedApplication && approveMutation.mutate(selectedApplication.id)}
                   disabled={isPending}
                   data-testid="button-approve"
+                >
+                  {approveMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <CheckCircle2 className="h-4 w-4 mr-1" />}
+                  Approve
+                </Button>
+              </>
+            )}
+            {selectedApplication?.status === 'rejected' && (
+              <>
+                <Button 
+                  variant="outline" 
+                  onClick={() => selectedApplication && restoreToPendingMutation.mutate(selectedApplication.id)}
+                  disabled={isPending}
+                  data-testid="button-restore-pending-rejected"
+                >
+                  {restoreToPendingMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Clock className="h-4 w-4 mr-1" />}
+                  Restore to Pending
+                </Button>
+                <Button 
+                  onClick={() => selectedApplication && approveMutation.mutate(selectedApplication.id)}
+                  disabled={isPending}
+                  data-testid="button-approve-rejected"
                 >
                   {approveMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <CheckCircle2 className="h-4 w-4 mr-1" />}
                   Approve
