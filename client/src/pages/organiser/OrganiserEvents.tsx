@@ -190,15 +190,52 @@ export default function OrganiserEvents() {
 
       if (response.ok) {
         const newMarket = await response.json();
+        
+        // Copy all accepted trader interest requests from the original market
+        const interestResponse = await fetch(`/api/interest-requests/market/${marketToRepeat.id}`);
+        let copiedCount = 0;
+        
+        if (interestResponse.ok) {
+          const marketRequests = await interestResponse.json();
+          const acceptedRequests = marketRequests.filter(
+            (req: any) => req.status === 'accepted'
+          );
+          
+          // Create new interest requests for each accepted trader with same stall
+          for (const request of acceptedRequests) {
+            const copyResponse = await fetch('/api/interest-requests', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                traderId: request.traderId,
+                marketId: newMarket.id,
+                traderMessage: request.traderMessage || '',
+                status: 'accepted',
+                organiserResponse: 'Automatically copied from repeated event',
+                assignedStallNumber: request.assignedStallNumber
+              })
+            });
+            if (copyResponse.ok) copiedCount++;
+          }
+        }
+        
         setMarkets([...markets, newMarket]);
         setRepeatDialogOpen(false);
         setMarketToRepeat(null);
         setRepeatStartDate("");
         setRepeatEndDate("");
-        toast({
-          title: "Event Repeated",
-          description: `${newMarket.name} has been duplicated with new dates.`,
-        });
+        
+        if (copiedCount > 0) {
+          toast({
+            title: "Event Repeated",
+            description: `${newMarket.name} created with ${copiedCount} trader${copiedCount !== 1 ? 's' : ''} assigned to the same stalls.`,
+          });
+        } else {
+          toast({
+            title: "Event Repeated",
+            description: `${newMarket.name} has been duplicated with new dates.`,
+          });
+        }
       } else {
         throw new Error('Failed to repeat event');
       }
