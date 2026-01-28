@@ -35,7 +35,7 @@ interface CheckItem {
 const checkItems: CheckItem[] = [
   { id: "traders-left", label: "All traders have vacated", category: "Traders", icon: Users },
   { id: "stalls-clear", label: "All stalls cleared and clean", category: "Traders", icon: Package },
-  { id: "payments", label: "All pitch fees collected", category: "Traders", icon: FileText },
+  { id: "payments", label: "All stall fees collected", category: "Traders", icon: FileText },
   { id: "electricity-off", label: "Electricity supply turned off", category: "Utilities", icon: Zap },
   { id: "water-off", label: "Water supply turned off", category: "Utilities", icon: Zap },
   { id: "toilets-locked", label: "Toilets locked", category: "Facilities", icon: Lock },

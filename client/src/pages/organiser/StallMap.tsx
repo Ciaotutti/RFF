@@ -417,7 +417,7 @@ export default function StallMap() {
                     
                     <div className="absolute top-20 left-1/2 -translate-x-1/2 bg-amber-100 border-2 border-amber-300 rounded-lg px-4 py-2">
                       <span className="text-amber-800 font-semibold text-sm">EUSTON PIAZZA</span>
-                      <p className="text-amber-700 text-xs">Retail Pitches Area</p>
+                      <p className="text-amber-700 text-xs">Retail Stalls Area</p>
                     </div>
                     
                     

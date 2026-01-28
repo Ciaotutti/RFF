@@ -34,7 +34,8 @@ import {
   FileText,
   Calendar as CalendarIcon
 } from "lucide-react";
-import type { Trader, MessageTemplate, Message } from "@shared/schema";
+import type { Trader, MessageTemplate, Message, OrganiserNotification } from "@shared/schema";
+import { Inbox, Reply, MessageCircle } from "lucide-react";
 
 interface TraderWithSelection extends Trader {
   selected: boolean;
@@ -87,6 +88,23 @@ export default function BulkMessaging() {
   const { data: sentMessages = [] } = useQuery<Message[]>({
     queryKey: ["/api/messages"],
   });
+
+  const { data: receivedMessages = [] } = useQuery<OrganiserNotification[]>({
+    queryKey: ["/api/organiser-notifications"],
+    queryFn: async () => {
+      const res = await fetch('/api/organiser-notifications');
+      if (!res.ok) return [];
+      return res.json();
+    },
+    refetchInterval: 30000,
+  });
+
+  const [selectedInboxMessage, setSelectedInboxMessage] = useState<OrganiserNotification | null>(null);
+  const [replyContent, setReplyContent] = useState("");
+  const [sendingReply, setSendingReply] = useState(false);
+
+  const inboxMessages = receivedMessages.filter(n => n.type === 'message');
+  const unreadInboxCount = inboxMessages.filter(m => !m.isRead).length;
 
   useEffect(() => {
     if (traders.length > 0) {
@@ -260,6 +278,75 @@ export default function BulkMessaging() {
     setTemplateDialogOpen(true);
   };
 
+  const handleMarkAsRead = async (messageId: string) => {
+    try {
+      await fetch(`/api/organiser-notifications/${messageId}/read`, {
+        method: 'PATCH',
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/organiser-notifications"] });
+    } catch (error) {
+      console.error('Failed to mark as read:', error);
+    }
+  };
+
+  const handleSelectInboxMessage = (message: OrganiserNotification) => {
+    setSelectedInboxMessage(message);
+    setReplyContent("");
+    if (!message.isRead) {
+      handleMarkAsRead(message.id);
+    }
+  };
+
+  const handleSendReply = async () => {
+    if (!selectedInboxMessage || !replyContent.trim() || !selectedInboxMessage.traderId) return;
+    
+    setSendingReply(true);
+    try {
+      await fetch('/api/trader-notifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          traderId: selectedInboxMessage.traderId,
+          type: 'message',
+          title: `Re: ${selectedInboxMessage.title}`,
+          content: replyContent.trim(),
+        }),
+      });
+      
+      toast({
+        title: "Reply Sent",
+        description: "Your reply has been sent to the trader.",
+      });
+      setReplyContent("");
+      queryClient.invalidateQueries({ queryKey: ["/api/trader-notifications"] });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to send reply. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setSendingReply(false);
+    }
+  };
+
+  const formatMessageDate = (dateStr: string) => {
+    const date = new Date(dateStr);
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+    
+    if (diffDays === 0) {
+      return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } else if (diffDays === 1) {
+      return 'Yesterday';
+    } else if (diffDays < 7) {
+      return date.toLocaleDateString([], { weekday: 'short' });
+    } else {
+      return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
+    }
+  };
+
   const sentToday = sentMessages.filter(m => {
     const sentDate = new Date(m.sentAt).toDateString();
     return sentDate === new Date().toDateString();
@@ -325,10 +412,149 @@ export default function BulkMessaging() {
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         <TabsList className="bg-muted/50">
+          <TabsTrigger value="inbox" data-testid="tab-inbox" className="relative">
+            <Inbox className="h-4 w-4 mr-2" />
+            Inbox
+            {unreadInboxCount > 0 && (
+              <Badge variant="destructive" className="ml-2 h-5 min-w-5 px-1.5 text-xs">
+                {unreadInboxCount}
+              </Badge>
+            )}
+          </TabsTrigger>
           <TabsTrigger value="compose" data-testid="tab-compose">Compose</TabsTrigger>
           <TabsTrigger value="templates" data-testid="tab-templates">Templates</TabsTrigger>
           <TabsTrigger value="history" data-testid="tab-history">Sent Messages</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="inbox" className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="lg:col-span-1">
+              <Card className="h-[600px] flex flex-col">
+                <CardHeader className="pb-2 border-b">
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <MessageCircle className="h-5 w-5" />
+                    Messages from Traders
+                  </CardTitle>
+                  <CardDescription>
+                    {inboxMessages.length} message{inboxMessages.length !== 1 ? 's' : ''} • {unreadInboxCount} unread
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="flex-1 p-0 overflow-hidden">
+                  <ScrollArea className="h-full">
+                    {inboxMessages.length === 0 ? (
+                      <div className="flex flex-col items-center justify-center h-full p-8 text-center">
+                        <Inbox className="h-12 w-12 text-muted-foreground/30 mb-3" />
+                        <p className="text-muted-foreground">No messages yet</p>
+                        <p className="text-sm text-muted-foreground/70">Messages from traders will appear here</p>
+                      </div>
+                    ) : (
+                      <div className="divide-y">
+                        {inboxMessages.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).map((msg) => (
+                          <div
+                            key={msg.id}
+                            className={cn(
+                              "p-4 cursor-pointer hover:bg-muted/50 transition-colors",
+                              !msg.isRead && "bg-primary/5 border-l-2 border-l-primary",
+                              selectedInboxMessage?.id === msg.id && "bg-muted"
+                            )}
+                            onClick={() => handleSelectInboxMessage(msg)}
+                            data-testid={`inbox-message-${msg.id}`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <Avatar className="h-8 w-8 shrink-0">
+                                  <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
+                                    {(msg.traderName || 'T').substring(0, 2).toUpperCase()}
+                                  </AvatarFallback>
+                                </Avatar>
+                                <div className="min-w-0">
+                                  <p className={cn("text-sm truncate", !msg.isRead && "font-semibold")}>
+                                    {msg.traderName || 'Unknown Trader'}
+                                  </p>
+                                  <p className="text-xs text-muted-foreground truncate">{msg.title}</p>
+                                </div>
+                              </div>
+                              <span className="text-xs text-muted-foreground whitespace-nowrap">
+                                {formatMessageDate(msg.createdAt.toString())}
+                              </span>
+                            </div>
+                            <p className="text-sm text-muted-foreground mt-2 line-clamp-2">{msg.content}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </ScrollArea>
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="lg:col-span-2">
+              <Card className="h-[600px] flex flex-col">
+                {selectedInboxMessage ? (
+                  <>
+                    <CardHeader className="pb-3 border-b">
+                      <div className="flex items-start justify-between">
+                        <div className="flex items-center gap-3">
+                          <Avatar className="h-10 w-10">
+                            <AvatarFallback className="bg-primary/10 text-primary font-semibold">
+                              {(selectedInboxMessage.traderName || 'T').substring(0, 2).toUpperCase()}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <CardTitle className="text-lg">{selectedInboxMessage.traderName || 'Unknown Trader'}</CardTitle>
+                            <CardDescription>{selectedInboxMessage.title}</CardDescription>
+                          </div>
+                        </div>
+                        <span className="text-sm text-muted-foreground">
+                          {new Date(selectedInboxMessage.createdAt).toLocaleString()}
+                        </span>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="flex-1 overflow-auto p-6">
+                      <div className="bg-muted/30 rounded-lg p-4 mb-6">
+                        <p className="whitespace-pre-wrap">{selectedInboxMessage.content}</p>
+                      </div>
+                    </CardContent>
+                    <CardFooter className="border-t p-4">
+                      <div className="w-full space-y-3">
+                        <Label htmlFor="reply">Reply to {selectedInboxMessage.traderName}</Label>
+                        <Textarea
+                          id="reply"
+                          placeholder="Type your reply..."
+                          value={replyContent}
+                          onChange={(e) => setReplyContent(e.target.value)}
+                          className="min-h-[100px]"
+                          data-testid="input-reply"
+                        />
+                        <div className="flex justify-end">
+                          <Button 
+                            onClick={handleSendReply} 
+                            disabled={sendingReply || !replyContent.trim()}
+                            data-testid="button-send-reply"
+                          >
+                            {sendingReply ? (
+                              <><Clock className="mr-2 h-4 w-4 animate-spin" /> Sending...</>
+                            ) : (
+                              <><Reply className="mr-2 h-4 w-4" /> Send Reply</>
+                            )}
+                          </Button>
+                        </div>
+                      </div>
+                    </CardFooter>
+                  </>
+                ) : (
+                  <div className="flex-1 flex flex-col items-center justify-center text-center p-8">
+                    <Mail className="h-16 w-16 text-muted-foreground/20 mb-4" />
+                    <h3 className="font-semibold text-lg mb-2">Select a message</h3>
+                    <p className="text-muted-foreground max-w-sm">
+                      Click on a message from the list to view its contents and reply to the trader.
+                    </p>
+                  </div>
+                )}
+              </Card>
+            </div>
+          </div>
+        </TabsContent>
 
         <TabsContent value="compose" className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

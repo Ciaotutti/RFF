@@ -106,7 +106,7 @@ export default function OrganiserPerformanceNotes() {
       stall: "B08",
       type: "negative",
       category: "Pack-down",
-      note: "Left some debris and soil on the pitch after pack-down. Reminded about leaving the space clean.",
+      note: "Left some debris and soil on the stall after pack-down. Reminded about leaving the space clean.",
       author: "Sarah M.",
       date: "Last week",
     },

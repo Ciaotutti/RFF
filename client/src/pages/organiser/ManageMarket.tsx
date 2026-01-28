@@ -337,7 +337,7 @@ export default function ManageMarket() {
                   </CardHeader>
                   <CardContent className="space-y-4">
                     <div className="space-y-2">
-                      <Label>Total Pitches</Label>
+                      <Label>Total Stalls</Label>
                       <Input type="number" defaultValue={market.capacity} />
                     </div>
                     

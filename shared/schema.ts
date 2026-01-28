@@ -242,7 +242,8 @@ export const markets = pgTable("markets", {
   categoryId: varchar("category_id").references(() => marketCategories.id, { onDelete: "set null" }),
   name: text("name").notNull(),
   location: text("location").notNull(),
-  date: text("date").notNull(),
+  date: text("date").notNull(), // Start date (kept for backwards compatibility)
+  endDate: text("end_date"), // End date for multi-day events (optional)
   startTime: text("start_time").notNull(),
   endTime: text("end_time").notNull(),
   capacity: text("capacity").notNull().default("50"),

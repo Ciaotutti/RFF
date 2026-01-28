@@ -3,7 +3,7 @@ import OrganiserLayout from "@/components/OrganiserLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Calendar as CalendarIcon, MapPin, Users, Plus, MoreHorizontal, Loader2, FileText, CheckCircle2 } from "lucide-react";
+import { Calendar as CalendarIcon, MapPin, Users, Plus, MoreHorizontal, Loader2, FileText, CheckCircle2, Copy } from "lucide-react";
 import { Link } from "wouter";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
@@ -38,6 +38,10 @@ export default function OrganiserEvents() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("");
   const [selectedSummary, setSelectedSummary] = useState<{ market: Market; summary: DailySummary } | null>(null);
+  const [repeatDialogOpen, setRepeatDialogOpen] = useState(false);
+  const [marketToRepeat, setMarketToRepeat] = useState<Market | null>(null);
+  const [repeatStartDate, setRepeatStartDate] = useState("");
+  const [repeatEndDate, setRepeatEndDate] = useState("");
   const { toast } = useToast();
 
   useEffect(() => {
@@ -111,6 +115,9 @@ export default function OrganiserEvents() {
     }
 
     try {
+      const startDate = formData.get('startDate') as string;
+      const endDate = formData.get('endDate') as string;
+      
       const response = await fetch('/api/markets', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -119,7 +126,8 @@ export default function OrganiserEvents() {
           categoryId: selectedCategoryId,
           name: selectedCategory.name,
           location: selectedCategory.location || '',
-          date: formData.get('nextDate'),
+          date: startDate,
+          endDate: endDate || null,
           startTime: formData.get('startTime') || '09:00',
           endTime: formData.get('endTime') || '17:00',
           capacity: formData.get('capacity') || '50',
@@ -148,6 +156,75 @@ export default function OrganiserEvents() {
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleRepeatEvent = async () => {
+    if (!marketToRepeat || !repeatStartDate) {
+      toast({
+        title: "Error",
+        description: "Please select a start date for the repeated event.",
+        variant: "destructive"
+      });
+      return;
+    }
+    
+    setIsSubmitting(true);
+    
+    try {
+      const response = await fetch('/api/markets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          organiserId: marketToRepeat.organiserId,
+          categoryId: marketToRepeat.categoryId,
+          name: marketToRepeat.name,
+          location: marketToRepeat.location,
+          date: repeatStartDate,
+          endDate: repeatEndDate || null,
+          startTime: marketToRepeat.startTime,
+          endTime: marketToRepeat.endTime,
+          capacity: marketToRepeat.capacity,
+          status: 'upcoming'
+        })
+      });
+
+      if (response.ok) {
+        const newMarket = await response.json();
+        setMarkets([...markets, newMarket]);
+        setRepeatDialogOpen(false);
+        setMarketToRepeat(null);
+        setRepeatStartDate("");
+        setRepeatEndDate("");
+        toast({
+          title: "Event Repeated",
+          description: `${newMarket.name} has been duplicated with new dates.`,
+        });
+      } else {
+        throw new Error('Failed to repeat event');
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to repeat event. Please try again.",
+        variant: "destructive"
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const openRepeatDialog = (market: Market) => {
+    setMarketToRepeat(market);
+    setRepeatStartDate("");
+    setRepeatEndDate("");
+    setRepeatDialogOpen(true);
+  };
+
+  const formatDateRange = (startDate: string, endDate?: string | null) => {
+    if (!endDate || startDate === endDate) {
+      return startDate;
+    }
+    return `${startDate} - ${endDate}`;
   };
 
   return (
@@ -196,13 +273,17 @@ export default function OrganiserEvents() {
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="nextDate">Date</Label>
-                    <Input id="nextDate" name="nextDate" type="date" required data-testid="input-event-date" />
+                    <Label htmlFor="startDate">Start Date</Label>
+                    <Input id="startDate" name="startDate" type="date" required data-testid="input-event-start-date" />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="capacity">Capacity (Stalls)</Label>
-                    <Input id="capacity" name="capacity" type="number" min="1" placeholder="50" required data-testid="input-event-capacity" />
+                    <Label htmlFor="endDate">End Date</Label>
+                    <Input id="endDate" name="endDate" type="date" data-testid="input-event-end-date" />
                   </div>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="capacity">Capacity (Stalls)</Label>
+                  <Input id="capacity" name="capacity" type="number" min="1" placeholder="50" required data-testid="input-event-capacity" />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
@@ -247,6 +328,10 @@ export default function OrganiserEvents() {
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem>Edit Event</DropdownMenuItem>
                         <DropdownMenuItem>Manage Bookings</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => openRepeatDialog(market)}>
+                          <Copy className="mr-2 h-4 w-4" />
+                          Repeat Event
+                        </DropdownMenuItem>
                         <DropdownMenuItem>Download Floorplan</DropdownMenuItem>
                         <DropdownMenuItem className="text-destructive">Cancel Event</DropdownMenuItem>
                       </DropdownMenuContent>
@@ -261,7 +346,7 @@ export default function OrganiserEvents() {
                   <div className="space-y-4">
                     <div className="flex items-center gap-2 text-sm">
                       <CalendarIcon className="h-4 w-4 text-muted-foreground" />
-                      <span className="font-medium">Date: {market.date}</span>
+                      <span className="font-medium">{formatDateRange(market.date, market.endDate)}</span>
                     </div>
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
                       <span>{market.startTime} - {market.endTime}</span>
@@ -447,6 +532,55 @@ export default function OrganiserEvents() {
                 </DialogFooter>
               </>
             )}
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={repeatDialogOpen} onOpenChange={setRepeatDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Repeat Event</DialogTitle>
+              <DialogDescription>
+                Create a copy of "{marketToRepeat?.name}" with new dates. All other settings will be copied from the original event.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="repeatStartDate">Start Date</Label>
+                  <Input 
+                    id="repeatStartDate" 
+                    type="date" 
+                    value={repeatStartDate}
+                    onChange={(e) => setRepeatStartDate(e.target.value)}
+                    required 
+                    data-testid="input-repeat-start-date"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="repeatEndDate">End Date</Label>
+                  <Input 
+                    id="repeatEndDate" 
+                    type="date" 
+                    value={repeatEndDate}
+                    onChange={(e) => setRepeatEndDate(e.target.value)}
+                    data-testid="input-repeat-end-date"
+                  />
+                </div>
+              </div>
+              {marketToRepeat && (
+                <div className="p-3 bg-muted rounded-lg text-sm space-y-1">
+                  <p><span className="text-muted-foreground">Location:</span> {marketToRepeat.location}</p>
+                  <p><span className="text-muted-foreground">Time:</span> {marketToRepeat.startTime} - {marketToRepeat.endTime}</p>
+                  <p><span className="text-muted-foreground">Capacity:</span> {marketToRepeat.capacity} stalls</p>
+                </div>
+              )}
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setRepeatDialogOpen(false)}>Cancel</Button>
+              <Button onClick={handleRepeatEvent} disabled={isSubmitting || !repeatStartDate} data-testid="button-repeat-event">
+                {isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creating...</> : 'Repeat Event'}
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       </div>

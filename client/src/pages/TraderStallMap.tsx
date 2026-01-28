@@ -282,7 +282,7 @@ export default function TraderStallMap() {
                         
                         <div className="absolute top-20 left-1/2 -translate-x-1/2 bg-amber-100 border-2 border-amber-300 rounded-lg px-4 py-2">
                           <span className="text-amber-800 font-semibold text-sm">EUSTON PIAZZA</span>
-                          <p className="text-amber-700 text-xs">Retail Pitches Area</p>
+                          <p className="text-amber-700 text-xs">Retail Stalls Area</p>
                         </div>
                         
                         <div className="absolute bottom-0 left-0 right-0 bg-stone-400 h-12 rounded-b-xl flex items-center justify-center">
