@@ -1,6 +1,6 @@
 import { useState } from "react";
 import MarketManagerLayout from "@/components/MarketManagerLayout";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -16,7 +16,8 @@ import {
   AlertTriangle,
   UserCheck,
   Filter,
-  MoreVertical
+  MoreVertical,
+  Loader2
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -25,75 +26,106 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
+import { useParams } from "wouter";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import type { TraderCheckIn as TraderCheckInType, Trader } from "@shared/schema";
 
-interface Trader {
-  id: string;
+interface TraderWithCheckIn {
+  checkInId: string;
+  traderId: string;
   name: string;
   business: string;
   stall: string;
   phone: string;
   category: string;
-  status: "checked-in" | "expected" | "no-show" | "cancelled";
+  status: "checked-in" | "expected" | "no-show" | "late" | "cancelled";
   checkedInAt?: string;
   notes?: string;
 }
 
-const mockTraders: Trader[] = [
-  { id: "1", name: "Sarah Mitchell", business: "Sarah's Sourdough", stall: "A12", phone: "07700 123456", category: "Food", status: "checked-in", checkedInAt: "08:45" },
-  { id: "2", name: "James Chen", business: "Silk Road Spices", stall: "A08", phone: "07700 234567", category: "Food", status: "checked-in", checkedInAt: "09:00" },
-  { id: "3", name: "Emma Williams", business: "Pottery by Emma", stall: "B03", phone: "07700 345678", category: "Crafts", status: "checked-in", checkedInAt: "08:30" },
-  { id: "4", name: "Tom Anderson", business: "Vintage Vinyl", stall: "B05", phone: "07700 456789", category: "Music", status: "expected" },
-  { id: "5", name: "Lucy Green", business: "Green Fingers Plants", stall: "C08", phone: "07700 567890", category: "Plants", status: "expected" },
-  { id: "6", name: "David Brown", business: "Artisan Cheese Co", stall: "A03", phone: "07700 678901", category: "Food", status: "expected" },
-  { id: "7", name: "Rachel Taylor", business: "Handmade Jewels", stall: "B07", phone: "07700 789012", category: "Crafts", status: "checked-in", checkedInAt: "09:15" },
-  { id: "8", name: "Mike Johnson", business: "Coffee Corner", stall: "A01", phone: "07700 890123", category: "Food", status: "checked-in", checkedInAt: "07:30" },
-  { id: "9", name: "Sophie Baker", business: "Baker's Delights", stall: "A05", phone: "07700 901234", category: "Food", status: "no-show", notes: "Called - running late" },
-  { id: "10", name: "Chris Lee", business: "Leather Goods", stall: "C02", phone: "07700 012345", category: "Crafts", status: "cancelled", notes: "Family emergency" },
-];
-
 export default function TraderCheckIn() {
   const { toast } = useToast();
-  const [traders, setTraders] = useState<Trader[]>(mockTraders);
+  const params = useParams<{ marketId: string }>();
+  const marketId = params.marketId || "1";
+  const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState("all");
 
-  const handleCheckIn = (traderId: string) => {
-    setTraders(traders.map(t => 
-      t.id === traderId 
-        ? { ...t, status: "checked-in", checkedInAt: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) }
-        : t
-    ));
-    const trader = traders.find(t => t.id === traderId);
+  const { data: checkIns = [], isLoading: checkInsLoading } = useQuery<TraderCheckInType[]>({
+    queryKey: ["/api/markets", marketId, "check-ins"],
+    queryFn: async () => {
+      const res = await fetch(`/api/markets/${marketId}/check-ins`);
+      if (!res.ok) throw new Error("Failed to fetch check-ins");
+      return res.json();
+    },
+  });
+
+  const { data: allTraders = [] } = useQuery<Trader[]>({
+    queryKey: ["/api/traders"],
+    queryFn: async () => {
+      const res = await fetch("/api/traders");
+      if (!res.ok) throw new Error("Failed to fetch traders");
+      return res.json();
+    },
+  });
+
+  const traders: TraderWithCheckIn[] = checkIns.map(checkIn => {
+    const trader = allTraders.find(t => t.id === checkIn.traderId);
+    return {
+      checkInId: checkIn.id,
+      traderId: checkIn.traderId,
+      name: trader?.contactName || "Unknown",
+      business: trader?.businessName || "Unknown Business",
+      stall: checkIn.stallNumber || "TBD",
+      phone: trader?.phone || "",
+      category: trader?.category || "General",
+      status: checkIn.status as TraderWithCheckIn["status"],
+      checkedInAt: checkIn.checkedInAt ? new Date(checkIn.checkedInAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : undefined,
+      notes: checkIn.notes || undefined,
+    };
+  });
+
+  const updateCheckInMutation = useMutation({
+    mutationFn: async ({ checkInId, status, notes }: { checkInId: string; status: string; notes?: string }) => {
+      const res = await fetch(`/api/check-ins/${checkInId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          status, 
+          checkedInAt: status === 'checked-in' || status === 'late' ? new Date().toISOString() : null,
+          notes 
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to update check-in");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/markets", marketId, "check-ins"] });
+    },
+  });
+
+  const handleCheckIn = (trader: TraderWithCheckIn) => {
+    updateCheckInMutation.mutate({ checkInId: trader.checkInId, status: "checked-in" });
     toast({
       title: "Trader Checked In",
-      description: `${trader?.name} from ${trader?.business} is now checked in`,
+      description: `${trader.name} from ${trader.business} is now checked in`,
     });
   };
 
-  const handleMarkNoShow = (traderId: string) => {
-    setTraders(traders.map(t => 
-      t.id === traderId 
-        ? { ...t, status: "no-show" }
-        : t
-    ));
-    const trader = traders.find(t => t.id === traderId);
+  const handleMarkNoShow = (trader: TraderWithCheckIn) => {
+    updateCheckInMutation.mutate({ checkInId: trader.checkInId, status: "no-show" });
     toast({
       title: "Marked as No Show",
-      description: `${trader?.name} has been marked as a no show`,
+      description: `${trader.name} has been marked as a no show`,
       variant: "destructive",
     });
   };
 
-  const handleLateCheckIn = (traderId: string) => {
-    setTraders(traders.map(t => 
-      t.id === traderId 
-        ? { ...t, status: "checked-in", checkedInAt: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), notes: "Late arrival" }
-        : t
-    ));
-    const trader = traders.find(t => t.id === traderId);
+  const handleLateCheckIn = (trader: TraderWithCheckIn) => {
+    updateCheckInMutation.mutate({ checkInId: trader.checkInId, status: "late", notes: "Late arrival" });
     toast({
       title: "Late Check In",
-      description: `${trader?.name} checked in late at ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`,
+      description: `${trader.name} checked in late at ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`,
     });
   };
 
@@ -103,7 +135,7 @@ export default function TraderCheckIn() {
       t.stall.toLowerCase().includes(searchQuery.toLowerCase());
     
     if (activeTab === "all") return matchesSearch;
-    if (activeTab === "checked-in") return matchesSearch && t.status === "checked-in";
+    if (activeTab === "checked-in") return matchesSearch && (t.status === "checked-in" || t.status === "late");
     if (activeTab === "expected") return matchesSearch && t.status === "expected";
     if (activeTab === "issues") return matchesSearch && (t.status === "no-show" || t.status === "cancelled");
     return matchesSearch;
@@ -111,15 +143,17 @@ export default function TraderCheckIn() {
 
   const stats = {
     total: traders.length,
-    checkedIn: traders.filter(t => t.status === "checked-in").length,
+    checkedIn: traders.filter(t => t.status === "checked-in" || t.status === "late").length,
     expected: traders.filter(t => t.status === "expected").length,
     issues: traders.filter(t => t.status === "no-show" || t.status === "cancelled").length,
   };
 
-  const getStatusBadge = (status: Trader["status"]) => {
+  const getStatusBadge = (status: TraderWithCheckIn["status"]) => {
     switch (status) {
       case "checked-in":
         return <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100"><CheckCircle2 className="h-3 w-3 mr-1" /> Checked In</Badge>;
+      case "late":
+        return <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-100"><Clock className="h-3 w-3 mr-1" /> Late</Badge>;
       case "expected":
         return <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-100"><Clock className="h-3 w-3 mr-1" /> Expected</Badge>;
       case "no-show":
@@ -129,10 +163,19 @@ export default function TraderCheckIn() {
     }
   };
 
+  if (checkInsLoading) {
+    return (
+      <MarketManagerLayout>
+        <div className="flex items-center justify-center h-64">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      </MarketManagerLayout>
+    );
+  }
+
   return (
     <MarketManagerLayout>
       <div className="space-y-8">
-        {/* Header */}
         <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold text-slate-900 tracking-tight" data-testid="text-page-title">
@@ -142,7 +185,6 @@ export default function TraderCheckIn() {
           </div>
         </div>
 
-        {/* Stats */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <Card className="border-0 shadow-lg shadow-slate-200/50 bg-white/80 backdrop-blur">
             <CardContent className="p-4 text-center">
@@ -170,7 +212,6 @@ export default function TraderCheckIn() {
           </Card>
         </div>
 
-        {/* Search and Filter */}
         <div className="flex flex-col sm:flex-row gap-4">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
@@ -188,7 +229,6 @@ export default function TraderCheckIn() {
           </Button>
         </div>
 
-        {/* Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="bg-slate-100">
             <TabsTrigger value="all" data-testid="tab-all">All ({stats.total})</TabsTrigger>
@@ -209,19 +249,19 @@ export default function TraderCheckIn() {
               ) : (
                 filteredTraders.map((trader) => (
                   <Card 
-                    key={trader.id} 
+                    key={trader.checkInId} 
                     className={`border-0 shadow-lg shadow-slate-200/50 transition-all duration-200 hover:shadow-xl ${
-                      trader.status === "checked-in" ? "bg-white/80" : 
+                      trader.status === "checked-in" || trader.status === "late" ? "bg-white/80" : 
                       trader.status === "expected" ? "bg-white" : 
                       "bg-slate-50"
                     } backdrop-blur`}
-                    data-testid={`card-trader-${trader.id}`}
+                    data-testid={`card-trader-${trader.traderId}`}
                   >
                     <CardContent className="p-4">
                       <div className="flex items-center gap-4">
                         <Avatar className="h-12 w-12">
                           <AvatarFallback className={`font-semibold ${
-                            trader.status === "checked-in" ? "bg-emerald-100 text-emerald-700" :
+                            trader.status === "checked-in" || trader.status === "late" ? "bg-emerald-100 text-emerald-700" :
                             trader.status === "expected" ? "bg-amber-100 text-amber-700" :
                             "bg-slate-100 text-slate-700"
                           }`}>
@@ -239,9 +279,11 @@ export default function TraderCheckIn() {
                             <span className="flex items-center gap-1">
                               <MapPin className="h-3 w-3" /> Stall {trader.stall}
                             </span>
-                            <span className="flex items-center gap-1">
-                              <Phone className="h-3 w-3" /> {trader.phone}
-                            </span>
+                            {trader.phone && (
+                              <span className="flex items-center gap-1">
+                                <Phone className="h-3 w-3" /> {trader.phone}
+                              </span>
+                            )}
                             {trader.checkedInAt && (
                               <span className="flex items-center gap-1 text-emerald-600">
                                 <Clock className="h-3 w-3" /> {trader.checkedInAt}
@@ -260,8 +302,9 @@ export default function TraderCheckIn() {
                             <>
                               <Button 
                                 className="bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700"
-                                onClick={() => handleCheckIn(trader.id)}
-                                data-testid={`button-checkin-${trader.id}`}
+                                onClick={() => handleCheckIn(trader)}
+                                disabled={updateCheckInMutation.isPending}
+                                data-testid={`button-checkin-${trader.traderId}`}
                               >
                                 <UserCheck className="h-4 w-4 mr-2" />
                                 Check In
@@ -269,8 +312,9 @@ export default function TraderCheckIn() {
                               <Button 
                                 variant="outline"
                                 className="border-amber-300 text-amber-700 hover:bg-amber-50"
-                                onClick={() => handleLateCheckIn(trader.id)}
-                                data-testid={`button-late-${trader.id}`}
+                                onClick={() => handleLateCheckIn(trader)}
+                                disabled={updateCheckInMutation.isPending}
+                                data-testid={`button-late-${trader.traderId}`}
                               >
                                 <Clock className="h-4 w-4 mr-2" />
                                 Late
@@ -278,15 +322,16 @@ export default function TraderCheckIn() {
                               <Button 
                                 variant="outline"
                                 className="border-red-300 text-red-700 hover:bg-red-50"
-                                onClick={() => handleMarkNoShow(trader.id)}
-                                data-testid={`button-noshow-${trader.id}`}
+                                onClick={() => handleMarkNoShow(trader)}
+                                disabled={updateCheckInMutation.isPending}
+                                data-testid={`button-noshow-${trader.traderId}`}
                               >
                                 <AlertTriangle className="h-4 w-4 mr-2" />
                                 No Show
                               </Button>
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
-                                  <Button variant="ghost" size="icon" data-testid={`button-more-${trader.id}`}>
+                                  <Button variant="ghost" size="icon" data-testid={`button-more-${trader.traderId}`}>
                                     <MoreVertical className="h-4 w-4" />
                                   </Button>
                                 </DropdownMenuTrigger>
@@ -299,7 +344,7 @@ export default function TraderCheckIn() {
                               </DropdownMenu>
                             </>
                           )}
-                          {trader.status === "checked-in" && (
+                          {(trader.status === "checked-in" || trader.status === "late") && (
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
                                 <Button variant="ghost" size="icon">
@@ -318,8 +363,9 @@ export default function TraderCheckIn() {
                             <Button 
                               variant="outline" 
                               className="border-amber-300 text-amber-700 hover:bg-amber-50"
-                              onClick={() => handleLateCheckIn(trader.id)} 
-                              data-testid={`button-late-checkin-${trader.id}`}
+                              onClick={() => handleLateCheckIn(trader)}
+                              disabled={updateCheckInMutation.isPending}
+                              data-testid={`button-late-checkin-${trader.traderId}`}
                             >
                               <Clock className="h-4 w-4 mr-2" />
                               Late Check In
