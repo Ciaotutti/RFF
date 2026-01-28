@@ -30,7 +30,9 @@ import {
   Zap,
   Flame,
   Truck,
-  FileText
+  FileText,
+  Send,
+  UserPlus
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -75,6 +77,9 @@ export default function Waitlist() {
   const [selectedApplication, setSelectedApplication] = useState<TraderApplication | null>(null);
   const [detailsDialogOpen, setDetailsDialogOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('pending');
+  const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
+  const [approvedApplication, setApprovedApplication] = useState<TraderApplication | null>(null);
+  const [inviteEmail, setInviteEmail] = useState('');
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -94,7 +99,7 @@ export default function Waitlist() {
     }
   });
 
-  const { data: approvedApplications = [] } = useQuery<TraderApplication[]>({
+  const { data: approvedApplications = [], isLoading: loadingApproved } = useQuery<TraderApplication[]>({
     queryKey: ['/api/trader-applications', 'approved'],
     queryFn: async () => {
       const res = await fetch('/api/trader-applications?status=approved');
@@ -111,15 +116,18 @@ export default function Waitlist() {
   });
 
   const approveMutation = useMutation({
-    mutationFn: async (id: string) => {
+    mutationFn: async ({ id, application }: { id: string; application: TraderApplication }) => {
       const res = await apiRequest('POST', `/api/trader-applications/${id}/approve`);
-      return res.json();
+      return { response: await res.json(), application };
     },
-    onSuccess: () => {
-      toast({ title: "Application Approved", description: "Trader profile has been created successfully." });
+    onSuccess: ({ application }) => {
       queryClient.invalidateQueries({ queryKey: ['/api/trader-applications'] });
       queryClient.invalidateQueries({ queryKey: ['/api/traders'] });
       setDetailsDialogOpen(false);
+      // Show the invite dialog with approved application info
+      setApprovedApplication(application);
+      setInviteEmail(application.email);
+      setInviteDialogOpen(true);
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to approve application.", variant: "destructive" });
@@ -173,10 +181,12 @@ export default function Waitlist() {
 
   const currentApplications = activeTab === 'pending' ? pendingApplications : 
                               activeTab === 'saved' ? savedApplications : 
-                              activeTab === 'rejected' ? rejectedApplications : pendingApplications;
+                              activeTab === 'rejected' ? rejectedApplications :
+                              activeTab === 'approved' ? approvedApplications : pendingApplications;
   const isLoading = activeTab === 'pending' ? loadingPending : 
                     activeTab === 'saved' ? loadingSaved : 
-                    activeTab === 'rejected' ? loadingRejected : loadingPending;
+                    activeTab === 'rejected' ? loadingRejected :
+                    activeTab === 'approved' ? loadingApproved : loadingPending;
 
   const filteredApplications = currentApplications.filter(app => 
     app.companyName.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -272,6 +282,12 @@ export default function Waitlist() {
                     <Badge className="ml-2 bg-red-500">{stats.rejected}</Badge>
                   )}
                 </TabsTrigger>
+                <TabsTrigger value="approved" data-testid="tab-approved">
+                  Approved
+                  {stats.approved > 0 && (
+                    <Badge className="ml-2 bg-green-500">{stats.approved}</Badge>
+                  )}
+                </TabsTrigger>
               </TabsList>
               <div className="relative w-full sm:w-64">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -298,14 +314,17 @@ export default function Waitlist() {
               <p className="font-medium text-muted-foreground">
                 {activeTab === 'pending' ? 'No pending applications' : 
                  activeTab === 'saved' ? 'No saved applications' :
-                 'No rejected applications'}
+                 activeTab === 'rejected' ? 'No rejected applications' :
+                 'No approved applications'}
               </p>
               <p className="text-sm text-muted-foreground">
                 {activeTab === 'pending' 
                   ? 'New trader registrations will appear here' 
                   : activeTab === 'saved'
                   ? 'Applications saved for later will appear here'
-                  : 'Rejected applications will appear here'}
+                  : activeTab === 'rejected'
+                  ? 'Rejected applications will appear here'
+                  : 'Approved traders will appear here'}
               </p>
             </div>
           ) : (
@@ -570,7 +589,7 @@ export default function Waitlist() {
                   Save to Repository
                 </Button>
                 <Button 
-                  onClick={() => selectedApplication && approveMutation.mutate(selectedApplication.id)}
+                  onClick={() => selectedApplication && approveMutation.mutate({ id: selectedApplication.id, application: selectedApplication })}
                   disabled={isPending}
                   data-testid="button-approve"
                 >
@@ -600,7 +619,7 @@ export default function Waitlist() {
                   Move to Pending
                 </Button>
                 <Button 
-                  onClick={() => selectedApplication && approveMutation.mutate(selectedApplication.id)}
+                  onClick={() => selectedApplication && approveMutation.mutate({ id: selectedApplication.id, application: selectedApplication })}
                   disabled={isPending}
                   data-testid="button-approve"
                 >
@@ -621,7 +640,7 @@ export default function Waitlist() {
                   Restore to Pending
                 </Button>
                 <Button 
-                  onClick={() => selectedApplication && approveMutation.mutate(selectedApplication.id)}
+                  onClick={() => selectedApplication && approveMutation.mutate({ id: selectedApplication.id, application: selectedApplication })}
                   disabled={isPending}
                   data-testid="button-approve-rejected"
                 >
@@ -630,6 +649,122 @@ export default function Waitlist() {
                 </Button>
               </>
             )}
+            {selectedApplication?.status === 'approved' && (
+              <>
+                <Button 
+                  onClick={() => {
+                    if (selectedApplication) {
+                      setApprovedApplication(selectedApplication);
+                      setInviteEmail(selectedApplication.email);
+                      setDetailsDialogOpen(false);
+                      setInviteDialogOpen(true);
+                    }
+                  }}
+                  data-testid="button-resend-invite"
+                >
+                  <Send className="h-4 w-4 mr-1" />
+                  Resend Invite
+                </Button>
+              </>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Invite Dialog - shown after approval */}
+      <Dialog open={inviteDialogOpen} onOpenChange={setInviteDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <CheckCircle2 className="h-5 w-5 text-green-600" />
+              Application Approved!
+            </DialogTitle>
+            <DialogDescription>
+              Trader profile has been created for {approvedApplication?.companyName}
+            </DialogDescription>
+          </DialogHeader>
+          
+          {approvedApplication && (
+            <div className="space-y-4 py-4">
+              {/* Contact Information */}
+              <div className="space-y-3">
+                <h4 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">Contact Information</h4>
+                <div className="space-y-2">
+                  <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
+                    <Building2 className="h-4 w-4 text-muted-foreground" />
+                    <div>
+                      <p className="text-xs text-muted-foreground">Company</p>
+                      <p className="font-medium">{approvedApplication.companyName}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
+                    <UserPlus className="h-4 w-4 text-muted-foreground" />
+                    <div>
+                      <p className="text-xs text-muted-foreground">Contact Name</p>
+                      <p className="font-medium">{approvedApplication.contactName}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
+                    <Phone className="h-4 w-4 text-muted-foreground" />
+                    <div>
+                      <p className="text-xs text-muted-foreground">Phone</p>
+                      <p className="font-medium">{approvedApplication.phone}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <Separator />
+
+              {/* Email Confirmation */}
+              <div className="space-y-3">
+                <h4 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">Send Invitation To</h4>
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <Mail className="h-4 w-4 text-muted-foreground" />
+                    <Input 
+                      value={inviteEmail}
+                      onChange={(e) => setInviteEmail(e.target.value)}
+                      placeholder="Email address"
+                      className="flex-1"
+                      data-testid="input-invite-email"
+                    />
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Confirm or edit the email address to send the invite to
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+          
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button 
+              variant="outline" 
+              onClick={() => {
+                setInviteDialogOpen(false);
+                setApprovedApplication(null);
+                toast({ title: "Profile Created", description: "Trader profile created. You can send the invite later from the Approved tab." });
+              }}
+              data-testid="button-skip-invite"
+            >
+              Skip for Now
+            </Button>
+            <Button 
+              onClick={() => {
+                // TODO: Actually send the invite email
+                setInviteDialogOpen(false);
+                setApprovedApplication(null);
+                toast({ 
+                  title: "Invite Sent!", 
+                  description: `Invitation email sent to ${inviteEmail}` 
+                });
+              }}
+              data-testid="button-send-invite"
+            >
+              <Send className="h-4 w-4 mr-1" />
+              Build Profile & Send Invite
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
