@@ -3,8 +3,8 @@ import OrganiserLayout from "@/components/OrganiserLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Calendar as CalendarIcon, MapPin, Users, Plus, MoreHorizontal, Loader2, FileText, CheckCircle2, Copy } from "lucide-react";
-import { Link } from "wouter";
+import { Calendar as CalendarIcon, MapPin, Users, Plus, MoreHorizontal, Loader2, FileText, CheckCircle2, Copy, X } from "lucide-react";
+import { Link, useSearch, useLocation } from "wouter";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
   Dialog,
@@ -30,6 +30,11 @@ import type { Market, MarketCategory, DailySummary } from "@shared/schema";
 const ORGANISER_ID = "organiser-1";
 
 export default function OrganiserEvents() {
+  const searchString = useSearch();
+  const [, setLocation] = useLocation();
+  const searchParams = new URLSearchParams(searchString);
+  const categoryFilter = searchParams.get('category');
+  
   const [markets, setMarkets] = useState<Market[]>([]);
   const [marketCategories, setMarketCategories] = useState<MarketCategory[]>([]);
   const [dailySummaries, setDailySummaries] = useState<Record<string, DailySummary>>({});
@@ -48,6 +53,12 @@ export default function OrganiserEvents() {
     fetchMarkets();
     fetchMarketCategories();
   }, []);
+
+  useEffect(() => {
+    if (categoryFilter && !selectedCategoryId) {
+      setSelectedCategoryId(categoryFilter);
+    }
+  }, [categoryFilter, selectedCategoryId]);
 
   const fetchMarkets = async () => {
     try {
@@ -264,6 +275,18 @@ export default function OrganiserEvents() {
     return `${startDate} - ${endDate}`;
   };
 
+  const filteredMarkets = categoryFilter 
+    ? markets.filter(m => m.categoryId === categoryFilter)
+    : markets;
+  
+  const activeCategory = categoryFilter 
+    ? marketCategories.find(c => c.id === categoryFilter) 
+    : null;
+
+  const clearFilter = () => {
+    setLocation('/organiser/events');
+  };
+
   return (
     <OrganiserLayout>
       <div className="space-y-6">
@@ -343,13 +366,53 @@ export default function OrganiserEvents() {
           </Dialog>
         </div>
 
+        {activeCategory && (
+          <div className="flex items-center gap-3 p-4 bg-primary/5 border border-primary/20 rounded-lg">
+            <Badge variant="outline" className="bg-primary/10 border-primary/30 text-primary">
+              Filtered by Market
+            </Badge>
+            <span className="font-medium">{activeCategory.name}</span>
+            {activeCategory.location && (
+              <span className="text-muted-foreground">• {activeCategory.location}</span>
+            )}
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              className="ml-auto"
+              onClick={clearFilter}
+              data-testid="button-clear-filter"
+            >
+              <X className="h-4 w-4 mr-1" />
+              Clear Filter
+            </Button>
+          </div>
+        )}
+
         {isLoading ? (
           <div className="flex justify-center py-12">
             <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
           </div>
+        ) : filteredMarkets.length === 0 && activeCategory ? (
+          <Card className="border-dashed">
+            <CardContent className="flex flex-col items-center justify-center py-12">
+              <CalendarIcon className="h-12 w-12 text-muted-foreground mb-4" />
+              <h3 className="text-lg font-medium mb-2">No events for {activeCategory.name}</h3>
+              <p className="text-muted-foreground text-center mb-4">
+                There are no scheduled events for this market yet.
+              </p>
+              <div className="flex gap-3">
+                <Button variant="outline" onClick={clearFilter}>
+                  View All Events
+                </Button>
+                <Button onClick={() => setIsCreateOpen(true)}>
+                  <Plus className="mr-2 h-4 w-4" /> Create Event
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {markets.map((market) => (
+            {filteredMarkets.map((market) => (
               <Card key={market.id} className="group hover:shadow-md transition-all border-l-4 border-l-primary/50">
                 <CardHeader className="pb-3">
                   <div className="flex justify-between items-start">

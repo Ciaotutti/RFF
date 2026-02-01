@@ -6,8 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Plus, MapPin, Loader2, Pencil, Lock, Unlock, X, Check, Store } from "lucide-react";
+import { Plus, MapPin, Loader2, Pencil, Lock, Unlock, X, Check, Store, ChevronRight } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import {
   Dialog,
   DialogContent,
@@ -21,6 +22,7 @@ import { useToast } from "@/hooks/use-toast";
 import type { MarketCategory } from "@shared/schema";
 
 export default function Markets() {
+  const [, setLocation] = useLocation();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [togglingLockId, setTogglingLockId] = useState<string | null>(null);
@@ -238,8 +240,13 @@ export default function Markets() {
             {markets.map((market) => (
               <Card
                 key={market.id}
-                className="group hover:shadow-md transition-all"
+                className={`group hover:shadow-md transition-all ${editingId !== market.id ? 'cursor-pointer' : ''}`}
                 data-testid={`card-market-${market.id}`}
+                onClick={() => {
+                  if (editingId !== market.id) {
+                    setLocation(`/organiser/events?category=${market.id}`);
+                  }
+                }}
               >
                 <CardHeader className="pb-3">
                   <div className="flex justify-between items-start">
@@ -252,7 +259,10 @@ export default function Markets() {
                           variant="ghost"
                           size="icon"
                           className="h-8 w-8"
-                          onClick={() => startEdit(market)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            startEdit(market);
+                          }}
                           data-testid={`button-edit-market-${market.id}`}
                         >
                           <Pencil className="h-4 w-4" />
@@ -261,7 +271,10 @@ export default function Markets() {
                           variant="ghost"
                           size="icon"
                           className={`h-8 w-8 ${market.locked ? 'text-amber-600 hover:text-amber-700' : 'text-muted-foreground hover:text-foreground'}`}
-                          onClick={() => toggleLockMutation.mutate({ id: market.id, locked: !market.locked })}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleLockMutation.mutate({ id: market.id, locked: !market.locked });
+                          }}
                           disabled={togglingLockId === market.id}
                           title={market.locked ? "Unlock market" : "Lock market"}
                           data-testid={`button-lock-market-${market.id}`}
@@ -382,6 +395,9 @@ export default function Markets() {
                     {!market.description && !market.siteContacts && (
                       <p className="text-sm text-muted-foreground italic">No details added yet.</p>
                     )}
+                    <div className="flex items-center justify-end text-sm text-primary font-medium mt-3 pt-3 border-t group-hover:underline">
+                      View Events <ChevronRight className="h-4 w-4 ml-1" />
+                    </div>
                   </CardContent>
                 )}
               </Card>
