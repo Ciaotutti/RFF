@@ -16,11 +16,13 @@ import {
   Search,
   Plus,
   TrendingUp,
-  AlertTriangle
+  AlertTriangle,
+  Loader2
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import type { Trader } from "@shared/schema";
 
 interface PerformanceNote {
   id: string;
@@ -48,6 +50,25 @@ export default function OrganiserPerformanceNotes() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterType, setFilterType] = useState<string | null>(null);
+  const [traders, setTraders] = useState<Trader[]>([]);
+  const [isLoadingTraders, setIsLoadingTraders] = useState(true);
+
+  useEffect(() => {
+    const fetchTraders = async () => {
+      try {
+        const response = await fetch('/api/traders');
+        if (response.ok) {
+          const data = await response.json();
+          setTraders(data.filter((t: Trader) => t.status === 'active'));
+        }
+      } catch (error) {
+        console.error("Error fetching traders:", error);
+      } finally {
+        setIsLoadingTraders(false);
+      }
+    };
+    fetchTraders();
+  }, []);
 
   const notes: PerformanceNote[] = [
     {
@@ -172,10 +193,21 @@ export default function OrganiserPerformanceNotes() {
                       <SelectValue placeholder="Select trader" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="sarahs">Sarah's Sourdough (A01)</SelectItem>
-                      <SelectItem value="coffee">Coffee Corner (A08)</SelectItem>
-                      <SelectItem value="mikes">Mike's Vintage Records (B05)</SelectItem>
-                      <SelectItem value="olive">The Olive Branch (A05)</SelectItem>
+                      {isLoadingTraders ? (
+                        <div className="flex items-center justify-center p-2">
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        </div>
+                      ) : traders.length === 0 ? (
+                        <div className="p-2 text-sm text-muted-foreground text-center">
+                          No active traders found
+                        </div>
+                      ) : (
+                        traders.map((trader) => (
+                          <SelectItem key={trader.id} value={trader.id}>
+                            {trader.businessName}
+                          </SelectItem>
+                        ))
+                      )}
                     </SelectContent>
                   </Select>
                 </div>
