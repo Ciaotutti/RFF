@@ -360,6 +360,16 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/markets/trader/:traderId/accepted", async (req, res) => {
+    try {
+      const acceptedMarkets = await storage.getAcceptedMarketsForTrader(req.params.traderId);
+      res.json(acceptedMarkets);
+    } catch (error) {
+      console.error("Error fetching accepted markets:", error);
+      res.status(500).json({ error: "Failed to fetch accepted markets" });
+    }
+  });
+
   app.post("/api/markets", async (req, res) => {
     try {
       const validatedData = insertMarketSchema.parse(req.body);
@@ -422,6 +432,41 @@ export async function registerRoutes(
     try {
       const validatedData = insertTraderMarketInvitationSchema.parse(req.body);
       const invitation = await storage.createInvitation(validatedData);
+      
+      // Create notification for the trader
+      const market = await storage.getMarketById(invitation.marketId);
+      if (market) {
+        const stallInfo = invitation.stallNumber ? ` You have been assigned stall ${invitation.stallNumber}.` : '';
+        const msgContent = `You have been invited to trade at ${market.name} on ${market.date}.${stallInfo} Please check your invitations to respond.`;
+        
+        // Create message
+        const newMessage = await storage.createMessage({
+          subject: `Market Invitation - ${market.name}`,
+          content: msgContent,
+          category: 'general',
+          recipientCount: 1,
+          status: 'sent',
+          sentAt: new Date()
+        });
+        await storage.createTraderMessage({
+          traderId: invitation.traderId,
+          messageId: newMessage.id
+        });
+        
+        // Create notification
+        await storage.createTraderNotification({
+          traderId: invitation.traderId,
+          type: 'market_accepted',
+          title: 'Market Invitation',
+          content: `You've been invited to ${market.name} on ${market.date}.${stallInfo}`,
+          relatedId: invitation.marketId,
+          isRead: false
+        });
+        
+        // Broadcast for live sync
+        io.emit('notifications:updated', { type: 'trader', traderId: invitation.traderId });
+      }
+      
       res.status(201).json(invitation);
     } catch (error) {
       console.error("Error creating invitation:", error);

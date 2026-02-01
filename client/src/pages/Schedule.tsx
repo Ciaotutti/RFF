@@ -177,7 +177,7 @@ export default function Schedule() {
   const fetchTraderMarkets = async () => {
     if (!traderId) return;
     try {
-      const response = await fetch(`/api/markets/trader/${traderId}`);
+      const response = await fetch(`/api/markets/trader/${traderId}/accepted`);
       if (response.ok) {
         const data = await response.json();
         setMarkets(data);
