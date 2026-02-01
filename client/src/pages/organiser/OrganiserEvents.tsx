@@ -366,27 +366,36 @@ export default function OrganiserEvents() {
           </Dialog>
         </div>
 
-        {activeCategory && (
-          <div className="flex items-center gap-3 p-4 bg-primary/5 border border-primary/20 rounded-lg">
+        <div className="flex items-center gap-3">
+          <Select 
+            value={categoryFilter || "all"} 
+            onValueChange={(value) => {
+              if (value === "all") {
+                setLocation('/organiser/events');
+              } else {
+                setLocation(`/organiser/events?category=${value}`);
+              }
+            }}
+          >
+            <SelectTrigger className="w-[220px]" data-testid="filter-category">
+              <SelectValue placeholder="Filter by market..." />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Markets</SelectItem>
+              {marketCategories.map((category) => (
+                <SelectItem key={category.id} value={category.id}>
+                  {category.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          
+          {activeCategory && (
             <Badge variant="outline" className="bg-primary/10 border-primary/30 text-primary">
-              Filtered by Market
+              Showing: {activeCategory.name}
             </Badge>
-            <span className="font-medium">{activeCategory.name}</span>
-            {activeCategory.location && (
-              <span className="text-muted-foreground">• {activeCategory.location}</span>
-            )}
-            <Button 
-              variant="ghost" 
-              size="sm" 
-              className="ml-auto"
-              onClick={clearFilter}
-              data-testid="button-clear-filter"
-            >
-              <X className="h-4 w-4 mr-1" />
-              Clear Filter
-            </Button>
-          </div>
-        )}
+          )}
+        </div>
 
         {isLoading ? (
           <div className="flex justify-center py-12">
