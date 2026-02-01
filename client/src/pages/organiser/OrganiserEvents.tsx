@@ -3,8 +3,9 @@ import OrganiserLayout from "@/components/OrganiserLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Calendar as CalendarIcon, MapPin, Users, Plus, MoreHorizontal, Loader2, FileText, CheckCircle2, Copy, X } from "lucide-react";
+import { Calendar as CalendarIcon, MapPin, Users, Plus, MoreHorizontal, Loader2, FileText, CheckCircle2, Copy, X, Radio, XCircle } from "lucide-react";
 import { Link, useSearch, useLocation } from "wouter";
+import { parseISO, isToday } from "date-fns";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
   Dialog,
@@ -28,6 +29,43 @@ import { useToast } from "@/hooks/use-toast";
 import type { Market, MarketCategory, DailySummary } from "@shared/schema";
 
 const ORGANISER_ID = "organiser-1";
+
+const getEffectiveStatus = (market: { status: string; date: string }): string => {
+  if (market.status === 'cancelled') return 'cancelled';
+  if (market.status === 'completed') return 'completed';
+  if (market.status === 'live' || isToday(parseISO(market.date))) return 'live';
+  return 'upcoming';
+};
+
+const getStatusBadge = (status: string) => {
+  switch (status) {
+    case 'live':
+      return (
+        <Badge className="bg-emerald-600 hover:bg-emerald-700 animate-pulse flex items-center gap-1">
+          <Radio className="h-3 w-3" /> Live
+        </Badge>
+      );
+    case 'completed':
+      return (
+        <Badge variant="secondary" className="flex items-center gap-1">
+          <CheckCircle2 className="h-3 w-3" /> Completed
+        </Badge>
+      );
+    case 'cancelled':
+      return (
+        <Badge variant="destructive" className="flex items-center gap-1">
+          <XCircle className="h-3 w-3" /> Cancelled
+        </Badge>
+      );
+    case 'upcoming':
+    default:
+      return (
+        <Badge variant="outline" className="flex items-center gap-1">
+          <CalendarIcon className="h-3 w-3" /> Upcoming
+        </Badge>
+      );
+  }
+};
 
 export default function OrganiserEvents() {
   const searchString = useSearch();
@@ -275,9 +313,14 @@ export default function OrganiserEvents() {
     return `${startDate} - ${endDate}`;
   };
 
-  const filteredMarkets = categoryFilter 
-    ? markets.filter(m => m.categoryId === categoryFilter)
-    : markets;
+  const statusFilter = searchParams.get('status');
+  
+  const filteredMarkets = markets.filter(m => {
+    const matchesCategory = !categoryFilter || m.categoryId === categoryFilter;
+    const effectiveStatus = getEffectiveStatus(m);
+    const matchesStatus = !statusFilter || effectiveStatus === statusFilter;
+    return matchesCategory && matchesStatus;
+  });
   
   const activeCategory = categoryFilter 
     ? marketCategories.find(c => c.id === categoryFilter) 
@@ -366,15 +409,18 @@ export default function OrganiserEvents() {
           </Dialog>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
           <Select 
             value={categoryFilter || "all"} 
             onValueChange={(value) => {
+              const params = new URLSearchParams(searchString);
               if (value === "all") {
-                setLocation('/organiser/events');
+                params.delete('category');
               } else {
-                setLocation(`/organiser/events?category=${value}`);
+                params.set('category', value);
               }
+              const query = params.toString();
+              setLocation(`/organiser/events${query ? `?${query}` : ''}`);
             }}
           >
             <SelectTrigger className="w-[220px]" data-testid="filter-category">
@@ -389,10 +435,40 @@ export default function OrganiserEvents() {
               ))}
             </SelectContent>
           </Select>
+
+          <Select 
+            value={searchParams.get('status') || "all"} 
+            onValueChange={(value) => {
+              const params = new URLSearchParams(searchString);
+              if (value === "all") {
+                params.delete('status');
+              } else {
+                params.set('status', value);
+              }
+              const query = params.toString();
+              setLocation(`/organiser/events${query ? `?${query}` : ''}`);
+            }}
+          >
+            <SelectTrigger className="w-[180px]" data-testid="filter-status">
+              <SelectValue placeholder="Filter by status..." />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Statuses</SelectItem>
+              <SelectItem value="live">Live</SelectItem>
+              <SelectItem value="upcoming">Upcoming</SelectItem>
+              <SelectItem value="completed">Completed</SelectItem>
+              <SelectItem value="cancelled">Cancelled</SelectItem>
+            </SelectContent>
+          </Select>
           
           {activeCategory && (
             <Badge variant="outline" className="bg-primary/10 border-primary/30 text-primary">
-              Showing: {activeCategory.name}
+              Market: {activeCategory.name}
+            </Badge>
+          )}
+          {statusFilter && (
+            <Badge variant="outline" className="bg-secondary/50 border-secondary text-secondary-foreground capitalize">
+              Status: {statusFilter}
             </Badge>
           )}
         </div>
@@ -425,9 +501,7 @@ export default function OrganiserEvents() {
               <Card key={market.id} className="group hover:shadow-md transition-all border-l-4 border-l-primary/50">
                 <CardHeader className="pb-3">
                   <div className="flex justify-between items-start">
-                    <Badge variant={market.status === 'upcoming' ? 'default' : 'secondary'} className="mb-2">
-                      {market.status}
-                    </Badge>
+                    {getStatusBadge(getEffectiveStatus(market))}
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button variant="ghost" size="icon" className="h-8 w-8 -mr-2 -mt-2">

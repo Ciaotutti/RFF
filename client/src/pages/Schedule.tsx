@@ -4,6 +4,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { 
   MapPin, 
   Clock, 
@@ -12,22 +19,63 @@ import {
   Calendar,
   CheckCircle2,
   Loader2,
-  LayoutGrid
+  LayoutGrid,
+  XCircle,
+  Radio
 } from "lucide-react";
 import { Link } from "wouter";
 import { format, parseISO, isToday, isFuture, isPast } from "date-fns";
 import type { Market } from "@shared/schema";
 
+const getEffectiveStatus = (market: Market): string => {
+  if (market.status === 'cancelled') return 'cancelled';
+  if (market.status === 'completed') return 'completed';
+  if (market.status === 'live' || isToday(parseISO(market.date))) return 'live';
+  return 'upcoming';
+};
+
+const getStatusBadge = (status: string) => {
+  switch (status) {
+    case 'live':
+      return (
+        <Badge className="bg-emerald-600 hover:bg-emerald-700 animate-pulse shadow-sm flex items-center gap-1">
+          <Radio className="h-3 w-3" /> Live
+        </Badge>
+      );
+    case 'completed':
+      return (
+        <Badge variant="secondary" className="flex items-center gap-1">
+          <CheckCircle2 className="h-3 w-3" /> Completed
+        </Badge>
+      );
+    case 'cancelled':
+      return (
+        <Badge variant="destructive" className="flex items-center gap-1">
+          <XCircle className="h-3 w-3" /> Cancelled
+        </Badge>
+      );
+    case 'upcoming':
+    default:
+      return (
+        <Badge variant="outline" className="flex items-center gap-1">
+          <Calendar className="h-3 w-3" /> Upcoming
+        </Badge>
+      );
+  }
+};
+
 const MarketCard = ({ market }: { market: Market }) => {
-  const isLive = isToday(parseISO(market.date));
-  const isCompleted = market.status === 'completed';
+  const effectiveStatus = getEffectiveStatus(market);
+  const isLive = effectiveStatus === 'live';
+  const isCompleted = effectiveStatus === 'completed';
+  const isCancelled = effectiveStatus === 'cancelled';
 
   return (
-    <Card className={`overflow-hidden transition-all hover:shadow-md ${isLive ? 'border-emerald-500 border-2' : ''}`}>
+    <Card className={`overflow-hidden transition-all hover:shadow-md ${isLive ? 'border-emerald-500 border-2' : ''} ${isCancelled ? 'opacity-60' : ''}`}>
       <div className="flex flex-col md:flex-row">
         <div className={`
           p-6 flex flex-col items-center justify-center min-w-[120px]
-          ${isLive ? 'bg-emerald-50 text-emerald-700' : 'bg-muted/30 text-muted-foreground'}
+          ${isLive ? 'bg-emerald-50 text-emerald-700' : isCancelled ? 'bg-red-50 text-red-700' : 'bg-muted/30 text-muted-foreground'}
         `}>
           <span className="text-3xl font-bold">{format(parseISO(market.date), 'dd')}</span>
           <span className="text-sm font-medium uppercase tracking-wider">{format(parseISO(market.date), 'MMM')}</span>
@@ -44,11 +92,7 @@ const MarketCard = ({ market }: { market: Market }) => {
           <div>
             <div className="flex flex-col md:flex-row md:items-start justify-between gap-2 mb-2">
               <h3 className="text-xl font-bold text-foreground">{market.name}</h3>
-              {isCompleted && (
-                <Badge variant="secondary" className="w-fit flex items-center gap-1">
-                  <CheckCircle2 className="h-3 w-3" /> Completed
-                </Badge>
-              )}
+              {getStatusBadge(effectiveStatus)}
             </div>
             
             <div className="space-y-2 text-sm text-muted-foreground">
@@ -98,6 +142,7 @@ export default function Schedule() {
   const [markets, setMarkets] = useState<Market[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [traderId, setTraderId] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<string>("all");
 
   useEffect(() => {
     // TODO: Replace with actual authenticated user ID when auth is implemented
@@ -146,27 +191,48 @@ export default function Schedule() {
 
   const sortedMarkets = [...markets].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
-  const upcomingMarkets = sortedMarkets.filter(market => 
-    isFuture(parseISO(market.date)) || isToday(parseISO(market.date))
+  const filteredMarkets = sortedMarkets.filter(market => {
+    if (statusFilter === "all") return true;
+    const effectiveStatus = getEffectiveStatus(market);
+    return effectiveStatus === statusFilter;
+  });
+
+  const upcomingMarkets = filteredMarkets.filter(market => 
+    (isFuture(parseISO(market.date)) || isToday(parseISO(market.date))) && market.status !== 'completed'
   );
 
-  const pastMarkets = sortedMarkets.filter(market => 
-    isPast(parseISO(market.date)) && !isToday(parseISO(market.date))
+  const pastMarkets = filteredMarkets.filter(market => 
+    (isPast(parseISO(market.date)) && !isToday(parseISO(market.date))) || market.status === 'completed'
   ).reverse();
 
   return (
     <Layout>
       <div className="space-y-8">
-        <div className="flex items-center gap-4">
-          <Link href="/dashboard">
-            <Button variant="ghost" size="icon">
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
-          </Link>
-          <div>
-            <h1 className="text-3xl font-serif font-bold text-foreground">Full Schedule</h1>
-            <p className="text-muted-foreground mt-1">View your upcoming markets and past trading history.</p>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <Link href="/dashboard">
+              <Button variant="ghost" size="icon">
+                <ArrowLeft className="h-4 w-4" />
+              </Button>
+            </Link>
+            <div>
+              <h1 className="text-3xl font-serif font-bold text-foreground">Full Schedule</h1>
+              <p className="text-muted-foreground mt-1">View your upcoming markets and past trading history.</p>
+            </div>
           </div>
+          
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger className="w-[180px]" data-testid="filter-status">
+              <SelectValue placeholder="Filter by status..." />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Statuses</SelectItem>
+              <SelectItem value="live">Live</SelectItem>
+              <SelectItem value="upcoming">Upcoming</SelectItem>
+              <SelectItem value="completed">Completed</SelectItem>
+              <SelectItem value="cancelled">Cancelled</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
 
         {isLoading ? (
