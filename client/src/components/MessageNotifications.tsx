@@ -25,7 +25,10 @@ export default function MessageNotifications() {
   const [alertIndex, setAlertIndex] = useState(0);
   const [alertDialogOpen, setAlertDialogOpen] = useState(false);
   const [notificationDialogOpen, setNotificationDialogOpen] = useState(false);
-  const [hasShownNotification, setHasShownNotification] = useState(false);
+  const [shownMessageIds, setShownMessageIds] = useState<Set<string>>(() => {
+    const stored = localStorage.getItem('shownMessageNotifications');
+    return stored ? new Set(JSON.parse(stored)) : new Set();
+  });
 
   const { data: traders = [] } = useQuery<Trader[]>({
     queryKey: ["/api/traders"],
@@ -75,14 +78,18 @@ export default function MessageNotifications() {
     if (unacknowledgedAlerts.length > 0) {
       setAlertDialogOpen(true);
       setAlertIndex(0);
-    } else if (!hasShownNotification && unreadMessages.length > 0) {
+    } else if (unreadMessages.length > 0) {
       const nonAlertMessages = unreadMessages.filter(m => m.message.category !== 'alert');
-      if (nonAlertMessages.length > 0) {
+      const newMessages = nonAlertMessages.filter(m => !shownMessageIds.has(m.id));
+      if (newMessages.length > 0) {
         setNotificationDialogOpen(true);
-        setHasShownNotification(true);
+        const existingIds = Array.from(shownMessageIds);
+        const newIds = new Set([...existingIds, ...newMessages.map(m => m.id)]);
+        setShownMessageIds(newIds);
+        localStorage.setItem('shownMessageNotifications', JSON.stringify(Array.from(newIds)));
       }
     }
-  }, [unacknowledgedAlerts.length, unreadMessages.length, hasShownNotification]);
+  }, [unacknowledgedAlerts.length, unreadMessages]);
 
   const currentAlert = unacknowledgedAlerts[alertIndex];
   const nonAlertUnread = unreadMessages.filter(m => m.message.category !== 'alert');
@@ -94,9 +101,13 @@ export default function MessageNotifications() {
         setAlertIndex(alertIndex + 1);
       } else {
         setAlertDialogOpen(false);
-        if (nonAlertUnread.length > 0) {
+        const newMessages = nonAlertUnread.filter(m => !shownMessageIds.has(m.id));
+        if (newMessages.length > 0) {
           setNotificationDialogOpen(true);
-          setHasShownNotification(true);
+          const existingIds = Array.from(shownMessageIds);
+          const newIds = new Set([...existingIds, ...newMessages.map(m => m.id)]);
+          setShownMessageIds(newIds);
+          localStorage.setItem('shownMessageNotifications', JSON.stringify(Array.from(newIds)));
         }
       }
     }
