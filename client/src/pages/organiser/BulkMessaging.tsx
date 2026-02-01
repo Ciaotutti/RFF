@@ -58,7 +58,6 @@ export default function BulkMessaging() {
   const [message, setMessage] = useState('');
   const [messageCategory, setMessageCategory] = useState('general');
   const [filterMarket, setFilterMarket] = useState('all');
-  const [filterCategory, setFilterCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [previewDialogOpen, setPreviewDialogOpen] = useState(false);
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
@@ -206,13 +205,11 @@ export default function BulkMessaging() {
   const selectedCount = tradersWithSelection.filter(t => t.selected).length;
 
   const uniqueMarkets = Array.from(new Set(traders.flatMap(t => t.markets || []))).filter(Boolean);
-  const uniqueCategories = Array.from(new Set(traders.map(t => t.category))).filter(Boolean);
 
   const filteredTraders = tradersWithSelection.filter(t => {
     const matchesSearch = t.businessName.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesMarket = filterMarket === 'all' || (t.markets || []).includes(filterMarket);
-    const matchesCategory = filterCategory === 'all' || t.category === filterCategory;
-    return matchesSearch && matchesMarket && matchesCategory;
+    return matchesSearch && matchesMarket;
   });
 
   const toggleTrader = (traderId: string) => {
@@ -223,17 +220,6 @@ export default function BulkMessaging() {
     const allSelected = filteredTraders.every(t => t.selected);
     const filteredIds = new Set(filteredTraders.map(t => t.id));
     setTradersWithSelection(prev => prev.map(t => filteredIds.has(t.id) ? { ...t, selected: !allSelected } : t));
-  };
-
-  const selectByMarket = (marketName: string) => {
-    setTradersWithSelection(prev => prev.map(t => ({
-      ...t,
-      selected: (t.markets || []).includes(marketName) ? true : t.selected
-    })));
-    toast({
-      title: "Traders Selected",
-      description: `All traders in ${marketName} have been selected.`,
-    });
   };
 
   const applyTemplate = (template: MessageTemplate) => {
@@ -567,50 +553,17 @@ export default function BulkMessaging() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="flex gap-2">
-                    <Select value={filterMarket} onValueChange={setFilterMarket}>
-                      <SelectTrigger className="flex-1" data-testid="filter-market">
-                        <SelectValue placeholder="All Markets" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All Markets</SelectItem>
-                        {uniqueMarkets.map(market => (
-                          <SelectItem key={market} value={market}>{market}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <Select value={filterCategory} onValueChange={setFilterCategory}>
-                      <SelectTrigger className="flex-1" data-testid="filter-category">
-                        <SelectValue placeholder="All Categories" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All Categories</SelectItem>
-                        {uniqueCategories.map(cat => (
-                          <SelectItem key={cat} value={cat}>{cat}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  {uniqueMarkets.length > 0 && (
-                    <div className="space-y-2">
-                      <Label className="text-xs text-muted-foreground">Quick Select by Market:</Label>
-                      <div className="flex flex-wrap gap-1">
-                        {uniqueMarkets.slice(0, 4).map(market => (
-                          <Button
-                            key={market}
-                            variant="outline"
-                            size="sm"
-                            className="text-xs h-7"
-                            onClick={() => selectByMarket(market)}
-                            data-testid={`quick-select-${market}`}
-                          >
-                            {market}
-                          </Button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                  <Select value={filterMarket} onValueChange={setFilterMarket}>
+                    <SelectTrigger data-testid="filter-market">
+                      <SelectValue placeholder="All Markets" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Markets</SelectItem>
+                      {uniqueMarkets.map(market => (
+                        <SelectItem key={market} value={market}>{market}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
 
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
