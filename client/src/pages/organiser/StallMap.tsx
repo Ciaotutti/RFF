@@ -634,13 +634,13 @@ export default function StallMap() {
               <CardTitle className="text-lg">Quick Actions</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
-              <Button variant="outline" className="w-full justify-start" onClick={handleAddStall} disabled={createStallMutation.isPending} data-testid="button-add-stall">
-                <Plus className="h-4 w-4 mr-2 shrink-0" />
-                {createStallMutation.isPending ? 'Adding...' : 'Add New Stall'}
+              <Button variant="outline" className="w-full flex-col items-center py-3 h-auto" onClick={handleAddStall} disabled={createStallMutation.isPending} data-testid="button-add-stall">
+                <Plus className="h-4 w-4 mb-1" />
+                <span className="text-xs">{createStallMutation.isPending ? 'Adding...' : 'Add New Stall'}</span>
               </Button>
-              <Button variant="outline" className="w-full justify-start text-destructive hover:text-destructive" data-testid="button-clear-all">
-                <Trash2 className="h-4 w-4 mr-2 shrink-0" />
-                Clear Assignments
+              <Button variant="outline" className="w-full flex-col items-center py-3 h-auto text-destructive hover:text-destructive" data-testid="button-clear-all">
+                <Trash2 className="h-4 w-4 mb-1" />
+                <span className="text-xs">Clear Assignments</span>
               </Button>
             </CardContent>
           </Card>
