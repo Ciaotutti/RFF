@@ -635,16 +635,12 @@ export default function StallMap() {
             </CardHeader>
             <CardContent className="space-y-2">
               <Button variant="outline" className="w-full justify-start" onClick={handleAddStall} disabled={createStallMutation.isPending} data-testid="button-add-stall">
-                <Plus className="h-4 w-4 mr-2" />
+                <Plus className="h-4 w-4 mr-2 shrink-0" />
                 {createStallMutation.isPending ? 'Adding...' : 'Add New Stall'}
               </Button>
-              <Button variant="outline" className="w-full justify-start" data-testid="button-bulk-assign">
-                <Users className="h-4 w-4 mr-2" />
-                Bulk Assign Traders
-              </Button>
               <Button variant="outline" className="w-full justify-start text-destructive hover:text-destructive" data-testid="button-clear-all">
-                <Trash2 className="h-4 w-4 mr-2" />
-                Clear All Assignments
+                <Trash2 className="h-4 w-4 mr-2 shrink-0" />
+                Clear Assignments
               </Button>
             </CardContent>
           </Card>
