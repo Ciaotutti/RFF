@@ -504,9 +504,15 @@ export default function Booking() {
                       <div className="flex items-start justify-between gap-4">
                         <div className="flex-1">
                           <div className="flex items-center gap-2">
-                            <h3 className="font-semibold text-lg">
-                              {market?.name || 'Unknown Market'}
-                            </h3>
+                            {market ? (
+                              <Link href={`/market/${market.id}`}>
+                                <h3 className="font-semibold text-lg hover:text-primary hover:underline cursor-pointer">
+                                  {market.name}
+                                </h3>
+                              </Link>
+                            ) : (
+                              <h3 className="font-semibold text-lg">Unknown Market</h3>
+                            )}
                             <Badge className={cn(
                               invitation.status === 'pending' && "bg-amber-100 text-amber-700 border-amber-200",
                               invitation.status === 'accepted' && "bg-green-100 text-green-700 border-green-200",
