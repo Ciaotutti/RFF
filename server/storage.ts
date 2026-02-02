@@ -166,7 +166,7 @@ export interface IStorage {
   deleteDocument(id: string): Promise<boolean>;
   getAllPendingDocuments(): Promise<(ComplianceDocument & { trader: Trader })[]>;
   getAllExpiredDocuments(): Promise<(ComplianceDocument & { trader: Trader })[]>;
-  getDocumentStats(): Promise<{ pending: number; expired: number }>;
+  getDocumentStats(): Promise<{ pending: number; expired: number; approved: number }>;
   reviewDocument(id: string, status: string, reviewNotes?: string): Promise<ComplianceDocument | undefined>;
   getAllComplianceDocuments(): Promise<ComplianceDocument[]>;
   
@@ -930,7 +930,7 @@ export class DatabaseStorage implements IStorage {
     }));
   }
 
-  async getDocumentStats(): Promise<{ pending: number; expired: number }> {
+  async getDocumentStats(): Promise<{ pending: number; expired: number; approved: number }> {
     const now = new Date().toISOString().split('T')[0];
     
     const [pendingResult] = await db.select({ count: sql<number>`count(*)::int` })
@@ -941,9 +941,14 @@ export class DatabaseStorage implements IStorage {
       .from(complianceDocuments)
       .where(sql`${complianceDocuments.expiryDate} IS NOT NULL AND ${complianceDocuments.expiryDate} < ${now}`);
     
+    const [approvedResult] = await db.select({ count: sql<number>`count(*)::int` })
+      .from(complianceDocuments)
+      .where(eq(complianceDocuments.status, 'approved'));
+    
     return {
       pending: pendingResult?.count || 0,
-      expired: expiredResult?.count || 0
+      expired: expiredResult?.count || 0,
+      approved: approvedResult?.count || 0
     };
   }
 
