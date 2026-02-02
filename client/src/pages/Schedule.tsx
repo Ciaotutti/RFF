@@ -117,7 +117,7 @@ const MarketCard = ({ market }: { market: Market }) => {
              ) : !isCompleted ? (
                <Link href={`/market/${market.id}`}>
                   <Button variant="outline" className="w-full md:w-auto">
-                    View Details
+                    Confirm Logistics
                   </Button>
                </Link>
              ) : (
@@ -128,7 +128,7 @@ const MarketCard = ({ market }: { market: Market }) => {
              <Link href={`/market/${market.id}/stall-map`}>
                <Button variant="outline" className="w-full md:w-auto" data-testid={`button-stall-map-${market.id}`}>
                  <LayoutGrid className="mr-2 h-4 w-4" />
-                 View Stall Map
+                 View Details
                </Button>
              </Link>
           </div>
