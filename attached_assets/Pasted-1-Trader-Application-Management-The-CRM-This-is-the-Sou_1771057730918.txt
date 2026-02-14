@@ -1,0 +1,62 @@
+1. Trader & Application Management (The CRM)
+This is the "Source of Truth" for every trader in your ecosystem.
+
+Central Trader Database: Profiles containing contact info, website/socials, category (craft discipline), structure type (dimensions), and power requirements.
+
+Compliance Vault: Automated storage for insurance, PAT testing, and gas safety.
+
+Logic: System flags expiry dates, prompts traders to re-upload, and alerts admins to approve new docs.
+
+Application Pipeline: Online booking form integrated with the website.
+
+Features: Mandatory field validation (e.g., address), automated receipt emails, and a "Vetting Dashboard" to Approve, Waitlist, or Reject (with automated templates).
+
+Duplicate Detection: System flags if a trader applies twice to merge records.
+
+Trader Scorecard & Notes: A private area for "Key Notes" (incidents, lateness, specific needs, performance, and sales-linked feedback).
+
+2. Market Operations & Scheduling
+The "Calendar" view for managing day-to-day logistics.
+
+Multi-Site Shared Diary: A master calendar showing all market dates, special events (Christmas), and closure dates.
+
+Weekly Curation View: A "readable at a glance" grid for each market week.
+
+Flexibility: Must support standard weekly slots and high-frequency "Christmas" pop-ups.
+
+Digital Floor Plans: Upload and view final weekly site layouts.
+
+Event Alerts: Logic to flag if a special event requires reducing the number of craft stalls.
+
+3. Communication & Automation
+Moving away from manual emails.
+
+"Calls to Book" System: Filter traders by category (e.g., "Vegan + No Power") and send bulk booking invites.
+
+Consolidated Booking Emails: One email listing all of a trader's confirmed dates for a period, rather than individual emails.
+
+Automated Welcome/Reminder: A weekly "Welcome Email" (editable template) containing the Market Manual.
+
+Newsletter & Urgent Alerts: Facility for news sharing and "Push Notifications" for cancellations or weather warnings.
+
+4. On-Site Management & Safety (The Mobile Interface)
+Designed for Market Managers walking the floor.
+
+Digital H&S Roll Call: Checklist for weekly/daily compliance checks.
+
+Logic: Pass/Fail/Minor Issue (Green/Orange/Red). Non-green statuses "carry over" to the next market until cleared.
+
+Shift Accountability: Time-stamped logs of who performed which check.
+
+Incident Reporting: Real-time logging of issues with immediate email alerts to senior management.
+
+Site Info Hub: One-tap access to Wi-Fi, loading bay info, emergency exits, and permits.
+
+5. Staff & Internal Admin
+Management of the people running the markets.
+
+Staff Profiles: Tracking qualifications (with expiry alerts), PDPs (Personal Development Plans), and a log of management conversations.
+
+Geo-Fenced Attendance: Optional "Clock-in" via GPS or QR code to verify staff are on-site at the correct time.
+
+Lateness Tracking: Automatic prompts for staff to provide a reason if checking in >10 mins late.
