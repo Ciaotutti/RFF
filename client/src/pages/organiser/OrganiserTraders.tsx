@@ -122,7 +122,7 @@ export default function OrganiserTraders() {
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-serif font-bold text-foreground">Contractor Matrix</h1>
+            <h1 className="text-3xl font-serif font-bold text-foreground">Trader Matrix</h1>
             <p className="text-muted-foreground mt-1">Comprehensive database of all traders, compliance, and history.</p>
           </div>
           <div className="flex gap-2">
