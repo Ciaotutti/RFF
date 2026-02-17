@@ -64,10 +64,17 @@ interface TraderApplication {
   updatedAt: string;
 }
 
+interface DuplicateMatch {
+  id: string;
+  companyName?: string;
+  businessName?: string;
+  fields: string[];
+}
+
 interface DuplicateInfo {
   matchedFields: string[];
-  matchedApplicationIds: string[];
-  matchedTraderIds: string[];
+  matchedApplications: DuplicateMatch[];
+  matchedTraders: DuplicateMatch[];
 }
 
 type DuplicateMap = Record<string, DuplicateInfo>;
@@ -366,7 +373,7 @@ export default function Waitlist() {
                         <Badge className={cn(getStatusColor(application.status), 'capitalize')}>
                           {application.status}
                         </Badge>
-                        {duplicateMap[application.id] && (
+                        {activeTab === 'pending' && duplicateMap[application.id] && (
                           <TooltipProvider>
                             <Tooltip>
                               <TooltipTrigger asChild>
@@ -379,25 +386,22 @@ export default function Waitlist() {
                                   Possible Duplicate
                                 </Badge>
                               </TooltipTrigger>
-                              <TooltipContent side="top" className="max-w-xs">
-                                <p className="font-medium mb-1">Matching details found:</p>
-                                <ul className="text-xs space-y-0.5">
-                                  {duplicateMap[application.id].matchedFields.map(field => (
-                                    <li key={field}>
-                                      {field === 'name' ? 'Same contact name' : field === 'email' ? 'Same email address' : 'Same phone number'}
-                                    </li>
-                                  ))}
-                                </ul>
-                                {duplicateMap[application.id].matchedApplicationIds.length > 0 && (
-                                  <p className="text-xs mt-1">
-                                    Matches {duplicateMap[application.id].matchedApplicationIds.length} other application{duplicateMap[application.id].matchedApplicationIds.length > 1 ? 's' : ''}
-                                  </p>
-                                )}
-                                {duplicateMap[application.id].matchedTraderIds.length > 0 && (
-                                  <p className="text-xs mt-1">
-                                    Matches {duplicateMap[application.id].matchedTraderIds.length} existing trader{duplicateMap[application.id].matchedTraderIds.length > 1 ? 's' : ''}
-                                  </p>
-                                )}
+                              <TooltipContent side="top" className="max-w-sm p-3">
+                                <p className="font-medium mb-2">Possible duplicate of:</p>
+                                {duplicateMap[application.id].matchedTraders.map(trader => (
+                                  <div key={trader.id} className="text-xs mb-1.5 bg-white/10 rounded px-1.5 py-1">
+                                    <span className="font-semibold">{trader.businessName}</span>
+                                    <span className="opacity-80"> (existing trader) — </span>
+                                    <span className="opacity-80">{trader.fields.map(f => f === 'name' ? 'same name' : f === 'email' ? 'same email' : 'same phone').join(', ')}</span>
+                                  </div>
+                                ))}
+                                {duplicateMap[application.id].matchedApplications.map(app => (
+                                  <div key={app.id} className="text-xs mb-1.5 bg-white/10 rounded px-1.5 py-1">
+                                    <span className="font-semibold">{app.companyName}</span>
+                                    <span className="opacity-80"> (other application) — </span>
+                                    <span className="opacity-80">{app.fields.map(f => f === 'name' ? 'same name' : f === 'email' ? 'same email' : 'same phone').join(', ')}</span>
+                                  </div>
+                                ))}
                               </TooltipContent>
                             </Tooltip>
                           </TooltipProvider>
@@ -465,30 +469,23 @@ export default function Waitlist() {
           {selectedApplication && (
             <ScrollArea className="max-h-[60vh] pr-4">
               <div className="space-y-6 py-4">
-                {duplicateMap[selectedApplication.id] && (
+                {selectedApplication.status === 'pending' && duplicateMap[selectedApplication.id] && (
                   <div className="bg-orange-50 border border-orange-200 rounded-lg p-3" data-testid="duplicate-warning-detail">
                     <div className="flex items-center gap-2 mb-2">
                       <AlertTriangle className="h-4 w-4 text-orange-600" />
                       <span className="font-semibold text-orange-700 text-sm">Possible Duplicate Application</span>
                     </div>
                     <div className="text-sm text-orange-700 space-y-1">
-                      {duplicateMap[selectedApplication.id].matchedFields.map(field => (
-                        <p key={field}>
-                          {field === 'name' ? 'Contact name matches another application or existing trader' : 
-                           field === 'email' ? 'Email address matches another application or existing trader' : 
-                           'Phone number matches another application or existing trader'}
+                      {duplicateMap[selectedApplication.id].matchedTraders.map(trader => (
+                        <p key={trader.id}>
+                          Matches existing trader <span className="font-semibold">{trader.businessName}</span> — {trader.fields.map(f => f === 'name' ? 'same name' : f === 'email' ? 'same email' : 'same phone').join(', ')}
                         </p>
                       ))}
-                      {duplicateMap[selectedApplication.id].matchedApplicationIds.length > 0 && (
-                        <p className="font-medium mt-1">
-                          Found in {duplicateMap[selectedApplication.id].matchedApplicationIds.length} other application{duplicateMap[selectedApplication.id].matchedApplicationIds.length > 1 ? 's' : ''}
+                      {duplicateMap[selectedApplication.id].matchedApplications.map(app => (
+                        <p key={app.id}>
+                          Matches other application <span className="font-semibold">{app.companyName}</span> — {app.fields.map(f => f === 'name' ? 'same name' : f === 'email' ? 'same email' : 'same phone').join(', ')}
                         </p>
-                      )}
-                      {duplicateMap[selectedApplication.id].matchedTraderIds.length > 0 && (
-                        <p className="font-medium mt-1">
-                          Matches {duplicateMap[selectedApplication.id].matchedTraderIds.length} existing trader profile{duplicateMap[selectedApplication.id].matchedTraderIds.length > 1 ? 's' : ''}
-                        </p>
-                      )}
+                      ))}
                     </div>
                   </div>
                 )}

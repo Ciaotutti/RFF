@@ -1279,7 +1279,11 @@ export async function registerRoutes(
 
       const normalize = (val: string | null | undefined) => (val || '').trim().toLowerCase();
 
-      const duplicateMap: Record<string, { matchedFields: string[]; matchedApplicationIds: string[]; matchedTraderIds: string[] }> = {};
+      const duplicateMap: Record<string, { 
+        matchedFields: string[]; 
+        matchedApplications: { id: string; companyName: string; fields: string[] }[];
+        matchedTraders: { id: string; businessName: string; fields: string[] }[];
+      }> = {};
 
       for (const app of allApplications) {
         const appName = normalize(app.contactName);
@@ -1288,8 +1292,8 @@ export async function registerRoutes(
         if (!appName && !appEmail && !appPhone) continue;
 
         const matchedFields: string[] = [];
-        const matchedApplicationIds: string[] = [];
-        const matchedTraderIds: string[] = [];
+        const matchedApplications: { id: string; companyName: string; fields: string[] }[] = [];
+        const matchedTraders: { id: string; businessName: string; fields: string[] }[] = [];
 
         for (const other of allApplications) {
           if (other.id === app.id) continue;
@@ -1298,7 +1302,7 @@ export async function registerRoutes(
           if (appEmail && normalize(other.email) === appEmail) fields.push('email');
           if (appPhone && normalize(other.phone) === appPhone) fields.push('phone');
           if (fields.length > 0) {
-            matchedApplicationIds.push(other.id);
+            matchedApplications.push({ id: other.id, companyName: other.companyName, fields });
             for (const f of fields) {
               if (!matchedFields.includes(f)) matchedFields.push(f);
             }
@@ -1317,7 +1321,7 @@ export async function registerRoutes(
           if (appPhone && !fields.includes('phone') && traderPhones.includes(appPhone)) fields.push('phone');
           if (appName && !fields.includes('name') && traderNames.includes(appName)) fields.push('name');
           if (fields.length > 0) {
-            matchedTraderIds.push(trader.id);
+            matchedTraders.push({ id: trader.id, businessName: trader.businessName, fields });
             for (const f of fields) {
               if (!matchedFields.includes(f)) matchedFields.push(f);
             }
@@ -1325,7 +1329,7 @@ export async function registerRoutes(
         }
 
         if (matchedFields.length > 0) {
-          duplicateMap[app.id] = { matchedFields, matchedApplicationIds, matchedTraderIds };
+          duplicateMap[app.id] = { matchedFields, matchedApplications, matchedTraders };
         }
       }
 
