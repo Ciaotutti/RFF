@@ -392,9 +392,6 @@ export default function Waitlist() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-1">
                         <h3 className="font-semibold">{application.companyName}</h3>
-                        <Badge className={cn(getStatusColor(application.status), 'capitalize')}>
-                          {application.status}
-                        </Badge>
                         {activeTab === 'pending' && duplicateMap[application.id] && (
                           <TooltipProvider>
                             <Tooltip>
