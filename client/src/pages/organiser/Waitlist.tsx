@@ -280,48 +280,28 @@ export default function Waitlist() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-        <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-blue-500/20 flex items-center justify-center">
-              <Clock className="h-5 w-5 text-blue-600" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold" data-testid="text-pending-count">{stats.pending}</p>
-              <p className="text-xs text-muted-foreground">Pending Applications</p>
-            </div>
+        <Card className="bg-white border">
+          <CardContent className="p-5">
+            <p className="text-3xl font-serif font-bold text-foreground" data-testid="text-pending-count">{stats.pending}</p>
+            <p className="text-sm text-muted-foreground mt-1">Pending Applications</p>
           </CardContent>
         </Card>
-        <Card className="bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-purple-500/20 flex items-center justify-center">
-              <Archive className="h-5 w-5 text-purple-600" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold" data-testid="text-saved-count">{stats.saved}</p>
-              <p className="text-xs text-muted-foreground">In Repository</p>
-            </div>
+        <Card className="bg-white border">
+          <CardContent className="p-5">
+            <p className="text-3xl font-serif font-bold text-foreground" data-testid="text-saved-count">{stats.saved}</p>
+            <p className="text-sm text-muted-foreground mt-1">In Repository</p>
           </CardContent>
         </Card>
-        <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200">
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-green-500/20 flex items-center justify-center">
-              <CheckCircle2 className="h-5 w-5 text-green-600" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold" data-testid="text-approved-count">{stats.approved}</p>
-              <p className="text-xs text-muted-foreground">Approved</p>
-            </div>
+        <Card className="bg-white border">
+          <CardContent className="p-5">
+            <p className="text-3xl font-serif font-bold text-foreground" data-testid="text-approved-count">{stats.approved}</p>
+            <p className="text-sm text-muted-foreground mt-1">Approved</p>
           </CardContent>
         </Card>
-        <Card className="bg-gradient-to-br from-red-50 to-red-100 border-red-200">
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-red-500/20 flex items-center justify-center">
-              <XCircle className="h-5 w-5 text-red-600" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold" data-testid="text-rejected-count">{stats.rejected}</p>
-              <p className="text-xs text-muted-foreground">Rejected</p>
-            </div>
+        <Card className="bg-white border">
+          <CardContent className="p-5">
+            <p className="text-3xl font-serif font-bold text-foreground" data-testid="text-rejected-count">{stats.rejected}</p>
+            <p className="text-sm text-muted-foreground mt-1">Rejected</p>
           </CardContent>
         </Card>
       </div>
