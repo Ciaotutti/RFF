@@ -540,6 +540,26 @@ export const insertTraderApplicationSchema = createInsertSchema(traderApplicatio
 export type InsertTraderApplication = z.infer<typeof insertTraderApplicationSchema>;
 export type TraderApplication = typeof traderApplications.$inferSelect;
 
+export const applicationMessages = pgTable("application_messages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  applicationId: varchar("application_id").notNull().references(() => traderApplications.id, { onDelete: "cascade" }),
+  contactName: text("contact_name").notNull(),
+  email: text("email").notNull(),
+  subject: text("subject").notNull(),
+  content: text("content").notNull(),
+  messageType: text("message_type").notNull().default("general"),
+  sentAt: timestamp("sent_at").notNull().defaultNow(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertApplicationMessageSchema = createInsertSchema(applicationMessages).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertApplicationMessage = z.infer<typeof insertApplicationMessageSchema>;
+export type ApplicationMessage = typeof applicationMessages.$inferSelect;
+
 // Trader check-ins for market events
 export const traderCheckIns = pgTable("trader_check_ins", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

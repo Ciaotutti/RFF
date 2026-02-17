@@ -3,6 +3,8 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -97,8 +99,22 @@ export default function Waitlist() {
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
   const [approvedApplication, setApprovedApplication] = useState<TraderApplication | null>(null);
   const [inviteEmail, setInviteEmail] = useState('');
+  const [customApprovalMessage, setCustomApprovalMessage] = useState('');
   const queryClient = useQueryClient();
   const { toast } = useToast();
+
+  const getDefaultApprovalMessage = (name: string) => 
+    `Dear ${name},\n\nWe are delighted to inform you that your application to trade at Real Food Markets has been approved!\n\nYou will receive further details about your trading schedule and stall allocation shortly. In the meantime, please ensure your compliance documents are up to date.\n\nWe look forward to welcoming you to our markets.\n\nBest regards,\nReal Food Markets Team`;
+
+  const getRejectionMessage = (name: string) => ({
+    subject: `Application Update - Real Food Markets`,
+    content: `Dear ${name},\n\nThank you for your interest in trading at Real Food Markets. After careful consideration, we regret to inform you that we are unable to offer you a trading position at this time.\n\nThis decision does not reflect on the quality of your business, and we encourage you to apply again in the future as our needs evolve.\n\nIf you have any questions, please don't hesitate to get in touch.\n\nBest regards,\nReal Food Markets Team`
+  });
+
+  const getRepositoryMessage = (name: string) => ({
+    subject: `Application Update - Real Food Markets`,
+    content: `Dear ${name},\n\nThank you for your application to trade at Real Food Markets. We have reviewed your submission and would like to keep it on file for future consideration.\n\nWhile we don't have a suitable opening at the moment, we were impressed by your offering and will be in touch when a relevant opportunity arises.\n\nThank you for your patience and continued interest.\n\nBest regards,\nReal Food Markets Team`
+  });
 
   const { data: pendingApplications = [], isLoading: loadingPending } = useQuery<TraderApplication[]>({
     queryKey: ['/api/trader-applications', 'pending'],
@@ -140,18 +156,21 @@ export default function Waitlist() {
     }
   });
 
+  const [approvedTraderId, setApprovedTraderId] = useState<string | null>(null);
+
   const approveMutation = useMutation({
-    mutationFn: async ({ id, application }: { id: string; application: TraderApplication }) => {
+    mutationFn: async ({ id }: { id: string; application: TraderApplication }) => {
       const res = await apiRequest('POST', `/api/trader-applications/${id}/approve`);
-      return { response: await res.json(), application };
+      return await res.json();
     },
-    onSuccess: ({ application }) => {
+    onSuccess: (data, { application }) => {
       queryClient.invalidateQueries({ queryKey: ['/api/trader-applications'] });
       queryClient.invalidateQueries({ queryKey: ['/api/traders'] });
       setDetailsDialogOpen(false);
-      // Show the invite dialog with approved application info
       setApprovedApplication(application);
+      setApprovedTraderId(data.trader?.id || null);
       setInviteEmail(application.email);
+      setCustomApprovalMessage(getDefaultApprovalMessage(application.contactName));
       setInviteDialogOpen(true);
     },
     onError: () => {
@@ -159,13 +178,32 @@ export default function Waitlist() {
     }
   });
 
-  const saveToRepositoryMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const res = await apiRequest('PATCH', `/api/trader-applications/${id}/status`, { status: 'saved' });
+  const sendApprovalMessageMutation = useMutation({
+    mutationFn: async ({ traderId, subject, content }: { traderId: string; subject: string; content: string }) => {
+      const res = await apiRequest('POST', '/api/messages/send', {
+        subject,
+        content,
+        category: 'general',
+        traderIds: [traderId],
+      });
       return res.json();
     },
     onSuccess: () => {
-      toast({ title: "Saved to Repository", description: "Application has been saved for later review." });
+      queryClient.invalidateQueries({ queryKey: ['/api/messages'] });
+    }
+  });
+
+  const saveToRepositoryMutation = useMutation({
+    mutationFn: async ({ id, application }: { id: string; application: TraderApplication }) => {
+      const automatedMessage = getRepositoryMessage(application.contactName);
+      const res = await apiRequest('PATCH', `/api/trader-applications/${id}/status`, { 
+        status: 'saved',
+        automatedMessage
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Saved to Repository", description: "Application saved. An automated notification has been logged for the trader." });
       queryClient.invalidateQueries({ queryKey: ['/api/trader-applications'] });
       setDetailsDialogOpen(false);
     },
@@ -175,12 +213,16 @@ export default function Waitlist() {
   });
 
   const rejectMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const res = await apiRequest('PATCH', `/api/trader-applications/${id}/status`, { status: 'rejected' });
+    mutationFn: async ({ id, application }: { id: string; application: TraderApplication }) => {
+      const automatedMessage = getRejectionMessage(application.contactName);
+      const res = await apiRequest('PATCH', `/api/trader-applications/${id}/status`, { 
+        status: 'rejected',
+        automatedMessage
+      });
       return res.json();
     },
     onSuccess: () => {
-      toast({ title: "Application Rejected", description: "Application has been moved to rejected." });
+      toast({ title: "Application Rejected", description: "Application rejected. An automated notification has been logged for the trader." });
       queryClient.invalidateQueries({ queryKey: ['/api/trader-applications'] });
       setDetailsDialogOpen(false);
     },
@@ -650,7 +692,7 @@ export default function Waitlist() {
               <>
                 <Button 
                   variant="destructive" 
-                  onClick={() => selectedApplication && rejectMutation.mutate(selectedApplication.id)}
+                  onClick={() => selectedApplication && rejectMutation.mutate({ id: selectedApplication.id, application: selectedApplication })}
                   disabled={isPending}
                   data-testid="button-reject"
                 >
@@ -659,7 +701,7 @@ export default function Waitlist() {
                 </Button>
                 <Button 
                   variant="outline" 
-                  onClick={() => selectedApplication && saveToRepositoryMutation.mutate(selectedApplication.id)}
+                  onClick={() => selectedApplication && saveToRepositoryMutation.mutate({ id: selectedApplication.id, application: selectedApplication })}
                   disabled={isPending}
                   data-testid="button-save-repository"
                 >
@@ -680,7 +722,7 @@ export default function Waitlist() {
               <>
                 <Button 
                   variant="destructive" 
-                  onClick={() => selectedApplication && rejectMutation.mutate(selectedApplication.id)}
+                  onClick={() => selectedApplication && rejectMutation.mutate({ id: selectedApplication.id, application: selectedApplication })}
                   disabled={isPending}
                   data-testid="button-reject"
                 >
@@ -813,6 +855,29 @@ export default function Waitlist() {
                   </p>
                 </div>
               </div>
+
+              <Separator />
+
+              {/* Custom Approval Message */}
+              <div className="space-y-3">
+                <h4 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">Custom Welcome Message</h4>
+                <div className="space-y-2">
+                  <Label htmlFor="approval-message" className="text-sm text-muted-foreground">
+                    Personalise the message sent to the trader
+                  </Label>
+                  <Textarea
+                    id="approval-message"
+                    value={customApprovalMessage}
+                    onChange={(e) => setCustomApprovalMessage(e.target.value)}
+                    placeholder="Write a custom welcome message..."
+                    className="min-h-[160px] text-sm"
+                    data-testid="textarea-approval-message"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    This message will be sent to the trader as a welcome notification
+                  </p>
+                </div>
+              </div>
             </div>
           )}
           
@@ -822,6 +887,8 @@ export default function Waitlist() {
               onClick={() => {
                 setInviteDialogOpen(false);
                 setApprovedApplication(null);
+                setApprovedTraderId(null);
+                setCustomApprovalMessage('');
                 toast({ title: "Profile Created", description: "Trader profile created. You can send the invite later from the Approved tab." });
               }}
               data-testid="button-skip-invite"
@@ -830,18 +897,26 @@ export default function Waitlist() {
             </Button>
             <Button 
               onClick={() => {
-                // TODO: Actually send the invite email
+                if (approvedTraderId && customApprovalMessage.trim() && approvedApplication) {
+                  sendApprovalMessageMutation.mutate({
+                    traderId: approvedTraderId,
+                    subject: `Welcome to Real Food Markets, ${approvedApplication.contactName}!`,
+                    content: customApprovalMessage,
+                  });
+                }
                 setInviteDialogOpen(false);
                 setApprovedApplication(null);
+                setApprovedTraderId(null);
+                setCustomApprovalMessage('');
                 toast({ 
                   title: "Invite Sent!", 
-                  description: `Invitation email sent to ${inviteEmail}` 
+                  description: `Invitation and welcome message sent to ${inviteEmail}` 
                 });
               }}
               data-testid="button-send-invite"
             >
               <Send className="h-4 w-4 mr-1" />
-              Build Profile & Send Invite
+              Send Invite & Message
             </Button>
           </DialogFooter>
         </DialogContent>

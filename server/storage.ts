@@ -31,7 +31,9 @@ import {
   type TraderInterestRequest, type InsertTraderInterestRequest,
   type TraderStaff, type InsertTraderStaff,
   type StaffInduction, type InsertStaffInduction,
-  type MarketBroadcast, type InsertMarketBroadcast
+  type MarketBroadcast, type InsertMarketBroadcast,
+  applicationMessages,
+  type ApplicationMessage, type InsertApplicationMessage
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, ilike, sql, inArray, and, desc } from "drizzle-orm";
@@ -134,6 +136,7 @@ export interface IStorage {
   createTraderApplication(application: InsertTraderApplication): Promise<TraderApplication>;
   updateTraderApplicationStatus(id: string, status: string): Promise<TraderApplication | undefined>;
   deleteTraderApplication(id: string): Promise<boolean>;
+  createApplicationMessage(data: InsertApplicationMessage): Promise<ApplicationMessage>;
   
   // Trader check-in operations
   getCheckInsByMarketId(marketId: string): Promise<TraderCheckIn[]>;
@@ -682,6 +685,11 @@ export class DatabaseStorage implements IStorage {
   async deleteTraderApplication(id: string): Promise<boolean> {
     const result = await db.delete(traderApplications).where(eq(traderApplications.id, id)).returning();
     return result.length > 0;
+  }
+
+  async createApplicationMessage(data: InsertApplicationMessage): Promise<ApplicationMessage> {
+    const [created] = await db.insert(applicationMessages).values(data).returning();
+    return created;
   }
 
   // Trader check-in operations

@@ -1366,14 +1366,33 @@ export async function registerRoutes(
 
   app.patch("/api/trader-applications/:id/status", async (req, res) => {
     try {
-      const { status } = req.body;
+      const { status, automatedMessage } = req.body;
       if (!status || !['pending', 'saved', 'approved', 'rejected'].includes(status)) {
         return res.status(400).json({ error: "Invalid status" });
       }
+      
+      const existingApplication = await storage.getTraderApplicationById(req.params.id);
+      if (!existingApplication) {
+        return res.status(404).json({ error: "Application not found" });
+      }
+
       const application = await storage.updateTraderApplicationStatus(req.params.id, status);
       if (!application) {
         return res.status(404).json({ error: "Application not found" });
       }
+
+      if (automatedMessage && (status === 'rejected' || status === 'saved')) {
+        await storage.createApplicationMessage({
+          applicationId: req.params.id,
+          contactName: existingApplication.contactName,
+          email: existingApplication.email,
+          subject: automatedMessage.subject,
+          content: automatedMessage.content,
+          messageType: status === 'rejected' ? 'rejection' : 'repository',
+          sentAt: new Date(),
+        });
+      }
+
       res.json(application);
     } catch (error) {
       console.error("Error updating application status:", error);
@@ -1388,8 +1407,6 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Application not found" });
       }
 
-      // Create a new trader from the application data with all profile fields
-      // Map stallPreference to stallSize enum values
       const stallSizeMap: Record<string, string> = {
         'stall': 'medium',
         'small': 'small',
@@ -1412,14 +1429,11 @@ export async function registerRoutes(
         status: "active" as const,
         markets: application.selectedMarkets,
         
-        // Business profile from application
         description: application.uniqueDescription,
         websiteUrl: application.website || undefined,
-        // Store social media in instagram field (most common format) - trader can edit later
         instagram: application.socialMedia || undefined,
         foodSpecialization: application.proposedOffer,
         
-        // Operational requirements from application
         stallSize: stallSizeMap[application.stallPreference] || 'medium',
         powerRequirements: application.powerRequirements,
         gasUsage: application.gasUsage === 'yes',
@@ -1432,7 +1446,6 @@ export async function registerRoutes(
 
       const trader = await storage.createTrader(traderData);
       
-      // Mark application as approved
       await storage.updateTraderApplicationStatus(req.params.id, 'approved');
 
       res.status(201).json({ trader, message: "Trader profile created successfully" });
