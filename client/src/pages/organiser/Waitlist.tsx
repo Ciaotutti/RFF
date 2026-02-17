@@ -32,8 +32,10 @@ import {
   Truck,
   FileText,
   Send,
-  UserPlus
+  UserPlus,
+  AlertTriangle
 } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -61,6 +63,14 @@ interface TraderApplication {
   createdAt: string;
   updatedAt: string;
 }
+
+interface DuplicateInfo {
+  matchedFields: string[];
+  matchedApplicationIds: string[];
+  matchedTraderIds: string[];
+}
+
+type DuplicateMap = Record<string, DuplicateInfo>;
 
 const getStatusColor = (status: string) => {
   switch (status) {
@@ -111,6 +121,14 @@ export default function Waitlist() {
     queryKey: ['/api/trader-applications', 'rejected'],
     queryFn: async () => {
       const res = await fetch('/api/trader-applications?status=rejected');
+      return res.json();
+    }
+  });
+
+  const { data: duplicateMap = {} } = useQuery<DuplicateMap>({
+    queryKey: ['/api/trader-applications/duplicates'],
+    queryFn: async () => {
+      const res = await fetch('/api/trader-applications/duplicates');
       return res.json();
     }
   });
@@ -348,6 +366,42 @@ export default function Waitlist() {
                         <Badge className={cn(getStatusColor(application.status), 'capitalize')}>
                           {application.status}
                         </Badge>
+                        {duplicateMap[application.id] && (
+                          <TooltipProvider>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Badge 
+                                  className="bg-orange-100 text-orange-700 border-orange-300 cursor-help gap-1"
+                                  variant="outline"
+                                  data-testid={`badge-duplicate-${application.id}`}
+                                >
+                                  <AlertTriangle className="h-3 w-3" />
+                                  Possible Duplicate
+                                </Badge>
+                              </TooltipTrigger>
+                              <TooltipContent side="top" className="max-w-xs">
+                                <p className="font-medium mb-1">Matching details found:</p>
+                                <ul className="text-xs space-y-0.5">
+                                  {duplicateMap[application.id].matchedFields.map(field => (
+                                    <li key={field}>
+                                      {field === 'name' ? 'Same contact name' : field === 'email' ? 'Same email address' : 'Same phone number'}
+                                    </li>
+                                  ))}
+                                </ul>
+                                {duplicateMap[application.id].matchedApplicationIds.length > 0 && (
+                                  <p className="text-xs mt-1">
+                                    Matches {duplicateMap[application.id].matchedApplicationIds.length} other application{duplicateMap[application.id].matchedApplicationIds.length > 1 ? 's' : ''}
+                                  </p>
+                                )}
+                                {duplicateMap[application.id].matchedTraderIds.length > 0 && (
+                                  <p className="text-xs mt-1">
+                                    Matches {duplicateMap[application.id].matchedTraderIds.length} existing trader{duplicateMap[application.id].matchedTraderIds.length > 1 ? 's' : ''}
+                                  </p>
+                                )}
+                              </TooltipContent>
+                            </Tooltip>
+                          </TooltipProvider>
+                        )}
                       </div>
                       <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
                         <span>{application.contactName}</span>
@@ -411,6 +465,33 @@ export default function Waitlist() {
           {selectedApplication && (
             <ScrollArea className="max-h-[60vh] pr-4">
               <div className="space-y-6 py-4">
+                {duplicateMap[selectedApplication.id] && (
+                  <div className="bg-orange-50 border border-orange-200 rounded-lg p-3" data-testid="duplicate-warning-detail">
+                    <div className="flex items-center gap-2 mb-2">
+                      <AlertTriangle className="h-4 w-4 text-orange-600" />
+                      <span className="font-semibold text-orange-700 text-sm">Possible Duplicate Application</span>
+                    </div>
+                    <div className="text-sm text-orange-700 space-y-1">
+                      {duplicateMap[selectedApplication.id].matchedFields.map(field => (
+                        <p key={field}>
+                          {field === 'name' ? 'Contact name matches another application or existing trader' : 
+                           field === 'email' ? 'Email address matches another application or existing trader' : 
+                           'Phone number matches another application or existing trader'}
+                        </p>
+                      ))}
+                      {duplicateMap[selectedApplication.id].matchedApplicationIds.length > 0 && (
+                        <p className="font-medium mt-1">
+                          Found in {duplicateMap[selectedApplication.id].matchedApplicationIds.length} other application{duplicateMap[selectedApplication.id].matchedApplicationIds.length > 1 ? 's' : ''}
+                        </p>
+                      )}
+                      {duplicateMap[selectedApplication.id].matchedTraderIds.length > 0 && (
+                        <p className="font-medium mt-1">
+                          Matches {duplicateMap[selectedApplication.id].matchedTraderIds.length} existing trader profile{duplicateMap[selectedApplication.id].matchedTraderIds.length > 1 ? 's' : ''}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
                 {/* Contact Information */}
                 <div>
                   <h4 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-3">Contact Information</h4>

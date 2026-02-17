@@ -1272,6 +1272,70 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/trader-applications/duplicates", async (req, res) => {
+    try {
+      const allApplications = await storage.getAllTraderApplications();
+      const allTraders = await storage.getAllTraders();
+
+      const normalize = (val: string | null | undefined) => (val || '').trim().toLowerCase();
+
+      const duplicateMap: Record<string, { matchedFields: string[]; matchedApplicationIds: string[]; matchedTraderIds: string[] }> = {};
+
+      for (const app of allApplications) {
+        const appName = normalize(app.contactName);
+        const appEmail = normalize(app.email);
+        const appPhone = normalize(app.phone);
+        if (!appName && !appEmail && !appPhone) continue;
+
+        const matchedFields: string[] = [];
+        const matchedApplicationIds: string[] = [];
+        const matchedTraderIds: string[] = [];
+
+        for (const other of allApplications) {
+          if (other.id === app.id) continue;
+          const fields: string[] = [];
+          if (appName && normalize(other.contactName) === appName) fields.push('name');
+          if (appEmail && normalize(other.email) === appEmail) fields.push('email');
+          if (appPhone && normalize(other.phone) === appPhone) fields.push('phone');
+          if (fields.length > 0) {
+            matchedApplicationIds.push(other.id);
+            for (const f of fields) {
+              if (!matchedFields.includes(f)) matchedFields.push(f);
+            }
+          }
+        }
+
+        for (const trader of allTraders) {
+          const fields: string[] = [];
+          if (appName && normalize(trader.contactName) === appName) fields.push('name');
+          if (appEmail && normalize(trader.email) === appEmail) fields.push('email');
+          if (appPhone && normalize(trader.phone) === appPhone) fields.push('phone');
+          const traderEmails = (trader.emails || []).map(e => normalize(e));
+          const traderPhones = (trader.phones || []).map(p => normalize(p));
+          const traderNames = (trader.contactNames || []).map(n => normalize(n));
+          if (appEmail && !fields.includes('email') && traderEmails.includes(appEmail)) fields.push('email');
+          if (appPhone && !fields.includes('phone') && traderPhones.includes(appPhone)) fields.push('phone');
+          if (appName && !fields.includes('name') && traderNames.includes(appName)) fields.push('name');
+          if (fields.length > 0) {
+            matchedTraderIds.push(trader.id);
+            for (const f of fields) {
+              if (!matchedFields.includes(f)) matchedFields.push(f);
+            }
+          }
+        }
+
+        if (matchedFields.length > 0) {
+          duplicateMap[app.id] = { matchedFields, matchedApplicationIds, matchedTraderIds };
+        }
+      }
+
+      res.json(duplicateMap);
+    } catch (error) {
+      console.error("Error checking duplicate applications:", error);
+      res.status(500).json({ error: "Failed to check duplicates" });
+    }
+  });
+
   app.get("/api/trader-applications/:id", async (req, res) => {
     try {
       const application = await storage.getTraderApplicationById(req.params.id);
