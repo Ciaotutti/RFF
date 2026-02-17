@@ -5,7 +5,6 @@ import {
   Calendar, 
   Users, 
   FileText, 
-  Settings,
   LogOut,
   Menu,
   Search,
@@ -13,8 +12,7 @@ import {
   ClipboardList,
   MessageSquare,
   Store,
-  Inbox,
-  Star
+  Inbox
 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -52,9 +50,7 @@ export default function OrganiserLayout({ children }: LayoutProps) {
     { icon: ClipboardList, label: "Waitlist", href: "/organiser/waitlist", badge: pendingApplications.length > 0 ? pendingApplications.length : undefined },
     { icon: Inbox, label: "Interest Requests", href: "/organiser/interest-requests" },
     { icon: MessageSquare, label: "Messaging", href: "/organiser/messaging" },
-    { icon: Star, label: "Performance", href: "/organiser/performance" },
     { icon: FileText, label: "Approvals", href: "/organiser/approvals" },
-    { icon: Settings, label: "Settings", href: "/organiser/settings" },
   ];
 
   return (

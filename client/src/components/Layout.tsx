@@ -8,10 +8,7 @@ import {
   User, 
   LogOut,
   Menu,
-  X,
   MessageSquare,
-  BarChart3,
-  Package,
   CalendarCheck,
   Bell
 } from "lucide-react";
@@ -65,8 +62,6 @@ export default function Layout({ children }: LayoutProps) {
     { icon: LayoutDashboard, label: "Dashboard", href: "/dashboard" },
     { icon: Calendar, label: "Market Schedule", href: "/schedule" },
     { icon: CalendarCheck, label: "Stall Booking", href: "/booking" },
-    { icon: Package, label: "Products", href: "/products" },
-    { icon: BarChart3, label: "Analytics", href: "/analytics" },
     { icon: MessageSquare, label: "Messages", href: "/messages", badge: unreadCount > 0 ? unreadCount : undefined },
     { icon: Bell, label: "Notifications", href: "/notifications" },
     { icon: FileText, label: "Documents", href: "/documents" },

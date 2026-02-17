@@ -4,21 +4,18 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
-import Login from "@/pages/Login";
-import Register from "@/pages/Register";
-import Showcase from "@/pages/Showcase";
-import Dashboard from "@/pages/Dashboard";
-import Profile from "@/pages/Profile";
-import StaffInductions from "@/pages/StaffInductions";
-import Schedule from "@/pages/Schedule";
-import MarketDetails from "@/pages/MarketDetails";
-import TraderStallMap from "@/pages/TraderStallMap";
-import Documents from "@/pages/Documents";
-import Messages from "@/pages/Messages";
-import Analytics from "@/pages/Analytics";
-import ProductCatalog from "@/pages/ProductCatalog";
-import Booking from "@/pages/Booking";
-import Notifications from "@/pages/Notifications";
+import Login from "@/pages/trader/Login";
+import Register from "@/pages/trader/Register";
+import Dashboard from "@/pages/trader/Dashboard";
+import Profile from "@/pages/trader/Profile";
+import StaffInductions from "@/pages/trader/StaffInductions";
+import Schedule from "@/pages/trader/Schedule";
+import MarketDetails from "@/pages/trader/MarketDetails";
+import TraderStallMap from "@/pages/trader/TraderStallMap";
+import Documents from "@/pages/trader/Documents";
+import Messages from "@/pages/trader/Messages";
+import Booking from "@/pages/trader/Booking";
+import Notifications from "@/pages/trader/Notifications";
 import OrganiserDashboard from "@/pages/organiser/OrganiserDashboard";
 import OrganiserTraders from "@/pages/organiser/OrganiserTraders";
 import OrganiserEvents from "@/pages/organiser/OrganiserEvents";
@@ -31,7 +28,6 @@ import Waitlist from "@/pages/organiser/Waitlist";
 import BulkMessaging from "@/pages/organiser/BulkMessaging";
 import OrganiserInterestRequests from "@/pages/organiser/OrganiserInterestRequests";
 import OrganiserApprovals from "@/pages/organiser/OrganiserApprovals";
-import OrganiserPerformanceNotes from "@/pages/organiser/OrganiserPerformanceNotes";
 import MarketSelect from "@/pages/market-manager/MarketSelect";
 import MarketManagerDashboard from "@/pages/market-manager/Dashboard";
 import OpeningChecks from "@/pages/market-manager/OpeningChecks";
@@ -42,8 +38,6 @@ import SiteDiary from "@/pages/market-manager/SiteDiary";
 import IncidentReporting from "@/pages/market-manager/IncidentReporting";
 import MMStallMap from "@/pages/market-manager/StallMap";
 import QuickComms from "@/pages/market-manager/QuickComms";
-import NoShowTracking from "@/pages/market-manager/NoShowTracking";
-import EquipmentLog from "@/pages/market-manager/EquipmentLog";
 import DailySummary from "@/pages/market-manager/DailySummary";
 import EmergencyProcedures from "@/pages/market-manager/EmergencyProcedures";
 import TraderProfiles from "@/pages/market-manager/TraderProfiles";
@@ -54,7 +48,6 @@ function Router() {
       <Route path="/" component={Login} />
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
-      <Route path="/showcase" component={Showcase} />
       
       {/* Trader Routes */}
       <Route path="/dashboard" component={Dashboard} />
@@ -65,8 +58,6 @@ function Router() {
       <Route path="/staff-inductions" component={StaffInductions} />
       <Route path="/profile" component={Profile} />
       <Route path="/messages" component={Messages} />
-      <Route path="/analytics" component={Analytics} />
-      <Route path="/products" component={ProductCatalog} />
       <Route path="/booking" component={Booking} />
       <Route path="/notifications" component={Notifications} />
 
@@ -79,13 +70,11 @@ function Router() {
       <Route path="/organiser/events" component={OrganiserEvents} />
       <Route path="/organiser/market/:id" component={ManageMarket} />
       <Route path="/organiser/approvals" component={OrganiserApprovals} />
-      <Route path="/organiser/settings" component={OrganiserDashboard} />
       <Route path="/organiser/stall-map" component={StallMapSelection} />
       <Route path="/organiser/stall-map/:categoryId" component={StallMap} />
       <Route path="/organiser/waitlist" component={Waitlist} />
       <Route path="/organiser/messaging" component={BulkMessaging} />
       <Route path="/organiser/interest-requests" component={OrganiserInterestRequests} />
-      <Route path="/organiser/performance" component={OrganiserPerformanceNotes} />
 
       {/* Market Manager Routes */}
       <Route path="/market-manager" component={MarketSelect} />
@@ -98,8 +87,6 @@ function Router() {
       <Route path="/market-manager/:marketId/incidents" component={IncidentReporting} />
       <Route path="/market-manager/:marketId/stall-map" component={MMStallMap} />
       <Route path="/market-manager/:marketId/comms" component={QuickComms} />
-      <Route path="/market-manager/:marketId/no-shows" component={NoShowTracking} />
-      <Route path="/market-manager/:marketId/equipment" component={EquipmentLog} />
       <Route path="/market-manager/:marketId/summary" component={DailySummary} />
       <Route path="/market-manager/:marketId/emergency" component={EmergencyProcedures} />
       <Route path="/market-manager/:marketId/profiles" component={TraderProfiles} />
