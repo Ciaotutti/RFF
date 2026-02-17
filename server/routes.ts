@@ -2478,5 +2478,38 @@ export async function registerRoutes(
     }
   });
 
+  // Trader Notes routes
+  app.get("/api/traders/:id/notes", async (req, res) => {
+    try {
+      const notes = await storage.getTraderNotes(req.params.id);
+      res.json(notes);
+    } catch (error) {
+      console.error("Error fetching trader notes:", error);
+      res.status(500).json({ error: "Failed to fetch notes" });
+    }
+  });
+
+  app.post("/api/traders/:id/notes", async (req, res) => {
+    try {
+      const { authorName, authorRole, content } = req.body;
+      if (!content || !content.trim()) {
+        return res.status(400).json({ error: "Note content is required" });
+      }
+      if (!authorName || !authorName.trim()) {
+        return res.status(400).json({ error: "Author name is required" });
+      }
+      const note = await storage.createTraderNote({
+        traderId: req.params.id,
+        authorName: authorName.trim(),
+        authorRole: authorRole || 'organiser',
+        content: content.trim(),
+      });
+      res.status(201).json(note);
+    } catch (error) {
+      console.error("Error creating trader note:", error);
+      res.status(500).json({ error: "Failed to create note" });
+    }
+  });
+
   return httpServer;
 }

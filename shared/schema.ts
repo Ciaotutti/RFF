@@ -878,5 +878,30 @@ export const marketBroadcastsRelations = relations(marketBroadcasts, ({ one }) =
   }),
 }));
 
+// Trader Notes table - internal notes about traders from organisers and market managers
+export const traderNotes = pgTable("trader_notes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  traderId: varchar("trader_id").notNull().references(() => traders.id, { onDelete: "cascade" }),
+  authorName: text("author_name").notNull(),
+  authorRole: text("author_role").notNull().default("organiser"), // 'organiser' | 'market_manager'
+  content: text("content").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertTraderNoteSchema = createInsertSchema(traderNotes).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertTraderNote = z.infer<typeof insertTraderNoteSchema>;
+export type TraderNote = typeof traderNotes.$inferSelect;
+
+export const traderNotesRelations = relations(traderNotes, ({ one }) => ({
+  trader: one(traders, {
+    fields: [traderNotes.traderId],
+    references: [traders.id],
+  }),
+}));
+
 // Re-export chat models for AI integration
 export * from "./models/chat";

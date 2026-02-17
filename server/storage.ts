@@ -5,7 +5,7 @@ import {
   messageTemplates, messages, traderMessages, traderApplications,
   traderCheckIns, marketIncidents, siteDiaryEntries, marketPhotos, marketChecklists, dailySummaries,
   organiserNotifications, traderNotifications, complianceDocuments, traderInterestRequests,
-  traderStaff, staffInductions, marketBroadcasts,
+  traderStaff, staffInductions, marketBroadcasts, traderNotes,
   type User, type InsertUser,
   type Trader, type InsertTrader,
   type Employee, type InsertEmployee,
@@ -32,6 +32,7 @@ import {
   type TraderStaff, type InsertTraderStaff,
   type StaffInduction, type InsertStaffInduction,
   type MarketBroadcast, type InsertMarketBroadcast,
+  type TraderNote, type InsertTraderNote,
   applicationMessages,
   type ApplicationMessage, type InsertApplicationMessage
 } from "@shared/schema";
@@ -201,6 +202,10 @@ export interface IStorage {
   // Market Broadcast operations
   getBroadcastsByMarketId(marketId: string): Promise<MarketBroadcast[]>;
   createBroadcast(broadcast: InsertMarketBroadcast): Promise<MarketBroadcast>;
+
+  // Trader Notes operations
+  getTraderNotes(traderId: string): Promise<TraderNote[]>;
+  createTraderNote(note: InsertTraderNote): Promise<TraderNote>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1109,6 +1114,18 @@ export class DatabaseStorage implements IStorage {
   async createBroadcast(broadcast: InsertMarketBroadcast): Promise<MarketBroadcast> {
     const [newBroadcast] = await db.insert(marketBroadcasts).values(broadcast).returning();
     return newBroadcast;
+  }
+
+  // Trader Notes operations
+  async getTraderNotes(traderId: string): Promise<TraderNote[]> {
+    return await db.select().from(traderNotes)
+      .where(eq(traderNotes.traderId, traderId))
+      .orderBy(desc(traderNotes.createdAt));
+  }
+
+  async createTraderNote(note: InsertTraderNote): Promise<TraderNote> {
+    const [newNote] = await db.insert(traderNotes).values(note).returning();
+    return newNote;
   }
 }
 
