@@ -381,6 +381,167 @@ export default function Profile() {
 
         <Card>
           <CardHeader>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle>Contact Information</CardTitle>
+                <CardDescription>Add multiple contacts for your business</CardDescription>
+              </div>
+              <Button onClick={addContact} variant="outline" size="sm" data-testid="button-add-contact">
+                <Plus className="h-4 w-4 mr-1" /> Add Contact
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-6">
+              {contacts.map((contact, index) => (
+                <div key={index} className="p-4 border rounded-lg bg-slate-50 relative">
+                  {contacts.length > 1 && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="absolute top-2 right-2 text-muted-foreground hover:text-destructive"
+                      onClick={() => removeContact(index)}
+                      data-testid={`button-remove-contact-${index}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  )}
+                  
+                  <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3">
+                    Contact {index + 1}
+                  </div>
+                  
+                  <div className="grid gap-4 md:grid-cols-3">
+                    <div>
+                      <Label className="flex items-center gap-1.5">
+                        <User className="h-3.5 w-3.5" /> Name
+                      </Label>
+                      <Input
+                        value={contact.name}
+                        onChange={(e) => updateContact(index, 'name', e.target.value)}
+                        placeholder="Contact name"
+                        data-testid={`input-contact-name-${index}`}
+                      />
+                    </div>
+                    <div>
+                      <Label className="flex items-center gap-1.5">
+                        <Mail className="h-3.5 w-3.5" /> Email
+                      </Label>
+                      <Input
+                        type="email"
+                        value={contact.email}
+                        onChange={(e) => updateContact(index, 'email', e.target.value)}
+                        placeholder="email@example.com"
+                        data-testid={`input-contact-email-${index}`}
+                      />
+                    </div>
+                    <div>
+                      <Label className="flex items-center gap-1.5">
+                        <Phone className="h-3.5 w-3.5" /> Phone
+                      </Label>
+                      <Input
+                        type="tel"
+                        value={contact.phone}
+                        onChange={(e) => updateContact(index, 'phone', e.target.value)}
+                        placeholder="Phone number"
+                        data-testid={`input-contact-phone-${index}`}
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Operational Requirements</CardTitle>
+            <CardDescription>What do you need to set up at a market?</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-4 md:grid-cols-2">
+              <div>
+                <Label htmlFor="stallSize" className="flex items-center gap-1.5">
+                  Stall Size Preference
+                </Label>
+                <Select value={stallSize} onValueChange={setStallSize}>
+                  <SelectTrigger data-testid="select-stall-size">
+                    <SelectValue placeholder="Select stall size" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {STALL_SIZES.map((size) => (
+                      <SelectItem key={size.value} value={size.value}>
+                        {size.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              <div>
+                <Label htmlFor="powerRequirements" className="flex items-center gap-1.5">
+                  <Zap className="h-3.5 w-3.5" /> Power Requirements
+                </Label>
+                <Select value={powerRequirements} onValueChange={setPowerRequirements}>
+                  <SelectTrigger data-testid="select-power-requirements">
+                    <SelectValue placeholder="Select power needs" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {POWER_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            
+            <div className="flex flex-wrap gap-6">
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="waterRequired"
+                  checked={waterRequired}
+                  onCheckedChange={(checked) => setWaterRequired(checked === true)}
+                  data-testid="checkbox-water-required"
+                />
+                <Label htmlFor="waterRequired" className="flex items-center gap-1.5 cursor-pointer">
+                  <Droplets className="h-4 w-4 text-blue-500" /> Water/Sink Required
+                </Label>
+              </div>
+              
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="gasUsage"
+                  checked={gasUsage}
+                  onCheckedChange={(checked) => setGasUsage(checked === true)}
+                  data-testid="checkbox-gas-usage"
+                />
+                <Label htmlFor="gasUsage" className="flex items-center gap-1.5 cursor-pointer">
+                  <Flame className="h-4 w-4 text-orange-500" /> Uses Gas (LPG)
+                </Label>
+              </div>
+            </div>
+            
+            <div>
+              <Label htmlFor="vehicleDimensions" className="flex items-center gap-1.5">
+                <Truck className="h-3.5 w-3.5" /> Vehicle Dimensions
+              </Label>
+              <Input
+                id="vehicleDimensions"
+                value={vehicleDimensions}
+                onChange={(e) => setVehicleDimensions(e.target.value)}
+                placeholder="e.g., 4m x 2.5m van, or food truck 6m x 2.2m"
+                data-testid="input-vehicle-dimensions"
+              />
+              <p className="text-xs text-muted-foreground mt-1">Only required if you use a vehicle for trading</p>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
             <CardTitle>Business Information</CardTitle>
             <CardDescription>Tell customers about your business</CardDescription>
           </CardHeader>
@@ -575,167 +736,6 @@ export default function Profile() {
                   </div>
                 ))}
               </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle>Contact Information</CardTitle>
-                <CardDescription>Add multiple contacts for your business</CardDescription>
-              </div>
-              <Button onClick={addContact} variant="outline" size="sm" data-testid="button-add-contact">
-                <Plus className="h-4 w-4 mr-1" /> Add Contact
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-6">
-              {contacts.map((contact, index) => (
-                <div key={index} className="p-4 border rounded-lg bg-slate-50 relative">
-                  {contacts.length > 1 && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="absolute top-2 right-2 text-muted-foreground hover:text-destructive"
-                      onClick={() => removeContact(index)}
-                      data-testid={`button-remove-contact-${index}`}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  )}
-                  
-                  <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3">
-                    Contact {index + 1}
-                  </div>
-                  
-                  <div className="grid gap-4 md:grid-cols-3">
-                    <div>
-                      <Label className="flex items-center gap-1.5">
-                        <User className="h-3.5 w-3.5" /> Name
-                      </Label>
-                      <Input
-                        value={contact.name}
-                        onChange={(e) => updateContact(index, 'name', e.target.value)}
-                        placeholder="Contact name"
-                        data-testid={`input-contact-name-${index}`}
-                      />
-                    </div>
-                    <div>
-                      <Label className="flex items-center gap-1.5">
-                        <Mail className="h-3.5 w-3.5" /> Email
-                      </Label>
-                      <Input
-                        type="email"
-                        value={contact.email}
-                        onChange={(e) => updateContact(index, 'email', e.target.value)}
-                        placeholder="email@example.com"
-                        data-testid={`input-contact-email-${index}`}
-                      />
-                    </div>
-                    <div>
-                      <Label className="flex items-center gap-1.5">
-                        <Phone className="h-3.5 w-3.5" /> Phone
-                      </Label>
-                      <Input
-                        type="tel"
-                        value={contact.phone}
-                        onChange={(e) => updateContact(index, 'phone', e.target.value)}
-                        placeholder="Phone number"
-                        data-testid={`input-contact-phone-${index}`}
-                      />
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Operational Requirements</CardTitle>
-            <CardDescription>What do you need to set up at a market?</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid gap-4 md:grid-cols-2">
-              <div>
-                <Label htmlFor="stallSize" className="flex items-center gap-1.5">
-                  Stall Size Preference
-                </Label>
-                <Select value={stallSize} onValueChange={setStallSize}>
-                  <SelectTrigger data-testid="select-stall-size">
-                    <SelectValue placeholder="Select stall size" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {STALL_SIZES.map((size) => (
-                      <SelectItem key={size.value} value={size.value}>
-                        {size.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              
-              <div>
-                <Label htmlFor="powerRequirements" className="flex items-center gap-1.5">
-                  <Zap className="h-3.5 w-3.5" /> Power Requirements
-                </Label>
-                <Select value={powerRequirements} onValueChange={setPowerRequirements}>
-                  <SelectTrigger data-testid="select-power-requirements">
-                    <SelectValue placeholder="Select power needs" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {POWER_OPTIONS.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            
-            <div className="flex flex-wrap gap-6">
-              <div className="flex items-center space-x-2">
-                <Checkbox
-                  id="waterRequired"
-                  checked={waterRequired}
-                  onCheckedChange={(checked) => setWaterRequired(checked === true)}
-                  data-testid="checkbox-water-required"
-                />
-                <Label htmlFor="waterRequired" className="flex items-center gap-1.5 cursor-pointer">
-                  <Droplets className="h-4 w-4 text-blue-500" /> Water/Sink Required
-                </Label>
-              </div>
-              
-              <div className="flex items-center space-x-2">
-                <Checkbox
-                  id="gasUsage"
-                  checked={gasUsage}
-                  onCheckedChange={(checked) => setGasUsage(checked === true)}
-                  data-testid="checkbox-gas-usage"
-                />
-                <Label htmlFor="gasUsage" className="flex items-center gap-1.5 cursor-pointer">
-                  <Flame className="h-4 w-4 text-orange-500" /> Uses Gas (LPG)
-                </Label>
-              </div>
-            </div>
-            
-            <div>
-              <Label htmlFor="vehicleDimensions" className="flex items-center gap-1.5">
-                <Truck className="h-3.5 w-3.5" /> Vehicle Dimensions
-              </Label>
-              <Input
-                id="vehicleDimensions"
-                value={vehicleDimensions}
-                onChange={(e) => setVehicleDimensions(e.target.value)}
-                placeholder="e.g., 4m x 2.5m van, or food truck 6m x 2.2m"
-                data-testid="input-vehicle-dimensions"
-              />
-              <p className="text-xs text-muted-foreground mt-1">Only required if you use a vehicle for trading</p>
             </div>
           </CardContent>
         </Card>
