@@ -282,26 +282,26 @@ export default function Waitlist() {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
         <Card className="bg-white border">
           <CardContent className="p-5">
+            <p className="text-sm text-muted-foreground mb-1">Pending Applications</p>
             <p className="text-3xl font-serif font-bold text-foreground" data-testid="text-pending-count">{stats.pending}</p>
-            <p className="text-sm text-muted-foreground mt-1">Pending Applications</p>
           </CardContent>
         </Card>
         <Card className="bg-white border">
           <CardContent className="p-5">
+            <p className="text-sm text-muted-foreground mb-1">In Repository</p>
             <p className="text-3xl font-serif font-bold text-foreground" data-testid="text-saved-count">{stats.saved}</p>
-            <p className="text-sm text-muted-foreground mt-1">In Repository</p>
           </CardContent>
         </Card>
         <Card className="bg-white border">
           <CardContent className="p-5">
+            <p className="text-sm text-muted-foreground mb-1">Approved</p>
             <p className="text-3xl font-serif font-bold text-foreground" data-testid="text-approved-count">{stats.approved}</p>
-            <p className="text-sm text-muted-foreground mt-1">Approved</p>
           </CardContent>
         </Card>
         <Card className="bg-white border">
           <CardContent className="p-5">
+            <p className="text-sm text-muted-foreground mb-1">Rejected</p>
             <p className="text-3xl font-serif font-bold text-foreground" data-testid="text-rejected-count">{stats.rejected}</p>
-            <p className="text-sm text-muted-foreground mt-1">Rejected</p>
           </CardContent>
         </Card>
       </div>
