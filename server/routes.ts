@@ -1332,14 +1332,6 @@ export async function registerRoutes(
         'trailer': 'large',
       };
       
-      // Build notes from all application context
-      const noteParts: string[] = [];
-      if (application.experience) noteParts.push(`Experience: ${application.experience}`);
-      if (application.tradingDates) noteParts.push(`Trading preference: ${application.tradingDates}`);
-      if (application.qualityStandards && application.qualityStandards.length > 0) {
-        noteParts.push(`Quality standards: ${application.qualityStandards.join(', ')}`);
-      }
-      
       const traderData = {
         businessName: application.companyName,
         contactName: application.contactName,
@@ -1365,7 +1357,9 @@ export async function registerRoutes(
         gasUsage: application.gasUsage === 'yes',
         vehicleDimensions: application.vehicleDimensions || undefined,
         
-        notes: noteParts.length > 0 ? noteParts.join('\n') : undefined,
+        experience: application.experience || undefined,
+        tradingDates: application.tradingDates || undefined,
+        qualityStandards: application.qualityStandards || [],
       };
 
       const trader = await storage.createTrader(traderData);

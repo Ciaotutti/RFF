@@ -48,6 +48,10 @@ export const traders = pgTable("traders", {
   gasUsage: boolean("gas_usage").default(false),
   vehicleDimensions: text("vehicle_dimensions"),
   
+  experience: text("experience"),
+  tradingDates: text("trading_dates"),
+  qualityStandards: text("quality_standards").array().notNull().default(sql`ARRAY[]::text[]`),
+  
   notes: text("notes"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -76,6 +80,9 @@ export const insertTraderSchema = createInsertSchema(traders).omit({
   waterRequired: true,
   gasUsage: true,
   vehicleDimensions: true,
+  experience: true,
+  tradingDates: true,
+  qualityStandards: true,
 });
 
 export type InsertTrader = z.infer<typeof insertTraderSchema>;

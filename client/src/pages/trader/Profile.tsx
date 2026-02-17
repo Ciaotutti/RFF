@@ -28,6 +28,19 @@ const DIETARY_OPTIONS = [
   { value: "nut-free", label: "Nut-Free" },
 ];
 
+const QUALITY_STANDARDS_OPTIONS = [
+  { value: "Organic or Biodynamic", label: "Organic or Biodynamic" },
+  { value: "Free-range", label: "Free-range" },
+  { value: "RSPCA Freedom Food Certified", label: "RSPCA Freedom Food Certified" },
+  { value: "Sustainable/MSC Fish", label: "Sustainable/MSC Fish" },
+  { value: "Fair Trade Certified", label: "Fair Trade Certified" },
+];
+
+const TRADING_DATES_OPTIONS = [
+  { value: "regular", label: "Regular weekly trading" },
+  { value: "one-off", label: "One-off dates only" },
+];
+
 const STALL_SIZES = [
   { value: "small", label: "Small (2m x 2m)" },
   { value: "medium", label: "Medium (3m x 3m)" },
@@ -63,6 +76,9 @@ export default function Profile() {
   const [waterRequired, setWaterRequired] = useState(false);
   const [gasUsage, setGasUsage] = useState(false);
   const [vehicleDimensions, setVehicleDimensions] = useState("");
+  const [experience, setExperience] = useState("");
+  const [tradingDates, setTradingDates] = useState("");
+  const [qualityStandards, setQualityStandards] = useState<string[]>([]);
 
   const [allMarkets, setAllMarkets] = useState<Market[]>([]);
   const [traderMarkets, setTraderMarkets] = useState<Market[]>([]);
@@ -94,6 +110,9 @@ export default function Profile() {
             setWaterRequired(t.waterRequired || false);
             setGasUsage(t.gasUsage || false);
             setVehicleDimensions(t.vehicleDimensions || "");
+            setExperience(t.experience || "");
+            setTradingDates(t.tradingDates || "");
+            setQualityStandards(t.qualityStandards || []);
             
             const names = t.contactNames && t.contactNames.length > 0 ? t.contactNames : [t.contactName];
             const emails = t.emails && t.emails.length > 0 ? t.emails : [t.email];
@@ -316,7 +335,10 @@ export default function Profile() {
           powerRequirements,
           waterRequired,
           gasUsage,
-          vehicleDimensions
+          vehicleDimensions,
+          experience,
+          tradingDates,
+          qualityStandards
         })
       });
 
@@ -481,6 +503,71 @@ export default function Profile() {
                     />
                     <Label 
                       htmlFor={`dietary-${option.value}`}
+                      className="text-sm font-normal cursor-pointer"
+                    >
+                      {option.label}
+                    </Label>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Experience & Trading Preferences</CardTitle>
+            <CardDescription>Your market experience and trading schedule preferences</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div>
+              <Label htmlFor="experience">Market Experience</Label>
+              <Textarea
+                id="experience"
+                value={experience}
+                onChange={(e) => setExperience(e.target.value)}
+                placeholder="List any festivals or markets you have recently traded at..."
+                rows={3}
+                data-testid="input-experience"
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="tradingDates">Trading Dates Preference</Label>
+              <Select value={tradingDates} onValueChange={setTradingDates}>
+                <SelectTrigger data-testid="select-trading-dates">
+                  <SelectValue placeholder="Select trading preference" />
+                </SelectTrigger>
+                <SelectContent>
+                  {TRADING_DATES_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div>
+              <Label>Quality & Welfare Standards</Label>
+              <p className="text-sm text-muted-foreground mb-2">Select all that apply to your ingredients</p>
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                {QUALITY_STANDARDS_OPTIONS.map((option) => (
+                  <div key={option.value} className="flex items-center space-x-2">
+                    <Checkbox
+                      id={`quality-${option.value}`}
+                      checked={qualityStandards.includes(option.value)}
+                      onCheckedChange={(checked) => {
+                        if (checked) {
+                          setQualityStandards([...qualityStandards, option.value]);
+                        } else {
+                          setQualityStandards(qualityStandards.filter(q => q !== option.value));
+                        }
+                      }}
+                      data-testid={`checkbox-quality-${option.value}`}
+                    />
+                    <Label
+                      htmlFor={`quality-${option.value}`}
                       className="text-sm font-normal cursor-pointer"
                     >
                       {option.label}
