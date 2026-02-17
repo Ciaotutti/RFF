@@ -397,94 +397,88 @@ export default function OrganiserTraderDetail() {
                 <CardTitle>Contact Details & Stats</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="grid grid-cols-2 gap-6">
-                  <div className="space-y-4">
-                    <div className="flex items-start gap-3">
-                      <div className="mt-1 bg-muted p-1.5 rounded">
-                        <Users className="h-4 w-4 text-muted-foreground" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium">Contact Person</p>
-                        <p className="text-sm text-muted-foreground">{trader.contactName}</p>
-                      </div>
+                <div className="space-y-3">
+                  <div className="flex items-center gap-3">
+                    <div className="shrink-0 bg-muted p-1.5 rounded">
+                      <Users className="h-4 w-4 text-muted-foreground" />
                     </div>
-                    <div className="flex items-start gap-3">
-                      <div className="mt-1 bg-muted p-1.5 rounded">
-                        <Mail className="h-4 w-4 text-muted-foreground" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium">Email</p>
-                        <a href={`mailto:${trader.email}`} className="text-sm text-primary hover:underline break-all">{trader.email}</a>
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-3">
-                      <div className="mt-1 bg-muted p-1.5 rounded">
-                        <Phone className="h-4 w-4 text-muted-foreground" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium">Phone</p>
-                        <p className="text-sm text-muted-foreground">{trader.phone || 'Not provided'}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-3">
-                      <div className="mt-1 bg-muted p-1.5 rounded">
-                        <Badge variant="secondary" className="h-6 w-6 flex items-center justify-center p-0 text-xs">{trader.category.charAt(0)}</Badge>
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium">Category</p>
-                        <p className="text-sm text-muted-foreground">{trader.category}</p>
-                      </div>
+                    <div className="min-w-0">
+                      <p className="text-xs text-muted-foreground">Contact Person</p>
+                      <p className="text-sm font-medium truncate">{trader.contactName}</p>
                     </div>
                   </div>
-                  
-                  <div className="space-y-4 border-l pl-6">
-                    <div className="flex items-start gap-3" data-testid="stat-date-joined">
-                      <div className="mt-1 bg-muted p-1.5 rounded">
-                        <CalendarDays className="h-4 w-4 text-muted-foreground" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium">Date Joined</p>
-                        <p className="text-sm text-muted-foreground">
-                          {trader.createdAt ? new Date(trader.createdAt).toLocaleDateString('en-GB', { 
-                            day: 'numeric', 
-                            month: 'short', 
-                            year: 'numeric' 
-                          }) : 'Unknown'}
-                        </p>
-                      </div>
+                  <div className="flex items-center gap-3">
+                    <div className="shrink-0 bg-muted p-1.5 rounded">
+                      <Mail className="h-4 w-4 text-muted-foreground" />
                     </div>
-                    <div className="flex items-start gap-3" data-testid="stat-markets-attended">
-                      <div className="mt-1 bg-muted p-1.5 rounded">
-                        <TrendingUp className="h-4 w-4 text-muted-foreground" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium">Markets Attended</p>
-                        <p className="text-sm text-muted-foreground">{marketsAttended}</p>
-                      </div>
+                    <div className="min-w-0">
+                      <p className="text-xs text-muted-foreground">Email</p>
+                      <a href={`mailto:${trader.email}`} className="text-sm font-medium text-primary hover:underline break-all">{trader.email}</a>
                     </div>
-                    <div className="flex items-start gap-3" data-testid="stat-compliance">
-                      <div className="mt-1 bg-muted p-1.5 rounded">
-                        {stats.approved === stats.total ? (
-                          <ShieldCheck className="h-4 w-4 text-green-600" />
-                        ) : stats.approved > 0 || stats.pending > 0 ? (
-                          <ShieldAlert className="h-4 w-4 text-amber-600" />
-                        ) : (
-                          <ShieldX className="h-4 w-4 text-red-600" />
-                        )}
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium">Compliance</p>
-                        <p className="text-sm">
-                          {stats.approved === stats.total ? (
-                            <span className="text-green-600">Fully Compliant</span>
-                          ) : stats.approved > 0 || stats.pending > 0 ? (
-                            <span className="text-amber-600">{stats.approved}/{stats.total} Approved</span>
-                          ) : (
-                            <span className="text-red-600">Not Compliant</span>
-                          )}
-                        </p>
-                      </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className="shrink-0 bg-muted p-1.5 rounded">
+                      <Phone className="h-4 w-4 text-muted-foreground" />
                     </div>
+                    <div className="min-w-0">
+                      <p className="text-xs text-muted-foreground">Phone</p>
+                      <p className="text-sm font-medium">{trader.phone || 'Not provided'}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className="shrink-0 bg-muted p-1.5 rounded">
+                      <Badge variant="secondary" className="h-6 w-6 flex items-center justify-center p-0 text-xs">{trader.category.charAt(0)}</Badge>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs text-muted-foreground">Category</p>
+                      <p className="text-sm font-medium">{trader.category}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <Separator className="my-4" />
+
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div data-testid="stat-date-joined" className="space-y-1">
+                    <div className="mx-auto bg-muted p-1.5 rounded w-fit">
+                      <CalendarDays className="h-4 w-4 text-muted-foreground" />
+                    </div>
+                    <p className="text-sm font-semibold">
+                      {trader.createdAt ? new Date(trader.createdAt).toLocaleDateString('en-GB', { 
+                        day: 'numeric', 
+                        month: 'short', 
+                        year: 'numeric' 
+                      }) : '—'}
+                    </p>
+                    <p className="text-xs text-muted-foreground">Joined</p>
+                  </div>
+                  <div data-testid="stat-markets-attended" className="space-y-1">
+                    <div className="mx-auto bg-muted p-1.5 rounded w-fit">
+                      <TrendingUp className="h-4 w-4 text-muted-foreground" />
+                    </div>
+                    <p className="text-sm font-semibold">{marketsAttended}</p>
+                    <p className="text-xs text-muted-foreground">Markets Attended</p>
+                  </div>
+                  <div data-testid="stat-compliance" className="space-y-1">
+                    <div className="mx-auto p-1.5 rounded w-fit bg-muted">
+                      {stats.approved === stats.total ? (
+                        <ShieldCheck className="h-4 w-4 text-green-600" />
+                      ) : stats.approved > 0 || stats.pending > 0 ? (
+                        <ShieldAlert className="h-4 w-4 text-amber-600" />
+                      ) : (
+                        <ShieldX className="h-4 w-4 text-red-600" />
+                      )}
+                    </div>
+                    <p className="text-sm font-semibold">
+                      {stats.approved === stats.total ? (
+                        <span className="text-green-600">Full</span>
+                      ) : stats.approved > 0 || stats.pending > 0 ? (
+                        <span className="text-amber-600">{stats.approved}/{stats.total}</span>
+                      ) : (
+                        <span className="text-red-600">None</span>
+                      )}
+                    </p>
+                    <p className="text-xs text-muted-foreground">Compliance</p>
                   </div>
                 </div>
               </CardContent>
