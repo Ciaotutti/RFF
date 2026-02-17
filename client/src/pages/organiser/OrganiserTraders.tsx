@@ -2,19 +2,109 @@ import OrganiserLayout from "@/components/OrganiserLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Search, MoreHorizontal, CheckCircle2, AlertTriangle, XCircle, Clock, BarChart3, Store, MapPin } from "lucide-react";
+import { Search, MoreHorizontal, CheckCircle2, AlertTriangle, XCircle, Clock, Store, MapPin, ChevronDown, X } from "lucide-react";
 import { Link } from "wouter";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useQuery } from "@tanstack/react-query";
 import type { Trader, MarketCategory, TraderCategoryAccess } from "@shared/schema";
 
+function MultiSelectFilter({ 
+  label, 
+  options, 
+  selected, 
+  onChange 
+}: { 
+  label: string; 
+  options: { value: string; label: string }[]; 
+  selected: string[]; 
+  onChange: (values: string[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const toggle = (value: string) => {
+    if (selected.includes(value)) {
+      onChange(selected.filter(v => v !== value));
+    } else {
+      onChange([...selected, value]);
+    }
+  };
+
+  const displayText = selected.length === 0 
+    ? label
+    : selected.length === 1 
+      ? options.find(o => o.value === selected[0])?.label || selected[0]
+      : `${selected.length} selected`;
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        className="flex h-9 w-full items-center justify-between whitespace-nowrap rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm ring-offset-background focus:outline-none focus:ring-1 focus:ring-ring"
+        data-testid={`filter-${label.toLowerCase().replace(/\s/g, '-')}`}
+      >
+        <span className={selected.length === 0 ? "text-muted-foreground" : ""}>
+          {displayText}
+        </span>
+        <ChevronDown className="h-4 w-4 opacity-50 ml-2 shrink-0" />
+      </button>
+      {open && (
+        <div className="absolute z-50 mt-1 w-full min-w-[180px] rounded-md border bg-popover p-1 shadow-md">
+          {selected.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onChange([])}
+              className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground cursor-pointer"
+            >
+              <X className="h-3 w-3" /> Clear all
+            </button>
+          )}
+          <div className="max-h-[200px] overflow-y-auto">
+            {options.map(option => {
+              const isSelected = selected.includes(option.value);
+              return (
+                <button
+                  type="button"
+                  key={option.value}
+                  onClick={() => toggle(option.value)}
+                  className={`flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm cursor-pointer hover:bg-accent hover:text-accent-foreground ${
+                    isSelected ? 'bg-accent/50 font-medium' : ''
+                  }`}
+                  data-testid={`filter-option-${option.value}`}
+                >
+                  <div className={`h-4 w-4 rounded border flex items-center justify-center shrink-0 ${
+                    isSelected ? 'bg-primary border-primary' : 'border-input'
+                  }`}>
+                    {isSelected && <CheckCircle2 className="h-3 w-3 text-primary-foreground" />}
+                  </div>
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function OrganiserTraders() {
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [categoryFilter, setCategoryFilter] = useState<string>("all");
-  const [marketCategoryFilter, setMarketCategoryFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<string[]>([]);
+  const [categoryFilter, setCategoryFilter] = useState<string[]>([]);
+  const [marketCategoryFilter, setMarketCategoryFilter] = useState<string[]>([]);
 
   const { data: traders = [], isLoading, isError, error } = useQuery<Trader[]>({
     queryKey: ['traders'],
@@ -79,10 +169,10 @@ export default function OrganiserTraders() {
       const matchesSearch = t.businessName.toLowerCase().includes(searchLower) || 
                             t.contactName.toLowerCase().includes(searchLower) ||
                             contactNamesMatch;
-      const matchesStatus = statusFilter === "all" || t.status === statusFilter;
-      const matchesCategory = categoryFilter === "all" || t.category === categoryFilter;
+      const matchesStatus = statusFilter.length === 0 || statusFilter.includes(t.status);
+      const matchesCategory = categoryFilter.length === 0 || categoryFilter.includes(t.category);
       const traderCategoryIds = traderCategoryAccessMap[t.id] || [];
-      const matchesMarketCategory = marketCategoryFilter === "all" || traderCategoryIds.includes(marketCategoryFilter);
+      const matchesMarketCategory = marketCategoryFilter.length === 0 || marketCategoryFilter.some(id => traderCategoryIds.includes(id));
       
       return matchesSearch && matchesStatus && matchesCategory && matchesMarketCategory;
     }),
@@ -117,6 +207,8 @@ export default function OrganiserTraders() {
     return categoryIds.length;
   };
 
+  const hasActiveFilters = statusFilter.length > 0 || categoryFilter.length > 0 || marketCategoryFilter.length > 0 || search.length > 0;
+
   return (
     <OrganiserLayout>
       <div className="space-y-6">
@@ -126,9 +218,6 @@ export default function OrganiserTraders() {
             <p className="text-muted-foreground mt-1">Comprehensive database of all traders, compliance, and history.</p>
           </div>
           <div className="flex gap-2">
-            <Button variant="outline">
-              <BarChart3 className="mr-2 h-4 w-4" /> Reports
-            </Button>
             <Button>
               Export Matrix CSV
             </Button>
@@ -145,46 +234,29 @@ export default function OrganiserTraders() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <div>
-            <Select value={marketCategoryFilter} onValueChange={setMarketCategoryFilter}>
-              <SelectTrigger>
-                <SelectValue placeholder="Filter by Market" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Markets</SelectItem>
-                {marketCategories.filter(cat => cat.id).map(cat => (
-                  <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div>
-            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-              <SelectTrigger>
-                <SelectValue placeholder="Filter by Category" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Categories</SelectItem>
-                {uniqueCategories.map(cat => (
-                  <SelectItem key={cat} value={cat}>{cat}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div>
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger>
-                <SelectValue placeholder="Filter by Status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Statuses</SelectItem>
-                <SelectItem value="active">Active</SelectItem>
-                <SelectItem value="pending">Pending</SelectItem>
-                <SelectItem value="incomplete">Incomplete</SelectItem>
-                <SelectItem value="suspended">Suspended</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+          <MultiSelectFilter
+            label="All Markets"
+            options={marketCategories.filter(cat => cat.id).map(cat => ({ value: cat.id, label: cat.name }))}
+            selected={marketCategoryFilter}
+            onChange={setMarketCategoryFilter}
+          />
+          <MultiSelectFilter
+            label="All Categories"
+            options={uniqueCategories.map(cat => ({ value: cat, label: cat }))}
+            selected={categoryFilter}
+            onChange={setCategoryFilter}
+          />
+          <MultiSelectFilter
+            label="All Statuses"
+            options={[
+              { value: 'active', label: 'Active' },
+              { value: 'pending', label: 'Pending' },
+              { value: 'incomplete', label: 'Incomplete' },
+              { value: 'suspended', label: 'Suspended' },
+            ]}
+            selected={statusFilter}
+            onChange={setStatusFilter}
+          />
         </div>
 
         {isLoading ? (
@@ -211,7 +283,6 @@ export default function OrganiserTraders() {
             <div key={trader.id} className="bg-white border rounded-lg p-5 shadow-sm hover:shadow-md transition-all duration-200">
               <div className="flex flex-col md:flex-row gap-6">
                 
-                {/* 1. Identity & Contact */}
                 <div className="md:w-[280px] shrink-0">
                   <div className="flex items-start justify-between mb-2">
                     <Link href={`/organiser/traders/${trader.id}`}>
@@ -245,7 +316,6 @@ export default function OrganiserTraders() {
                   </div>
                 </div>
 
-                {/* 2. Market Access - The Main Visual Feature */}
                 <div className="flex-1 md:border-l md:border-dashed border-slate-200 md:pl-6 min-h-[100px]">
                   <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3 flex items-center gap-2">
                     <MapPin className="w-3 h-3" /> Market Access Permissions
@@ -284,7 +354,6 @@ export default function OrganiserTraders() {
                   })()}
                 </div>
 
-                {/* 3. Stats & Actions */}
                 <div className="md:w-[200px] shrink-0 flex flex-col justify-between md:border-l md:border-slate-100 md:pl-6">
                   <div>
                     <div className="flex items-center justify-between mb-2">
@@ -337,7 +406,7 @@ export default function OrganiserTraders() {
                 <div className="flex flex-col items-center gap-2">
                   <Search className="h-8 w-8 text-slate-300" />
                   <p>No traders found matching your criteria.</p>
-                  <Button variant="link" onClick={() => {setSearch(""); setStatusFilter("all"); setCategoryFilter("all"); setMarketCategoryFilter("all");}}>
+                  <Button variant="link" onClick={() => {setSearch(""); setStatusFilter([]); setCategoryFilter([]); setMarketCategoryFilter([]);}}>
                     Clear all filters
                   </Button>
                 </div>
