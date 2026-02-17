@@ -21,7 +21,10 @@ import {
 import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { Trader, ComplianceDocument } from "@shared/schema";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
+import { Plus, MessageSquare } from "lucide-react";
+import type { Trader, ComplianceDocument, TraderNote } from "@shared/schema";
 
 const DOCUMENT_TYPE_LABELS: Record<string, string> = {
   insurance: 'Insurance',
@@ -49,6 +52,11 @@ export default function TraderProfiles() {
   const [traderDocuments, setTraderDocuments] = useState<ComplianceDocument[]>([]);
   const [loadingDocuments, setLoadingDocuments] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [traderNotesList, setTraderNotesList] = useState<TraderNote[]>([]);
+  const [loadingNotes, setLoadingNotes] = useState(false);
+  const [newNoteContent, setNewNoteContent] = useState("");
+  const [savingNote, setSavingNote] = useState(false);
+  const { toast } = useToast();
 
   useEffect(() => {
     fetchTraders();
@@ -90,10 +98,56 @@ export default function TraderProfiles() {
       trader.category.toLowerCase().includes(searchTerm.toLowerCase());
   });
 
+  const fetchTraderNotes = async (traderId: string) => {
+    setLoadingNotes(true);
+    try {
+      const res = await fetch(`/api/traders/${traderId}/notes`);
+      if (res.ok) {
+        const data = await res.json();
+        setTraderNotesList(data);
+      }
+    } catch (error) {
+      console.error('Failed to fetch notes:', error);
+    } finally {
+      setLoadingNotes(false);
+    }
+  };
+
+  const handleAddNote = async () => {
+    if (!selectedTrader || !newNoteContent.trim()) return;
+    setSavingNote(true);
+    try {
+      const res = await fetch(`/api/traders/${selectedTrader.id}/notes`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          authorName: 'Market Manager',
+          authorRole: 'market_manager',
+          content: newNoteContent.trim()
+        })
+      });
+      if (res.ok) {
+        const note = await res.json();
+        setTraderNotesList(prev => [note, ...prev]);
+        setNewNoteContent("");
+        toast({ title: "Note Added", description: "Your note has been saved." });
+      } else {
+        throw new Error('Failed to save note');
+      }
+    } catch (error) {
+      console.error('Failed to save note:', error);
+      toast({ variant: "destructive", title: "Error", description: "Failed to save note." });
+    } finally {
+      setSavingNote(false);
+    }
+  };
+
   const openTraderProfile = (trader: Trader) => {
     setSelectedTrader(trader);
     setDialogOpen(true);
+    setNewNoteContent("");
     fetchTraderDocuments(trader.id);
+    fetchTraderNotes(trader.id);
   };
 
   const getDocumentStats = () => {
@@ -398,12 +452,47 @@ export default function TraderProfiles() {
                   </TabsContent>
 
                   <TabsContent value="notes" className="mt-4 space-y-3">
-                    {selectedTrader.notes ? (
-                      <div className="p-3 rounded-lg bg-muted/50 text-sm whitespace-pre-line">
-                        {selectedTrader.notes}
+                    <div className="flex gap-2">
+                      <Textarea
+                        placeholder="Add a note..."
+                        rows={2}
+                        value={newNoteContent}
+                        onChange={(e) => setNewNoteContent(e.target.value)}
+                        className="text-sm"
+                        data-testid="input-mm-note"
+                      />
+                      <Button 
+                        size="sm" 
+                        className="shrink-0 self-end"
+                        onClick={handleAddNote}
+                        disabled={savingNote || !newNoteContent.trim()}
+                        data-testid="button-mm-add-note"
+                      >
+                        {savingNote ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                      </Button>
+                    </div>
+                    {loadingNotes ? (
+                      <div className="flex items-center justify-center py-6">
+                        <Loader2 className="h-5 w-5 animate-spin text-primary" />
                       </div>
+                    ) : traderNotesList.length === 0 ? (
+                      <p className="text-center text-muted-foreground py-6">No notes for this trader.</p>
                     ) : (
-                      <p className="text-center text-muted-foreground py-8">No notes for this trader.</p>
+                      <div className="max-h-[300px] overflow-y-auto space-y-3 pr-1" data-testid="mm-notes-timeline">
+                        {traderNotesList.map((note) => (
+                          <div key={note.id} className="border-l-2 border-primary/20 pl-3 py-1" data-testid={`mm-note-${note.id}`}>
+                            <div className="flex items-center gap-2 mb-1">
+                              <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+                                {note.authorRole === 'market_manager' ? 'Market Manager' : 'Organiser'}
+                              </Badge>
+                              <span className="text-[11px] text-muted-foreground">
+                                {note.authorName} &middot; {new Date(note.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                              </span>
+                            </div>
+                            <p className="text-sm">{note.content}</p>
+                          </div>
+                        ))}
+                      </div>
                     )}
                   </TabsContent>
                 </Tabs>

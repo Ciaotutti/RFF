@@ -34,7 +34,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import type { Trader, MarketCategory, TraderCategoryAccess, ComplianceDocument } from "@shared/schema";
+import type { Trader, MarketCategory, TraderCategoryAccess, ComplianceDocument, TraderNote } from "@shared/schema";
 
 const DOCUMENT_TYPE_LABELS: Record<string, string> = {
   insurance: 'Insurance',
@@ -78,6 +78,7 @@ export default function OrganiserTraderDetail() {
   const [noteDialogOpen, setNoteDialogOpen] = useState(false);
   const [noteContent, setNoteContent] = useState("");
   const [savingNote, setSavingNote] = useState(false);
+  const [traderNotes, setTraderNotes] = useState<TraderNote[]>([]);
   
   const [complianceDocuments, setComplianceDocuments] = useState<ComplianceDocument[]>([]);
   const [reviewingDocId, setReviewingDocId] = useState<string | null>(null);
@@ -96,12 +97,13 @@ export default function OrganiserTraderDetail() {
 
   const fetchData = async () => {
     try {
-      const [traderRes, categoriesRes, accessRes, checkInsRes, documentsRes] = await Promise.all([
+      const [traderRes, categoriesRes, accessRes, checkInsRes, documentsRes, notesRes] = await Promise.all([
         fetch(`/api/traders/${traderId}`),
         fetch('/api/market-categories'),
         fetch(`/api/category-access/trader/${traderId}`),
         fetch(`/api/traders/${traderId}/check-ins`),
-        fetch(`/api/documents/trader/${traderId}`)
+        fetch(`/api/documents/trader/${traderId}`),
+        fetch(`/api/traders/${traderId}/notes`)
       ]);
       
       if (traderRes.ok) {
@@ -124,6 +126,10 @@ export default function OrganiserTraderDetail() {
       if (documentsRes.ok) {
         const documentsData = await documentsRes.json();
         setComplianceDocuments(documentsData);
+      }
+      if (notesRes.ok) {
+        const notesData = await notesRes.json();
+        setTraderNotes(notesData);
       }
     } catch (error) {
       console.error('Failed to fetch data:', error);
@@ -305,25 +311,23 @@ export default function OrganiserTraderDetail() {
   };
 
   const handleSaveNote = async () => {
-    if (!traderId) return;
+    if (!traderId || !noteContent.trim()) return;
     
     setSavingNote(true);
     try {
-      const existingNotes = trader?.notes || '';
-      const timestamp = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-      const newNote = existingNotes 
-        ? `${existingNotes}\n\n[${timestamp}] ${noteContent}`
-        : `[${timestamp}] ${noteContent}`;
-      
-      const res = await fetch(`/api/traders/${traderId}`, {
-        method: 'PATCH',
+      const res = await fetch(`/api/traders/${traderId}/notes`, {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ notes: newNote })
+        body: JSON.stringify({ 
+          authorName: 'Organiser',
+          authorRole: 'organiser',
+          content: noteContent.trim()
+        })
       });
       
       if (res.ok) {
-        const updatedTrader = await res.json();
-        setTrader(updatedTrader);
+        const newNote = await res.json();
+        setTraderNotes(prev => [newNote, ...prev]);
         toast({
           title: "Note Added",
           description: "Your note has been saved.",
@@ -485,27 +489,39 @@ export default function OrganiserTraderDetail() {
             </Card>
 
             <Card>
-              <CardHeader>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
                 <CardTitle>Notes</CardTitle>
-              </CardHeader>
-              <CardContent>
-                {trader.notes ? (
-                  <div className="text-sm text-muted-foreground whitespace-pre-line">
-                    {trader.notes}
-                  </div>
-                ) : (
-                  <p className="text-sm text-muted-foreground italic">
-                    No notes added for this trader.
-                  </p>
-                )}
                 <Button 
-                  variant="link" 
-                  className="px-0 mt-2 h-auto text-xs"
+                  variant="outline" 
+                  size="sm"
                   onClick={() => setNoteDialogOpen(true)}
                   data-testid="button-add-note"
                 >
                   <Plus className="h-3 w-3 mr-1" /> Add Note
                 </Button>
+              </CardHeader>
+              <CardContent>
+                {traderNotes.length === 0 ? (
+                  <p className="text-sm text-muted-foreground italic">
+                    No notes added for this trader.
+                  </p>
+                ) : (
+                  <div className="max-h-[400px] overflow-y-auto space-y-3 pr-1" data-testid="notes-timeline">
+                    {traderNotes.map((note) => (
+                      <div key={note.id} className="border-l-2 border-primary/20 pl-3 py-1" data-testid={`note-${note.id}`}>
+                        <div className="flex items-center gap-2 mb-1">
+                          <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+                            {note.authorRole === 'market_manager' ? 'Market Manager' : 'Organiser'}
+                          </Badge>
+                          <span className="text-[11px] text-muted-foreground">
+                            {note.authorName} &middot; {new Date(note.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                        </div>
+                        <p className="text-sm">{note.content}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </CardContent>
             </Card>
           </div>
@@ -834,7 +850,7 @@ export default function OrganiserTraderDetail() {
             <DialogHeader>
               <DialogTitle>Add Note</DialogTitle>
               <DialogDescription>
-                Add an internal note about this trader. Only organisers can see these notes.
+                Add an internal note about this trader. Only organisers and market managers can see these notes.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-4">
