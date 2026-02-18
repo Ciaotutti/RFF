@@ -41,6 +41,18 @@ export default function OrganiserLayout({ children }: LayoutProps) {
     }
   });
 
+  const { data: unreadMessageData } = useQuery<{ count: number }>({
+    queryKey: ['/api/organiser-notifications/message-count'],
+    queryFn: async () => {
+      const res = await fetch('/api/organiser-notifications/message-count');
+      if (!res.ok) return { count: 0 };
+      return res.json();
+    },
+    refetchInterval: 30000,
+  });
+
+  const unreadMessageCount = unreadMessageData?.count || 0;
+
   const navItems = [
     { icon: LayoutDashboard, label: "Overview", href: "/organiser/dashboard" },
     { icon: Users, label: "Traders", href: "/organiser/traders" },
@@ -49,7 +61,7 @@ export default function OrganiserLayout({ children }: LayoutProps) {
     { icon: Map, label: "Stall Map", href: "/organiser/stall-map" },
     { icon: ClipboardList, label: "Waitlist", href: "/organiser/waitlist", badge: pendingApplications.length > 0 ? pendingApplications.length : undefined },
     { icon: Inbox, label: "Interest Requests", href: "/organiser/interest-requests" },
-    { icon: MessageSquare, label: "Messaging", href: "/organiser/messaging" },
+    { icon: MessageSquare, label: "Messaging", href: "/organiser/messaging", badge: unreadMessageCount > 0 ? unreadMessageCount : undefined },
     { icon: FileText, label: "Approvals", href: "/organiser/approvals" },
   ];
 

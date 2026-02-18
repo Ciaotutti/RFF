@@ -1772,9 +1772,20 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/organiser-notifications/message-count", async (req, res) => {
+    try {
+      const count = await storage.getOrganiserUnreadMessageCount();
+      res.json({ count });
+    } catch (error) {
+      console.error("Error fetching unread message count:", error);
+      res.status(500).json({ error: "Failed to fetch unread message count" });
+    }
+  });
+
   app.post("/api/organiser-notifications", async (req, res) => {
     try {
       const notification = await storage.createOrganiserNotification(req.body);
+      io.emit('notifications:updated', { type: 'organiser' });
       res.status(201).json(notification);
     } catch (error) {
       console.error("Error creating notification:", error);

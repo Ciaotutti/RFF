@@ -59,6 +59,7 @@ export function useLiveSync(options: LiveSyncOptions = {}) {
       if (data.type === 'organiser' && isOrganiser) {
         queryClient.invalidateQueries({ queryKey: ['/api/organiser-notifications'] });
         queryClient.invalidateQueries({ queryKey: ['/api/organiser-notifications/count'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/organiser-notifications/message-count'] });
       }
     });
 

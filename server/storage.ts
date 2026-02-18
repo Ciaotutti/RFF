@@ -149,6 +149,7 @@ export interface IStorage {
   getAllOrganiserNotifications(): Promise<OrganiserNotification[]>;
   getUnreadOrganiserNotifications(): Promise<OrganiserNotification[]>;
   getOrganiserNotificationCount(): Promise<number>;
+  getOrganiserUnreadMessageCount(): Promise<number>;
   createOrganiserNotification(notification: InsertOrganiserNotification): Promise<OrganiserNotification>;
   markOrganiserNotificationAsRead(id: string): Promise<OrganiserNotification | undefined>;
   markAllOrganiserNotificationsAsRead(): Promise<void>;
@@ -803,6 +804,13 @@ export class DatabaseStorage implements IStorage {
     const result = await db.select({ count: sql<number>`count(*)` })
       .from(organiserNotifications)
       .where(eq(organiserNotifications.isRead, false));
+    return Number(result[0]?.count || 0);
+  }
+
+  async getOrganiserUnreadMessageCount(): Promise<number> {
+    const result = await db.select({ count: sql<number>`count(*)` })
+      .from(organiserNotifications)
+      .where(and(eq(organiserNotifications.isRead, false), eq(organiserNotifications.type, 'message')));
     return Number(result[0]?.count || 0);
   }
 
