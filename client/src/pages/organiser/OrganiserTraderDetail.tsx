@@ -276,14 +276,14 @@ export default function OrganiserTraderDetail() {
     
     setSendingMessage(true);
     try {
-      const res = await fetch('/api/messages/send', {
+      const res = await fetch('/api/conversations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          traderId,
           subject: messageSubject,
-          content: messageContent,
-          category: 'general',
-          traderIds: [traderId],
+          message: messageContent,
+          senderType: 'organiser',
         })
       });
       

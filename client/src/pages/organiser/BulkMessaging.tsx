@@ -88,10 +88,6 @@ export default function BulkMessaging() {
     queryKey: ["/api/message-templates"],
   });
 
-  const { data: sentMessages = [] } = useQuery<Message[]>({
-    queryKey: ["/api/messages"],
-  });
-
   const { data: conversationThreads = [] } = useQuery<ThreadWithTraderName[]>({
     queryKey: ["/api/conversations/organiser"],
     queryFn: async () => {
@@ -134,19 +130,29 @@ export default function BulkMessaging() {
 
   const sendMessageMutation = useMutation({
     mutationFn: async (data: { subject: string; content: string; category: string; traderIds: string[]; scheduledFor?: string }) => {
-      const res = await fetch('/api/messages/send', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) throw new Error('Failed to send message');
-      return res.json();
+      const results = await Promise.all(
+        data.traderIds.map(traderId =>
+          fetch('/api/conversations', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              traderId,
+              subject: data.subject,
+              message: data.content,
+              senderType: 'organiser',
+            }),
+          })
+        )
+      );
+      const failed = results.filter(r => !r.ok);
+      if (failed.length === results.length) throw new Error('Failed to send messages');
+      return { sent: results.length - failed.length, failed: failed.length };
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/messages"] });
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/conversations/organiser"] });
       toast({
         title: "Message Sent",
-        description: `Message sent to ${selectedCount} traders successfully.`,
+        description: `Message sent to ${result.sent} trader${result.sent !== 1 ? 's' : ''} successfully.${result.failed > 0 ? ` ${result.failed} failed.` : ''}`,
       });
       setConfirmDialogOpen(false);
       setScheduleDialogOpen(false);
@@ -392,12 +398,12 @@ export default function BulkMessaging() {
     }
   };
 
-  const sentToday = sentMessages.filter(m => {
-    const sentDate = new Date(m.sentAt).toDateString();
-    return sentDate === new Date().toDateString();
+  const sentToday = conversationThreads.filter(t => {
+    const threadDate = new Date(t.createdAt).toDateString();
+    return threadDate === new Date().toDateString();
   }).length;
 
-  const scheduledCount = sentMessages.filter(m => m.status === 'scheduled').length;
+  const scheduledCount = 0;
 
   return (
     <OrganiserLayout>
@@ -921,7 +927,7 @@ export default function BulkMessaging() {
         <TabsContent value="history">
           <Card>
             <CardContent className="p-0">
-              {sentMessages.length === 0 ? (
+              {conversationThreads.length === 0 ? (
                 <div className="py-12 text-center">
                   <Mail className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
                   <h3 className="text-lg font-medium mb-2">No Messages Sent Yet</h3>
@@ -932,34 +938,40 @@ export default function BulkMessaging() {
                   <thead className="bg-muted/50">
                     <tr>
                       <th className="text-left p-4 font-medium text-sm">Subject</th>
-                      <th className="text-left p-4 font-medium text-sm">Category</th>
-                      <th className="text-left p-4 font-medium text-sm">Recipients</th>
-                      <th className="text-left p-4 font-medium text-sm">Sent</th>
+                      <th className="text-left p-4 font-medium text-sm">Trader</th>
+                      <th className="text-left p-4 font-medium text-sm">Last Activity</th>
                       <th className="text-left p-4 font-medium text-sm">Status</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {sentMessages.map((msg) => (
-                      <tr key={msg.id} className="border-t hover:bg-muted/30 transition-colors" data-testid={`sent-message-${msg.id}`}>
+                    {conversationThreads.map((thread) => (
+                      <tr
+                        key={thread.id}
+                        className="border-t hover:bg-muted/30 transition-colors cursor-pointer"
+                        data-testid={`sent-thread-${thread.id}`}
+                        onClick={() => {
+                          setSelectedConversationId(thread.id);
+                          const tabsEl = document.querySelector('[data-testid="tab-inbox"]') as HTMLElement;
+                          tabsEl?.click();
+                        }}
+                      >
                         <td className="p-4">
-                          <p className="font-medium text-sm">{msg.subject}</p>
+                          <p className="font-medium text-sm">{thread.subject}</p>
                         </td>
-                        <td className="p-4">
-                          <Badge variant={msg.category === 'alert' ? 'destructive' : 'secondary'}>
-                            {msg.category}
-                          </Badge>
-                        </td>
-                        <td className="p-4 text-sm">{msg.recipientCount} traders</td>
+                        <td className="p-4 text-sm">{thread.traderName || 'Unknown'}</td>
                         <td className="p-4 text-sm text-muted-foreground">
-                          {new Date(msg.sentAt).toLocaleString()}
+                          {new Date(thread.lastMessageAt).toLocaleString()}
                         </td>
                         <td className="p-4">
-                          <Badge className={cn(
-                            msg.status === 'sent' && "bg-green-100 text-green-700",
-                            msg.status === 'scheduled' && "bg-amber-100 text-amber-700",
-                          )}>
-                            {msg.status}
-                          </Badge>
+                          {thread.organiserUnreadCount > 0 ? (
+                            <Badge className="bg-blue-100 text-blue-700">
+                              {thread.organiserUnreadCount} unread
+                            </Badge>
+                          ) : (
+                            <Badge className="bg-green-100 text-green-700">
+                              Active
+                            </Badge>
+                          )}
                         </td>
                       </tr>
                     ))}

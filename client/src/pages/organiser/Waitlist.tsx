@@ -180,16 +180,16 @@ export default function Waitlist() {
 
   const sendApprovalMessageMutation = useMutation({
     mutationFn: async ({ traderId, subject, content }: { traderId: string; subject: string; content: string }) => {
-      const res = await apiRequest('POST', '/api/messages/send', {
+      const res = await apiRequest('POST', '/api/conversations', {
+        traderId,
         subject,
-        content,
-        category: 'general',
-        traderIds: [traderId],
+        message: content,
+        senderType: 'organiser',
       });
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/messages'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/conversations/organiser'] });
     }
   });
 
