@@ -903,5 +903,59 @@ export const traderNotesRelations = relations(traderNotes, ({ one }) => ({
   }),
 }));
 
+// Conversation Threads - two-way messaging between traders and organisers
+export const conversationThreads = pgTable("conversation_threads", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  traderId: varchar("trader_id").notNull().references(() => traders.id, { onDelete: "cascade" }),
+  subject: text("subject").notNull(),
+  lastMessageAt: timestamp("last_message_at").notNull().defaultNow(),
+  traderUnreadCount: integer("trader_unread_count").notNull().default(0),
+  organiserUnreadCount: integer("organiser_unread_count").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertConversationThreadSchema = createInsertSchema(conversationThreads).omit({
+  id: true,
+  lastMessageAt: true,
+  traderUnreadCount: true,
+  organiserUnreadCount: true,
+  createdAt: true,
+});
+
+export type InsertConversationThread = z.infer<typeof insertConversationThreadSchema>;
+export type ConversationThread = typeof conversationThreads.$inferSelect;
+
+// Conversation Messages - individual messages within a thread
+export const conversationMessages = pgTable("conversation_messages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  threadId: varchar("thread_id").notNull().references(() => conversationThreads.id, { onDelete: "cascade" }),
+  senderType: text("sender_type").notNull(), // 'trader' | 'organiser'
+  content: text("content").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertConversationMessageSchema = createInsertSchema(conversationMessages).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertConversationMessage = z.infer<typeof insertConversationMessageSchema>;
+export type ConversationMessage = typeof conversationMessages.$inferSelect;
+
+export const conversationThreadsRelations = relations(conversationThreads, ({ one, many }) => ({
+  trader: one(traders, {
+    fields: [conversationThreads.traderId],
+    references: [traders.id],
+  }),
+  messages: many(conversationMessages),
+}));
+
+export const conversationMessagesRelations = relations(conversationMessages, ({ one }) => ({
+  thread: one(conversationThreads, {
+    fields: [conversationMessages.threadId],
+    references: [conversationThreads.id],
+  }),
+}));
+
 // Re-export chat models for AI integration
 export * from "./models/chat";

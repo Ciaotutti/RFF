@@ -34,7 +34,10 @@ import {
   type MarketBroadcast, type InsertMarketBroadcast,
   type TraderNote, type InsertTraderNote,
   applicationMessages,
-  type ApplicationMessage, type InsertApplicationMessage
+  type ApplicationMessage, type InsertApplicationMessage,
+  conversationThreads, conversationMessages,
+  type ConversationThread, type InsertConversationThread,
+  type ConversationMessage, type InsertConversationMessage
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, ilike, sql, inArray, and, desc } from "drizzle-orm";
@@ -207,6 +210,19 @@ export interface IStorage {
   // Trader Notes operations
   getTraderNotes(traderId: string): Promise<TraderNote[]>;
   createTraderNote(note: InsertTraderNote): Promise<TraderNote>;
+
+  // Conversation operations
+  getConversationThreadsByTrader(traderId: string): Promise<(ConversationThread & { traderName: string })[]>;
+  getAllConversationThreads(): Promise<(ConversationThread & { traderName: string })[]>;
+  getConversationThread(id: string): Promise<ConversationThread | undefined>;
+  createConversationThread(thread: InsertConversationThread): Promise<ConversationThread>;
+  getConversationMessages(threadId: string): Promise<ConversationMessage[]>;
+  createConversationMessage(message: InsertConversationMessage): Promise<ConversationMessage>;
+  updateThreadLastMessage(threadId: string): Promise<void>;
+  incrementThreadUnread(threadId: string, side: 'trader' | 'organiser'): Promise<void>;
+  markThreadRead(threadId: string, side: 'trader' | 'organiser'): Promise<void>;
+  getTraderTotalUnreadThreads(traderId: string): Promise<number>;
+  getOrganiserTotalUnreadThreads(): Promise<number>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1134,6 +1150,108 @@ export class DatabaseStorage implements IStorage {
   async createTraderNote(note: InsertTraderNote): Promise<TraderNote> {
     const [newNote] = await db.insert(traderNotes).values(note).returning();
     return newNote;
+  }
+
+  // Conversation operations
+  async getConversationThreadsByTrader(traderId: string): Promise<(ConversationThread & { traderName: string })[]> {
+    const results = await db.select({
+      id: conversationThreads.id,
+      traderId: conversationThreads.traderId,
+      subject: conversationThreads.subject,
+      lastMessageAt: conversationThreads.lastMessageAt,
+      traderUnreadCount: conversationThreads.traderUnreadCount,
+      organiserUnreadCount: conversationThreads.organiserUnreadCount,
+      createdAt: conversationThreads.createdAt,
+      traderName: traders.businessName,
+    }).from(conversationThreads)
+      .innerJoin(traders, eq(conversationThreads.traderId, traders.id))
+      .where(eq(conversationThreads.traderId, traderId))
+      .orderBy(desc(conversationThreads.lastMessageAt));
+    return results;
+  }
+
+  async getAllConversationThreads(): Promise<(ConversationThread & { traderName: string })[]> {
+    const results = await db.select({
+      id: conversationThreads.id,
+      traderId: conversationThreads.traderId,
+      subject: conversationThreads.subject,
+      lastMessageAt: conversationThreads.lastMessageAt,
+      traderUnreadCount: conversationThreads.traderUnreadCount,
+      organiserUnreadCount: conversationThreads.organiserUnreadCount,
+      createdAt: conversationThreads.createdAt,
+      traderName: traders.businessName,
+    }).from(conversationThreads)
+      .innerJoin(traders, eq(conversationThreads.traderId, traders.id))
+      .orderBy(desc(conversationThreads.lastMessageAt));
+    return results;
+  }
+
+  async getConversationThread(id: string): Promise<ConversationThread | undefined> {
+    const [thread] = await db.select().from(conversationThreads).where(eq(conversationThreads.id, id));
+    return thread || undefined;
+  }
+
+  async createConversationThread(thread: InsertConversationThread): Promise<ConversationThread> {
+    const [created] = await db.insert(conversationThreads).values(thread).returning();
+    return created;
+  }
+
+  async getConversationMessages(threadId: string): Promise<ConversationMessage[]> {
+    return await db.select().from(conversationMessages)
+      .where(eq(conversationMessages.threadId, threadId))
+      .orderBy(conversationMessages.createdAt);
+  }
+
+  async createConversationMessage(message: InsertConversationMessage): Promise<ConversationMessage> {
+    const [created] = await db.insert(conversationMessages).values(message).returning();
+    return created;
+  }
+
+  async updateThreadLastMessage(threadId: string): Promise<void> {
+    await db.update(conversationThreads)
+      .set({ lastMessageAt: new Date() })
+      .where(eq(conversationThreads.id, threadId));
+  }
+
+  async incrementThreadUnread(threadId: string, side: 'trader' | 'organiser'): Promise<void> {
+    if (side === 'trader') {
+      await db.update(conversationThreads)
+        .set({ traderUnreadCount: sql`${conversationThreads.traderUnreadCount} + 1` })
+        .where(eq(conversationThreads.id, threadId));
+    } else {
+      await db.update(conversationThreads)
+        .set({ organiserUnreadCount: sql`${conversationThreads.organiserUnreadCount} + 1` })
+        .where(eq(conversationThreads.id, threadId));
+    }
+  }
+
+  async markThreadRead(threadId: string, side: 'trader' | 'organiser'): Promise<void> {
+    if (side === 'trader') {
+      await db.update(conversationThreads)
+        .set({ traderUnreadCount: 0 })
+        .where(eq(conversationThreads.id, threadId));
+    } else {
+      await db.update(conversationThreads)
+        .set({ organiserUnreadCount: 0 })
+        .where(eq(conversationThreads.id, threadId));
+    }
+  }
+
+  async getTraderTotalUnreadThreads(traderId: string): Promise<number> {
+    const result = await db.select({ count: sql<number>`count(*)` })
+      .from(conversationThreads)
+      .where(and(
+        eq(conversationThreads.traderId, traderId),
+        sql`${conversationThreads.traderUnreadCount} > 0`
+      ));
+    return Number(result[0]?.count || 0);
+  }
+
+  async getOrganiserTotalUnreadThreads(): Promise<number> {
+    const result = await db.select({ count: sql<number>`count(*)` })
+      .from(conversationThreads)
+      .where(sql`${conversationThreads.organiserUnreadCount} > 0`);
+    return Number(result[0]?.count || 0);
   }
 }
 

@@ -78,6 +78,17 @@ export function useLiveSync(options: LiveSyncOptions = {}) {
       }
     });
 
+    socket.on("conversation:updated", (data: { threadId: string; traderId: string }) => {
+      if (traderId === data.traderId || isOrganiser) {
+        queryClient.invalidateQueries({ queryKey: ['/api/conversations'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/conversations/trader', data.traderId] });
+        queryClient.invalidateQueries({ queryKey: ['/api/conversations/organiser'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/conversations', data.threadId, 'messages'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/conversations/organiser/unread-count'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/conversations/trader', data.traderId, 'unread-count'] });
+      }
+    });
+
     return () => {
       socket.disconnect();
     };

@@ -2522,5 +2522,170 @@ export async function registerRoutes(
     }
   });
 
+  // ============ Conversation Thread Routes ============
+
+  app.get("/api/conversations/trader/:traderId", async (req, res) => {
+    try {
+      const threads = await storage.getConversationThreadsByTrader(req.params.traderId);
+      res.json(threads);
+    } catch (error) {
+      console.error("Error fetching trader conversations:", error);
+      res.status(500).json({ error: "Failed to fetch conversations" });
+    }
+  });
+
+  app.get("/api/conversations/organiser", async (req, res) => {
+    try {
+      const threads = await storage.getAllConversationThreads();
+      res.json(threads);
+    } catch (error) {
+      console.error("Error fetching organiser conversations:", error);
+      res.status(500).json({ error: "Failed to fetch conversations" });
+    }
+  });
+
+  app.get("/api/conversations/:threadId/messages", async (req, res) => {
+    try {
+      const messages = await storage.getConversationMessages(req.params.threadId);
+      res.json(messages);
+    } catch (error) {
+      console.error("Error fetching conversation messages:", error);
+      res.status(500).json({ error: "Failed to fetch messages" });
+    }
+  });
+
+  app.post("/api/conversations", async (req, res) => {
+    try {
+      const { traderId, subject, message, senderType } = req.body;
+      if (!traderId || !subject || !message || !senderType) {
+        return res.status(400).json({ error: "traderId, subject, message, and senderType are required" });
+      }
+
+      const thread = await storage.createConversationThread({ traderId, subject });
+      const msg = await storage.createConversationMessage({
+        threadId: thread.id,
+        senderType,
+        content: message,
+      });
+      await storage.updateThreadLastMessage(thread.id);
+
+      if (senderType === 'trader') {
+        await storage.incrementThreadUnread(thread.id, 'organiser');
+        const trader = await storage.getTraderById(traderId);
+        await storage.createOrganiserNotification({
+          type: 'message',
+          title: subject,
+          content: message.length > 100 ? message.substring(0, 100) + '...' : message,
+          traderId,
+          traderName: trader?.businessName || 'Unknown Trader',
+        });
+        io.emit('notifications:updated', { type: 'organiser' });
+        io.emit('conversation:updated', { threadId: thread.id, traderId });
+      } else {
+        await storage.incrementThreadUnread(thread.id, 'trader');
+        await storage.createTraderNotification({
+          traderId,
+          type: 'message',
+          title: 'New Message',
+          content: subject.length > 50 ? subject.substring(0, 50) + '...' : subject,
+          relatedId: thread.id,
+          isRead: false,
+        });
+        io.emit('notifications:updated', { type: 'trader', traderId });
+        io.emit('conversation:updated', { threadId: thread.id, traderId });
+      }
+
+      res.status(201).json({ thread, message: msg });
+    } catch (error) {
+      console.error("Error creating conversation:", error);
+      res.status(500).json({ error: "Failed to create conversation" });
+    }
+  });
+
+  app.post("/api/conversations/:threadId/messages", async (req, res) => {
+    try {
+      const { senderType, content } = req.body;
+      if (!senderType || !content) {
+        return res.status(400).json({ error: "senderType and content are required" });
+      }
+
+      const thread = await storage.getConversationThread(req.params.threadId);
+      if (!thread) {
+        return res.status(404).json({ error: "Thread not found" });
+      }
+
+      const msg = await storage.createConversationMessage({
+        threadId: thread.id,
+        senderType,
+        content,
+      });
+      await storage.updateThreadLastMessage(thread.id);
+
+      if (senderType === 'trader') {
+        await storage.incrementThreadUnread(thread.id, 'organiser');
+        const trader = await storage.getTraderById(thread.traderId);
+        await storage.createOrganiserNotification({
+          type: 'message',
+          title: `Re: ${thread.subject}`,
+          content: content.length > 100 ? content.substring(0, 100) + '...' : content,
+          traderId: thread.traderId,
+          traderName: trader?.businessName || 'Unknown Trader',
+        });
+        io.emit('notifications:updated', { type: 'organiser' });
+      } else {
+        await storage.incrementThreadUnread(thread.id, 'trader');
+        await storage.createTraderNotification({
+          traderId: thread.traderId,
+          type: 'message',
+          title: 'New Message',
+          content: `Re: ${thread.subject}`.length > 50 ? `Re: ${thread.subject}`.substring(0, 50) + '...' : `Re: ${thread.subject}`,
+          relatedId: thread.id,
+          isRead: false,
+        });
+        io.emit('notifications:updated', { type: 'trader', traderId: thread.traderId });
+      }
+
+      io.emit('conversation:updated', { threadId: thread.id, traderId: thread.traderId });
+      res.status(201).json(msg);
+    } catch (error) {
+      console.error("Error sending message:", error);
+      res.status(500).json({ error: "Failed to send message" });
+    }
+  });
+
+  app.patch("/api/conversations/:threadId/read", async (req, res) => {
+    try {
+      const { side } = req.body;
+      if (!side || !['trader', 'organiser'].includes(side)) {
+        return res.status(400).json({ error: "side must be 'trader' or 'organiser'" });
+      }
+      await storage.markThreadRead(req.params.threadId, side);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error marking thread as read:", error);
+      res.status(500).json({ error: "Failed to mark as read" });
+    }
+  });
+
+  app.get("/api/conversations/trader/:traderId/unread-count", async (req, res) => {
+    try {
+      const count = await storage.getTraderTotalUnreadThreads(req.params.traderId);
+      res.json({ count });
+    } catch (error) {
+      console.error("Error fetching unread count:", error);
+      res.status(500).json({ error: "Failed to fetch unread count" });
+    }
+  });
+
+  app.get("/api/conversations/organiser/unread-count", async (req, res) => {
+    try {
+      const count = await storage.getOrganiserTotalUnreadThreads();
+      res.json({ count });
+    } catch (error) {
+      console.error("Error fetching unread count:", error);
+      res.status(500).json({ error: "Failed to fetch unread count" });
+    }
+  });
+
   return httpServer;
 }

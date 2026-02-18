@@ -1,5 +1,5 @@
 import OrganiserLayout from "@/components/OrganiserLayout";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -34,8 +34,12 @@ import {
   FileText,
   Calendar as CalendarIcon
 } from "lucide-react";
-import type { Trader, MessageTemplate, Message, OrganiserNotification } from "@shared/schema";
-import { Inbox, Reply, MessageCircle } from "lucide-react";
+import type { Trader, MessageTemplate, Message, OrganiserNotification, ConversationThread, ConversationMessage } from "@shared/schema";
+import { Inbox, Reply, MessageCircle, Loader2, ArrowLeft } from "lucide-react";
+
+interface ThreadWithTraderName extends ConversationThread {
+  traderName: string;
+}
 
 interface TraderWithSelection extends Trader {
   selected: boolean;
@@ -88,22 +92,39 @@ export default function BulkMessaging() {
     queryKey: ["/api/messages"],
   });
 
-  const { data: receivedMessages = [] } = useQuery<OrganiserNotification[]>({
-    queryKey: ["/api/organiser-notifications"],
+  const { data: conversationThreads = [] } = useQuery<ThreadWithTraderName[]>({
+    queryKey: ["/api/conversations/organiser"],
     queryFn: async () => {
-      const res = await fetch('/api/organiser-notifications');
+      const res = await fetch('/api/conversations/organiser');
       if (!res.ok) return [];
       return res.json();
     },
     refetchInterval: 30000,
   });
 
-  const [selectedInboxMessage, setSelectedInboxMessage] = useState<OrganiserNotification | null>(null);
+  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
   const [replyContent, setReplyContent] = useState("");
   const [sendingReply, setSendingReply] = useState(false);
+  const [newConvoDialogOpen, setNewConvoDialogOpen] = useState(false);
+  const [newConvoTraderId, setNewConvoTraderId] = useState('');
+  const [newConvoSubject, setNewConvoSubject] = useState('');
+  const [newConvoMessage, setNewConvoMessage] = useState('');
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const inboxMessages = receivedMessages.filter(n => n.type === 'message');
-  const unreadInboxCount = inboxMessages.filter(m => !m.isRead).length;
+  const { data: conversationMsgs = [] } = useQuery<ConversationMessage[]>({
+    queryKey: ["/api/conversations", selectedConversationId, "messages"],
+    queryFn: async () => {
+      if (!selectedConversationId) return [];
+      const res = await fetch(`/api/conversations/${selectedConversationId}/messages`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!selectedConversationId,
+    refetchInterval: 10000,
+  });
+
+  const selectedConversation = conversationThreads.find(t => t.id === selectedConversationId);
+  const unreadInboxCount = conversationThreads.reduce((acc, t) => acc + (t.organiserUnreadCount > 0 ? 1 : 0), 0);
 
   useEffect(() => {
     if (traders.length > 0) {
@@ -264,51 +285,89 @@ export default function BulkMessaging() {
     setTemplateDialogOpen(true);
   };
 
-  const handleMarkAsRead = async (messageId: string) => {
-    try {
-      await fetch(`/api/organiser-notifications/${messageId}/read`, {
+  const handleSelectConversation = (thread: ThreadWithTraderName) => {
+    setSelectedConversationId(thread.id);
+    setReplyContent("");
+    if (thread.organiserUnreadCount > 0) {
+      fetch(`/api/conversations/${thread.id}/read`, {
         method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ side: 'organiser' }),
+      }).then(() => {
+        queryClient.invalidateQueries({ queryKey: ["/api/conversations/organiser"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/organiser-notifications/message-count"] });
       });
-      queryClient.invalidateQueries({ queryKey: ["/api/organiser-notifications"] });
-    } catch (error) {
-      console.error('Failed to mark as read:', error);
     }
   };
 
-  const handleSelectInboxMessage = (message: OrganiserNotification) => {
-    setSelectedInboxMessage(message);
-    setReplyContent("");
-    if (!message.isRead) {
-      handleMarkAsRead(message.id);
-    }
-  };
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [conversationMsgs]);
 
   const handleSendReply = async () => {
-    if (!selectedInboxMessage || !replyContent.trim() || !selectedInboxMessage.traderId) return;
+    if (!selectedConversationId || !replyContent.trim()) return;
     
     setSendingReply(true);
     try {
-      await fetch('/api/trader-notifications', {
+      const res = await fetch(`/api/conversations/${selectedConversationId}/messages`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          traderId: selectedInboxMessage.traderId,
-          type: 'message',
-          title: `Re: ${selectedInboxMessage.title}`,
+          senderType: 'organiser',
           content: replyContent.trim(),
         }),
       });
       
-      toast({
-        title: "Reply Sent",
-        description: "Your reply has been sent to the trader.",
-      });
+      if (!res.ok) throw new Error('Failed to send reply');
+      
       setReplyContent("");
-      queryClient.invalidateQueries({ queryKey: ["/api/trader-notifications"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/conversations", selectedConversationId, "messages"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/conversations/organiser"] });
     } catch (error) {
       toast({
         title: "Error",
         description: "Failed to send reply. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setSendingReply(false);
+    }
+  };
+
+  const handleCreateConversation = async () => {
+    if (!newConvoTraderId || !newConvoSubject.trim() || !newConvoMessage.trim()) return;
+    
+    setSendingReply(true);
+    try {
+      const res = await fetch('/api/conversations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          traderId: newConvoTraderId,
+          subject: newConvoSubject.trim(),
+          message: newConvoMessage.trim(),
+          senderType: 'organiser',
+        }),
+      });
+      
+      if (!res.ok) throw new Error('Failed to create conversation');
+      const data = await res.json();
+      
+      toast({
+        title: "Message Sent",
+        description: "Conversation started with trader.",
+      });
+      
+      setNewConvoDialogOpen(false);
+      setNewConvoTraderId('');
+      setNewConvoSubject('');
+      setNewConvoMessage('');
+      queryClient.invalidateQueries({ queryKey: ["/api/conversations/organiser"] });
+      setSelectedConversationId(data.thread.id);
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to start conversation. Please try again.",
         variant: "destructive",
       });
     } finally {
@@ -413,133 +472,234 @@ export default function BulkMessaging() {
         </TabsList>
 
         <TabsContent value="inbox" className="space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-1">
-              <Card className="h-[600px] flex flex-col">
-                <CardHeader className="pb-2 border-b">
-                  <CardTitle className="text-lg flex items-center gap-2">
-                    <MessageCircle className="h-5 w-5" />
-                    Messages from Traders
+          <div className="flex justify-end mb-2">
+            <Button onClick={() => setNewConvoDialogOpen(true)} data-testid="button-new-conversation">
+              <Plus className="h-4 w-4 mr-2" />
+              New Conversation
+            </Button>
+          </div>
+          <Card className="overflow-hidden">
+            <div className="grid grid-cols-1 lg:grid-cols-3 h-[600px]">
+              <div className="border-r flex flex-col">
+                <div className="p-3 border-b">
+                  <CardTitle className="text-sm flex items-center gap-2 mb-2">
+                    <MessageCircle className="h-4 w-4" />
+                    Conversations
                   </CardTitle>
-                  <CardDescription>
-                    {inboxMessages.length} message{inboxMessages.length !== 1 ? 's' : ''} • {unreadInboxCount} unread
+                  <CardDescription className="text-xs">
+                    {conversationThreads.length} thread{conversationThreads.length !== 1 ? 's' : ''} {unreadInboxCount > 0 ? `• ${unreadInboxCount} unread` : ''}
                   </CardDescription>
-                </CardHeader>
-                <CardContent className="flex-1 p-0 overflow-hidden">
-                  <ScrollArea className="h-full">
-                    {inboxMessages.length === 0 ? (
-                      <div className="flex flex-col items-center justify-center h-full p-8 text-center">
-                        <Inbox className="h-12 w-12 text-muted-foreground/30 mb-3" />
-                        <p className="text-muted-foreground">No messages yet</p>
-                        <p className="text-sm text-muted-foreground/70">Messages from traders will appear here</p>
-                      </div>
-                    ) : (
-                      <div className="divide-y">
-                        {inboxMessages.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).map((msg) => (
-                          <div
-                            key={msg.id}
-                            className={cn(
-                              "p-4 cursor-pointer hover:bg-muted/50 transition-colors",
-                              !msg.isRead && "bg-primary/5 border-l-2 border-l-primary",
-                              selectedInboxMessage?.id === msg.id && "bg-muted"
-                            )}
-                            onClick={() => handleSelectInboxMessage(msg)}
-                            data-testid={`inbox-message-${msg.id}`}
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="flex items-center gap-2 min-w-0">
-                                <Avatar className="h-8 w-8 shrink-0">
-                                  <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
-                                    {(msg.traderName || 'T').substring(0, 2).toUpperCase()}
-                                  </AvatarFallback>
-                                </Avatar>
-                                <div className="min-w-0">
-                                  <p className={cn("text-sm truncate", !msg.isRead && "font-semibold")}>
-                                    {msg.traderName || 'Unknown Trader'}
-                                  </p>
-                                  <p className="text-xs text-muted-foreground truncate">{msg.title}</p>
-                                </div>
+                </div>
+                <ScrollArea className="flex-1">
+                  {conversationThreads.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center h-full p-8 text-center">
+                      <Inbox className="h-12 w-12 text-muted-foreground/30 mb-3" />
+                      <p className="text-muted-foreground">No conversations yet</p>
+                      <p className="text-sm text-muted-foreground/70">Messages from traders will appear here</p>
+                    </div>
+                  ) : (
+                    <div className="divide-y">
+                      {conversationThreads.map((thread) => (
+                        <div
+                          key={thread.id}
+                          className={cn(
+                            "p-4 cursor-pointer hover:bg-muted/50 transition-colors",
+                            thread.organiserUnreadCount > 0 && "bg-primary/5 border-l-2 border-l-primary",
+                            selectedConversationId === thread.id && "bg-muted"
+                          )}
+                          onClick={() => handleSelectConversation(thread)}
+                          data-testid={`inbox-thread-${thread.id}`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <Avatar className="h-8 w-8 shrink-0">
+                                <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
+                                  {(thread.traderName || 'T').substring(0, 2).toUpperCase()}
+                                </AvatarFallback>
+                              </Avatar>
+                              <div className="min-w-0">
+                                <p className={cn("text-sm truncate", thread.organiserUnreadCount > 0 && "font-semibold")}>
+                                  {thread.traderName || 'Unknown Trader'}
+                                </p>
+                                <p className="text-xs text-muted-foreground truncate">{thread.subject}</p>
                               </div>
-                              <span className="text-xs text-muted-foreground whitespace-nowrap">
-                                {formatMessageDate(msg.createdAt.toString())}
-                              </span>
                             </div>
-                            <p className="text-sm text-muted-foreground mt-2 line-clamp-2">{msg.content}</p>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </ScrollArea>
-                </CardContent>
-              </Card>
-            </div>
-
-            <div className="lg:col-span-2">
-              <Card className="h-[600px] flex flex-col">
-                {selectedInboxMessage ? (
-                  <>
-                    <CardHeader className="pb-3 border-b">
-                      <div className="flex items-start justify-between">
-                        <div className="flex items-center gap-3">
-                          <Avatar className="h-10 w-10">
-                            <AvatarFallback className="bg-primary/10 text-primary font-semibold">
-                              {(selectedInboxMessage.traderName || 'T').substring(0, 2).toUpperCase()}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div>
-                            <CardTitle className="text-lg">{selectedInboxMessage.traderName || 'Unknown Trader'}</CardTitle>
-                            <CardDescription>{selectedInboxMessage.title}</CardDescription>
+                            <div className="flex flex-col items-end gap-1">
+                              <span className="text-xs text-muted-foreground whitespace-nowrap">
+                                {formatMessageDate(thread.lastMessageAt.toString())}
+                              </span>
+                              {thread.organiserUnreadCount > 0 && (
+                                <Badge variant="default" className="text-xs h-5 min-w-5 px-1.5">
+                                  {thread.organiserUnreadCount}
+                                </Badge>
+                              )}
+                            </div>
                           </div>
                         </div>
-                        <span className="text-sm text-muted-foreground">
-                          {new Date(selectedInboxMessage.createdAt).toLocaleString()}
-                        </span>
+                      ))}
+                    </div>
+                  )}
+                </ScrollArea>
+              </div>
+
+              <div className="lg:col-span-2 flex flex-col">
+                {selectedConversation ? (
+                  <>
+                    <div className="p-4 border-b flex items-center gap-3">
+                      <Avatar className="h-10 w-10">
+                        <AvatarFallback className="bg-primary/10 text-primary font-semibold">
+                          {(selectedConversation.traderName || 'T').substring(0, 2).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1 min-w-0">
+                        <h3 className="font-semibold truncate">{selectedConversation.subject}</h3>
+                        <p className="text-sm text-muted-foreground">{selectedConversation.traderName}</p>
                       </div>
-                    </CardHeader>
-                    <CardContent className="flex-1 overflow-auto p-6">
-                      <div className="bg-muted/30 rounded-lg p-4 mb-6">
-                        <p className="whitespace-pre-wrap">{selectedInboxMessage.content}</p>
+                    </div>
+                    <ScrollArea className="flex-1 p-4">
+                      <div className="space-y-4">
+                        {conversationMsgs.map((msg) => {
+                          const msgDate = new Date(msg.createdAt);
+                          const isToday = msgDate.toDateString() === new Date().toDateString();
+                          const timeStr = isToday
+                            ? `Today at ${msgDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                            : `${msgDate.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })} at ${msgDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+                          return (
+                            <div
+                              key={msg.id}
+                              className={cn(
+                                "flex",
+                                msg.senderType === 'organiser' ? "justify-end" : "justify-start"
+                              )}
+                            >
+                              <div className={cn(
+                                "max-w-[75%] rounded-lg p-3",
+                                msg.senderType === 'organiser'
+                                  ? "bg-primary text-primary-foreground"
+                                  : "bg-muted"
+                              )}>
+                                <p className="text-xs font-medium mb-1 opacity-80">
+                                  {msg.senderType === 'organiser' ? 'You (Organiser)' : selectedConversation.traderName}
+                                </p>
+                                <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                                <p className={cn(
+                                  "text-[10px] mt-1",
+                                  msg.senderType === 'organiser' ? "opacity-70" : "text-muted-foreground"
+                                )}>
+                                  {timeStr}
+                                </p>
+                              </div>
+                            </div>
+                          );
+                        })}
+                        <div ref={messagesEndRef} />
                       </div>
-                    </CardContent>
-                    <CardFooter className="border-t p-4">
-                      <div className="w-full space-y-3">
-                        <Label htmlFor="reply">Reply to {selectedInboxMessage.traderName}</Label>
+                    </ScrollArea>
+                    <div className="p-4 border-t">
+                      <div className="flex gap-2">
                         <Textarea
-                          id="reply"
-                          placeholder="Type your reply..."
+                          placeholder={`Reply to ${selectedConversation.traderName}...`}
                           value={replyContent}
                           onChange={(e) => setReplyContent(e.target.value)}
-                          className="min-h-[100px]"
+                          className="min-h-[60px] max-h-[120px] resize-none"
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' && !e.shiftKey) {
+                              e.preventDefault();
+                              handleSendReply();
+                            }
+                          }}
                           data-testid="input-reply"
                         />
-                        <div className="flex justify-end">
-                          <Button 
-                            onClick={handleSendReply} 
-                            disabled={sendingReply || !replyContent.trim()}
-                            data-testid="button-send-reply"
-                          >
-                            {sendingReply ? (
-                              <><Clock className="mr-2 h-4 w-4 animate-spin" /> Sending...</>
-                            ) : (
-                              <><Reply className="mr-2 h-4 w-4" /> Send Reply</>
-                            )}
-                          </Button>
-                        </div>
+                        <Button
+                          onClick={handleSendReply}
+                          disabled={sendingReply || !replyContent.trim()}
+                          size="icon"
+                          className="h-auto"
+                          data-testid="button-send-reply"
+                        >
+                          {sendingReply ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Send className="h-4 w-4" />
+                          )}
+                        </Button>
                       </div>
-                    </CardFooter>
+                    </div>
                   </>
                 ) : (
                   <div className="flex-1 flex flex-col items-center justify-center text-center p-8">
                     <Mail className="h-16 w-16 text-muted-foreground/20 mb-4" />
-                    <h3 className="font-semibold text-lg mb-2">Select a message</h3>
+                    <h3 className="font-semibold text-lg mb-2">Select a conversation</h3>
                     <p className="text-muted-foreground max-w-sm">
-                      Click on a message from the list to view its contents and reply to the trader.
+                      Click on a conversation from the list to view the message history and reply to the trader.
                     </p>
                   </div>
                 )}
-              </Card>
+              </div>
             </div>
-          </div>
+          </Card>
+
+          <Dialog open={newConvoDialogOpen} onOpenChange={setNewConvoDialogOpen}>
+            <DialogContent className="sm:max-w-[500px]">
+              <DialogHeader>
+                <DialogTitle>Start New Conversation</DialogTitle>
+                <DialogDescription>
+                  Send a direct message to a trader. They will be notified.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 py-4">
+                <div className="space-y-2">
+                  <Label>Select Trader</Label>
+                  <Select value={newConvoTraderId} onValueChange={setNewConvoTraderId}>
+                    <SelectTrigger data-testid="select-convo-trader">
+                      <SelectValue placeholder="Choose a trader..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {traders.map(t => (
+                        <SelectItem key={t.id} value={t.id}>{t.businessName}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Subject</Label>
+                  <Input
+                    placeholder="Enter message subject..."
+                    value={newConvoSubject}
+                    onChange={(e) => setNewConvoSubject(e.target.value)}
+                    data-testid="input-new-convo-subject"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Message</Label>
+                  <Textarea
+                    placeholder="Type your message here..."
+                    rows={5}
+                    value={newConvoMessage}
+                    onChange={(e) => setNewConvoMessage(e.target.value)}
+                    data-testid="input-new-convo-message"
+                  />
+                </div>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setNewConvoDialogOpen(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleCreateConversation}
+                  disabled={sendingReply || !newConvoTraderId || !newConvoSubject.trim() || !newConvoMessage.trim()}
+                  data-testid="button-send-new-convo"
+                >
+                  {sendingReply ? (
+                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                  ) : (
+                    <Send className="h-4 w-4 mr-2" />
+                  )}
+                  Send Message
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </TabsContent>
 
         <TabsContent value="compose" className="space-y-6">

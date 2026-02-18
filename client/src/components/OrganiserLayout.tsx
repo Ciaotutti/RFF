@@ -41,17 +41,17 @@ export default function OrganiserLayout({ children }: LayoutProps) {
     }
   });
 
-  const { data: unreadMessageData } = useQuery<{ count: number }>({
-    queryKey: ['/api/organiser-notifications/message-count'],
+  const { data: unreadConvoData } = useQuery<{ count: number }>({
+    queryKey: ['/api/conversations/organiser/unread-count'],
     queryFn: async () => {
-      const res = await fetch('/api/organiser-notifications/message-count');
+      const res = await fetch('/api/conversations/organiser/unread-count');
       if (!res.ok) return { count: 0 };
       return res.json();
     },
     refetchInterval: 30000,
   });
 
-  const unreadMessageCount = unreadMessageData?.count || 0;
+  const unreadMessageCount = unreadConvoData?.count || 0;
 
   const navItems = [
     { icon: LayoutDashboard, label: "Overview", href: "/organiser/dashboard" },
