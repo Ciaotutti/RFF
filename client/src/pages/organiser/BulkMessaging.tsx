@@ -460,8 +460,8 @@ export default function BulkMessaging() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="bg-muted/50">
-          <TabsTrigger value="inbox" data-testid="tab-inbox" className="relative">
+        <TabsList className="bg-white border shadow-sm rounded-lg p-1 h-auto gap-1">
+          <TabsTrigger value="inbox" data-testid="tab-inbox" className="relative rounded-md px-4 py-2.5 text-sm font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm transition-all">
             <Inbox className="h-4 w-4 mr-2" />
             Inbox
             {unreadInboxCount > 0 && (
@@ -470,12 +470,18 @@ export default function BulkMessaging() {
               </Badge>
             )}
           </TabsTrigger>
-          <TabsTrigger value="compose" data-testid="tab-compose">Compose</TabsTrigger>
-          <TabsTrigger value="booking-summaries" data-testid="tab-booking-summaries">
+          <TabsTrigger value="compose" data-testid="tab-compose" className="rounded-md px-4 py-2.5 text-sm font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm transition-all">
+            <Send className="h-4 w-4 mr-2" />
+            Compose
+          </TabsTrigger>
+          <TabsTrigger value="booking-summaries" data-testid="tab-booking-summaries" className="rounded-md px-4 py-2.5 text-sm font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm transition-all">
             <CalendarIcon className="h-4 w-4 mr-2" />
             Booking Summaries
           </TabsTrigger>
-          <TabsTrigger value="history" data-testid="tab-history">Sent Messages</TabsTrigger>
+          <TabsTrigger value="history" data-testid="tab-history" className="rounded-md px-4 py-2.5 text-sm font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm transition-all">
+            <Clock className="h-4 w-4 mr-2" />
+            Sent Messages
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="inbox" className="space-y-6">
