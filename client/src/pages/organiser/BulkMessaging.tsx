@@ -459,53 +459,6 @@ export default function BulkMessaging() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-        <Card className="bg-gradient-to-br from-primary/5 to-primary/10 border-primary/20">
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
-              <Users className="h-5 w-5 text-primary" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold" data-testid="text-total-traders">{traders.length}</p>
-              <p className="text-xs text-muted-foreground">Total Traders</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-blue-100 flex items-center justify-center">
-              <CheckCircle2 className="h-5 w-5 text-blue-600" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold" data-testid="text-selected">{selectedCount}</p>
-              <p className="text-xs text-muted-foreground">Selected</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-green-100 flex items-center justify-center">
-              <Mail className="h-5 w-5 text-green-600" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold" data-testid="text-sent-today">{sentToday}</p>
-              <p className="text-xs text-muted-foreground">Sent Today</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-amber-100 flex items-center justify-center">
-              <Clock className="h-5 w-5 text-amber-600" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold" data-testid="text-scheduled">{scheduledCount}</p>
-              <p className="text-xs text-muted-foreground">Scheduled</p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         <TabsList className="bg-muted/50">
           <TabsTrigger value="inbox" data-testid="tab-inbox" className="relative">
@@ -522,7 +475,6 @@ export default function BulkMessaging() {
             <CalendarIcon className="h-4 w-4 mr-2" />
             Booking Summaries
           </TabsTrigger>
-          <TabsTrigger value="templates" data-testid="tab-templates">Templates</TabsTrigger>
           <TabsTrigger value="history" data-testid="tab-history">Sent Messages</TabsTrigger>
         </TabsList>
 
@@ -1056,61 +1008,6 @@ export default function BulkMessaging() {
               </Card>
             </div>
           </div>
-        </TabsContent>
-
-        <TabsContent value="templates" className="space-y-4">
-          <div className="flex justify-end mb-4">
-            <Button onClick={() => { resetTemplateForm(); setTemplateDialogOpen(true); }} data-testid="button-new-template">
-              <Plus className="h-4 w-4 mr-2" />
-              New Template
-            </Button>
-          </div>
-          {templates.length === 0 ? (
-            <Card>
-              <CardContent className="py-12 text-center">
-                <FileText className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                <h3 className="text-lg font-medium mb-2">No Templates Yet</h3>
-                <p className="text-muted-foreground mb-4">Create your first message template to speed up your communications.</p>
-                <Button onClick={() => { resetTemplateForm(); setTemplateDialogOpen(true); }}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create Template
-                </Button>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {templates.map((template) => (
-                <Card key={template.id} className="hover:shadow-md transition-shadow" data-testid={`template-${template.id}`}>
-                  <CardHeader className="pb-2">
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <Badge variant="outline" className="mb-2">{template.category}</Badge>
-                        <CardTitle className="text-lg">{template.name}</CardTitle>
-                      </div>
-                      <div className="flex gap-1">
-                        <Button variant="ghost" size="icon" onClick={() => openEditTemplate(template)}>
-                          <Edit className="h-4 w-4" />
-                        </Button>
-                        <Button variant="ghost" size="icon" onClick={() => deleteTemplateMutation.mutate(template.id)}>
-                          <Trash2 className="h-4 w-4 text-red-500" />
-                        </Button>
-                      </div>
-                    </div>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-sm font-medium text-muted-foreground mb-2">Subject: {template.subject}</p>
-                    <p className="text-sm text-muted-foreground line-clamp-3">{template.content}</p>
-                  </CardContent>
-                  <CardFooter className="border-t pt-4">
-                    <Button variant="outline" className="w-full" onClick={() => applyTemplate(template)} data-testid={`button-use-template-${template.id}`}>
-                      <Copy className="h-4 w-4 mr-2" />
-                      Use Template
-                    </Button>
-                  </CardFooter>
-                </Card>
-              ))}
-            </div>
-          )}
         </TabsContent>
 
         <TabsContent value="history">
