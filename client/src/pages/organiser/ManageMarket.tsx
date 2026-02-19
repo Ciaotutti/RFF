@@ -23,10 +23,6 @@ import {
   CheckCircle2,
   XCircle,
   AlertCircle,
-  Share2,
-  Facebook,
-  Instagram,
-  Twitter,
   UserPlus,
   Loader2
 } from "lucide-react";
@@ -37,7 +33,6 @@ export default function ManageMarket() {
   const [match, params] = useRoute("/organiser/market/:id");
   const id = params?.id;
   const { toast } = useToast();
-  const [open, setOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   
   const [market, setMarket] = useState<Market | null>(null);
@@ -127,14 +122,6 @@ export default function ManageMarket() {
     }
   };
 
-  const handlePromote = () => {
-    setOpen(false);
-    toast({
-      title: "Event Promoted!",
-      description: "Your social media posts have been scheduled.",
-    });
-  };
-
   const handleSaveStatus = async () => {
     if (!id || !eventStatus) return;
     setIsSavingStatus(true);
@@ -213,80 +200,6 @@ export default function ManageMarket() {
             </p>
           </div>
           <div className="flex gap-2">
-            <Dialog open={open} onOpenChange={setOpen}>
-              <DialogTrigger asChild>
-                <Button variant="outline" className="border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 hover:text-blue-800 hover:border-blue-300">
-                  <Share2 className="mr-2 h-4 w-4" /> Promote
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="sm:max-w-[500px]">
-                <DialogHeader>
-                  <DialogTitle>Promote Event</DialogTitle>
-                  <DialogDescription>
-                    Share this market event across your social media channels.
-                  </DialogDescription>
-                </DialogHeader>
-                <div className="grid gap-4 py-4">
-                  <div className="space-y-4">
-                    <Label>Select Platforms</Label>
-                    <div className="flex gap-4">
-                      <div className="flex items-center space-x-2 border p-3 rounded-lg flex-1 hover:bg-slate-50 cursor-pointer">
-                        <Checkbox id="fb" defaultChecked />
-                        <label
-                          htmlFor="fb"
-                          className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 flex items-center gap-2 cursor-pointer w-full"
-                        >
-                          <Facebook className="h-4 w-4 text-blue-600" /> Facebook
-                        </label>
-                      </div>
-                      <div className="flex items-center space-x-2 border p-3 rounded-lg flex-1 hover:bg-slate-50 cursor-pointer">
-                        <Checkbox id="ig" defaultChecked />
-                        <label
-                          htmlFor="ig"
-                          className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 flex items-center gap-2 cursor-pointer w-full"
-                        >
-                          <Instagram className="h-4 w-4 text-pink-600" /> Instagram
-                        </label>
-                      </div>
-                      <div className="flex items-center space-x-2 border p-3 rounded-lg flex-1 hover:bg-slate-50 cursor-pointer">
-                        <Checkbox id="tw" />
-                        <label
-                          htmlFor="tw"
-                          className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 flex items-center gap-2 cursor-pointer w-full"
-                        >
-                          <Twitter className="h-4 w-4 text-sky-500" /> Twitter
-                        </label>
-                      </div>
-                    </div>
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <Label htmlFor="post-content">Post Content</Label>
-                    <Textarea 
-                      id="post-content" 
-                      className="min-h-[120px]" 
-                      defaultValue={`Join us at ${market.name} on ${market.date}! We'll have amazing local traders, delicious food, and great vibes. Don't miss out! 🥕🥖🧀 #RealFoodFestival #LondonMarkets #ShopLocal`}
-                    />
-                    <p className="text-xs text-muted-foreground text-right">Character count: 142/280</p>
-                  </div>
-
-                  <div className="bg-slate-50 p-3 rounded-lg border flex items-center gap-3">
-                    <div className="h-12 w-12 bg-slate-200 rounded flex items-center justify-center text-slate-400">
-                      <MapPin className="h-6 w-6" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium">{market.name}</p>
-                      <p className="text-xs text-muted-foreground">{market.location} • {market.date}</p>
-                    </div>
-                  </div>
-                </div>
-                <DialogFooter>
-                  <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-                  <Button onClick={handlePromote}>Post Now</Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
-
             <Button variant="outline" className="text-destructive border-destructive/20 hover:bg-destructive/10 hover:text-destructive">
               <Trash2 className="mr-2 h-4 w-4" /> Cancel Event
             </Button>

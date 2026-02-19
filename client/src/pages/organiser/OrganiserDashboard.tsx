@@ -11,8 +11,6 @@ import {
   Clock,
   Loader2,
   ExternalLink,
-  Download,
-  TrendingUp,
   CheckCircle2,
   FileText,
   UserPlus,
@@ -29,8 +27,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Link } from "wouter";
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from "recharts";
-import type { Market, Trader, ComplianceDocument, MarketCategory } from "@shared/schema";
+import type { Market, Trader, ComplianceDocument } from "@shared/schema";
 
 interface PendingDocument extends ComplianceDocument {
   trader: Trader;
@@ -65,7 +62,6 @@ const DOCUMENT_TYPE_LABELS: Record<string, string> = {
   pat_certificate: 'PAT Certificate'
 };
 
-const CHART_COLORS = ['#22c55e', '#f59e0b', '#ef4444', '#6b7280'];
 
 export default function OrganiserDashboard() {
   const [markets, setMarkets] = useState<Market[]>([]);
@@ -74,7 +70,6 @@ export default function OrganiserDashboard() {
   const [pendingDocuments, setPendingDocuments] = useState<PendingDocument[]>([]);
   const [activityFeed, setActivityFeed] = useState<ActivityItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [isExporting, setIsExporting] = useState(false);
   const [calendarView, setCalendarView] = useState<'week' | 'month'>('week');
   const [currentDate, setCurrentDate] = useState(new Date());
   const organiserId = 'organiser-1';
@@ -158,99 +153,12 @@ export default function OrganiserDashboard() {
     }
   };
 
-  const handleExportTraders = async () => {
-    setIsExporting(true);
-    try {
-      const response = await fetch('/api/traders/export/data');
-      if (!response.ok) throw new Error('Failed to fetch export data');
-      
-      const data = await response.json();
-      const { traders: exportTraders, documentsByTrader, categoryAccessByTrader, attendedCountByTrader, marketCategories } = data;
-
-      const documentTypes = [
-        'insurance', 'food_hygiene_certificate', 'haccp', 'risk_assessment',
-        'fire_risk_assessment', 'food_business_registration', 'food_hygiene_rating',
-        'gas_safety_certificate', 'pat_certificate'
-      ];
-
-      const headers = [
-        'Business Name',
-        'Contact Name',
-        'Email',
-        'Phone',
-        ...documentTypes.map(type => DOCUMENT_TYPE_LABELS[type] || type),
-        ...marketCategories.map((cat: MarketCategory) => cat.name),
-        'Total Markets Attended'
-      ];
-
-      const escapeCSV = (value: string | undefined | null): string => {
-        if (value === undefined || value === null) return '';
-        const str = String(value);
-        if (str.includes(',') || str.includes('"') || str.includes('\n')) {
-          return `"${str.replace(/"/g, '""')}"`;
-        }
-        return str;
-      };
-
-      const rows = exportTraders.map((trader: Trader) => {
-        const traderDocs = documentsByTrader[trader.id] || {};
-        const traderCategories = new Set(categoryAccessByTrader[trader.id] || []);
-        const attendedCount = attendedCountByTrader[trader.id] || 0;
-
-        const docColumns = documentTypes.map(type => {
-          const doc = traderDocs[type];
-          if (!doc) return 'Not Uploaded';
-          if (doc.status === 'approved') return 'Approved';
-          if (doc.status === 'rejected') return 'Rejected';
-          return 'Pending';
-        });
-
-        const categoryColumns = marketCategories.map((cat: MarketCategory) => 
-          traderCategories.has(cat.id) ? 'Yes' : 'No'
-        );
-
-        return [
-          escapeCSV(trader.businessName),
-          escapeCSV(trader.contactName),
-          escapeCSV(trader.email),
-          escapeCSV(trader.phone),
-          ...docColumns,
-          ...categoryColumns,
-          attendedCount.toString()
-        ].join(',');
-      });
-
-      const csv = [headers.join(','), ...rows].join('\n');
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.setAttribute('href', url);
-      link.setAttribute('download', `trader-list-${new Date().toISOString().split('T')[0]}.csv`);
-      link.style.visibility = 'hidden';
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-    } catch (error) {
-      console.error('Failed to export traders:', error);
-    } finally {
-      setIsExporting(false);
-    }
-  };
-
   const totalTraders = traders.length;
   const upcomingEvents = markets.filter(m => m.status === 'upcoming').length;
   
 
   // Items needing attention
   const attentionItems = documentStats.pending + documentStats.expired;
-
-  // Donut chart data
-  const documentChartData = [
-    { name: 'Approved', value: documentStats.approved || 0, color: '#22c55e' },
-    { name: 'Pending', value: documentStats.pending || 0, color: '#f59e0b' },
-    { name: 'Expired', value: documentStats.expired || 0, color: '#ef4444' },
-  ].filter(d => d.value > 0);
 
   // Generate 7-day calendar starting from currentDate
   const generateWeekCalendar = () => {
@@ -631,9 +539,7 @@ export default function OrganiserDashboard() {
           </CardContent>
         </Card>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Activity Timeline */}
-          <div className="lg:col-span-2 space-y-6">
+        <div className="space-y-6">
             <Card>
               <CardHeader>
                 <CardTitle>Activity Feed</CardTitle>
@@ -737,140 +643,6 @@ export default function OrganiserDashboard() {
                 )}
               </CardContent>
             </Card>
-          </div>
-
-          {/* Sidebar */}
-          <div className="space-y-6">
-            {/* Document Status Chart */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Document Status</CardTitle>
-                <CardDescription>Overall compliance breakdown</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {documentChartData.length > 0 ? (
-                  <div className="h-[200px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={documentChartData}
-                          cx="50%"
-                          cy="50%"
-                          innerRadius={50}
-                          outerRadius={70}
-                          paddingAngle={3}
-                          dataKey="value"
-                        >
-                          {documentChartData.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={entry.color} />
-                          ))}
-                        </Pie>
-                        <Tooltip 
-                          formatter={(value: number) => [value, 'Documents']}
-                          contentStyle={{ 
-                            borderRadius: '8px', 
-                            border: '1px solid #e5e7eb',
-                            boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
-                          }}
-                        />
-                        <Legend 
-                          verticalAlign="bottom" 
-                          height={36}
-                          formatter={(value) => <span className="text-sm">{value}</span>}
-                        />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </div>
-                ) : (
-                  <div className="h-[200px] flex items-center justify-center text-muted-foreground">
-                    No document data available
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Quick Actions */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Quick Actions</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <Link href="/organiser/events">
-                  <Button variant="outline" className="w-full justify-start" data-testid="button-create-event">
-                    <Calendar className="mr-2 h-4 w-4" /> Create New Event
-                  </Button>
-                </Link>
-                <Button 
-                  variant="outline" 
-                  className="w-full justify-start"
-                  onClick={handleExportTraders}
-                  disabled={isExporting}
-                  data-testid="button-export-traders"
-                >
-                  {isExporting ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : (
-                    <Download className="mr-2 h-4 w-4" />
-                  )}
-                  {isExporting ? 'Exporting...' : 'Export Trader List'}
-                </Button>
-                <Link href="/organiser/messaging">
-                  <Button variant="outline" className="w-full justify-start" data-testid="button-send-notifications">
-                    <Bell className="mr-2 h-4 w-4" /> Send Notifications
-                  </Button>
-                </Link>
-              </CardContent>
-            </Card>
-
-            {/* Upcoming Markets Mini */}
-            <Card>
-              <CardHeader className="pb-3">
-                <div className="flex items-center justify-between">
-                  <CardTitle>Upcoming Markets</CardTitle>
-                  <Link href="/organiser/events">
-                    <Button variant="ghost" size="sm" data-testid="button-view-all-markets">View All</Button>
-                  </Link>
-                </div>
-              </CardHeader>
-              <CardContent>
-                {(() => {
-                  const today = new Date();
-                  today.setHours(0, 0, 0, 0);
-                  const upcomingMarkets = markets.filter(m => {
-                    const marketDate = new Date(m.date);
-                    marketDate.setHours(0, 0, 0, 0);
-                    return marketDate >= today;
-                  }).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-                  
-                  return upcomingMarkets.length > 0 ? (
-                  <div className="space-y-3">
-                    {upcomingMarkets.slice(0, 3).map(market => (
-                      <div key={market.id} className="flex items-center gap-3 p-2 rounded-lg bg-muted/30" data-testid={`card-market-${market.id}`}>
-                        <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
-                          <Calendar className="h-5 w-5" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium truncate" data-testid={`text-market-name-${market.id}`}>{market.name}</p>
-                          <p className="text-xs text-muted-foreground">{market.date}</p>
-                        </div>
-                        <Badge variant={market.status === 'upcoming' ? 'default' : 'secondary'} className="text-xs" data-testid={`badge-market-status-${market.id}`}>
-                          {market.status}
-                        </Badge>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-center py-4 text-muted-foreground">
-                    <p className="text-sm">No markets scheduled</p>
-                    <Link href="/organiser/events">
-                      <Button variant="link" size="sm" data-testid="button-create-first-market">Create your first market</Button>
-                    </Link>
-                  </div>
-                );
-                })()}
-              </CardContent>
-            </Card>
-          </div>
         </div>
       </div>
     </OrganiserLayout>
