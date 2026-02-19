@@ -251,14 +251,15 @@ export default function OrganiserTraderDetail() {
         });
         setReviewDialogOpen(false);
       } else {
-        throw new Error('Failed to review document');
+        const errorData = await res.json().catch(() => null);
+        throw new Error(errorData?.error || 'Failed to review document');
       }
     } catch (error) {
       console.error('Failed to review document:', error);
       toast({
         variant: "destructive",
         title: "Error",
-        description: "Failed to update document status. Please try again.",
+        description: error instanceof Error ? error.message : "Failed to update document status. Please try again.",
       });
     } finally {
       setReviewingDocId(null);

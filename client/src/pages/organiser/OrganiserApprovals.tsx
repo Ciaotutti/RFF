@@ -3,6 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
 import { 
   AlertCircle,
@@ -35,6 +36,7 @@ const DOCUMENT_TYPE_LABELS: Record<string, string> = {
 };
 
 export default function OrganiserApprovals() {
+  const { toast } = useToast();
   const [pendingDocuments, setPendingDocuments] = useState<DocumentWithTrader[]>([]);
   const [expiredDocuments, setExpiredDocuments] = useState<DocumentWithTrader[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -82,6 +84,13 @@ export default function OrganiserApprovals() {
       });
       if (res.ok) {
         fetchDocuments();
+      } else {
+        const errorData = await res.json().catch(() => null);
+        toast({
+          variant: "destructive",
+          title: "Cannot Approve",
+          description: errorData?.error || "Failed to approve document.",
+        });
       }
     } catch (error) {
       console.error('Failed to approve document:', error);

@@ -2197,6 +2197,10 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Document not found" });
       }
       
+      if (status === 'approved' && existingDoc.expiryDate && isDocumentExpired(existingDoc.expiryDate)) {
+        return res.status(400).json({ error: "Cannot approve an expired document. The trader must upload a new, valid document before it can be approved." });
+      }
+      
       const document = await storage.reviewDocument(req.params.id, status, reviewNotes);
       if (!document) {
         return res.status(404).json({ error: "Document not found" });
