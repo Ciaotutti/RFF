@@ -15,6 +15,23 @@ import {
 import { parseDocument, isDocumentExpiringSoon, isDocumentExpired } from "./services/documentParser";
 import { z } from "zod";
 
+async function hasExpiredDocuments(traderId: string): Promise<{ hasExpired: boolean; expiredDocs: string[] }> {
+  const docs = await storage.getDocumentsByTraderId(traderId);
+  const expiredDocs: string[] = [];
+  const DOCUMENT_TYPE_LABELS: Record<string, string> = {
+    insurance: 'Insurance', food_hygiene_certificate: 'Food Hygiene Certificate',
+    haccp: 'HACCP', risk_assessment: 'Risk Assessment', fire_risk_assessment: 'Fire Risk Assessment',
+    food_business_registration: 'Food Business Registration', food_hygiene_rating: 'Food Hygiene Rating',
+    gas_safety_certificate: 'Gas Safety Certificate', pat_certificate: 'PAT Certificate'
+  };
+  for (const doc of docs) {
+    if (doc.expiryDate && isDocumentExpired(doc.expiryDate)) {
+      expiredDocs.push(DOCUMENT_TYPE_LABELS[doc.documentType] || doc.documentType);
+    }
+  }
+  return { hasExpired: expiredDocs.length > 0, expiredDocs };
+}
+
 const documentConfirmSchema = z.object({
   traderId: z.string().min(1, "traderId is required"),
   expiryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "expiryDate must be in YYYY-MM-DD format").optional().nullable(),
@@ -428,9 +445,27 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/traders/:traderId/compliance-status", async (req, res) => {
+    try {
+      const result = await hasExpiredDocuments(req.params.traderId);
+      res.json(result);
+    } catch (error) {
+      console.error("Error checking compliance status:", error);
+      res.status(500).json({ error: "Failed to check compliance status" });
+    }
+  });
+
   app.post("/api/invitations", async (req, res) => {
     try {
       const validatedData = insertTraderMarketInvitationSchema.parse(req.body);
+      
+      const { hasExpired, expiredDocs } = await hasExpiredDocuments(validatedData.traderId);
+      if (hasExpired) {
+        return res.status(400).json({ 
+          error: `Cannot book trader - expired documents: ${expiredDocs.join(', ')}. The trader must upload renewed documents before they can be booked.`
+        });
+      }
+      
       const invitation = await storage.createInvitation(validatedData);
       
       // Create notification for the trader
@@ -643,6 +678,13 @@ export async function registerRoutes(
       const request = await storage.getInterestRequestById(req.params.id);
       if (!request) {
         return res.status(404).json({ error: "Interest request not found" });
+      }
+      
+      const { hasExpired, expiredDocs } = await hasExpiredDocuments(request.traderId);
+      if (hasExpired) {
+        return res.status(400).json({ 
+          error: `Cannot accept - trader has expired documents: ${expiredDocs.join(', ')}. The trader must upload renewed documents first.`
+        });
       }
       
       const { stallNumber, message } = req.body;
@@ -1983,12 +2025,15 @@ export async function registerRoutes(
           } catch (e) { /* ignore file cleanup errors */ }
         }
 
-        // Update existing document
+        // Update existing document and reset expiry alert flags
         const updated = await storage.updateDocument(existing.id, {
           fileName,
           fileUrl,
           expiryDate: expiryDate || null,
-          status: 'pending'
+          status: 'pending',
+          alert30DaySent: false,
+          alert7DaySent: false,
+          alertExpiredSent: false,
         });
 
         await storage.createOrganiserNotification({
@@ -2253,10 +2298,17 @@ export async function registerRoutes(
         return res.status(403).json({ error: "You are not authorized to confirm this document" });
       }
 
+      const alertResetFields = extractedData.expiryDate !== undefined ? {
+        alert30DaySent: false,
+        alert7DaySent: false,
+        alertExpiredSent: false,
+      } : {};
+      
       const updatedDoc = await storage.updateDocument(req.params.id, {
         confirmedByTrader: true,
         confirmedAt: new Date(),
         ...extractedData,
+        ...alertResetFields,
       });
 
       // Broadcast for live sync

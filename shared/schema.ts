@@ -161,6 +161,11 @@ export const complianceDocuments = pgTable("compliance_documents", {
   // Common extracted fields
   issueDate: text("issue_date"),
   extractedBusinessName: text("extracted_business_name"),
+  
+  // Expiry alert tracking
+  alert30DaySent: boolean("alert_30_day_sent").default(false),
+  alert7DaySent: boolean("alert_7_day_sent").default(false),
+  alertExpiredSent: boolean("alert_expired_sent").default(false),
 });
 
 export const insertComplianceDocumentSchema = createInsertSchema(complianceDocuments).omit({

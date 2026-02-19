@@ -985,10 +985,23 @@ export default function OrganiserTraderDetail() {
                       const doc = getDocumentByType(docType);
                       const isReviewing = reviewingDocId === doc?.id;
                       
+                      const getDocExpiryStyle = (expiryDate: string | null | undefined) => {
+                        if (!expiryDate) return null;
+                        const expiry = new Date(expiryDate);
+                        const now = new Date();
+                        expiry.setHours(0, 0, 0, 0);
+                        now.setHours(0, 0, 0, 0);
+                        const daysLeft = Math.floor((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+                        if (daysLeft <= 0) return { bg: 'bg-red-50 border-red-200', textClass: 'text-red-600', label: 'Expired' };
+                        if (daysLeft <= 30) return { bg: 'bg-orange-50 border-orange-200', textClass: 'text-orange-600', label: `Expires in ${daysLeft} day${daysLeft === 1 ? '' : 's'}` };
+                        return null;
+                      };
+                      const expiryStyle = doc ? getDocExpiryStyle(doc.expiryDate) : null;
+                      
                       return (
                         <div 
                           key={docType}
-                          className="flex flex-col sm:flex-row sm:items-center justify-between p-4 border rounded-lg gap-4"
+                          className={`flex flex-col sm:flex-row sm:items-center justify-between p-4 border rounded-lg gap-4 ${expiryStyle ? expiryStyle.bg : ''}`}
                           data-testid={`organiser-document-${docType}`}
                         >
                           <div className="flex items-start gap-3">
@@ -1021,11 +1034,17 @@ export default function OrganiserTraderDetail() {
                                     Not Uploaded
                                   </Badge>
                                 )}
+                                {expiryStyle && (
+                                  <Badge variant="outline" className={`${expiryStyle.textClass} border-current`}>
+                                    <AlertTriangle className="h-3 w-3 mr-1" />
+                                    {expiryStyle.label}
+                                  </Badge>
+                                )}
                               </div>
                               {doc && (
                                 <div className="text-xs text-muted-foreground mt-1 space-y-0.5">
                                   <p>File: {doc.fileName}</p>
-                                  {doc.expiryDate && <p>Expires: {doc.expiryDate}</p>}
+                                  {doc.expiryDate && <p className={expiryStyle ? expiryStyle.textClass : ''}>Expires: {doc.expiryDate}</p>}
                                   {doc.reviewNotes && (
                                     <p className={doc.status === 'rejected' ? 'text-red-600' : ''}>
                                       Notes: {doc.reviewNotes}

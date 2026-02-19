@@ -91,6 +91,18 @@ interface DocItemProps {
   description: string;
 }
 
+function getExpiryStyle(expiryDate: string | null | undefined): { bg: string; textClass: string; label: string } | null {
+  if (!expiryDate) return null;
+  const expiry = new Date(expiryDate);
+  const now = new Date();
+  expiry.setHours(0, 0, 0, 0);
+  now.setHours(0, 0, 0, 0);
+  const daysLeft = Math.floor((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+  if (daysLeft <= 0) return { bg: 'bg-red-50 border-red-200', textClass: 'text-red-600', label: 'Expired' };
+  if (daysLeft <= 30) return { bg: 'bg-orange-50 border-orange-200', textClass: 'text-orange-600', label: `Expires in ${daysLeft} day${daysLeft === 1 ? '' : 's'}` };
+  return null;
+}
+
 function DocItem({ documentType, document, onUpload, onDelete, onReview, isDeleting, label, description }: DocItemProps) {
   const getStatus = (): 'approved' | 'pending' | 'rejected' | 'missing' => {
     if (!document) return 'missing';
@@ -98,6 +110,7 @@ function DocItem({ documentType, document, onUpload, onDelete, onReview, isDelet
   };
 
   const status = getStatus();
+  const expiryStyle = document ? getExpiryStyle(document.expiryDate) : null;
 
   const getStatusColor = (s: string) => {
     switch(s) {
@@ -131,7 +144,7 @@ function DocItem({ documentType, document, onUpload, onDelete, onReview, isDelet
 
   return (
     <div 
-      className="flex flex-col sm:flex-row sm:items-center justify-between p-4 border rounded-lg bg-card hover:bg-muted/10 transition-colors gap-4"
+      className={`flex flex-col sm:flex-row sm:items-center justify-between p-4 border rounded-lg transition-colors gap-4 ${expiryStyle ? expiryStyle.bg : 'bg-card hover:bg-muted/10'}`}
       data-testid={`document-item-${documentType}`}
     >
       <div className="flex items-start gap-4">
@@ -145,13 +158,19 @@ function DocItem({ documentType, document, onUpload, onDelete, onReview, isDelet
               <span className="mr-1">{getIcon(status)}</span>
               {getStatusLabel(status)}
             </Badge>
+            {expiryStyle && (
+              <Badge variant="outline" className={`${expiryStyle.textClass} border-current`}>
+                <AlertTriangle className="h-3 w-3 mr-1" />
+                {expiryStyle.label}
+              </Badge>
+            )}
           </div>
           <p className="text-sm text-muted-foreground">{description}</p>
           {document && (
             <div className="mt-2 text-xs text-muted-foreground space-y-1">
               <p>File: {document.fileName}</p>
               {document.expiryDate && (
-                <p>Expires: {document.expiryDate}</p>
+                <p className={expiryStyle ? expiryStyle.textClass : ''}>Expires: {document.expiryDate}</p>
               )}
               {document.reviewNotes && status === 'rejected' && (
                 <p className="text-red-600">Reason: {document.reviewNotes}</p>

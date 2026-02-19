@@ -80,6 +80,8 @@ app.use((req, res, next) => {
   next();
 });
 
+import { startDocumentExpiryScheduler } from "./services/documentExpiryScheduler";
+
 (async () => {
   await registerRoutes(httpServer, app);
 
@@ -114,6 +116,7 @@ app.use((req, res, next) => {
     },
     () => {
       log(`serving on port ${port}`);
+      startDocumentExpiryScheduler();
     },
   );
 })();

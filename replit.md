@@ -57,6 +57,9 @@ Traders manage a comprehensive profile including business description, logo, web
 ### Interest Request & Invitation System
 Traders register interest in markets. Organisers review these requests, and upon acceptance, assign a stall and generate an invitation. Traders then submit specific market-day details (products, arrival time, staff count, special requests) via the invitation.
 
+### Document Expiry Notification System
+A daily background scheduler checks all compliance documents for approaching expiry dates. Notifications are sent to both traders and organisers at 30 days, 7 days before expiry, and on the expiry day itself. Expired documents are automatically marked with status 'expired'. Alert tracking fields (alert_30_day_sent, alert_7_day_sent, alert_expired_sent) prevent duplicate notifications. When a document is re-uploaded or its expiry date is updated, these flags are reset. Traders with any expired documents are blocked from being booked into events. Document cards display faint orange for documents expiring within 30 days and faint red for expired documents across trader, organiser, and market manager views.
+
 ### Booking Summary Feature
 Organisers can send consolidated booking summaries to traders as in-app messages. This can be done for individual traders or in bulk for a chosen date range, detailing market name, date, location, time, and stall number for each booking.
 

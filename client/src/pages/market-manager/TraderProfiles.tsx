@@ -394,8 +394,20 @@ export default function TraderProfiles() {
                         {traderDocuments.map((doc) => {
                           const statusInfo = docStatusConfig[doc.status as keyof typeof docStatusConfig];
                           const StatusIcon = statusInfo?.icon || Clock;
+                          const getDocExpiryBg = (expiryDate: string | null | undefined) => {
+                            if (!expiryDate) return { bg: '', textClass: '', label: '' };
+                            const expiry = new Date(expiryDate);
+                            const now = new Date();
+                            expiry.setHours(0, 0, 0, 0);
+                            now.setHours(0, 0, 0, 0);
+                            const daysLeft = Math.floor((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+                            if (daysLeft <= 0) return { bg: 'bg-red-50 border-red-200', textClass: 'text-red-600', label: 'Expired' };
+                            if (daysLeft <= 30) return { bg: 'bg-orange-50 border-orange-200', textClass: 'text-orange-600', label: `Expires in ${daysLeft}d` };
+                            return { bg: '', textClass: '', label: '' };
+                          };
+                          const expiryInfo = getDocExpiryBg(doc.expiryDate);
                           return (
-                            <div key={doc.id} className="flex items-center justify-between p-4 rounded-lg border">
+                            <div key={doc.id} className={`flex items-center justify-between p-4 rounded-lg border ${expiryInfo.bg}`}>
                               <div className="flex items-center gap-3">
                                 <FileText className="h-5 w-5 text-muted-foreground" />
                                 <div>
@@ -404,7 +416,7 @@ export default function TraderProfiles() {
                                     doc.documentType.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
                                 </p>
                                   <p className="text-sm text-muted-foreground">{doc.fileName}</p>
-                                  {doc.expiryDate && <p className="text-xs text-muted-foreground">Expires: {doc.expiryDate}</p>}
+                                  {doc.expiryDate && <p className={`text-xs ${expiryInfo.textClass || 'text-muted-foreground'}`}>Expires: {doc.expiryDate}{expiryInfo.label ? ` (${expiryInfo.label})` : ''}</p>}
                                 </div>
                               </div>
                               <div className="flex items-center gap-2">
