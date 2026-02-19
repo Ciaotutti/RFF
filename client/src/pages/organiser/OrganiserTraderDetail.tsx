@@ -477,50 +477,9 @@ export default function OrganiserTraderDetail() {
           <div className="space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle>Contact Details & Stats</CardTitle>
+                <CardTitle>Stats</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="space-y-3">
-                  <div className="flex items-center gap-3">
-                    <div className="shrink-0 bg-muted p-1.5 rounded">
-                      <Users className="h-4 w-4 text-muted-foreground" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-xs text-muted-foreground">Contact Person</p>
-                      <p className="text-sm font-medium truncate">{trader.contactName}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="shrink-0 bg-muted p-1.5 rounded">
-                      <Mail className="h-4 w-4 text-muted-foreground" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-xs text-muted-foreground">Email</p>
-                      <a href={`mailto:${trader.email}`} className="text-sm font-medium text-primary hover:underline break-all">{trader.email}</a>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="shrink-0 bg-muted p-1.5 rounded">
-                      <Phone className="h-4 w-4 text-muted-foreground" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-xs text-muted-foreground">Phone</p>
-                      <p className="text-sm font-medium">{trader.phone || 'Not provided'}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="shrink-0 bg-muted p-1.5 rounded">
-                      <Badge variant="secondary" className="h-6 w-6 flex items-center justify-center p-0 text-xs">{trader.category.charAt(0)}</Badge>
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-xs text-muted-foreground">Category</p>
-                      <p className="text-sm font-medium">{trader.category}</p>
-                    </div>
-                  </div>
-                </div>
-
-                <Separator className="my-4" />
-
                 <div className="grid grid-cols-3 gap-2 text-center">
                   <div data-testid="stat-date-joined" className="space-y-1">
                     <div className="mx-auto bg-muted p-1.5 rounded w-fit">
@@ -568,37 +527,61 @@ export default function OrganiserTraderDetail() {
             </Card>
 
             <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-                <CardTitle>Notes</CardTitle>
-                <Button 
-                  variant="outline" 
-                  size="sm"
-                  onClick={() => setNoteDialogOpen(true)}
-                  data-testid="button-add-note"
-                >
-                  <Plus className="h-3 w-3 mr-1" /> Add Note
-                </Button>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <MapPin className="h-5 w-5" />
+                  Market Access
+                </CardTitle>
+                <CardDescription>
+                  Toggle venues on or off to control which events this trader can request spots for.
+                </CardDescription>
               </CardHeader>
               <CardContent>
-                {traderNotes.length === 0 ? (
-                  <p className="text-sm text-muted-foreground italic">
-                    No notes added for this trader.
+                {categories.length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-4">
+                    No market venues configured yet.
                   </p>
                 ) : (
-                  <div className="max-h-[400px] overflow-y-auto space-y-3 pr-1" data-testid="notes-timeline">
-                    {traderNotes.map((note) => (
-                      <div key={note.id} className="border-l-2 border-primary/20 pl-3 py-1" data-testid={`note-${note.id}`}>
-                        <div className="flex items-center gap-2 mb-1">
-                          <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
-                            {note.authorRole === 'market_manager' ? 'Market Manager' : 'Organiser'}
-                          </Badge>
-                          <span className="text-[11px] text-muted-foreground">
-                            {note.authorName} &middot; {new Date(note.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                          </span>
+                  <div className="space-y-3">
+                    {categories.map((category) => {
+                      const isAssigned = isCategoryAssigned(category.id);
+                      const isToggling = togglingCategory === category.id;
+                      
+                      return (
+                        <div 
+                          key={category.id} 
+                          className={`flex items-center justify-between p-3 rounded-lg border transition-colors ${
+                            isAssigned ? 'bg-green-50 border-green-200' : 'bg-muted/30'
+                          }`}
+                          data-testid={`category-row-${category.id}`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
+                              isAssigned ? 'bg-green-100' : 'bg-muted'
+                            }`}>
+                              <MapPin className={`h-4 w-4 ${isAssigned ? 'text-green-600' : 'text-muted-foreground'}`} />
+                            </div>
+                            <div className="min-w-0">
+                              <h4 className="font-medium text-sm truncate">{category.name}</h4>
+                              {category.location && (
+                                <p className="text-xs text-muted-foreground truncate">{category.location}</p>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <Switch
+                              checked={isAssigned}
+                              onCheckedChange={() => toggleCategoryAccess(category)}
+                              disabled={isToggling}
+                              data-testid={`toggle-category-${category.id}`}
+                            />
+                            {isToggling && (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            )}
+                          </div>
                         </div>
-                        <p className="text-sm">{note.content}</p>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </CardContent>
@@ -616,13 +599,13 @@ export default function OrganiserTraderDetail() {
                   Trader Profile
                 </TabsTrigger>
                 <TabsTrigger 
-                  value="markets" 
+                  value="notes" 
                   className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3"
-                  data-testid="tab-markets"
+                  data-testid="tab-notes"
                 >
-                  Market Access
-                  {assignedCount > 0 && (
-                    <Badge variant="secondary" className="ml-2">{assignedCount}</Badge>
+                  Notes
+                  {traderNotes.length > 0 && (
+                    <Badge variant="secondary" className="ml-2">{traderNotes.length}</Badge>
                   )}
                 </TabsTrigger>
                 <TabsTrigger 
@@ -917,70 +900,43 @@ export default function OrganiserTraderDetail() {
                 </Card>
               </TabsContent>
 
-              <TabsContent value="markets" className="space-y-4 mt-6">
+              <TabsContent value="notes" className="space-y-4 mt-6">
                 <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <MapPin className="h-5 w-5" />
-                      Manage Market Access
-                    </CardTitle>
-                    <CardDescription>
-                      Toggle market venues on or off to control which events this trader can request spots for. 
-                      When enabled, the trader will see all upcoming events at that venue and can submit booking requests.
-                    </CardDescription>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                    <div>
+                      <CardTitle>Internal Notes</CardTitle>
+                      <CardDescription>Add and review notes about this trader. Only organisers and market managers can see these.</CardDescription>
+                    </div>
+                    <Button 
+                      variant="outline" 
+                      onClick={() => setNoteDialogOpen(true)}
+                      data-testid="button-add-note"
+                    >
+                      <Plus className="h-4 w-4 mr-2" /> Add Note
+                    </Button>
                   </CardHeader>
                   <CardContent>
-                    {categories.length === 0 ? (
-                      <p className="text-sm text-muted-foreground text-center py-4">
-                        No market venues configured yet.
-                      </p>
+                    {traderNotes.length === 0 ? (
+                      <div className="text-center py-8">
+                        <FileText className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
+                        <p className="text-sm text-muted-foreground">No notes added for this trader yet.</p>
+                        <p className="text-xs text-muted-foreground mt-1">Click "Add Note" to create the first one.</p>
+                      </div>
                     ) : (
-                      <div className="space-y-3">
-                        {categories.map((category) => {
-                          const isAssigned = isCategoryAssigned(category.id);
-                          const isToggling = togglingCategory === category.id;
-                          
-                          return (
-                            <div 
-                              key={category.id} 
-                              className={`flex items-center justify-between p-4 rounded-lg border transition-colors ${
-                                isAssigned ? 'bg-green-50 border-green-200' : 'bg-muted/30'
-                              }`}
-                              data-testid={`category-row-${category.id}`}
-                            >
-                              <div className="flex items-center gap-4">
-                                <div className={`h-10 w-10 rounded-lg flex items-center justify-center ${
-                                  isAssigned ? 'bg-green-100' : 'bg-muted'
-                                }`}>
-                                  <MapPin className={`h-5 w-5 ${isAssigned ? 'text-green-600' : 'text-muted-foreground'}`} />
-                                </div>
-                                <div>
-                                  <h4 className="font-medium">{category.name}</h4>
-                                  {category.location && (
-                                    <p className="text-sm text-muted-foreground">{category.location}</p>
-                                  )}
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-3">
-                                {isAssigned && (
-                                  <Badge className="bg-green-100 text-green-700 border-green-200">
-                                    <CheckCircle2 className="h-3 w-3 mr-1" />
-                                    Access Granted
-                                  </Badge>
-                                )}
-                                <Switch
-                                  checked={isAssigned}
-                                  onCheckedChange={() => toggleCategoryAccess(category)}
-                                  disabled={isToggling}
-                                  data-testid={`toggle-category-${category.id}`}
-                                />
-                                {isToggling && (
-                                  <Loader2 className="h-4 w-4 animate-spin" />
-                                )}
-                              </div>
+                      <div className="space-y-4" data-testid="notes-timeline">
+                        {traderNotes.map((note) => (
+                          <div key={note.id} className="border-l-2 border-primary/20 pl-4 py-2" data-testid={`note-${note.id}`}>
+                            <div className="flex items-center gap-2 mb-1.5">
+                              <Badge variant="secondary" className="text-xs px-2 py-0.5">
+                                {note.authorRole === 'market_manager' ? 'Market Manager' : 'Organiser'}
+                              </Badge>
+                              <span className="text-xs text-muted-foreground">
+                                {note.authorName} &middot; {new Date(note.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                              </span>
                             </div>
-                          );
-                        })}
+                            <p className="text-sm">{note.content}</p>
+                          </div>
+                        ))}
                       </div>
                     )}
                   </CardContent>
