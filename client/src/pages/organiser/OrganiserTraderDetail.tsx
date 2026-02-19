@@ -24,7 +24,18 @@ import {
   ShieldAlert,
   ShieldX,
   Send,
-  Plus
+  Plus,
+  Globe,
+  Instagram,
+  Facebook,
+  UtensilsCrossed,
+  Zap,
+  Droplets,
+  Flame,
+  Truck,
+  Ruler,
+  Star,
+  User
 } from "lucide-react";
 import { Link, useRoute } from "wouter";
 import { Separator } from "@/components/ui/separator";
@@ -595,8 +606,15 @@ export default function OrganiserTraderDetail() {
           </div>
 
           <div className="lg:col-span-2">
-            <Tabs defaultValue="markets">
-              <TabsList className="w-full justify-start border-b rounded-none h-auto p-0 bg-transparent">
+            <Tabs defaultValue="profile">
+              <TabsList className="w-full justify-start border-b rounded-none h-auto p-0 bg-transparent flex-wrap">
+                <TabsTrigger 
+                  value="profile" 
+                  className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3"
+                  data-testid="tab-profile"
+                >
+                  Trader Profile
+                </TabsTrigger>
                 <TabsTrigger 
                   value="markets" 
                   className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3"
@@ -622,6 +640,282 @@ export default function OrganiserTraderDetail() {
                   Booking History
                 </TabsTrigger>
               </TabsList>
+
+              <TabsContent value="profile" className="space-y-6 mt-6">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <User className="h-5 w-5" />
+                      Business Information
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {trader.logoUrl && (
+                      <div className="flex items-center gap-4 mb-4">
+                        <img 
+                          src={trader.logoUrl} 
+                          alt={`${trader.businessName} logo`} 
+                          className="h-20 w-20 rounded-lg object-cover border"
+                          data-testid="img-trader-logo"
+                        />
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div data-testid="text-business-name">
+                        <p className="text-xs text-muted-foreground mb-1">Business Name</p>
+                        <p className="text-sm font-medium">{trader.businessName}</p>
+                      </div>
+                      <div data-testid="text-category">
+                        <p className="text-xs text-muted-foreground mb-1">Category</p>
+                        <p className="text-sm font-medium">{trader.category}</p>
+                      </div>
+                    </div>
+
+                    {trader.description && (
+                      <div data-testid="text-description">
+                        <p className="text-xs text-muted-foreground mb-1">Business Description</p>
+                        <p className="text-sm">{trader.description}</p>
+                      </div>
+                    )}
+
+                    <Separator />
+
+                    <div>
+                      <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wide">Contact Information</p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="flex items-start gap-2" data-testid="text-contact-name">
+                          <Users className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                          <div>
+                            <p className="text-xs text-muted-foreground">Primary Contact</p>
+                            <p className="text-sm font-medium">{trader.contactName}</p>
+                          </div>
+                        </div>
+                        <div className="flex items-start gap-2" data-testid="text-email">
+                          <Mail className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                          <div>
+                            <p className="text-xs text-muted-foreground">Email</p>
+                            <a href={`mailto:${trader.email}`} className="text-sm font-medium text-primary hover:underline break-all">{trader.email}</a>
+                          </div>
+                        </div>
+                        <div className="flex items-start gap-2" data-testid="text-phone">
+                          <Phone className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                          <div>
+                            <p className="text-xs text-muted-foreground">Phone</p>
+                            <p className="text-sm font-medium">{trader.phone || 'Not provided'}</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      {(() => {
+                        const maxLen = Math.max(
+                          trader.contactNames?.length || 0,
+                          trader.emails?.length || 0,
+                          trader.phones?.length || 0
+                        );
+                        if (maxLen === 0) return null;
+                        return (
+                          <div className="mt-4 pt-3 border-t">
+                            <p className="text-xs text-muted-foreground mb-2">Additional Contacts</p>
+                            <div className="space-y-2">
+                              {Array.from({ length: maxLen }, (_, i) => (
+                                <div key={`contact-${i}`} className="flex items-center gap-4 text-sm" data-testid={`text-additional-contact-${i}`}>
+                                  {trader.contactNames?.[i] && <span className="font-medium">{trader.contactNames[i]}</span>}
+                                  {trader.emails?.[i] && (
+                                    <a href={`mailto:${trader.emails[i]}`} className="text-primary hover:underline">{trader.emails[i]}</a>
+                                  )}
+                                  {trader.phones?.[i] && <span className="text-muted-foreground">{trader.phones[i]}</span>}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })()}
+                    </div>
+
+                    {(trader.websiteUrl || trader.instagram || trader.facebook) && (
+                      <>
+                        <Separator />
+                        <div>
+                          <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wide">Online Presence</p>
+                          <div className="flex flex-wrap gap-3">
+                            {trader.websiteUrl && (
+                              <a 
+                                href={trader.websiteUrl.startsWith('http') ? trader.websiteUrl : `https://${trader.websiteUrl}`} 
+                                target="_blank" 
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
+                                data-testid="link-website"
+                              >
+                                <Globe className="h-4 w-4" />
+                                {trader.websiteUrl}
+                              </a>
+                            )}
+                            {trader.instagram && (
+                              <a 
+                                href={`https://instagram.com/${trader.instagram.replace('@', '')}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
+                                data-testid="link-instagram"
+                              >
+                                <Instagram className="h-4 w-4" />
+                                {trader.instagram}
+                              </a>
+                            )}
+                            {trader.facebook && (
+                              <a 
+                                href={trader.facebook.startsWith('http') ? trader.facebook : `https://facebook.com/${trader.facebook}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
+                                data-testid="link-facebook"
+                              >
+                                <Facebook className="h-4 w-4" />
+                                {trader.facebook}
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      </>
+                    )}
+
+                    {trader.markets && trader.markets.length > 0 && (
+                      <>
+                        <Separator />
+                        <div data-testid="text-markets">
+                          <p className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wide">Registered Markets</p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {trader.markets.map((market, i) => (
+                              <Badge key={i} variant="secondary" className="text-xs">{market}</Badge>
+                            ))}
+                          </div>
+                        </div>
+                      </>
+                    )}
+
+                    {trader.notes && (
+                      <>
+                        <Separator />
+                        <div data-testid="text-trader-notes">
+                          <p className="text-xs font-medium text-muted-foreground mb-1 uppercase tracking-wide">Trader Notes</p>
+                          <p className="text-sm">{trader.notes}</p>
+                        </div>
+                      </>
+                    )}
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <UtensilsCrossed className="h-5 w-5" />
+                      Food & Menu
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div data-testid="text-food-specialization">
+                        <p className="text-xs text-muted-foreground mb-1">Food Specialization</p>
+                        <p className="text-sm font-medium">{trader.foodSpecialization || 'Not specified'}</p>
+                      </div>
+                      <div data-testid="text-dietary-options">
+                        <p className="text-xs text-muted-foreground mb-1">Dietary Options</p>
+                        {trader.dietaryOptions && trader.dietaryOptions.length > 0 ? (
+                          <div className="flex flex-wrap gap-1.5">
+                            {trader.dietaryOptions.map((option, i) => (
+                              <Badge key={i} variant="secondary" className="text-xs">{option}</Badge>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-sm text-muted-foreground">None specified</p>
+                        )}
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Truck className="h-5 w-5" />
+                      Operational Requirements
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                      <div className="flex items-start gap-2" data-testid="text-stall-size">
+                        <Ruler className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                        <div>
+                          <p className="text-xs text-muted-foreground">Stall Size</p>
+                          <p className="text-sm font-medium capitalize">{trader.stallSize || 'Not specified'}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-start gap-2" data-testid="text-power">
+                        <Zap className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                        <div>
+                          <p className="text-xs text-muted-foreground">Power</p>
+                          <p className="text-sm font-medium">{trader.powerRequirements || 'Not specified'}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-start gap-2" data-testid="text-water">
+                        <Droplets className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                        <div>
+                          <p className="text-xs text-muted-foreground">Water Required</p>
+                          <p className="text-sm font-medium">{trader.waterRequired ? 'Yes' : 'No'}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-start gap-2" data-testid="text-gas">
+                        <Flame className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                        <div>
+                          <p className="text-xs text-muted-foreground">Gas Usage</p>
+                          <p className="text-sm font-medium">{trader.gasUsage ? 'Yes' : 'No'}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-start gap-2 col-span-2" data-testid="text-vehicle">
+                        <Truck className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                        <div>
+                          <p className="text-xs text-muted-foreground">Vehicle Dimensions</p>
+                          <p className="text-sm font-medium">{trader.vehicleDimensions || 'Not specified'}</p>
+                        </div>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Star className="h-5 w-5" />
+                      Experience & Standards
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div data-testid="text-experience">
+                        <p className="text-xs text-muted-foreground mb-1">Experience</p>
+                        <p className="text-sm">{trader.experience || 'Not provided'}</p>
+                      </div>
+                      <div data-testid="text-trading-dates">
+                        <p className="text-xs text-muted-foreground mb-1">Preferred Trading Dates</p>
+                        <p className="text-sm">{trader.tradingDates || 'Not specified'}</p>
+                      </div>
+                    </div>
+                    <div data-testid="text-quality-standards">
+                      <p className="text-xs text-muted-foreground mb-1">Quality Standards</p>
+                      {trader.qualityStandards && trader.qualityStandards.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {trader.qualityStandards.map((standard, i) => (
+                            <Badge key={i} variant="outline" className="text-xs">{standard}</Badge>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-sm text-muted-foreground">None specified</p>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              </TabsContent>
 
               <TabsContent value="markets" className="space-y-4 mt-6">
                 <Card>
