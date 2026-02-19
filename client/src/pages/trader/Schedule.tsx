@@ -24,15 +24,8 @@ import {
   Radio
 } from "lucide-react";
 import { Link } from "wouter";
-import { format, parseISO, isToday, isFuture, isPast } from "date-fns";
+import { format, parseISO } from "date-fns";
 import type { Market } from "@shared/schema";
-
-const getEffectiveStatus = (market: Market): string => {
-  if (market.status === 'cancelled') return 'cancelled';
-  if (market.status === 'completed') return 'completed';
-  if (market.status === 'live' || isToday(parseISO(market.date))) return 'live';
-  return 'upcoming';
-};
 
 const getStatusBadge = (status: string) => {
   switch (status) {
@@ -65,10 +58,9 @@ const getStatusBadge = (status: string) => {
 };
 
 const MarketCard = ({ market }: { market: Market }) => {
-  const effectiveStatus = getEffectiveStatus(market);
-  const isLive = effectiveStatus === 'live';
-  const isCompleted = effectiveStatus === 'completed';
-  const isCancelled = effectiveStatus === 'cancelled';
+  const isLive = market.status === 'live';
+  const isCompleted = market.status === 'completed';
+  const isCancelled = market.status === 'cancelled';
 
   return (
     <Card className={`overflow-hidden transition-all hover:shadow-md ${isLive ? 'border-emerald-500 border-2' : ''} ${isCancelled ? 'opacity-60' : ''}`}>
@@ -92,7 +84,7 @@ const MarketCard = ({ market }: { market: Market }) => {
           <div>
             <div className="flex flex-col md:flex-row md:items-start justify-between gap-2 mb-2">
               <h3 className="text-xl font-bold text-foreground">{market.name}</h3>
-              {getStatusBadge(effectiveStatus)}
+              {getStatusBadge(market.status)}
             </div>
             
             <div className="space-y-2 text-sm text-muted-foreground">
@@ -193,16 +185,15 @@ export default function Schedule() {
 
   const filteredMarkets = sortedMarkets.filter(market => {
     if (statusFilter === "all") return true;
-    const effectiveStatus = getEffectiveStatus(market);
-    return effectiveStatus === statusFilter;
+    return market.status === statusFilter;
   });
 
   const upcomingMarkets = filteredMarkets.filter(market => 
-    (isFuture(parseISO(market.date)) || isToday(parseISO(market.date))) && market.status !== 'completed'
+    market.status === 'upcoming' || market.status === 'live'
   );
 
   const pastMarkets = filteredMarkets.filter(market => 
-    (isPast(parseISO(market.date)) && !isToday(parseISO(market.date))) || market.status === 'completed'
+    market.status === 'completed' || market.status === 'cancelled'
   ).reverse();
 
   return (

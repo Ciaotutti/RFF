@@ -14,6 +14,34 @@ import {
 } from "@shared/schema";
 import { parseDocument, isDocumentExpiringSoon, isDocumentExpired } from "./services/documentParser";
 import { z } from "zod";
+import { parseISO, isToday, isPast, isBefore, startOfDay } from "date-fns";
+
+function computeMarketStatus(market: { status: string; date: string; endDate?: string | null }): string {
+  if (market.status === 'cancelled') return 'cancelled';
+  const today = startOfDay(new Date());
+  const eventDate = startOfDay(parseISO(market.date));
+  const finalDate = market.endDate ? startOfDay(parseISO(market.endDate)) : eventDate;
+  if (isToday(eventDate) || isToday(finalDate) || (today >= eventDate && today <= finalDate)) return 'live';
+  if (isBefore(finalDate, today)) return 'completed';
+  return 'upcoming';
+}
+
+function computeMarketEventStatus(event: { status: string; date: string }): string {
+  if (event.status === 'cancelled') return 'cancelled';
+  const today = startOfDay(new Date());
+  const eventDate = startOfDay(parseISO(event.date));
+  if (isToday(eventDate)) return 'live';
+  if (isBefore(eventDate, today)) return 'completed';
+  return 'scheduled';
+}
+
+function withAutoStatus<T extends { status: string; date: string; endDate?: string | null }>(market: T): T {
+  return { ...market, status: computeMarketStatus(market) };
+}
+
+function withAutoEventStatus<T extends { status: string; date: string }>(event: T): T {
+  return { ...event, status: computeMarketEventStatus(event) };
+}
 
 async function hasExpiredDocuments(traderId: string): Promise<{ hasExpired: boolean; expiredDocs: string[] }> {
   const docs = await storage.getDocumentsByTraderId(traderId);
@@ -215,7 +243,7 @@ export async function registerRoutes(
   app.get("/api/market-events", async (req, res) => {
     try {
       const events = await storage.getAllMarketEvents();
-      res.json(events);
+      res.json(events.map(withAutoEventStatus));
     } catch (error) {
       console.error("Error fetching market events:", error);
       res.status(500).json({ error: "Failed to fetch market events" });
@@ -228,7 +256,7 @@ export async function registerRoutes(
       if (!event) {
         return res.status(404).json({ error: "Market event not found" });
       }
-      res.json(event);
+      res.json(withAutoEventStatus(event));
     } catch (error) {
       console.error("Error fetching market event:", error);
       res.status(500).json({ error: "Failed to fetch market event" });
@@ -337,7 +365,7 @@ export async function registerRoutes(
   app.get("/api/markets", async (req, res) => {
     try {
       const allMarkets = await storage.getAllMarkets();
-      res.json(allMarkets);
+      res.json(allMarkets.map(withAutoStatus));
     } catch (error) {
       console.error("Error fetching markets:", error);
       res.status(500).json({ error: "Failed to fetch markets" });
@@ -350,7 +378,7 @@ export async function registerRoutes(
       if (!market) {
         return res.status(404).json({ error: "Market not found" });
       }
-      res.json(market);
+      res.json(withAutoStatus(market));
     } catch (error) {
       console.error("Error fetching market:", error);
       res.status(500).json({ error: "Failed to fetch market" });
@@ -360,7 +388,7 @@ export async function registerRoutes(
   app.get("/api/markets/organiser/:organiserId", async (req, res) => {
     try {
       const organiserMarkets = await storage.getMarketsByOrganiserId(req.params.organiserId);
-      res.json(organiserMarkets);
+      res.json(organiserMarkets.map(withAutoStatus));
     } catch (error) {
       console.error("Error fetching organiser markets:", error);
       res.status(500).json({ error: "Failed to fetch organiser markets" });
@@ -370,7 +398,7 @@ export async function registerRoutes(
   app.get("/api/markets/trader/:traderId", async (req, res) => {
     try {
       const traderMarkets = await storage.getMarketsForTrader(req.params.traderId);
-      res.json(traderMarkets);
+      res.json(traderMarkets.map(withAutoStatus));
     } catch (error) {
       console.error("Error fetching trader markets:", error);
       res.status(500).json({ error: "Failed to fetch trader markets" });
@@ -380,7 +408,7 @@ export async function registerRoutes(
   app.get("/api/markets/trader/:traderId/accepted", async (req, res) => {
     try {
       const acceptedMarkets = await storage.getAcceptedMarketsForTrader(req.params.traderId);
-      res.json(acceptedMarkets);
+      res.json(acceptedMarkets.map(withAutoStatus));
     } catch (error) {
       console.error("Error fetching accepted markets:", error);
       res.status(500).json({ error: "Failed to fetch accepted markets" });
@@ -391,7 +419,7 @@ export async function registerRoutes(
     try {
       const validatedData = insertMarketSchema.parse(req.body);
       const market = await storage.createMarket(validatedData);
-      res.status(201).json(market);
+      res.status(201).json(withAutoStatus(market));
     } catch (error) {
       console.error("Error creating market:", error);
       res.status(400).json({ error: "Invalid market data" });
@@ -404,7 +432,7 @@ export async function registerRoutes(
       if (!market) {
         return res.status(404).json({ error: "Market not found" });
       }
-      res.json(market);
+      res.json(withAutoStatus(market));
     } catch (error) {
       console.error("Error updating market:", error);
       res.status(500).json({ error: "Failed to update market" });

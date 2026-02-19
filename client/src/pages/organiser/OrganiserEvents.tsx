@@ -5,7 +5,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Calendar as CalendarIcon, MapPin, Users, Plus, MoreHorizontal, Loader2, FileText, CheckCircle2, Copy, X, Radio, XCircle, Lock, AlertTriangle, MessageSquare, Send } from "lucide-react";
 import { Link, useSearch, useLocation } from "wouter";
-import { parseISO, isToday } from "date-fns";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
   Dialog,
@@ -31,11 +30,8 @@ import type { Market, MarketCategory, DailySummary } from "@shared/schema";
 
 const ORGANISER_ID = "organiser-1";
 
-const getEffectiveStatus = (market: { status: string; date: string }): string => {
-  if (market.status === 'cancelled') return 'cancelled';
-  if (market.status === 'completed') return 'completed';
-  if (market.status === 'live' || isToday(parseISO(market.date))) return 'live';
-  return 'upcoming';
+const getEffectiveStatus = (market: { status: string }): string => {
+  return market.status;
 };
 
 const getStatusBadge = (status: string) => {
