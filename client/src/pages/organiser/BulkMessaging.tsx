@@ -75,6 +75,10 @@ export default function BulkMessaging() {
   const [templateContent, setTemplateContent] = useState('');
   const [templateCategory, setTemplateCategory] = useState('general');
   const [activeTab, setActiveTab] = useState('compose');
+  const [bulkSummaryStartDate, setBulkSummaryStartDate] = useState('');
+  const [bulkSummaryEndDate, setBulkSummaryEndDate] = useState('');
+  const [sendingBulkSummary, setSendingBulkSummary] = useState(false);
+  const [bulkSummaryConfirmOpen, setBulkSummaryConfirmOpen] = useState(false);
 
   const { data: traders = [] } = useQuery<Trader[]>({
     queryKey: ["/api/traders"],
@@ -255,6 +259,47 @@ export default function BulkMessaging() {
     setMessageCategory(template.category);
     setActiveTab('compose');
     toast({ title: "Template Applied", description: `"${template.name}" template loaded.` });
+  };
+
+  const handleSendBulkSummary = async () => {
+    const selectedTraderIds = tradersWithSelection.filter(t => t.selected).map(t => t.id);
+    if (selectedTraderIds.length === 0 || !bulkSummaryStartDate || !bulkSummaryEndDate) return;
+
+    setSendingBulkSummary(true);
+    try {
+      const res = await fetch('/api/booking-summary/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          traderIds: selectedTraderIds,
+          startDate: bulkSummaryStartDate,
+          endDate: bulkSummaryEndDate,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const withBookings = data.results.filter((r: any) => r.bookingCount > 0).length;
+        queryClient.invalidateQueries({ queryKey: ["/api/conversations/organiser"] });
+        toast({
+          title: "Booking Summaries Sent",
+          description: `Summaries sent to ${withBookings} trader${withBookings !== 1 ? 's' : ''} with bookings. ${data.results.filter((r: any) => r.bookingCount === 0).length} had no bookings in this period.`,
+        });
+        setBulkSummaryConfirmOpen(false);
+        setBulkSummaryStartDate('');
+        setBulkSummaryEndDate('');
+        setTradersWithSelection(prev => prev.map(t => ({ ...t, selected: false })));
+      } else {
+        throw new Error('Failed');
+      }
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to send booking summaries. Please try again.",
+      });
+    } finally {
+      setSendingBulkSummary(false);
+    }
   };
 
   const handleSendMessage = (scheduled: boolean = false) => {
@@ -473,6 +518,10 @@ export default function BulkMessaging() {
             )}
           </TabsTrigger>
           <TabsTrigger value="compose" data-testid="tab-compose">Compose</TabsTrigger>
+          <TabsTrigger value="booking-summaries" data-testid="tab-booking-summaries">
+            <CalendarIcon className="h-4 w-4 mr-2" />
+            Booking Summaries
+          </TabsTrigger>
           <TabsTrigger value="templates" data-testid="tab-templates">Templates</TabsTrigger>
           <TabsTrigger value="history" data-testid="tab-history">Sent Messages</TabsTrigger>
         </TabsList>
@@ -869,6 +918,146 @@ export default function BulkMessaging() {
           </div>
         </TabsContent>
 
+        <TabsContent value="booking-summaries" className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="lg:col-span-1">
+              <Card className="h-full">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-lg flex items-center justify-between">
+                    Select Traders
+                    <Badge variant="secondary">{selectedCount} selected</Badge>
+                  </CardTitle>
+                  <CardDescription>Choose which traders should receive their booking summary</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Search traders..."
+                      className="pl-10"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      data-testid="input-search-traders-summary"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-2 py-2 border-b">
+                    <Checkbox
+                      checked={filteredTraders.length > 0 && filteredTraders.every(t => t.selected)}
+                      onCheckedChange={toggleAll}
+                      data-testid="checkbox-select-all-summary"
+                    />
+                    <Label className="text-sm font-medium cursor-pointer" onClick={toggleAll}>
+                      Select All ({filteredTraders.length})
+                    </Label>
+                  </div>
+
+                  <ScrollArea className="h-[300px]">
+                    <div className="space-y-1">
+                      {filteredTraders.map((trader) => (
+                        <div
+                          key={trader.id}
+                          className={cn(
+                            "flex items-center gap-3 p-2 rounded-lg cursor-pointer transition-colors",
+                            trader.selected ? "bg-primary/10" : "hover:bg-muted"
+                          )}
+                          onClick={() => toggleTrader(trader.id)}
+                          data-testid={`summary-trader-${trader.id}`}
+                        >
+                          <Checkbox checked={trader.selected} />
+                          <Avatar className="h-8 w-8">
+                            <AvatarFallback className="text-xs">
+                              {trader.businessName.split(' ').map(w => w[0]).join('').slice(0, 2)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium truncate">{trader.businessName}</p>
+                            <p className="text-xs text-muted-foreground truncate">{trader.email}</p>
+                          </div>
+                        </div>
+                      ))}
+                      {filteredTraders.length === 0 && (
+                        <p className="text-center text-muted-foreground py-8">No traders found</p>
+                      )}
+                    </div>
+                  </ScrollArea>
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="lg:col-span-2">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <CalendarIcon className="h-5 w-5" />
+                    Booking Summary Settings
+                  </CardTitle>
+                  <CardDescription>
+                    Select a date range to generate booking summaries. Each trader will receive their own personalised message listing only their confirmed bookings for this period.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="bulkStartDate">From Date</Label>
+                      <Input
+                        id="bulkStartDate"
+                        type="date"
+                        value={bulkSummaryStartDate}
+                        onChange={(e) => setBulkSummaryStartDate(e.target.value)}
+                        data-testid="input-bulk-start-date"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="bulkEndDate">To Date</Label>
+                      <Input
+                        id="bulkEndDate"
+                        type="date"
+                        value={bulkSummaryEndDate}
+                        onChange={(e) => setBulkSummaryEndDate(e.target.value)}
+                        data-testid="input-bulk-end-date"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="rounded-lg border p-4 bg-muted/30">
+                    <h4 className="text-sm font-semibold mb-2">What traders will receive:</h4>
+                    <ul className="text-sm text-muted-foreground space-y-1">
+                      <li>- A personalised in-app message with all their confirmed bookings</li>
+                      <li>- Market name, date, location, time, and stall number for each booking</li>
+                      <li>- Traders with no bookings in the period will not receive a message</li>
+                    </ul>
+                  </div>
+
+                  {bulkSummaryStartDate && bulkSummaryEndDate && bulkSummaryStartDate > bulkSummaryEndDate && (
+                    <p className="text-sm text-destructive">The 'From' date must be before the 'To' date.</p>
+                  )}
+
+                  {selectedCount > 0 && bulkSummaryStartDate && bulkSummaryEndDate && bulkSummaryStartDate <= bulkSummaryEndDate && (
+                    <div className="rounded-lg border p-4 bg-primary/5">
+                      <p className="text-sm">
+                        Ready to send booking summaries to <strong>{selectedCount} trader{selectedCount !== 1 ? 's' : ''}</strong> for the period{' '}
+                        <strong>{new Date(bulkSummaryStartDate + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</strong> to{' '}
+                        <strong>{new Date(bulkSummaryEndDate + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</strong>.
+                      </p>
+                    </div>
+                  )}
+                </CardContent>
+                <CardFooter className="border-t pt-4 flex justify-end">
+                  <Button
+                    onClick={() => setBulkSummaryConfirmOpen(true)}
+                    disabled={selectedCount === 0 || !bulkSummaryStartDate || !bulkSummaryEndDate || bulkSummaryStartDate > bulkSummaryEndDate}
+                    data-testid="button-send-bulk-summaries"
+                  >
+                    <Send className="h-4 w-4 mr-2" />
+                    Send to {selectedCount} Trader{selectedCount !== 1 ? 's' : ''}
+                  </Button>
+                </CardFooter>
+              </Card>
+            </div>
+          </div>
+        </TabsContent>
+
         <TabsContent value="templates" className="space-y-4">
           <div className="flex justify-end mb-4">
             <Button onClick={() => { resetTemplateForm(); setTemplateDialogOpen(true); }} data-testid="button-new-template">
@@ -1135,6 +1324,45 @@ export default function BulkMessaging() {
               disabled={!templateName || !templateSubject || !templateContent || createTemplateMutation.isPending || updateTemplateMutation.isPending}
             >
               {(createTemplateMutation.isPending || updateTemplateMutation.isPending) ? 'Saving...' : 'Save Template'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={bulkSummaryConfirmOpen} onOpenChange={setBulkSummaryConfirmOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Send Booking Summaries</DialogTitle>
+            <DialogDescription>
+              You are about to send personalised booking summaries to {selectedCount} trader{selectedCount !== 1 ? 's' : ''}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4 space-y-3">
+            <div className="rounded-lg border p-4 bg-muted/30">
+              <p className="text-sm">
+                <strong>Period:</strong>{' '}
+                {bulkSummaryStartDate && new Date(bulkSummaryStartDate + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
+                {' - '}
+                {bulkSummaryEndDate && new Date(bulkSummaryEndDate + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
+              </p>
+              <p className="text-sm mt-1">
+                <strong>Recipients:</strong> {selectedCount} trader{selectedCount !== 1 ? 's' : ''}
+              </p>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Each trader will receive an in-app message with only their own bookings for this period. Traders with no bookings will not receive a message.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBulkSummaryConfirmOpen(false)} data-testid="button-cancel-bulk-summary">
+              Cancel
+            </Button>
+            <Button onClick={handleSendBulkSummary} disabled={sendingBulkSummary} data-testid="button-confirm-bulk-summary">
+              {sendingBulkSummary ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : (
+                <Send className="h-4 w-4 mr-2" />
+              )}
+              {sendingBulkSummary ? 'Sending...' : 'Send Summaries'}
             </Button>
           </DialogFooter>
         </DialogContent>

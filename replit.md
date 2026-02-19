@@ -266,6 +266,29 @@ After accepting an invitation, traders are prompted to submit market-specific de
 - `/organiser/interest-requests` - View all requests with tabs (Pending/Accepted/Rejected/All)
 - Each request shows trader info, market, dates, and action buttons
 
+### Booking Summary Feature (Feb 2026)
+Organisers can send consolidated booking summaries to traders as in-app messages:
+
+**Two entry points:**
+1. **Trader Profile** (`/organiser/traders/:id`) - "Send Booking Summary" button sends a single trader their bookings for a chosen date range
+2. **Messaging Centre** (`/organiser/messaging`) - "Booking Summaries" tab allows bulk sending: select multiple traders, pick a date range, and each trader receives their own personalised summary
+
+**Key API endpoints:**
+- `POST /api/booking-summary/send` - Send booking summaries to one or more traders (accepts `traderIds[]`, `startDate`, `endDate`)
+- `GET /api/booking-summary/preview/:traderId?startDate=&endDate=` - Preview bookings for a trader in a date range
+
+**Data Sources:**
+- Accepted interest requests (`trader_interest_requests` with status 'accepted')
+- Invitations (`trader_market_invitations` with status 'accepted' or 'pending')
+- Markets within the specified date range
+
+**Message Format:**
+- Sent as an in-app conversation message from organiser
+- Lists each booking with market name, date, location, time, and stall number
+- Traders with no bookings in the period are skipped (no empty messages sent)
+
+**Note:** Email sending via SendGrid can be added later. Currently uses the existing in-app messaging/conversation system.
+
 ### Route Structure
 - `/` and `/login` - Authentication
 - `/dashboard`, `/schedule`, `/documents`, `/messages`, `/profile` - Trader portal

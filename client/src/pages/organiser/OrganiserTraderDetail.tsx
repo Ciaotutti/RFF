@@ -87,6 +87,13 @@ export default function OrganiserTraderDetail() {
   const [reviewNotes, setReviewNotes] = useState("");
   const [selectedDocForReview, setSelectedDocForReview] = useState<ComplianceDocument | null>(null);
   
+  const [bookingSummaryDialogOpen, setBookingSummaryDialogOpen] = useState(false);
+  const [summaryStartDate, setSummaryStartDate] = useState('');
+  const [summaryEndDate, setSummaryEndDate] = useState('');
+  const [summaryPreview, setSummaryPreview] = useState<{ bookings: any[]; totalBookings: number } | null>(null);
+  const [loadingPreview, setLoadingPreview] = useState(false);
+  const [sendingSummary, setSendingSummary] = useState(false);
+  
   const traderId = params?.id;
 
   useEffect(() => {
@@ -349,6 +356,64 @@ export default function OrganiserTraderDetail() {
     }
   };
 
+  const handlePreviewBookingSummary = async () => {
+    if (!traderId || !summaryStartDate || !summaryEndDate) return;
+    setLoadingPreview(true);
+    setSummaryPreview(null);
+    try {
+      const res = await fetch(`/api/booking-summary/preview/${traderId}?startDate=${summaryStartDate}&endDate=${summaryEndDate}`);
+      if (res.ok) {
+        const data = await res.json();
+        setSummaryPreview(data);
+      }
+    } catch (error) {
+      console.error('Failed to preview booking summary:', error);
+    } finally {
+      setLoadingPreview(false);
+    }
+  };
+
+  const handleSendBookingSummary = async () => {
+    if (!traderId) return;
+    setSendingSummary(true);
+    try {
+      const res = await fetch('/api/booking-summary/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          traderIds: [traderId],
+          startDate: summaryStartDate,
+          endDate: summaryEndDate,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const result = data.results?.[0];
+        toast({
+          title: "Booking Summary Sent",
+          description: result?.bookingCount > 0
+            ? `Summary with ${result.bookingCount} booking${result.bookingCount !== 1 ? 's' : ''} sent to ${trader?.businessName}.`
+            : `No bookings found for the selected period. No message was sent.`,
+        });
+        setBookingSummaryDialogOpen(false);
+        setSummaryPreview(null);
+        setSummaryStartDate('');
+        setSummaryEndDate('');
+      } else {
+        throw new Error('Failed to send booking summary');
+      }
+    } catch (error) {
+      console.error('Failed to send booking summary:', error);
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to send booking summary. Please try again.",
+      });
+    } finally {
+      setSendingSummary(false);
+    }
+  };
+
   if (isLoading) {
     return (
       <OrganiserLayout>
@@ -389,6 +454,9 @@ export default function OrganiserTraderDetail() {
               <Badge>{trader.status}</Badge>
             </div>
           </div>
+          <Button variant="outline" onClick={() => setBookingSummaryDialogOpen(true)} data-testid="button-send-booking-summary">
+            <Calendar className="mr-2 h-4 w-4" /> Send Booking Summary
+          </Button>
           <Button variant="outline" onClick={() => setMessageDialogOpen(true)} data-testid="button-message-trader">
             <Mail className="mr-2 h-4 w-4" /> Message Trader
           </Button>
@@ -939,6 +1007,113 @@ export default function OrganiserTraderDetail() {
                   <XCircle className="h-4 w-4 mr-2" />
                 )}
                 {reviewStatus === 'approved' ? 'Approve' : 'Reject'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={bookingSummaryDialogOpen} onOpenChange={(open) => {
+          setBookingSummaryDialogOpen(open);
+          if (!open) {
+            setSummaryPreview(null);
+            setSummaryStartDate('');
+            setSummaryEndDate('');
+          }
+        }}>
+          <DialogContent className="sm:max-w-[550px]">
+            <DialogHeader>
+              <DialogTitle>Send Booking Summary</DialogTitle>
+              <DialogDescription>
+                Select a date range to send {trader.businessName} a summary of all their confirmed bookings for that period.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="summaryStartDate">From</Label>
+                  <Input
+                    id="summaryStartDate"
+                    type="date"
+                    value={summaryStartDate}
+                    onChange={(e) => { setSummaryStartDate(e.target.value); setSummaryPreview(null); }}
+                    data-testid="input-summary-start-date"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="summaryEndDate">To</Label>
+                  <Input
+                    id="summaryEndDate"
+                    type="date"
+                    value={summaryEndDate}
+                    onChange={(e) => { setSummaryEndDate(e.target.value); setSummaryPreview(null); }}
+                    data-testid="input-summary-end-date"
+                  />
+                </div>
+              </div>
+
+              {summaryStartDate && summaryEndDate && summaryStartDate > summaryEndDate && (
+                <p className="text-sm text-destructive">The 'From' date must be before the 'To' date.</p>
+              )}
+
+              {summaryStartDate && summaryEndDate && summaryStartDate <= summaryEndDate && (
+                <Button
+                  variant="outline"
+                  onClick={handlePreviewBookingSummary}
+                  disabled={loadingPreview}
+                  className="w-full"
+                  data-testid="button-preview-summary"
+                >
+                  {loadingPreview ? (
+                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                  ) : (
+                    <Calendar className="h-4 w-4 mr-2" />
+                  )}
+                  Preview Bookings
+                </Button>
+              )}
+
+              {summaryPreview && (
+                <div className="border rounded-lg p-4 bg-muted/30 max-h-[300px] overflow-y-auto">
+                  <p className="text-sm font-semibold mb-2">
+                    {summaryPreview.totalBookings} booking{summaryPreview.totalBookings !== 1 ? 's' : ''} found
+                  </p>
+                  {summaryPreview.totalBookings === 0 ? (
+                    <p className="text-sm text-muted-foreground">No confirmed bookings in this date range.</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {summaryPreview.bookings.map((booking: any, idx: number) => (
+                        <div key={idx} className="border-l-2 border-primary/30 pl-3 py-1">
+                          <p className="text-sm font-medium">{booking.marketName}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {new Date(booking.date + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })}
+                            {booking.endDate && ` - ${new Date(booking.endDate + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })}`}
+                          </p>
+                          <p className="text-xs text-muted-foreground">{booking.location} | {booking.startTime} - {booking.endTime}</p>
+                          {booking.stallNumber && (
+                            <p className="text-xs text-muted-foreground">Stall: {booking.stallNumber}</p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setBookingSummaryDialogOpen(false)} data-testid="button-cancel-summary">
+                Cancel
+              </Button>
+              <Button
+                onClick={handleSendBookingSummary}
+                disabled={sendingSummary || !summaryStartDate || !summaryEndDate || summaryStartDate > summaryEndDate || (summaryPreview !== null && summaryPreview.totalBookings === 0)}
+                data-testid="button-send-summary"
+              >
+                {sendingSummary ? (
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                ) : (
+                  <Send className="h-4 w-4 mr-2" />
+                )}
+                Send Summary
               </Button>
             </DialogFooter>
           </DialogContent>

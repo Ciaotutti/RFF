@@ -2677,6 +2677,177 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/booking-summary/send", async (req, res) => {
+    try {
+      const { traderIds, startDate, endDate } = req.body;
+      if (!traderIds || !Array.isArray(traderIds) || traderIds.length === 0) {
+        return res.status(400).json({ error: "traderIds array is required" });
+      }
+      if (!startDate || !endDate) {
+        return res.status(400).json({ error: "startDate and endDate are required (YYYY-MM-DD)" });
+      }
+      if (startDate > endDate) {
+        return res.status(400).json({ error: "startDate must be before or equal to endDate" });
+      }
+
+      const allMarkets = await storage.getAllMarkets();
+      const results: { traderId: string; success: boolean; error?: string; bookingCount?: number }[] = [];
+
+      for (const traderId of traderIds) {
+        try {
+          const trader = await storage.getTraderById(traderId);
+          if (!trader) {
+            results.push({ traderId, success: false, error: "Trader not found" });
+            continue;
+          }
+
+          const interestRequests = await storage.getInterestRequestsByTraderId(traderId);
+          const acceptedRequests = interestRequests.filter(r => r.status === 'accepted');
+
+          const invitations = await storage.getInvitationsByTraderId(traderId);
+          const acceptedInvitations = invitations.filter(inv => inv.status === 'accepted' || inv.status === 'pending');
+
+          const bookedMarketIdsSet = new Set<string>();
+          acceptedRequests.forEach(r => bookedMarketIdsSet.add(r.marketId));
+          acceptedInvitations.forEach(inv => bookedMarketIdsSet.add(inv.marketId));
+          const bookedMarketIds = Array.from(bookedMarketIdsSet);
+
+          const bookings: { market: typeof allMarkets[0]; stallNumber?: string | null }[] = [];
+          for (const marketId of bookedMarketIds) {
+            const market = allMarkets.find(m => m.id === marketId);
+            if (!market) continue;
+
+            if (market.date >= startDate && market.date <= endDate) {
+              const inv = acceptedInvitations.find(i => i.marketId === marketId);
+              const req = acceptedRequests.find(r => r.marketId === marketId);
+              bookings.push({
+                market,
+                stallNumber: inv?.stallNumber || req?.assignedStallNumber || null,
+              });
+            }
+          }
+
+          bookings.sort((a, b) => a.market.date.localeCompare(b.market.date));
+
+          if (bookings.length === 0) {
+            results.push({ traderId, success: true, bookingCount: 0 });
+            continue;
+          }
+
+          const formatDate = (dateStr: string) => {
+            const d = new Date(dateStr + 'T00:00:00');
+            return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
+          };
+
+          let summaryLines: string[] = [];
+          summaryLines.push(`Booking Summary for ${trader.businessName}`);
+          summaryLines.push(`Period: ${formatDate(startDate)} - ${formatDate(endDate)}`);
+          summaryLines.push(`Total Bookings: ${bookings.length}`);
+          summaryLines.push('');
+          summaryLines.push('---');
+
+          bookings.forEach((b, index) => {
+            summaryLines.push('');
+            summaryLines.push(`${index + 1}. ${b.market.name}`);
+            summaryLines.push(`   Date: ${formatDate(b.market.date)}${b.market.endDate ? ' - ' + formatDate(b.market.endDate) : ''}`);
+            summaryLines.push(`   Location: ${b.market.location}`);
+            summaryLines.push(`   Time: ${b.market.startTime} - ${b.market.endTime}`);
+            if (b.stallNumber) {
+              summaryLines.push(`   Stall: ${b.stallNumber}`);
+            }
+          });
+
+          const messageContent = summaryLines.join('\n');
+          const subject = `Booking Summary: ${formatDate(startDate)} - ${formatDate(endDate)}`;
+
+          const thread = await storage.createConversationThread({ traderId, subject });
+          await storage.createConversationMessage({
+            threadId: thread.id,
+            senderType: 'organiser',
+            content: messageContent,
+          });
+          await storage.updateThreadLastMessage(thread.id);
+          await storage.incrementThreadUnread(thread.id, 'trader');
+
+          await storage.createTraderNotification({
+            traderId,
+            type: 'message',
+            title: 'Booking Summary',
+            content: `Your booking summary for ${formatDate(startDate)} - ${formatDate(endDate)} is ready.`,
+            relatedId: thread.id,
+            isRead: false,
+          });
+
+          io.emit('notifications:updated', { type: 'trader', traderId });
+          io.emit('conversation:updated', { threadId: thread.id, traderId });
+
+          results.push({ traderId, success: true, bookingCount: bookings.length });
+        } catch (err) {
+          console.error(`Error processing booking summary for trader ${traderId}:`, err);
+          results.push({ traderId, success: false, error: "Failed to process" });
+        }
+      }
+
+      const successCount = results.filter(r => r.success).length;
+      const failedCount = results.filter(r => !r.success).length;
+      res.json({ results, successCount, failedCount });
+    } catch (error) {
+      console.error("Error sending booking summaries:", error);
+      res.status(500).json({ error: "Failed to send booking summaries" });
+    }
+  });
+
+  app.get("/api/booking-summary/preview/:traderId", async (req, res) => {
+    try {
+      const { startDate, endDate } = req.query;
+      if (!startDate || !endDate) {
+        return res.status(400).json({ error: "startDate and endDate query params required" });
+      }
+
+      const trader = await storage.getTraderById(req.params.traderId);
+      if (!trader) {
+        return res.status(404).json({ error: "Trader not found" });
+      }
+
+      const allMarkets = await storage.getAllMarkets();
+      const interestRequests = await storage.getInterestRequestsByTraderId(req.params.traderId);
+      const acceptedRequests = interestRequests.filter(r => r.status === 'accepted');
+      const invitations = await storage.getInvitationsByTraderId(req.params.traderId);
+      const acceptedInvitations = invitations.filter(inv => inv.status === 'accepted' || inv.status === 'pending');
+
+      const bookedMarketIdsSet2 = new Set<string>();
+      acceptedRequests.forEach(r => bookedMarketIdsSet2.add(r.marketId));
+      acceptedInvitations.forEach(inv => bookedMarketIdsSet2.add(inv.marketId));
+      const bookedMarketIds2 = Array.from(bookedMarketIdsSet2);
+
+      const bookings: { marketName: string; date: string; endDate?: string | null; location: string; startTime: string; endTime: string; stallNumber?: string | null }[] = [];
+      for (const marketId of bookedMarketIds2) {
+        const market = allMarkets.find(m => m.id === marketId);
+        if (!market) continue;
+        if (market.date >= (startDate as string) && market.date <= (endDate as string)) {
+          const inv = acceptedInvitations.find(i => i.marketId === marketId);
+          const req = acceptedRequests.find(r => r.marketId === marketId);
+          bookings.push({
+            marketName: market.name,
+            date: market.date,
+            endDate: market.endDate,
+            location: market.location,
+            startTime: market.startTime,
+            endTime: market.endTime,
+            stallNumber: inv?.stallNumber || req?.assignedStallNumber || null,
+          });
+        }
+      }
+
+      bookings.sort((a, b) => a.date.localeCompare(b.date));
+
+      res.json({ trader: { id: trader.id, businessName: trader.businessName }, bookings, totalBookings: bookings.length });
+    } catch (error) {
+      console.error("Error previewing booking summary:", error);
+      res.status(500).json({ error: "Failed to preview booking summary" });
+    }
+  });
+
   app.get("/api/conversations/organiser/unread-count", async (req, res) => {
     try {
       const count = await storage.getOrganiserTotalUnreadThreads();
