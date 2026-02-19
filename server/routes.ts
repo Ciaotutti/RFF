@@ -411,6 +411,87 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/organiser/verify-password", async (req, res) => {
+    try {
+      const { password } = req.body;
+      const organiserPassword = process.env.ORGANISER_PASSWORD || "admin123";
+      if (password !== organiserPassword) {
+        return res.status(403).json({ error: "Incorrect password" });
+      }
+      res.json({ verified: true });
+    } catch (error) {
+      res.status(500).json({ error: "Verification failed" });
+    }
+  });
+
+  app.post("/api/markets/:id/cancel", async (req, res) => {
+    try {
+      const { password, reason, sendMessage, messageContent } = req.body;
+
+      const organiserPassword = process.env.ORGANISER_PASSWORD || "admin123";
+      if (password !== organiserPassword) {
+        return res.status(403).json({ error: "Incorrect password" });
+      }
+
+      const market = await storage.updateMarket(req.params.id, {
+        status: "cancelled",
+        cancellationReason: reason || null,
+      });
+
+      if (!market) {
+        return res.status(404).json({ error: "Market not found" });
+      }
+
+      if (sendMessage && messageContent) {
+        const interestRequests = await storage.getInterestRequestsByMarketId(req.params.id);
+        const traderIdSet = new Set(
+          interestRequests
+            .filter((r) => r.status === "accepted")
+            .map((r) => r.traderId)
+        );
+        const acceptedTraderIds = Array.from(traderIdSet);
+
+        if (acceptedTraderIds.length > 0) {
+          const message = await storage.createMessage({
+            subject: `Event Cancelled: ${market.name}`,
+            content: messageContent,
+            category: "alert",
+            recipientCount: acceptedTraderIds.length,
+            status: "sent",
+            scheduledFor: null,
+            sentAt: new Date(),
+          });
+
+          for (const traderId of acceptedTraderIds) {
+            await storage.createTraderMessage({
+              traderId,
+              messageId: message.id,
+              isRead: false,
+              isAcknowledged: false,
+            });
+
+            await storage.createTraderNotification({
+              traderId,
+              type: "message",
+              title: "Event Cancelled",
+              content: `${market.name} has been cancelled`,
+              relatedId: message.id,
+              isRead: false,
+            });
+
+            io.emit("message:created", { traderId, messageId: message.id });
+            io.emit("notifications:updated", { type: "trader", traderId });
+          }
+        }
+      }
+
+      res.json(market);
+    } catch (error) {
+      console.error("Error cancelling market:", error);
+      res.status(500).json({ error: "Failed to cancel event" });
+    }
+  });
+
   app.delete("/api/markets/:id", async (req, res) => {
     try {
       const success = await storage.deleteMarket(req.params.id);

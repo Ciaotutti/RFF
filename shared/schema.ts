@@ -260,6 +260,7 @@ export const markets = pgTable("markets", {
   endTime: text("end_time").notNull(),
   capacity: text("capacity").notNull().default("50"),
   status: text("status").notNull().default("upcoming"), // 'upcoming' | 'live' | 'completed' | 'cancelled'
+  cancellationReason: text("cancellation_reason"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

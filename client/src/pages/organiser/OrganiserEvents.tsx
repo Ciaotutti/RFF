@@ -3,7 +3,7 @@ import OrganiserLayout from "@/components/OrganiserLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Calendar as CalendarIcon, MapPin, Users, Plus, MoreHorizontal, Loader2, FileText, CheckCircle2, Copy, X, Radio, XCircle } from "lucide-react";
+import { Calendar as CalendarIcon, MapPin, Users, Plus, MoreHorizontal, Loader2, FileText, CheckCircle2, Copy, X, Radio, XCircle, Lock, AlertTriangle, MessageSquare, Send } from "lucide-react";
 import { Link, useSearch, useLocation } from "wouter";
 import { parseISO, isToday } from "date-fns";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import type { Market, MarketCategory, DailySummary } from "@shared/schema";
@@ -85,6 +86,15 @@ export default function OrganiserEvents() {
   const [marketToRepeat, setMarketToRepeat] = useState<Market | null>(null);
   const [repeatStartDate, setRepeatStartDate] = useState("");
   const [repeatEndDate, setRepeatEndDate] = useState("");
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  const [marketToCancel, setMarketToCancel] = useState<Market | null>(null);
+  const [cancelStep, setCancelStep] = useState<1 | 2 | 3 | 4>(1);
+  const [cancelPassword, setCancelPassword] = useState("");
+  const [cancelPasswordError, setCancelPasswordError] = useState("");
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelWantsMessage, setCancelWantsMessage] = useState<boolean | null>(null);
+  const [cancelMessageContent, setCancelMessageContent] = useState("");
+  const [isCancelling, setIsCancelling] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -306,6 +316,77 @@ export default function OrganiserEvents() {
     setRepeatDialogOpen(true);
   };
 
+  const openCancelDialog = (market: Market) => {
+    setMarketToCancel(market);
+    setCancelStep(1);
+    setCancelPassword("");
+    setCancelPasswordError("");
+    setCancelReason("");
+    setCancelWantsMessage(null);
+    setCancelMessageContent("");
+    setCancelDialogOpen(true);
+  };
+
+  const handleCancelPasswordSubmit = async () => {
+    setCancelPasswordError("");
+    setIsCancelling(true);
+    try {
+      const response = await fetch('/api/organiser/verify-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: cancelPassword })
+      });
+      if (response.status === 403) {
+        setCancelPasswordError("Incorrect password. Please try again.");
+        setIsCancelling(false);
+        return;
+      }
+      setIsCancelling(false);
+      setCancelStep(2);
+    } catch {
+      setCancelPasswordError("Something went wrong. Please try again.");
+      setIsCancelling(false);
+    }
+  };
+
+  const handleCancelSubmit = async () => {
+    if (!marketToCancel) return;
+    setIsCancelling(true);
+    try {
+      const response = await fetch(`/api/markets/${marketToCancel.id}/cancel`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          password: cancelPassword,
+          reason: cancelReason,
+          sendMessage: cancelWantsMessage && cancelMessageContent.trim().length > 0,
+          messageContent: cancelMessageContent,
+        })
+      });
+      if (response.ok) {
+        const updatedMarket = await response.json();
+        setMarkets(markets.map(m => m.id === updatedMarket.id ? updatedMarket : m));
+        setCancelDialogOpen(false);
+        toast({
+          title: "Event Cancelled",
+          description: cancelWantsMessage && cancelMessageContent.trim()
+            ? `${updatedMarket.name} has been cancelled and traders have been notified.`
+            : `${updatedMarket.name} has been cancelled.`,
+        });
+      } else {
+        throw new Error('Failed to cancel event');
+      }
+    } catch {
+      toast({
+        title: "Error",
+        description: "Failed to cancel event. Please try again.",
+        variant: "destructive"
+      });
+    } finally {
+      setIsCancelling(false);
+    }
+  };
+
   const formatDateRange = (startDate: string, endDate?: string | null) => {
     if (!endDate || startDate === endDate) {
       return startDate;
@@ -516,7 +597,10 @@ export default function OrganiserEvents() {
                           Repeat Event
                         </DropdownMenuItem>
                         <DropdownMenuItem>Download Floorplan</DropdownMenuItem>
-                        <DropdownMenuItem className="text-destructive">Cancel Event</DropdownMenuItem>
+                        <DropdownMenuItem className="text-destructive" onClick={() => openCancelDialog(market)} data-testid={`button-cancel-event-${market.id}`}>
+                          <XCircle className="mr-2 h-4 w-4" />
+                          Cancel Event
+                        </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
@@ -712,6 +796,173 @@ export default function OrganiserEvents() {
 
                 <DialogFooter>
                   <Button variant="outline" onClick={() => setSelectedSummary(null)}>Close</Button>
+                </DialogFooter>
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={cancelDialogOpen} onOpenChange={(open) => { if (!open) setCancelDialogOpen(false); }}>
+          <DialogContent className="sm:max-w-md">
+            {cancelStep === 1 && (
+              <>
+                <DialogHeader>
+                  <DialogTitle className="flex items-center gap-2 text-destructive">
+                    <Lock className="h-5 w-5" />
+                    Password Required
+                  </DialogTitle>
+                  <DialogDescription>
+                    Enter your organiser password to cancel "{marketToCancel?.name}".
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 py-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="cancelPassword">Password</Label>
+                    <Input
+                      id="cancelPassword"
+                      type="password"
+                      value={cancelPassword}
+                      onChange={(e) => { setCancelPassword(e.target.value); setCancelPasswordError(""); }}
+                      onKeyDown={(e) => { if (e.key === 'Enter' && cancelPassword) handleCancelPasswordSubmit(); }}
+                      placeholder="Enter your password"
+                      data-testid="input-cancel-password"
+                    />
+                    {cancelPasswordError && (
+                      <p className="text-sm text-destructive flex items-center gap-1" data-testid="text-password-error">
+                        <AlertTriangle className="h-3 w-3" /> {cancelPasswordError}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setCancelDialogOpen(false)}>Go Back</Button>
+                  <Button
+                    variant="destructive"
+                    onClick={handleCancelPasswordSubmit}
+                    disabled={isCancelling || !cancelPassword}
+                    data-testid="button-verify-password"
+                  >
+                    {isCancelling ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Verifying...</> : 'Continue'}
+                  </Button>
+                </DialogFooter>
+              </>
+            )}
+
+            {cancelStep === 2 && (
+              <>
+                <DialogHeader>
+                  <DialogTitle className="flex items-center gap-2 text-destructive">
+                    <AlertTriangle className="h-5 w-5" />
+                    Reason for Cancellation
+                  </DialogTitle>
+                  <DialogDescription>
+                    Please provide a reason for cancelling "{marketToCancel?.name}".
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 py-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="cancelReason">Cancellation Reason</Label>
+                    <Textarea
+                      id="cancelReason"
+                      value={cancelReason}
+                      onChange={(e) => setCancelReason(e.target.value)}
+                      placeholder="e.g. Severe weather warning, venue unavailable..."
+                      rows={3}
+                      data-testid="input-cancel-reason"
+                    />
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setCancelStep(1)}>Back</Button>
+                  <Button
+                    variant="destructive"
+                    onClick={() => setCancelStep(3)}
+                    disabled={!cancelReason.trim()}
+                    data-testid="button-reason-continue"
+                  >
+                    Continue
+                  </Button>
+                </DialogFooter>
+              </>
+            )}
+
+            {cancelStep === 3 && (
+              <>
+                <DialogHeader>
+                  <DialogTitle className="flex items-center gap-2">
+                    <MessageSquare className="h-5 w-5" />
+                    Notify Traders?
+                  </DialogTitle>
+                  <DialogDescription>
+                    Would you like to send a message to all traders assigned to "{marketToCancel?.name}" about the cancellation?
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-3 py-4">
+                  <Button
+                    variant={cancelWantsMessage === true ? "default" : "outline"}
+                    className="w-full justify-start gap-3 h-auto py-3"
+                    onClick={() => { setCancelWantsMessage(true); setCancelStep(4); }}
+                    data-testid="button-message-yes"
+                  >
+                    <Send className="h-5 w-5" />
+                    <div className="text-left">
+                      <p className="font-medium">Yes, notify traders</p>
+                      <p className="text-xs text-muted-foreground font-normal">Send a message to all assigned traders</p>
+                    </div>
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="w-full justify-start gap-3 h-auto py-3"
+                    onClick={() => { setCancelWantsMessage(false); handleCancelSubmit(); }}
+                    data-testid="button-message-no"
+                  >
+                    <X className="h-5 w-5" />
+                    <div className="text-left">
+                      <p className="font-medium">No, just cancel the event</p>
+                      <p className="text-xs text-muted-foreground font-normal">Cancel without sending any notifications</p>
+                    </div>
+                  </Button>
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setCancelStep(2)}>Back</Button>
+                </DialogFooter>
+              </>
+            )}
+
+            {cancelStep === 4 && (
+              <>
+                <DialogHeader>
+                  <DialogTitle className="flex items-center gap-2">
+                    <Send className="h-5 w-5" />
+                    Message to Traders
+                  </DialogTitle>
+                  <DialogDescription>
+                    This message will be sent to all traders assigned to "{marketToCancel?.name}".
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 py-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="cancelMessage">Message</Label>
+                    <Textarea
+                      id="cancelMessage"
+                      value={cancelMessageContent}
+                      onChange={(e) => setCancelMessageContent(e.target.value)}
+                      placeholder="Type your message to traders about the cancellation..."
+                      rows={5}
+                      data-testid="input-cancel-message"
+                    />
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setCancelStep(3)}>Back</Button>
+                  <Button
+                    variant="destructive"
+                    onClick={handleCancelSubmit}
+                    disabled={isCancelling || !cancelMessageContent.trim()}
+                    data-testid="button-confirm-cancel"
+                  >
+                    {isCancelling ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Cancelling...</> : 'Cancel Event & Send Message'}
+                  </Button>
                 </DialogFooter>
               </>
             )}
