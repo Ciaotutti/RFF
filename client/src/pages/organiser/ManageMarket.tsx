@@ -24,10 +24,69 @@ import {
   XCircle,
   AlertCircle,
   UserPlus,
-  Loader2
+  Loader2,
+  Filter,
+  X
 } from "lucide-react";
 import { Link } from "wouter";
 import type { Market, Trader, TraderMarketInvitation } from "@shared/schema";
+
+const FALLBACK_CATEGORY_OPTIONS = [
+  "Food", "Craft", "Produce", "Bakery", "Drinks", "Hot Food", "Street Food", "Desserts", "Other"
+];
+
+const DIETARY_FILTER_OPTIONS = [
+  { value: "vegan", label: "Vegan" },
+  { value: "vegetarian", label: "Vegetarian" },
+  { value: "gluten-free", label: "Gluten-Free" },
+  { value: "halal", label: "Halal" },
+  { value: "kosher", label: "Kosher" },
+  { value: "dairy-free", label: "Dairy-Free" },
+  { value: "nut-free", label: "Nut-Free" },
+];
+
+const POWER_FILTER_OPTIONS = [
+  { value: "none", label: "No power needed" },
+  { value: "0-500w", label: "0-500W" },
+  { value: "500-1000w", label: "500W-1kW" },
+  { value: "1000-2000w", label: "1kW-2kW" },
+  { value: "2000w+", label: "2kW+" },
+];
+
+const STALL_SIZE_OPTIONS = [
+  { value: "small", label: "Small" },
+  { value: "medium", label: "Medium" },
+  { value: "large", label: "Large" },
+  { value: "extra-large", label: "Extra Large" },
+];
+
+const QUALITY_FILTER_OPTIONS = [
+  { value: "Organic or Biodynamic", label: "Organic / Biodynamic" },
+  { value: "Free-range", label: "Free-range" },
+  { value: "RSPCA Freedom Food Certified", label: "RSPCA Certified" },
+  { value: "Sustainable/MSC Fish", label: "Sustainable Fish" },
+  { value: "Fair Trade Certified", label: "Fair Trade" },
+];
+
+interface TraderFilters {
+  categories: string[];
+  dietaryOptions: string[];
+  powerRequirements: string[];
+  stallSizes: string[];
+  qualityStandards: string[];
+  waterRequired: boolean | null;
+  gasUsage: boolean | null;
+}
+
+const emptyFilters: TraderFilters = {
+  categories: [],
+  dietaryOptions: [],
+  powerRequirements: [],
+  stallSizes: [],
+  qualityStandards: [],
+  waterRequired: null,
+  gasUsage: null,
+};
 
 export default function ManageMarket() {
   const [match, params] = useRoute("/organiser/market/:id");
@@ -43,6 +102,8 @@ export default function ManageMarket() {
   const [selectedTraders, setSelectedTraders] = useState<string[]>([]);
   const [eventStatus, setEventStatus] = useState<string>("");
   const [isSavingStatus, setIsSavingStatus] = useState(false);
+  const [filters, setFilters] = useState<TraderFilters>({ ...emptyFilters });
+  const [showFilters, setShowFilters] = useState(false);
 
   useEffect(() => {
     if (id) {
@@ -80,9 +141,57 @@ export default function ManageMarket() {
     }
   };
 
+  const traderCategories = Array.from(new Set(allTraders.map(t => t.category).filter(Boolean)));
+  const categoryOptions = traderCategories.length > 0 ? traderCategories : FALLBACK_CATEGORY_OPTIONS;
+
   const invitedTraderIds = invitations.map(inv => inv.traderId);
-  const availableTraders = allTraders.filter(t => !invitedTraderIds.includes(t.id));
+  const uninvitedTraders = allTraders.filter(t => !invitedTraderIds.includes(t.id));
   const invitedTraders = allTraders.filter(t => invitedTraderIds.includes(t.id));
+
+  const activeFilterCount = 
+    filters.categories.length + 
+    filters.dietaryOptions.length + 
+    filters.powerRequirements.length + 
+    filters.stallSizes.length + 
+    filters.qualityStandards.length + 
+    (filters.waterRequired !== null ? 1 : 0) + 
+    (filters.gasUsage !== null ? 1 : 0);
+
+  const availableTraders = uninvitedTraders.filter(trader => {
+    if (filters.categories.length > 0) {
+      if (!filters.categories.some(c => trader.category?.toLowerCase() === c.toLowerCase())) return false;
+    }
+    if (filters.dietaryOptions.length > 0) {
+      if (!filters.dietaryOptions.some(d => trader.dietaryOptions?.includes(d))) return false;
+    }
+    if (filters.powerRequirements.length > 0) {
+      if (!filters.powerRequirements.includes(trader.powerRequirements || "none")) return false;
+    }
+    if (filters.stallSizes.length > 0) {
+      if (!filters.stallSizes.includes(trader.stallSize || "")) return false;
+    }
+    if (filters.qualityStandards.length > 0) {
+      if (!filters.qualityStandards.some(q => trader.qualityStandards?.includes(q))) return false;
+    }
+    if (filters.waterRequired !== null) {
+      if ((trader.waterRequired ?? false) !== filters.waterRequired) return false;
+    }
+    if (filters.gasUsage !== null) {
+      if ((trader.gasUsage ?? false) !== filters.gasUsage) return false;
+    }
+    return true;
+  });
+
+  const toggleArrayFilter = (key: keyof Pick<TraderFilters, 'categories' | 'dietaryOptions' | 'powerRequirements' | 'stallSizes' | 'qualityStandards'>, value: string) => {
+    setFilters(prev => ({
+      ...prev,
+      [key]: prev[key].includes(value) ? prev[key].filter(v => v !== value) : [...prev[key], value]
+    }));
+  };
+
+  const clearFilters = () => {
+    setFilters({ ...emptyFilters });
+  };
 
   const handleInviteTraders = async () => {
     if (selectedTraders.length === 0 || !id) return;
@@ -350,22 +459,194 @@ export default function ManageMarket() {
                 </div>
                 <div className="flex gap-2">
                   <Button variant="outline" size="sm">Download List</Button>
-                  <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
+                  <Dialog open={inviteOpen} onOpenChange={(open) => {
+                      setInviteOpen(open);
+                      if (!open) {
+                        setFilters({ ...emptyFilters });
+                        setShowFilters(false);
+                        setSelectedTraders([]);
+                      }
+                    }}>
                     <DialogTrigger asChild>
                       <Button size="sm">
                         <UserPlus className="mr-2 h-4 w-4" /> Invite Traders
                       </Button>
                     </DialogTrigger>
-                    <DialogContent className="sm:max-w-[500px]">
+                    <DialogContent className="sm:max-w-[600px]">
                       <DialogHeader>
                         <DialogTitle>Invite Traders</DialogTitle>
                         <DialogDescription>
-                          Select traders to invite to this market. They will see this market in their schedule.
+                          Select traders to invite to this market. Use filters to find specific types of traders.
                         </DialogDescription>
                       </DialogHeader>
-                      <div className="max-h-[300px] overflow-y-auto space-y-2 py-4">
+
+                      <div className="border-b pb-3">
+                        <div className="flex items-center justify-between mb-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setShowFilters(!showFilters)}
+                            data-testid="button-toggle-filters"
+                          >
+                            <Filter className="mr-2 h-4 w-4" />
+                            Filters
+                            {activeFilterCount > 0 && (
+                              <Badge variant="secondary" className="ml-2 h-5 px-1.5 text-xs">{activeFilterCount}</Badge>
+                            )}
+                          </Button>
+                          {activeFilterCount > 0 && (
+                            <Button variant="ghost" size="sm" onClick={clearFilters} data-testid="button-clear-filters">
+                              <X className="mr-1 h-3 w-3" /> Clear all
+                            </Button>
+                          )}
+                        </div>
+
+                        {showFilters && (
+                          <div className="space-y-3 pt-2">
+                            <div>
+                              <Label className="text-xs font-medium text-muted-foreground mb-1.5 block">Category</Label>
+                              <div className="flex flex-wrap gap-1.5">
+                                {categoryOptions.map(cat => (
+                                  <Badge
+                                    key={cat}
+                                    variant={filters.categories.includes(cat) ? "default" : "outline"}
+                                    className="cursor-pointer text-xs"
+                                    onClick={() => toggleArrayFilter('categories', cat)}
+                                    data-testid={`filter-category-${cat.toLowerCase().replace(/\s+/g, '-')}`}
+                                  >
+                                    {cat}
+                                  </Badge>
+                                ))}
+                              </div>
+                            </div>
+
+                            <div>
+                              <Label className="text-xs font-medium text-muted-foreground mb-1.5 block">Dietary Options</Label>
+                              <div className="flex flex-wrap gap-1.5">
+                                {DIETARY_FILTER_OPTIONS.map(opt => (
+                                  <Badge
+                                    key={opt.value}
+                                    variant={filters.dietaryOptions.includes(opt.value) ? "default" : "outline"}
+                                    className="cursor-pointer text-xs"
+                                    onClick={() => toggleArrayFilter('dietaryOptions', opt.value)}
+                                    data-testid={`filter-dietary-${opt.value}`}
+                                  >
+                                    {opt.label}
+                                  </Badge>
+                                ))}
+                              </div>
+                            </div>
+
+                            <div>
+                              <Label className="text-xs font-medium text-muted-foreground mb-1.5 block">Power Requirements</Label>
+                              <div className="flex flex-wrap gap-1.5">
+                                {POWER_FILTER_OPTIONS.map(opt => (
+                                  <Badge
+                                    key={opt.value}
+                                    variant={filters.powerRequirements.includes(opt.value) ? "default" : "outline"}
+                                    className="cursor-pointer text-xs"
+                                    onClick={() => toggleArrayFilter('powerRequirements', opt.value)}
+                                    data-testid={`filter-power-${opt.value}`}
+                                  >
+                                    {opt.label}
+                                  </Badge>
+                                ))}
+                              </div>
+                            </div>
+
+                            <div>
+                              <Label className="text-xs font-medium text-muted-foreground mb-1.5 block">Stall Size</Label>
+                              <div className="flex flex-wrap gap-1.5">
+                                {STALL_SIZE_OPTIONS.map(opt => (
+                                  <Badge
+                                    key={opt.value}
+                                    variant={filters.stallSizes.includes(opt.value) ? "default" : "outline"}
+                                    className="cursor-pointer text-xs"
+                                    onClick={() => toggleArrayFilter('stallSizes', opt.value)}
+                                    data-testid={`filter-stall-${opt.value}`}
+                                  >
+                                    {opt.label}
+                                  </Badge>
+                                ))}
+                              </div>
+                            </div>
+
+                            <div>
+                              <Label className="text-xs font-medium text-muted-foreground mb-1.5 block">Quality Standards</Label>
+                              <div className="flex flex-wrap gap-1.5">
+                                {QUALITY_FILTER_OPTIONS.map(opt => (
+                                  <Badge
+                                    key={opt.value}
+                                    variant={filters.qualityStandards.includes(opt.value) ? "default" : "outline"}
+                                    className="cursor-pointer text-xs"
+                                    onClick={() => toggleArrayFilter('qualityStandards', opt.value)}
+                                    data-testid={`filter-quality-${opt.value.toLowerCase().replace(/[\s/]+/g, '-')}`}
+                                  >
+                                    {opt.label}
+                                  </Badge>
+                                ))}
+                              </div>
+                            </div>
+
+                            <div className="flex gap-4">
+                              <div className="flex items-center gap-2">
+                                <Label className="text-xs font-medium text-muted-foreground">Needs Water</Label>
+                                <div className="flex gap-1">
+                                  <Badge
+                                    variant={filters.waterRequired === true ? "default" : "outline"}
+                                    className="cursor-pointer text-xs"
+                                    onClick={() => setFilters(prev => ({ ...prev, waterRequired: prev.waterRequired === true ? null : true }))}
+                                    data-testid="filter-water-yes"
+                                  >
+                                    Yes
+                                  </Badge>
+                                  <Badge
+                                    variant={filters.waterRequired === false ? "default" : "outline"}
+                                    className="cursor-pointer text-xs"
+                                    onClick={() => setFilters(prev => ({ ...prev, waterRequired: prev.waterRequired === false ? null : false }))}
+                                    data-testid="filter-water-no"
+                                  >
+                                    No
+                                  </Badge>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <Label className="text-xs font-medium text-muted-foreground">Uses Gas</Label>
+                                <div className="flex gap-1">
+                                  <Badge
+                                    variant={filters.gasUsage === true ? "default" : "outline"}
+                                    className="cursor-pointer text-xs"
+                                    onClick={() => setFilters(prev => ({ ...prev, gasUsage: prev.gasUsage === true ? null : true }))}
+                                    data-testid="filter-gas-yes"
+                                  >
+                                    Yes
+                                  </Badge>
+                                  <Badge
+                                    variant={filters.gasUsage === false ? "default" : "outline"}
+                                    className="cursor-pointer text-xs"
+                                    onClick={() => setFilters(prev => ({ ...prev, gasUsage: prev.gasUsage === false ? null : false }))}
+                                    data-testid="filter-gas-no"
+                                  >
+                                    No
+                                  </Badge>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        {activeFilterCount > 0 && (
+                          <p className="text-xs text-muted-foreground mt-2">
+                            Showing {availableTraders.length} of {uninvitedTraders.length} available traders
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="max-h-[300px] overflow-y-auto space-y-2 py-2">
                         {availableTraders.length === 0 ? (
-                          <p className="text-center text-muted-foreground py-4">No traders available to invite</p>
+                          <p className="text-center text-muted-foreground py-4">
+                            {activeFilterCount > 0 ? "No traders match the selected filters" : "No traders available to invite"}
+                          </p>
                         ) : (
                           availableTraders.map(trader => (
                             <div
@@ -385,9 +666,17 @@ export default function ManageMarket() {
                               <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xs">
                                 {trader.businessName.substring(0, 2).toUpperCase()}
                               </div>
-                              <div>
+                              <div className="flex-1 min-w-0">
                                 <h4 className="font-semibold text-sm">{trader.businessName}</h4>
                                 <p className="text-xs text-muted-foreground">{trader.category}</p>
+                              </div>
+                              <div className="flex flex-wrap gap-1 max-w-[150px] justify-end">
+                                {trader.dietaryOptions && trader.dietaryOptions.length > 0 && (
+                                  <Badge variant="outline" className="text-[10px] px-1.5 py-0">{trader.dietaryOptions[0]}{trader.dietaryOptions.length > 1 ? ` +${trader.dietaryOptions.length - 1}` : ''}</Badge>
+                                )}
+                                {trader.powerRequirements && trader.powerRequirements !== "none" && (
+                                  <Badge variant="outline" className="text-[10px] px-1.5 py-0">{trader.powerRequirements}</Badge>
+                                )}
                               </div>
                             </div>
                           ))
