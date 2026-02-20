@@ -19,7 +19,6 @@ import {
   Calendar,
   CheckCircle2,
   Loader2,
-  LayoutGrid,
   XCircle,
   Radio,
   FileText,
@@ -175,27 +174,9 @@ const MarketCard = ({ market }: { market: MarketWithCategory }) => {
           )}
 
           <div className="flex items-center gap-3 pt-2 flex-wrap">
-             {isLive ? (
-               <Link href={`/market/${market.id}`}>
-                 <Button className="w-full md:w-auto bg-emerald-600 hover:bg-emerald-700">
-                   Check-in Staff <ArrowRight className="ml-2 h-4 w-4" />
-                 </Button>
-               </Link>
-             ) : !isCompleted ? (
-               <Link href={`/market/${market.id}`}>
-                  <Button variant="outline" className="w-full md:w-auto">
-                    Confirm Logistics
-                  </Button>
-               </Link>
-             ) : (
-               <Button variant="ghost" className="w-full md:w-auto text-muted-foreground" disabled>
-                 View Summary
-               </Button>
-             )}
-             <Link href={`/market/${market.id}/stall-map`}>
-               <Button variant="outline" className="w-full md:w-auto" data-testid={`button-stall-map-${market.id}`}>
-                 <LayoutGrid className="mr-2 h-4 w-4" />
-                 View Details
+             <Link href={`/market/${market.id}`}>
+               <Button variant="outline" className="w-full md:w-auto" data-testid={`button-view-details-${market.id}`}>
+                 View Details <ArrowRight className="ml-2 h-4 w-4" />
                </Button>
              </Link>
           </div>

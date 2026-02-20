@@ -117,12 +117,6 @@ export default function TraderStallMap() {
     );
   }
 
-  const stats = {
-    total: displayStalls.length,
-    booked: displayStalls.filter((s: DisplayStall) => s.status === 'booked').length,
-    traders: new Set(displayStalls.filter((s: DisplayStall) => s.traderName).map(s => s.traderName)).size,
-  };
-
   const handleStallClick = (stall: DisplayStall) => {
     setSelectedStall(stall);
     setDialogOpen(true);
@@ -190,42 +184,6 @@ export default function TraderStallMap() {
             </CardContent>
           </Card>
         )}
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Card>
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
-                <LayoutGrid className="h-5 w-5 text-primary" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold" data-testid="text-total-stalls">{stats.total}</p>
-                <p className="text-xs text-muted-foreground">Total Stalls</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="h-10 w-10 rounded-lg bg-green-100 flex items-center justify-center">
-                <Users className="h-5 w-5 text-green-600" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold" data-testid="text-booked-stalls">{stats.booked}</p>
-                <p className="text-xs text-muted-foreground">Booked Stalls</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="h-10 w-10 rounded-lg bg-amber-100 flex items-center justify-center">
-                <Users className="h-5 w-5 text-amber-600" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold" data-testid="text-traders-count">{stats.traders}</p>
-                <p className="text-xs text-muted-foreground">Traders</p>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
           <div className="lg:col-span-3">
