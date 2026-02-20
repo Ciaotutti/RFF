@@ -44,7 +44,9 @@ import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
 import TraderTaggingDialog from "@/components/TraderTaggingDialog";
+import TagFilter from "@/components/TagFilter";
 import { PRIMARY_TAG_LABELS, type PrimaryTag, type TraderSubTags } from "@shared/tagConstants";
+import { useCallback } from "react";
 
 interface TraderApplication {
   id: string;
@@ -108,6 +110,8 @@ export default function Waitlist() {
   const [taggingDialogOpen, setTaggingDialogOpen] = useState(false);
   const [taggingAction, setTaggingAction] = useState<'approve' | 'save'>('approve');
   const [taggingApplication, setTaggingApplication] = useState<TraderApplication | null>(null);
+  const [filterPrimaryTag, setFilterPrimaryTag] = useState<PrimaryTag | "">("");
+  const [filterSubTags, setFilterSubTags] = useState<Record<string, string[]>>({});
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -268,11 +272,53 @@ export default function Waitlist() {
                     activeTab === 'rejected' ? loadingRejected :
                     activeTab === 'approved' ? loadingApproved : loadingPending;
 
-  const filteredApplications = currentApplications.filter(app => 
-    app.companyName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    app.contactName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    app.email.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const handleFilterPrimaryTagChange = useCallback((tag: PrimaryTag | "") => {
+    setFilterPrimaryTag(tag);
+    setFilterSubTags({});
+  }, []);
+
+  const handleFilterSubTagToggle = useCallback((categoryKey: string, option: string) => {
+    setFilterSubTags((prev) => {
+      const current = prev[categoryKey] || [];
+      const exists = current.includes(option);
+      return {
+        ...prev,
+        [categoryKey]: exists
+          ? current.filter((t) => t !== option)
+          : [...current, option],
+      };
+    });
+  }, []);
+
+  const handleFilterClear = useCallback(() => {
+    setFilterPrimaryTag("");
+    setFilterSubTags({});
+  }, []);
+
+  const filteredApplications = currentApplications.filter(app => {
+    const matchesSearch = app.companyName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      app.contactName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      app.email.toLowerCase().includes(searchQuery.toLowerCase());
+
+    if (!matchesSearch) return false;
+
+    if (!filterPrimaryTag) return true;
+    if (app.primaryTag !== filterPrimaryTag) return false;
+
+    const activeSubFilters = Object.entries(filterSubTags).filter(([, values]) => values.length > 0);
+    if (activeSubFilters.length === 0) return true;
+
+    if (!app.subTags) return false;
+    try {
+      const appSubTags: Record<string, string[]> = JSON.parse(app.subTags);
+      return activeSubFilters.every(([categoryKey, filterValues]) => {
+        const appValues = appSubTags[categoryKey] || [];
+        return filterValues.some((fv) => appValues.includes(fv));
+      });
+    } catch {
+      return false;
+    }
+  });
 
   const stats = {
     pending: pendingApplications.length,
@@ -397,6 +443,13 @@ export default function Waitlist() {
             </div>
           </Tabs>
         </CardHeader>
+        <TagFilter
+          selectedPrimaryTag={filterPrimaryTag}
+          selectedSubTags={filterSubTags}
+          onPrimaryTagChange={handleFilterPrimaryTagChange}
+          onSubTagToggle={handleFilterSubTagToggle}
+          onClear={handleFilterClear}
+        />
         <CardContent className="p-0">
           {isLoading ? (
             <div className="p-12 text-center">
@@ -407,13 +460,16 @@ export default function Waitlist() {
             <div className="p-12 text-center">
               <FileText className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
               <p className="font-medium text-muted-foreground">
-                {activeTab === 'pending' ? 'No pending applications' : 
+                {(filterPrimaryTag || searchQuery) ? 'No matching applications' :
+                 activeTab === 'pending' ? 'No pending applications' : 
                  activeTab === 'saved' ? 'No saved applications' :
                  activeTab === 'rejected' ? 'No rejected applications' :
                  'No approved applications'}
               </p>
               <p className="text-sm text-muted-foreground">
-                {activeTab === 'pending' 
+                {(filterPrimaryTag || searchQuery)
+                  ? 'Try adjusting your search or filters'
+                  : activeTab === 'pending' 
                   ? 'New trader registrations will appear here' 
                   : activeTab === 'saved'
                   ? 'Applications saved for later will appear here'
