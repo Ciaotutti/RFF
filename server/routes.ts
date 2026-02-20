@@ -361,6 +361,75 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/market-categories/:id/upload-document", upload.single('file'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: "No file uploaded" });
+      }
+
+      const { documentType } = req.body;
+      if (!documentType || !['market_manual', 'code_of_conduct'].includes(documentType)) {
+        try { fs.unlinkSync(req.file.path); } catch (e) { /* ignore */ }
+        return res.status(400).json({ error: "documentType must be 'market_manual' or 'code_of_conduct'" });
+      }
+
+      const category = await storage.getMarketCategoryById(req.params.id);
+      if (!category) {
+        try { fs.unlinkSync(req.file.path); } catch (e) { /* ignore */ }
+        return res.status(404).json({ error: "Market category not found" });
+      }
+
+      const fileUrl = `/uploads/${req.file.filename}`;
+      const fileName = req.file.originalname;
+
+      const oldUrl = documentType === 'market_manual' ? category.marketManualUrl : category.codeOfConductUrl;
+      if (oldUrl) {
+        const oldPath = path.join(uploadsDir, path.basename(oldUrl));
+        try { if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath); } catch (e) { /* ignore */ }
+      }
+
+      const updateData = documentType === 'market_manual'
+        ? { marketManualUrl: fileUrl, marketManualFileName: fileName }
+        : { codeOfConductUrl: fileUrl, codeOfConductFileName: fileName };
+
+      const updated = await storage.updateMarketCategory(req.params.id, updateData);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error uploading market category document:", error);
+      res.status(500).json({ error: "Failed to upload document" });
+    }
+  });
+
+  app.delete("/api/market-categories/:id/document/:documentType", async (req, res) => {
+    try {
+      const { documentType } = req.params;
+      if (!['market_manual', 'code_of_conduct'].includes(documentType)) {
+        return res.status(400).json({ error: "Invalid document type" });
+      }
+
+      const category = await storage.getMarketCategoryById(req.params.id);
+      if (!category) {
+        return res.status(404).json({ error: "Market category not found" });
+      }
+
+      const fileUrl = documentType === 'market_manual' ? category.marketManualUrl : category.codeOfConductUrl;
+      if (fileUrl) {
+        const filePath = path.join(uploadsDir, path.basename(fileUrl));
+        try { if (fs.existsSync(filePath)) fs.unlinkSync(filePath); } catch (e) { /* ignore */ }
+      }
+
+      const updateData = documentType === 'market_manual'
+        ? { marketManualUrl: null, marketManualFileName: null }
+        : { codeOfConductUrl: null, codeOfConductFileName: null };
+
+      const updated = await storage.updateMarketCategory(req.params.id, updateData as any);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error deleting market category document:", error);
+      res.status(500).json({ error: "Failed to delete document" });
+    }
+  });
+
   // Markets routes (new unified system)
   app.get("/api/markets", async (req, res) => {
     try {
@@ -378,7 +447,19 @@ export async function registerRoutes(
       if (!market) {
         return res.status(404).json({ error: "Market not found" });
       }
-      res.json(withAutoStatus(market));
+      let category = null;
+      if (market.categoryId) {
+        category = await storage.getMarketCategoryById(market.categoryId);
+      }
+      res.json({
+        ...withAutoStatus(market),
+        categoryDetails: category ? {
+          marketManualUrl: category.marketManualUrl,
+          marketManualFileName: category.marketManualFileName,
+          codeOfConductUrl: category.codeOfConductUrl,
+          codeOfConductFileName: category.codeOfConductFileName,
+        } : null,
+      });
     } catch (error) {
       console.error("Error fetching market:", error);
       res.status(500).json({ error: "Failed to fetch market" });
@@ -408,7 +489,24 @@ export async function registerRoutes(
   app.get("/api/markets/trader/:traderId/accepted", async (req, res) => {
     try {
       const acceptedMarkets = await storage.getAcceptedMarketsForTrader(req.params.traderId);
-      res.json(acceptedMarkets.map(withAutoStatus));
+      const enrichedMarkets = await Promise.all(
+        acceptedMarkets.map(async (market) => {
+          let categoryDetails = null;
+          if (market.categoryId) {
+            const category = await storage.getMarketCategoryById(market.categoryId);
+            if (category) {
+              categoryDetails = {
+                marketManualUrl: category.marketManualUrl,
+                marketManualFileName: category.marketManualFileName,
+                codeOfConductUrl: category.codeOfConductUrl,
+                codeOfConductFileName: category.codeOfConductFileName,
+              };
+            }
+          }
+          return { ...withAutoStatus(market), categoryDetails };
+        })
+      );
+      res.json(enrichedMarkets);
     } catch (error) {
       console.error("Error fetching accepted markets:", error);
       res.status(500).json({ error: "Failed to fetch accepted markets" });

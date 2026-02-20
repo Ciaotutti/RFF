@@ -21,11 +21,22 @@ import {
   Loader2,
   LayoutGrid,
   XCircle,
-  Radio
+  Radio,
+  FileText,
+  ExternalLink
 } from "lucide-react";
 import { Link } from "wouter";
 import { format, parseISO } from "date-fns";
 import type { Market } from "@shared/schema";
+
+interface MarketWithCategory extends Market {
+  categoryDetails?: {
+    marketManualUrl: string | null;
+    marketManualFileName: string | null;
+    codeOfConductUrl: string | null;
+    codeOfConductFileName: string | null;
+  } | null;
+}
 
 const getStatusBadge = (status: string) => {
   switch (status) {
@@ -57,10 +68,11 @@ const getStatusBadge = (status: string) => {
   }
 };
 
-const MarketCard = ({ market }: { market: Market }) => {
+const MarketCard = ({ market }: { market: MarketWithCategory }) => {
   const isLive = market.status === 'live';
   const isCompleted = market.status === 'completed';
   const isCancelled = market.status === 'cancelled';
+  const hasDocuments = market.categoryDetails?.marketManualUrl || market.categoryDetails?.codeOfConductUrl;
 
   return (
     <Card className={`overflow-hidden transition-all hover:shadow-md ${isLive ? 'border-emerald-500 border-2' : ''} ${isCancelled ? 'opacity-60' : ''}`}>
@@ -99,6 +111,37 @@ const MarketCard = ({ market }: { market: Market }) => {
             </div>
           </div>
 
+          {hasDocuments && (
+            <div className="flex flex-wrap gap-2">
+              {market.categoryDetails?.marketManualUrl && (
+                <a
+                  href={market.categoryDetails.marketManualUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid={`link-schedule-manual-${market.id}`}
+                >
+                  <Badge variant="outline" className="gap-1 cursor-pointer hover:bg-muted/60 py-1.5">
+                    <FileText className="h-3 w-3" /> Market Manual
+                    <ExternalLink className="h-3 w-3" />
+                  </Badge>
+                </a>
+              )}
+              {market.categoryDetails?.codeOfConductUrl && (
+                <a
+                  href={market.categoryDetails.codeOfConductUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid={`link-schedule-conduct-${market.id}`}
+                >
+                  <Badge variant="outline" className="gap-1 cursor-pointer hover:bg-muted/60 py-1.5">
+                    <FileText className="h-3 w-3" /> Code of Conduct
+                    <ExternalLink className="h-3 w-3" />
+                  </Badge>
+                </a>
+              )}
+            </div>
+          )}
+
           <div className="flex items-center gap-3 pt-2 flex-wrap">
              {isLive ? (
                <Link href={`/market/${market.id}`}>
@@ -131,14 +174,12 @@ const MarketCard = ({ market }: { market: Market }) => {
 };
 
 export default function Schedule() {
-  const [markets, setMarkets] = useState<Market[]>([]);
+  const [markets, setMarkets] = useState<MarketWithCategory[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [traderId, setTraderId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>("all");
 
   useEffect(() => {
-    // TODO: Replace with actual authenticated user ID when auth is implemented
-    // For demo purposes, fetch the first trader from the database
     const fetchDemoTrader = async () => {
       try {
         const res = await fetch('/api/traders');

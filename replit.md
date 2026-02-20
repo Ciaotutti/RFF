@@ -66,6 +66,9 @@ Organisers can send consolidated booking summaries to traders as in-app messages
 ### Staffing System
 Organisers can invite employees and freelancers via the Staffing section (`/organiser/staffing`). Staff members are created with a unique invite token; the organiser shares the link (`/staff-invite/:token`) for the person to complete their profile (name, phone, address, next of kin). Each staff member is assigned a role: **Market Manager** (access to market manager portal only) or **Organiser** (access to organiser portal). Organisers have three granular permission toggles: approve/reject documents, approve/reject waitlist, and create/cancel markets. The `staff_members` table stores all details including invite status and permissions. Zod validation on PATCH endpoints prevents privilege escalation via API.
 
+### Market Manual & Code of Conduct
+Organisers can upload a Market Manual and Code of Conduct document (PDF, DOC, JPG, PNG) for each market category. These are stored as files in the `uploads/` directory with URLs saved in the `market_categories` table (`market_manual_url`, `market_manual_file_name`, `code_of_conduct_url`, `code_of_conduct_file_name`). Upload/replace/delete controls are available directly on each market card in the organiser Markets page. Traders see these documents on their Schedule page (as badges on market cards) and on the Market Details/Logistics page (as a dedicated "Market Documents" card). Documents open in a new tab.
+
 ### Route Structure
 - **Authentication**: `/`, `/login`
 - **Trader Portal**: `/dashboard`, `/schedule`, `/documents`, `/messages`, `/profile`

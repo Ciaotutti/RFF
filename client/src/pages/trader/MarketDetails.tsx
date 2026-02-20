@@ -7,8 +7,17 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useToast } from "@/hooks/use-toast";
 import { useLocation, useRoute } from "wouter";
 import { useState, useEffect } from "react";
-import { Plus, Trash2, ArrowLeft, Loader2 } from "lucide-react";
+import { Plus, Trash2, ArrowLeft, Loader2, FileText, ExternalLink, Download } from "lucide-react";
 import type { Market } from "@shared/schema";
+
+interface MarketWithCategory extends Market {
+  categoryDetails?: {
+    marketManualUrl: string | null;
+    marketManualFileName: string | null;
+    codeOfConductUrl: string | null;
+    codeOfConductFileName: string | null;
+  } | null;
+}
 
 export default function MarketDetails() {
   const [match, params] = useRoute("/market/:id");
@@ -16,7 +25,7 @@ export default function MarketDetails() {
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [market, setMarket] = useState<Market | null>(null);
+  const [market, setMarket] = useState<MarketWithCategory | null>(null);
   
   const marketId = params?.id;
 
@@ -92,6 +101,8 @@ export default function MarketDetails() {
     );
   }
 
+  const hasDocuments = market.categoryDetails?.marketManualUrl || market.categoryDetails?.codeOfConductUrl;
+
   return (
     <Layout>
       <div className="max-w-3xl mx-auto space-y-6">
@@ -104,6 +115,62 @@ export default function MarketDetails() {
             <p className="text-muted-foreground">Confirm details for {market.name} on {market.date}</p>
           </div>
         </div>
+
+        {hasDocuments && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <FileText className="h-5 w-5 text-primary" />
+                Market Documents
+              </CardTitle>
+              <CardDescription>Important documents for this market - please review before attending.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {market.categoryDetails?.marketManualUrl && (
+                  <a
+                    href={market.categoryDetails.marketManualUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-3 p-4 rounded-lg border bg-muted/30 hover:bg-muted/60 transition-colors group"
+                    data-testid="link-market-manual"
+                  >
+                    <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                      <FileText className="h-5 w-5 text-primary" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium">Market Manual</p>
+                      <p className="text-xs text-muted-foreground truncate">
+                        {market.categoryDetails.marketManualFileName || 'View document'}
+                      </p>
+                    </div>
+                    <ExternalLink className="h-4 w-4 text-muted-foreground group-hover:text-primary shrink-0" />
+                  </a>
+                )}
+                {market.categoryDetails?.codeOfConductUrl && (
+                  <a
+                    href={market.categoryDetails.codeOfConductUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-3 p-4 rounded-lg border bg-muted/30 hover:bg-muted/60 transition-colors group"
+                    data-testid="link-code-of-conduct"
+                  >
+                    <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                      <FileText className="h-5 w-5 text-primary" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium">Code of Conduct</p>
+                      <p className="text-xs text-muted-foreground truncate">
+                        {market.categoryDetails.codeOfConductFileName || 'View document'}
+                      </p>
+                    </div>
+                    <ExternalLink className="h-4 w-4 text-muted-foreground group-hover:text-primary shrink-0" />
+                  </a>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         <form onSubmit={handleSubmit}>
           <Card>

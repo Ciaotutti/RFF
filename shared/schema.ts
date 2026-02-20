@@ -206,6 +206,10 @@ export const marketCategories = pgTable("market_categories", {
   location: text("location"),
   siteContacts: text("site_contacts"),
   locked: boolean("locked").notNull().default(false),
+  marketManualUrl: text("market_manual_url"),
+  marketManualFileName: text("market_manual_file_name"),
+  codeOfConductUrl: text("code_of_conduct_url"),
+  codeOfConductFileName: text("code_of_conduct_file_name"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
