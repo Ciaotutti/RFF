@@ -8,6 +8,7 @@ import { useState, useMemo, useRef, useEffect } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useQuery } from "@tanstack/react-query";
 import type { Trader, MarketCategory, TraderCategoryAccess } from "@shared/schema";
+import { PRIMARY_TAGS, PRIMARY_TAG_LABELS, type PrimaryTag } from "@shared/tagConstants";
 
 function MultiSelectFilter({ 
   label, 
@@ -157,10 +158,7 @@ export default function OrganiserTraders() {
     return marketCategories.filter(c => categoryIds.includes(c.id));
   };
 
-  const uniqueCategories = useMemo(() => 
-    Array.from(new Set(traders.map(t => t.category))).filter(c => c && c.length > 0),
-    [traders]
-  );
+  const primaryTagOptions = PRIMARY_TAGS.map(tag => ({ value: tag, label: PRIMARY_TAG_LABELS[tag] }));
 
   const filteredTraders = useMemo(() => 
     traders.filter(t => {
@@ -170,7 +168,7 @@ export default function OrganiserTraders() {
                             t.contactName.toLowerCase().includes(searchLower) ||
                             contactNamesMatch;
       const matchesStatus = statusFilter.length === 0 || statusFilter.includes(t.status);
-      const matchesCategory = categoryFilter.length === 0 || categoryFilter.includes(t.category);
+      const matchesCategory = categoryFilter.length === 0 || (t.primaryTag && categoryFilter.includes(t.primaryTag));
       const traderCategoryIds = traderCategoryAccessMap[t.id] || [];
       const matchesMarketCategory = marketCategoryFilter.length === 0 || marketCategoryFilter.some(id => traderCategoryIds.includes(id));
       
@@ -242,7 +240,7 @@ export default function OrganiserTraders() {
           />
           <MultiSelectFilter
             label="All Categories"
-            options={uniqueCategories.map(cat => ({ value: cat, label: cat }))}
+            options={primaryTagOptions}
             selected={categoryFilter}
             onChange={setCategoryFilter}
           />
