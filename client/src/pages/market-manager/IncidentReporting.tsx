@@ -67,7 +67,7 @@ export default function IncidentReporting() {
     enabled: !!marketId,
   });
 
-  const incidents: Incident[] = [
+  const [incidents, setIncidents] = useState<Incident[]>([
     {
       id: "INC001",
       title: "Customer slip near wet floor",
@@ -120,7 +120,13 @@ export default function IncidentReporting() {
       description: "Complete power failure affecting 8 stalls. Electrician called and resolved within 2 hours.",
       preventionAction: "Carry out pre-market electrical safety checks. Have backup generator available on site.",
     },
-  ];
+  ]);
+
+  const updateIncidentStatus = (incidentId: string, newStatus: "open" | "in-progress" | "resolved") => {
+    setIncidents(prev => prev.map(inc => 
+      inc.id === incidentId ? { ...inc, status: newStatus } : inc
+    ));
+  };
 
   const filteredIncidents = filter === "all" 
     ? incidents 
@@ -376,9 +382,23 @@ export default function IncidentReporting() {
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <h3 className="font-medium text-foreground">{incident.title}</h3>
-                            <Badge variant="outline" className={statusConfig[incident.status].color}>
-                              {statusConfig[incident.status].label}
-                            </Badge>
+                            <Select 
+                              value={incident.status} 
+                              onValueChange={(val) => updateIncidentStatus(incident.id, val as "open" | "in-progress" | "resolved")}
+                            >
+                              <SelectTrigger 
+                                className={`h-auto px-2 py-0.5 text-xs w-auto border rounded-full font-medium ${statusConfig[incident.status].color}`}
+                                data-testid={`select-status-${incident.id}`}
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="open">Open</SelectItem>
+                                <SelectItem value="in-progress">In Progress</SelectItem>
+                                <SelectItem value="resolved">Resolved</SelectItem>
+                              </SelectContent>
+                            </Select>
                           </div>
                           <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{incident.description}</p>
                           {incident.preventionAction && (
