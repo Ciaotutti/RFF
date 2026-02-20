@@ -43,20 +43,11 @@ interface Photo {
   location?: string;
 }
 
-const mockPhotos: Photo[] = [
-  { id: "1", url: "https://images.unsplash.com/photo-1488459716781-31db52582fe9?w=800&h=600&fit=crop", caption: "Main entrance setup complete", category: "Setup", timestamp: "09:30", location: "Main Gate" },
-  { id: "2", url: "https://images.unsplash.com/photo-1533900298318-6b8da08a523e?w=800&h=600&fit=crop", caption: "Food stall row A", category: "Stalls", timestamp: "09:45", location: "Row A" },
-  { id: "3", url: "https://images.unsplash.com/photo-1578916171728-46686eac8d58?w=800&h=600&fit=crop", caption: "Busy market crowd", category: "General", timestamp: "11:00", location: "Central Area" },
-  { id: "4", url: "https://images.unsplash.com/photo-1542838132-92c53300491e?w=800&h=600&fit=crop", caption: "Fresh produce display", category: "Traders", timestamp: "10:15", location: "Row B" },
-  { id: "5", url: "https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?w=800&h=600&fit=crop", caption: "Artisan crafts stall", category: "Traders", timestamp: "10:30", location: "Row C" },
-  { id: "6", url: "https://images.unsplash.com/photo-1513519245088-0e12902e5a38?w=800&h=600&fit=crop", caption: "Weather conditions - overcast", category: "Weather", timestamp: "08:00", location: "Overview" },
-];
-
-const categories = ["All", "Setup", "Stalls", "Traders", "General", "Issues", "Weather", "Closing"];
+const categories = ["All", "Opening", "Closing", "General", "Incidents"];
 
 export default function SitePhotos() {
   const { toast } = useToast();
-  const [photos, setPhotos] = useState<Photo[]>(mockPhotos);
+  const [photos, setPhotos] = useState<Photo[]>([]);
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
@@ -218,20 +209,20 @@ export default function SitePhotos() {
           </Card>
           <Card className="border-0 shadow-lg shadow-slate-200/50 bg-white/80 backdrop-blur">
             <CardContent className="p-4 text-center">
-              <p className="text-3xl font-bold text-emerald-600">{photos.filter(p => p.category === "Setup").length}</p>
-              <p className="text-sm text-slate-500">Setup Photos</p>
+              <p className="text-3xl font-bold text-emerald-600">{photos.filter(p => p.category === "Opening").length}</p>
+              <p className="text-sm text-slate-500">Opening</p>
             </CardContent>
           </Card>
           <Card className="border-0 shadow-lg shadow-slate-200/50 bg-white/80 backdrop-blur">
             <CardContent className="p-4 text-center">
-              <p className="text-3xl font-bold text-blue-600">{photos.filter(p => p.category === "Traders").length}</p>
-              <p className="text-sm text-slate-500">Trader Photos</p>
+              <p className="text-3xl font-bold text-blue-600">{photos.filter(p => p.category === "Closing").length}</p>
+              <p className="text-sm text-slate-500">Closing</p>
             </CardContent>
           </Card>
           <Card className="border-0 shadow-lg shadow-slate-200/50 bg-white/80 backdrop-blur">
             <CardContent className="p-4 text-center">
-              <p className="text-3xl font-bold text-amber-600">{photos.filter(p => p.category === "Issues").length}</p>
-              <p className="text-sm text-slate-500">Issue Photos</p>
+              <p className="text-3xl font-bold text-amber-600">{photos.filter(p => p.category === "Incidents").length}</p>
+              <p className="text-sm text-slate-500">Incidents</p>
             </CardContent>
           </Card>
         </div>
