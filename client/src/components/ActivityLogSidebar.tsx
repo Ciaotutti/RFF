@@ -73,7 +73,7 @@ export default function ActivityLogSidebar() {
         size="sm"
         onClick={() => setIsOpen(!isOpen)}
         className={cn(
-          "fixed right-0 top-1/2 -translate-y-1/2 z-40 h-auto py-3 px-1.5 rounded-l-lg rounded-r-none bg-sidebar text-sidebar-foreground hover:bg-sidebar-accent border border-r-0 border-sidebar-border shadow-lg transition-all",
+          "fixed right-0 top-1/2 -translate-y-1/2 z-40 h-auto py-3 px-1.5 rounded-l-lg rounded-r-none bg-sidebar text-sidebar-foreground hover:bg-sidebar-accent shadow-lg transition-all",
           isOpen && "right-[320px]"
         )}
         data-testid="button-toggle-activity-log"
