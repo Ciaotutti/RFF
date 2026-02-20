@@ -6,6 +6,15 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { 
   Search,
   CheckCircle2,
@@ -17,7 +26,9 @@ import {
   UserCheck,
   Filter,
   MoreVertical,
-  Loader2
+  Loader2,
+  Star,
+  MessageSquarePlus
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -43,6 +54,30 @@ interface TraderWithCheckIn {
   notes?: string;
 }
 
+function StarRating({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  return (
+    <div className="flex gap-1">
+      {[1, 2, 3, 4, 5].map((star) => (
+        <button
+          key={star}
+          type="button"
+          onClick={() => onChange(star)}
+          className="focus:outline-none"
+          data-testid={`star-${star}`}
+        >
+          <Star
+            className={`h-6 w-6 transition-colors ${
+              star <= value
+                ? "fill-amber-400 text-amber-400"
+                : "text-slate-300 hover:text-amber-300"
+            }`}
+          />
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function TraderCheckIn() {
   const { toast } = useToast();
   const params = useParams<{ marketId: string }>();
@@ -50,6 +85,13 @@ export default function TraderCheckIn() {
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState("all");
+  const [feedbackTrader, setFeedbackTrader] = useState<TraderWithCheckIn | null>(null);
+  const [feedbackData, setFeedbackData] = useState({
+    attitudeRating: 0,
+    presentationRating: 0,
+    rulesRating: 0,
+    comment: "",
+  });
 
   const { data: checkIns = [], isLoading: checkInsLoading } = useQuery<TraderCheckInType[]>({
     queryKey: ["/api/markets", marketId, "check-ins"],
@@ -104,6 +146,44 @@ export default function TraderCheckIn() {
     },
   });
 
+  const feedbackMutation = useMutation({
+    mutationFn: async (data: {
+      traderId: string;
+      marketId: string;
+      attitudeRating?: number;
+      presentationRating?: number;
+      rulesRating?: number;
+      comment?: string;
+    }) => {
+      const res = await fetch("/api/scorecard-feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...data,
+          submittedBy: "Market Manager",
+          submitterRole: "market_manager",
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to submit feedback");
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "Feedback Submitted",
+        description: "Your feedback has been recorded on the trader's scorecard",
+      });
+      setFeedbackTrader(null);
+      setFeedbackData({ attitudeRating: 0, presentationRating: 0, rulesRating: 0, comment: "" });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to submit feedback. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleCheckIn = (trader: TraderWithCheckIn) => {
     updateCheckInMutation.mutate({ checkInId: trader.checkInId, status: "checked-in" });
     toast({
@@ -126,6 +206,32 @@ export default function TraderCheckIn() {
     toast({
       title: "Late Check In",
       description: `${trader.name} checked in late at ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`,
+    });
+  };
+
+  const handleOpenFeedback = (trader: TraderWithCheckIn) => {
+    setFeedbackTrader(trader);
+    setFeedbackData({ attitudeRating: 0, presentationRating: 0, rulesRating: 0, comment: "" });
+  };
+
+  const handleSubmitFeedback = () => {
+    if (!feedbackTrader) return;
+    const hasAnyRating = feedbackData.attitudeRating > 0 || feedbackData.presentationRating > 0 || feedbackData.rulesRating > 0;
+    if (!hasAnyRating && !feedbackData.comment.trim()) {
+      toast({
+        title: "No Feedback",
+        description: "Please provide at least one rating or a comment",
+        variant: "destructive",
+      });
+      return;
+    }
+    feedbackMutation.mutate({
+      traderId: feedbackTrader.traderId,
+      marketId,
+      attitudeRating: feedbackData.attitudeRating || undefined,
+      presentationRating: feedbackData.presentationRating || undefined,
+      rulesRating: feedbackData.rulesRating || undefined,
+      comment: feedbackData.comment.trim() || undefined,
     });
   };
 
@@ -298,6 +404,16 @@ export default function TraderCheckIn() {
                         </div>
 
                         <div className="flex items-center gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="border-violet-300 text-violet-700 hover:bg-violet-50 gap-1"
+                            onClick={() => handleOpenFeedback(trader)}
+                            data-testid={`button-feedback-${trader.traderId}`}
+                          >
+                            <MessageSquarePlus className="h-4 w-4" />
+                            <span className="hidden sm:inline">Feedback</span>
+                          </Button>
                           {trader.status === "expected" && (
                             <>
                               <Button 
@@ -381,6 +497,68 @@ export default function TraderCheckIn() {
           </TabsContent>
         </Tabs>
       </div>
+
+      <Dialog open={!!feedbackTrader} onOpenChange={(open) => !open && setFeedbackTrader(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Trader Feedback</DialogTitle>
+            <DialogDescription>
+              Rate {feedbackTrader?.name} from {feedbackTrader?.business}. All ratings are optional.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-5 py-2">
+            <div className="space-y-2">
+              <Label className="text-sm font-medium">Attitude / Professionalism</Label>
+              <StarRating
+                value={feedbackData.attitudeRating}
+                onChange={(v) => setFeedbackData(d => ({ ...d, attitudeRating: v }))}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label className="text-sm font-medium">Stall Presentation</Label>
+              <StarRating
+                value={feedbackData.presentationRating}
+                onChange={(v) => setFeedbackData(d => ({ ...d, presentationRating: v }))}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label className="text-sm font-medium">Following Market Rules</Label>
+              <StarRating
+                value={feedbackData.rulesRating}
+                onChange={(v) => setFeedbackData(d => ({ ...d, rulesRating: v }))}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label className="text-sm font-medium">Comment (optional)</Label>
+              <Textarea
+                placeholder="Any additional notes..."
+                value={feedbackData.comment}
+                onChange={(e) => setFeedbackData(d => ({ ...d, comment: e.target.value }))}
+                rows={3}
+                data-testid="input-feedback-comment"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="outline" onClick={() => setFeedbackTrader(null)} data-testid="button-cancel-feedback">
+                Cancel
+              </Button>
+              <Button
+                onClick={handleSubmitFeedback}
+                disabled={feedbackMutation.isPending}
+                className="bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700"
+                data-testid="button-submit-feedback"
+              >
+                {feedbackMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                ) : (
+                  <Star className="h-4 w-4 mr-2" />
+                )}
+                Submit Feedback
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </MarketManagerLayout>
   );
 }

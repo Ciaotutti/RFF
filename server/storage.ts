@@ -7,6 +7,7 @@ import {
   organiserNotifications, traderNotifications, complianceDocuments, traderInterestRequests,
   traderStaff, staffInductions, marketBroadcasts, traderNotes,
   marketDocuments,
+  scorecardFeedback, scorecardNotes,
   type User, type InsertUser,
   type Trader, type InsertTrader,
   type Employee, type InsertEmployee,
@@ -35,6 +36,8 @@ import {
   type MarketBroadcast, type InsertMarketBroadcast,
   type TraderNote, type InsertTraderNote,
   type MarketDocument, type InsertMarketDocument,
+  type ScorecardFeedback, type InsertScorecardFeedback,
+  type ScorecardNote, type InsertScorecardNote,
   applicationMessages,
   type ApplicationMessage, type InsertApplicationMessage,
   conversationThreads, conversationMessages,
@@ -249,6 +252,20 @@ export interface IStorage {
   createActivityLog(log: InsertActivityLog): Promise<ActivityLog>;
   getActivityLogs(limit?: number, offset?: number): Promise<ActivityLog[]>;
   getActivityLogCount(): Promise<number>;
+
+  // All check-ins (for scorecard overview)
+  getAllCheckIns(): Promise<TraderCheckIn[]>;
+
+  // Scorecard feedback operations
+  getScorecardFeedbackByTraderId(traderId: string): Promise<ScorecardFeedback[]>;
+  getScorecardFeedbackByMarketId(marketId: string): Promise<ScorecardFeedback[]>;
+  createScorecardFeedback(feedback: InsertScorecardFeedback): Promise<ScorecardFeedback>;
+  getAllScorecardFeedback(): Promise<ScorecardFeedback[]>;
+
+  // Scorecard notes operations
+  getScorecardNotesByTraderId(traderId: string): Promise<ScorecardNote[]>;
+  createScorecardNote(note: InsertScorecardNote): Promise<ScorecardNote>;
+  deleteScorecardNote(id: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1383,6 +1400,44 @@ export class DatabaseStorage implements IStorage {
 
   async deleteMarketDocument(id: string): Promise<boolean> {
     const result = await db.delete(marketDocuments).where(eq(marketDocuments.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // All check-ins
+  async getAllCheckIns(): Promise<TraderCheckIn[]> {
+    return await db.select().from(traderCheckIns);
+  }
+
+  // Scorecard feedback operations
+  async getScorecardFeedbackByTraderId(traderId: string): Promise<ScorecardFeedback[]> {
+    return await db.select().from(scorecardFeedback).where(eq(scorecardFeedback.traderId, traderId)).orderBy(desc(scorecardFeedback.createdAt));
+  }
+
+  async getScorecardFeedbackByMarketId(marketId: string): Promise<ScorecardFeedback[]> {
+    return await db.select().from(scorecardFeedback).where(eq(scorecardFeedback.marketId, marketId)).orderBy(desc(scorecardFeedback.createdAt));
+  }
+
+  async createScorecardFeedback(feedback: InsertScorecardFeedback): Promise<ScorecardFeedback> {
+    const [created] = await db.insert(scorecardFeedback).values(feedback).returning();
+    return created;
+  }
+
+  async getAllScorecardFeedback(): Promise<ScorecardFeedback[]> {
+    return await db.select().from(scorecardFeedback).orderBy(desc(scorecardFeedback.createdAt));
+  }
+
+  // Scorecard notes operations
+  async getScorecardNotesByTraderId(traderId: string): Promise<ScorecardNote[]> {
+    return await db.select().from(scorecardNotes).where(eq(scorecardNotes.traderId, traderId)).orderBy(desc(scorecardNotes.createdAt));
+  }
+
+  async createScorecardNote(note: InsertScorecardNote): Promise<ScorecardNote> {
+    const [created] = await db.insert(scorecardNotes).values(note).returning();
+    return created;
+  }
+
+  async deleteScorecardNote(id: string): Promise<boolean> {
+    const result = await db.delete(scorecardNotes).where(eq(scorecardNotes.id, id)).returning();
     return result.length > 0;
   }
 }

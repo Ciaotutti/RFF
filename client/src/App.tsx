@@ -30,6 +30,8 @@ import OrganiserInterestRequests from "@/pages/organiser/OrganiserInterestReques
 import OrganiserApprovals from "@/pages/organiser/OrganiserApprovals";
 import Staffing from "@/pages/organiser/Staffing";
 import DailySummaries from "@/pages/organiser/DailySummaries";
+import TraderScorecards from "@/pages/organiser/TraderScorecards";
+import TraderScorecardDetail from "@/pages/organiser/TraderScorecardDetail";
 import StaffInvite from "@/pages/StaffInvite";
 import StaffMyProfile from "@/pages/StaffMyProfile";
 import OrganiserLayout from "@/components/OrganiserLayout";
@@ -123,6 +125,8 @@ function Router() {
       <Route path="/organiser/interest-requests" component={OrganiserInterestRequests} />
       <Route path="/organiser/staffing" component={Staffing} />
       <Route path="/organiser/daily-summaries" component={DailySummaries} />
+      <Route path="/organiser/scorecards" component={TraderScorecards} />
+      <Route path="/organiser/scorecards/:id" component={TraderScorecardDetail} />
       <Route path="/organiser/my-profile">{() => <OrganiserStaffProfile />}</Route>
 
       {/* Staff Invite Route */}

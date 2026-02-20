@@ -10,7 +10,8 @@ import {
   insertMarketPhotoSchema, insertMarketChecklistSchema, insertDailySummarySchema,
   insertComplianceDocumentSchema, DOCUMENT_TYPES, insertTraderInterestRequestSchema,
   updateInvitationDetailsSchema, insertTraderStaffSchema, insertStaffInductionSchema,
-  DocumentType, insertStaffMemberSchema
+  DocumentType, insertStaffMemberSchema,
+  insertScorecardFeedbackSchema, insertScorecardNoteSchema
 } from "@shared/schema";
 import { parseDocument, isDocumentExpiringSoon, isDocumentExpired } from "./services/documentParser";
 import { z } from "zod";
@@ -3494,6 +3495,184 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Invalid data", details: error.errors });
       }
       res.status(500).json({ error: "Failed to complete profile" });
+    }
+  });
+
+  // Get all check-ins (for scorecard overview)
+  app.get("/api/check-ins/all", async (_req, res) => {
+    try {
+      const checkIns = await storage.getAllCheckIns();
+      res.json(checkIns);
+    } catch (error) {
+      console.error("Error fetching all check-ins:", error);
+      res.status(500).json({ error: "Failed to fetch check-ins" });
+    }
+  });
+
+  // Get all compliance documents (for scorecard overview)
+  app.get("/api/compliance-documents", async (_req, res) => {
+    try {
+      const docs = await storage.getAllComplianceDocuments();
+      res.json(docs);
+    } catch (error) {
+      console.error("Error fetching all compliance documents:", error);
+      res.status(500).json({ error: "Failed to fetch compliance documents" });
+    }
+  });
+
+  // ===== Scorecard API Routes =====
+
+  // Get all scorecard feedback (for organiser overview)
+  app.get("/api/scorecard-feedback", async (_req, res) => {
+    try {
+      const feedback = await storage.getAllScorecardFeedback();
+      res.json(feedback);
+    } catch (error) {
+      console.error("Error fetching scorecard feedback:", error);
+      res.status(500).json({ error: "Failed to fetch scorecard feedback" });
+    }
+  });
+
+  // Get scorecard feedback for a specific trader
+  app.get("/api/scorecard-feedback/trader/:traderId", async (req, res) => {
+    try {
+      const feedback = await storage.getScorecardFeedbackByTraderId(req.params.traderId);
+      res.json(feedback);
+    } catch (error) {
+      console.error("Error fetching trader scorecard feedback:", error);
+      res.status(500).json({ error: "Failed to fetch trader scorecard feedback" });
+    }
+  });
+
+  // Get scorecard feedback for a specific market
+  app.get("/api/scorecard-feedback/market/:marketId", async (req, res) => {
+    try {
+      const feedback = await storage.getScorecardFeedbackByMarketId(req.params.marketId);
+      res.json(feedback);
+    } catch (error) {
+      console.error("Error fetching market scorecard feedback:", error);
+      res.status(500).json({ error: "Failed to fetch market scorecard feedback" });
+    }
+  });
+
+  // Submit scorecard feedback (market manager or organiser)
+  app.post("/api/scorecard-feedback", async (req, res) => {
+    try {
+      const data = insertScorecardFeedbackSchema.parse(req.body);
+      const feedback = await storage.createScorecardFeedback(data);
+      res.status(201).json(feedback);
+    } catch (error: any) {
+      console.error("Error creating scorecard feedback:", error);
+      if (error.name === "ZodError") {
+        return res.status(400).json({ error: "Invalid data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create scorecard feedback" });
+    }
+  });
+
+  // Get scorecard notes for a specific trader
+  app.get("/api/scorecard-notes/trader/:traderId", async (req, res) => {
+    try {
+      const notes = await storage.getScorecardNotesByTraderId(req.params.traderId);
+      res.json(notes);
+    } catch (error) {
+      console.error("Error fetching scorecard notes:", error);
+      res.status(500).json({ error: "Failed to fetch scorecard notes" });
+    }
+  });
+
+  // Create a scorecard note (organiser only)
+  app.post("/api/scorecard-notes", async (req, res) => {
+    try {
+      const data = insertScorecardNoteSchema.parse(req.body);
+      const note = await storage.createScorecardNote(data);
+      res.status(201).json(note);
+    } catch (error: any) {
+      console.error("Error creating scorecard note:", error);
+      if (error.name === "ZodError") {
+        return res.status(400).json({ error: "Invalid data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create scorecard note" });
+    }
+  });
+
+  // Delete a scorecard note
+  app.delete("/api/scorecard-notes/:id", async (req, res) => {
+    try {
+      const deleted = await storage.deleteScorecardNote(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Note not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting scorecard note:", error);
+      res.status(500).json({ error: "Failed to delete scorecard note" });
+    }
+  });
+
+  // Get scorecard summary for a trader (computed attendance + compliance + feedback averages)
+  app.get("/api/scorecard-summary/trader/:traderId", async (req, res) => {
+    try {
+      const traderId = req.params.traderId;
+
+      // Get attendance data from check-ins
+      const checkIns = await storage.getCheckInsByTraderId(traderId);
+      const totalCheckIns = checkIns.length;
+      const onTime = checkIns.filter(c => c.status === "checked-in").length;
+      const late = checkIns.filter(c => c.status === "late").length;
+      const noShow = checkIns.filter(c => c.status === "no-show").length;
+      const attendanceRate = totalCheckIns > 0 ? ((onTime + late) / totalCheckIns) * 100 : 0;
+      const punctualityRate = totalCheckIns > 0 ? (onTime / totalCheckIns) * 100 : 0;
+
+      // Get compliance documents
+      const docs = await storage.getDocumentsByTraderId(traderId);
+      const totalDocs = docs.length;
+      const approvedDocs = docs.filter(d => d.status === "approved").length;
+      const expiredDocs = docs.filter(d => d.expiryDate && isDocumentExpired(d.expiryDate)).length;
+      const complianceRate = totalDocs > 0 ? (approvedDocs / totalDocs) * 100 : 0;
+
+      // Get feedback ratings
+      const feedback = await storage.getScorecardFeedbackByTraderId(traderId);
+      const feedbackCount = feedback.length;
+      const avgAttitude = feedbackCount > 0 ? feedback.reduce((sum, f) => sum + (f.attitudeRating || 0), 0) / feedback.filter(f => f.attitudeRating).length || 0 : 0;
+      const avgPresentation = feedbackCount > 0 ? feedback.reduce((sum, f) => sum + (f.presentationRating || 0), 0) / feedback.filter(f => f.presentationRating).length || 0 : 0;
+      const avgRules = feedbackCount > 0 ? feedback.reduce((sum, f) => sum + (f.rulesRating || 0), 0) / feedback.filter(f => f.rulesRating).length || 0 : 0;
+
+      // Calculate overall score (out of 5)
+      const scores: number[] = [];
+      if (totalCheckIns > 0) scores.push(attendanceRate / 20); // Convert 0-100 to 0-5
+      if (totalDocs > 0) scores.push(complianceRate / 20);
+      if (feedback.filter(f => f.attitudeRating).length > 0) scores.push(avgAttitude);
+      if (feedback.filter(f => f.presentationRating).length > 0) scores.push(avgPresentation);
+      if (feedback.filter(f => f.rulesRating).length > 0) scores.push(avgRules);
+      const overallScore = scores.length > 0 ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
+
+      res.json({
+        attendance: {
+          total: totalCheckIns,
+          onTime,
+          late,
+          noShow,
+          rate: Math.round(attendanceRate),
+          punctualityRate: Math.round(punctualityRate),
+        },
+        compliance: {
+          total: totalDocs,
+          approved: approvedDocs,
+          expired: expiredDocs,
+          rate: Math.round(complianceRate),
+        },
+        feedback: {
+          count: feedbackCount,
+          avgAttitude: Math.round(avgAttitude * 10) / 10,
+          avgPresentation: Math.round(avgPresentation * 10) / 10,
+          avgRules: Math.round(avgRules * 10) / 10,
+        },
+        overallScore: Math.round(overallScore * 10) / 10,
+      });
+    } catch (error) {
+      console.error("Error computing scorecard summary:", error);
+      res.status(500).json({ error: "Failed to compute scorecard summary" });
     }
   });
 

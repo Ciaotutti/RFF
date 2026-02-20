@@ -1091,5 +1091,63 @@ export const insertActivityLogSchema = createInsertSchema(activityLogs).omit({
 export type InsertActivityLog = z.infer<typeof insertActivityLogSchema>;
 export type ActivityLog = typeof activityLogs.$inferSelect;
 
+// Scorecard feedback table (ratings from market managers and organisers)
+export const scorecardFeedback = pgTable("scorecard_feedback", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  traderId: varchar("trader_id").notNull().references(() => traders.id, { onDelete: "cascade" }),
+  marketId: varchar("market_id").references(() => markets.id, { onDelete: "set null" }),
+  submittedBy: text("submitted_by").notNull(), // name of the person
+  submitterRole: text("submitter_role").notNull().default("market_manager"), // 'market_manager' | 'organiser'
+  attitudeRating: integer("attitude_rating"), // 1-5
+  presentationRating: integer("presentation_rating"), // 1-5
+  rulesRating: integer("rules_rating"), // 1-5
+  comment: text("comment"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertScorecardFeedbackSchema = createInsertSchema(scorecardFeedback).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertScorecardFeedback = z.infer<typeof insertScorecardFeedbackSchema>;
+export type ScorecardFeedback = typeof scorecardFeedback.$inferSelect;
+
+// Scorecard notes table (organiser-only notes/flags on traders)
+export const scorecardNotes = pgTable("scorecard_notes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  traderId: varchar("trader_id").notNull().references(() => traders.id, { onDelete: "cascade" }),
+  authorName: text("author_name").notNull(),
+  noteType: text("note_type").notNull().default("general"), // 'general' | 'positive' | 'warning' | 'complaint'
+  content: text("content").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertScorecardNoteSchema = createInsertSchema(scorecardNotes).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertScorecardNote = z.infer<typeof insertScorecardNoteSchema>;
+export type ScorecardNote = typeof scorecardNotes.$inferSelect;
+
+export const scorecardFeedbackRelations = relations(scorecardFeedback, ({ one }) => ({
+  trader: one(traders, {
+    fields: [scorecardFeedback.traderId],
+    references: [traders.id],
+  }),
+  market: one(markets, {
+    fields: [scorecardFeedback.marketId],
+    references: [markets.id],
+  }),
+}));
+
+export const scorecardNotesRelations = relations(scorecardNotes, ({ one }) => ({
+  trader: one(traders, {
+    fields: [scorecardNotes.traderId],
+    references: [traders.id],
+  }),
+}));
+
 // Re-export chat models for AI integration
 export * from "./models/chat";

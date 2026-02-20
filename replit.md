@@ -87,10 +87,20 @@ Organisers can view all submitted daily summaries via `/organiser/daily-summarie
 ### Market Manager Attendance Tracking
 The market manager daily summary page shows a full individual trader attendance list sourced from accepted invitations. Each trader shows their name, stall number, check-in status (On Time / Late / No Show / Expected), and check-in time. This uses the `attendanceList` field from the summary-data API endpoint.
 
+### Trader Scorecard System
+A comprehensive scorecard system that provides at-a-glance trader performance metrics for organisers. Scorecards are visible to organisers only (not traders). Five key categories are tracked:
+- **Attendance** — auto-calculated from check-in data (on time / late / no show rates)
+- **Document Compliance** — auto-calculated from compliance document status (approved / expired)
+- **Attitude/Professionalism** — rated by market managers and organisers (1-5 stars)
+- **Stall Presentation** — rated by market managers and organisers (1-5 stars)
+- **Following Market Rules** — rated by market managers and organisers (1-5 stars)
+
+Market managers can submit optional feedback via a "Feedback" button on the trader check-in page. Organisers can submit feedback and add typed notes (General, Positive, Warning, Complaint) from the scorecard detail view. An overall score (out of 5) is computed by averaging all available category scores. Data is stored in `scorecard_feedback` and `scorecard_notes` tables. Scorecard list view at `/organiser/scorecards` with drill-down detail at `/organiser/scorecards/:traderId`.
+
 ### Route Structure
 - **Authentication**: `/`, `/login`
 - **Trader Portal**: `/dashboard`, `/schedule`, `/documents`, `/messages`, `/profile`
-- **Organiser Admin**: `/organiser/*` (includes `/organiser/staffing`, `/organiser/daily-summaries`)
+- **Organiser Admin**: `/organiser/*` (includes `/organiser/staffing`, `/organiser/daily-summaries`, `/organiser/scorecards`)
 - **Market Manager**: `/market-manager/:marketId/*`
 - **Staff Invite**: `/staff-invite/:token`
 
