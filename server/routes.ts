@@ -513,6 +513,33 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/markets/trader/:traderId/relevant", async (req, res) => {
+    try {
+      const relevantMarkets = await storage.getRelevantMarketsForTrader(req.params.traderId);
+      const enrichedMarkets = await Promise.all(
+        relevantMarkets.map(async ({ market, invitationStatus }) => {
+          let categoryDetails = null;
+          if (market.categoryId) {
+            const category = await storage.getMarketCategoryById(market.categoryId);
+            if (category) {
+              categoryDetails = {
+                marketManualUrl: category.marketManualUrl,
+                marketManualFileName: category.marketManualFileName,
+                codeOfConductUrl: category.codeOfConductUrl,
+                codeOfConductFileName: category.codeOfConductFileName,
+              };
+            }
+          }
+          return { ...withAutoStatus(market), categoryDetails, invitationStatus };
+        })
+      );
+      res.json(enrichedMarkets);
+    } catch (error) {
+      console.error("Error fetching relevant markets:", error);
+      res.status(500).json({ error: "Failed to fetch relevant markets" });
+    }
+  });
+
   app.post("/api/markets", async (req, res) => {
     try {
       const validatedData = insertMarketSchema.parse(req.body);

@@ -94,6 +94,7 @@ export interface IStorage {
   getCategoriesForTrader(traderId: string): Promise<MarketCategory[]>;
   getMarketsForTrader(traderId: string): Promise<Market[]>;
   getAcceptedMarketsForTrader(traderId: string): Promise<Market[]>;
+  getRelevantMarketsForTrader(traderId: string): Promise<{ market: Market; invitationStatus: string }[]>;
   
   // Trader market invitation operations (for specific event bookings)
   getInvitationsByTraderId(traderId: string): Promise<TraderMarketInvitation[]>;
@@ -468,6 +469,22 @@ export class DatabaseStorage implements IStorage {
     }
     const marketIds = acceptedInvitations.map(inv => inv.marketId);
     return await db.select().from(markets).where(inArray(markets.id, marketIds)).orderBy(markets.date);
+  }
+
+  async getRelevantMarketsForTrader(traderId: string): Promise<{ market: Market; invitationStatus: string }[]> {
+    const invitations = await this.getInvitationsByTraderId(traderId);
+    if (invitations.length === 0) {
+      return [];
+    }
+    const marketIds = invitations.map(inv => inv.marketId);
+    const relevantMarkets = await db.select().from(markets).where(inArray(markets.id, marketIds)).orderBy(markets.date);
+    return relevantMarkets.map(market => {
+      const invitation = invitations.find(inv => inv.marketId === market.id);
+      return {
+        market,
+        invitationStatus: invitation?.status || 'pending',
+      };
+    });
   }
 
   // Trader market invitation operations (for specific event bookings)

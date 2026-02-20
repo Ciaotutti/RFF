@@ -28,6 +28,7 @@ import {
 import { Link } from "wouter";
 import { format, parseISO } from "date-fns";
 import type { Market } from "@shared/schema";
+import { Mail, UserCheck, UserX } from "lucide-react";
 
 interface MarketWithCategory extends Market {
   categoryDetails?: {
@@ -36,6 +37,7 @@ interface MarketWithCategory extends Market {
     codeOfConductUrl: string | null;
     codeOfConductFileName: string | null;
   } | null;
+  invitationStatus?: string;
 }
 
 const getStatusBadge = (status: string) => {
@@ -68,18 +70,45 @@ const getStatusBadge = (status: string) => {
   }
 };
 
+const getInvitationBadge = (invitationStatus: string) => {
+  switch (invitationStatus) {
+    case 'accepted':
+      return (
+        <Badge className="bg-blue-600 hover:bg-blue-700 flex items-center gap-1" data-testid="badge-invitation-accepted">
+          <UserCheck className="h-3 w-3" /> Attending
+        </Badge>
+      );
+    case 'pending':
+      return (
+        <Badge variant="outline" className="border-amber-500 text-amber-600 flex items-center gap-1" data-testid="badge-invitation-pending">
+          <Mail className="h-3 w-3" /> Invited
+        </Badge>
+      );
+    case 'declined':
+      return (
+        <Badge variant="outline" className="border-gray-400 text-gray-500 flex items-center gap-1" data-testid="badge-invitation-declined">
+          <UserX className="h-3 w-3" /> Declined
+        </Badge>
+      );
+    default:
+      return null;
+  }
+};
+
 const MarketCard = ({ market }: { market: MarketWithCategory }) => {
   const isLive = market.status === 'live';
   const isCompleted = market.status === 'completed';
   const isCancelled = market.status === 'cancelled';
+  const isPending = market.invitationStatus === 'pending';
+  const isDeclined = market.invitationStatus === 'declined';
   const hasDocuments = market.categoryDetails?.marketManualUrl || market.categoryDetails?.codeOfConductUrl;
 
   return (
-    <Card className={`overflow-hidden transition-all hover:shadow-md ${isLive ? 'border-emerald-500 border-2' : ''} ${isCancelled ? 'opacity-60' : ''}`}>
+    <Card className={`overflow-hidden transition-all hover:shadow-md ${isLive ? 'border-emerald-500 border-2' : ''} ${isCancelled ? 'opacity-60' : ''} ${isPending ? 'border-amber-400 border' : ''} ${isDeclined ? 'opacity-50' : ''}`}>
       <div className="flex flex-col md:flex-row">
         <div className={`
           p-6 flex flex-col items-center justify-center min-w-[120px]
-          ${isLive ? 'bg-emerald-50 text-emerald-700' : isCancelled ? 'bg-red-50 text-red-700' : 'bg-muted/30 text-muted-foreground'}
+          ${isLive ? 'bg-emerald-50 text-emerald-700' : isCancelled ? 'bg-red-50 text-red-700' : isPending ? 'bg-amber-50 text-amber-700' : 'bg-muted/30 text-muted-foreground'}
         `}>
           <span className="text-3xl font-bold">{format(parseISO(market.date), 'dd')}</span>
           <span className="text-sm font-medium uppercase tracking-wider">{format(parseISO(market.date), 'MMM')}</span>
@@ -96,7 +125,10 @@ const MarketCard = ({ market }: { market: MarketWithCategory }) => {
           <div>
             <div className="flex flex-col md:flex-row md:items-start justify-between gap-2 mb-2">
               <h3 className="text-xl font-bold text-foreground">{market.name}</h3>
-              {getStatusBadge(market.status)}
+              <div className="flex items-center gap-2 flex-wrap">
+                {market.invitationStatus && getInvitationBadge(market.invitationStatus)}
+                {getStatusBadge(market.status)}
+              </div>
             </div>
             
             <div className="space-y-2 text-sm text-muted-foreground">
@@ -210,7 +242,7 @@ export default function Schedule() {
   const fetchTraderMarkets = async () => {
     if (!traderId) return;
     try {
-      const response = await fetch(`/api/markets/trader/${traderId}/accepted`);
+      const response = await fetch(`/api/markets/trader/${traderId}/relevant`);
       if (response.ok) {
         const data = await response.json();
         setMarkets(data);
@@ -226,6 +258,9 @@ export default function Schedule() {
 
   const filteredMarkets = sortedMarkets.filter(market => {
     if (statusFilter === "all") return true;
+    if (statusFilter === "invited") return market.invitationStatus === "pending";
+    if (statusFilter === "attending") return market.invitationStatus === "accepted";
+    if (statusFilter === "declined") return market.invitationStatus === "declined";
     return market.status === statusFilter;
   });
 
@@ -258,7 +293,10 @@ export default function Schedule() {
               <SelectValue placeholder="Filter by status..." />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Statuses</SelectItem>
+              <SelectItem value="all">All Markets</SelectItem>
+              <SelectItem value="attending">Attending</SelectItem>
+              <SelectItem value="invited">Invited</SelectItem>
+              <SelectItem value="declined">Declined</SelectItem>
               <SelectItem value="live">Live</SelectItem>
               <SelectItem value="upcoming">Upcoming</SelectItem>
               <SelectItem value="completed">Completed</SelectItem>
