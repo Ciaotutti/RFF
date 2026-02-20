@@ -96,8 +96,8 @@ export default function TraderTaggingDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-w-2xl max-h-[90vh]">
-        <DialogHeader>
+      <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col">
+        <DialogHeader className="flex-shrink-0">
           <DialogTitle className="flex items-center gap-2">
             <Tag className="h-5 w-5" />
             Tag Trader
@@ -107,7 +107,7 @@ export default function TraderTaggingDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="flex-1 overflow-y-auto min-h-0 space-y-4 pr-1">
           <div>
             <Label className="text-sm font-medium mb-2 block">Primary Tag</Label>
             <Select
@@ -131,38 +131,36 @@ export default function TraderTaggingDialog({
           {primaryTag && (
             <>
               <Separator />
-              <ScrollArea className="max-h-[50vh] pr-4">
-                <div className="space-y-5">
-                  {subCategories.map((category) => (
-                    <div key={category.key}>
-                      <Label className="text-sm font-medium mb-2 block">
-                        {category.label}
-                      </Label>
-                      <div className="flex flex-wrap gap-2">
-                        {category.options.map((option) => {
-                          const isSelected = (subTags[category.key] || []).includes(option);
-                          return (
-                            <Badge
-                              key={option}
-                              variant={isSelected ? "default" : "outline"}
-                              className={`cursor-pointer transition-colors text-xs py-1 px-2.5 ${
-                                isSelected
-                                  ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                                  : "hover:bg-muted"
-                              }`}
-                              onClick={() => toggleSubTag(category.key, option)}
-                              data-testid={`tag-${category.key}-${option.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase()}`}
-                            >
-                              {isSelected && <Check className="h-3 w-3 mr-1" />}
-                              {option}
-                            </Badge>
-                          );
-                        })}
-                      </div>
+              <div className="space-y-5">
+                {subCategories.map((category) => (
+                  <div key={category.key}>
+                    <Label className="text-sm font-medium mb-2 block">
+                      {category.label}
+                    </Label>
+                    <div className="flex flex-wrap gap-2">
+                      {category.options.map((option) => {
+                        const isSelected = (subTags[category.key] || []).includes(option);
+                        return (
+                          <Badge
+                            key={option}
+                            variant={isSelected ? "default" : "outline"}
+                            className={`cursor-pointer transition-colors text-xs py-1 px-2.5 ${
+                              isSelected
+                                ? "bg-primary text-primary-foreground hover:bg-primary/90"
+                                : "hover:bg-muted"
+                            }`}
+                            onClick={() => toggleSubTag(category.key, option)}
+                            data-testid={`tag-${category.key}-${option.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase()}`}
+                          >
+                            {isSelected && <Check className="h-3 w-3 mr-1" />}
+                            {option}
+                          </Badge>
+                        );
+                      })}
                     </div>
-                  ))}
-                </div>
-              </ScrollArea>
+                  </div>
+                ))}
+              </div>
             </>
           )}
 
@@ -192,7 +190,7 @@ export default function TraderTaggingDialog({
           )}
         </div>
 
-        <DialogFooter className="gap-2 sm:gap-0">
+        <DialogFooter className="flex-shrink-0 gap-2 sm:gap-0">
           <Button variant="outline" onClick={handleClose} disabled={isPending} data-testid="button-cancel-tagging">
             Cancel
           </Button>
