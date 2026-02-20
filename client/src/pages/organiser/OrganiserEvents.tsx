@@ -186,7 +186,13 @@ export default function OrganiserEvents() {
           startTime: formData.get('startTime') || '09:00',
           endTime: formData.get('endTime') || '17:00',
           capacity: formData.get('capacity') || '50',
-          status: 'upcoming'
+          status: 'upcoming',
+          wasteFacilities: formData.get('wasteFacilities') || null,
+          waterFacilities: formData.get('waterFacilities') || null,
+          loadingBays: formData.get('loadingBays') || null,
+          keyContactDetails: formData.get('keyContactDetails') || null,
+          wifiName: formData.get('wifiName') || null,
+          wifiPassword: formData.get('wifiPassword') || null,
         })
       });
 
@@ -239,12 +245,43 @@ export default function OrganiserEvents() {
           startTime: marketToRepeat.startTime,
           endTime: marketToRepeat.endTime,
           capacity: marketToRepeat.capacity,
-          status: 'upcoming'
+          status: 'upcoming',
+          wasteFacilities: marketToRepeat.wasteFacilities,
+          waterFacilities: marketToRepeat.waterFacilities,
+          loadingBays: marketToRepeat.loadingBays,
+          keyContactDetails: marketToRepeat.keyContactDetails,
+          wifiName: marketToRepeat.wifiName,
+          wifiPassword: marketToRepeat.wifiPassword,
         })
       });
 
       if (response.ok) {
         const newMarket = await response.json();
+
+        // Copy all market documents from the original market
+        try {
+          const docsRes = await fetch(`/api/markets/${marketToRepeat.id}/documents`);
+          if (docsRes.ok) {
+            const docs = await docsRes.json();
+            for (const doc of docs) {
+              const copyFormData = new FormData();
+              try {
+                const fileRes = await fetch(doc.fileUrl);
+                const blob = await fileRes.blob();
+                copyFormData.append('file', blob, doc.fileName);
+                copyFormData.append('documentType', doc.documentType);
+                await fetch(`/api/markets/${newMarket.id}/documents`, {
+                  method: 'POST',
+                  body: copyFormData,
+                });
+              } catch {
+                // Skip documents that can't be copied
+              }
+            }
+          }
+        } catch {
+          // Continue even if document copy fails
+        }
         
         // Copy all accepted trader interest requests from the original market
         const interestResponse = await fetch(`/api/interest-requests/market/${marketToRepeat.id}`);
@@ -422,7 +459,7 @@ export default function OrganiserEvents() {
                 <Plus className="mr-2 h-4 w-4" /> Create Event
               </Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>Create New Event</DialogTitle>
                 <DialogDescription>
@@ -475,6 +512,45 @@ export default function OrganiserEvents() {
                     <Input id="endTime" name="endTime" type="time" defaultValue="17:00" required data-testid="input-event-end" />
                   </div>
                 </div>
+
+                <div className="border-t pt-4 mt-4">
+                  <h4 className="font-medium mb-3">Facilities & Logistics</h4>
+                  <div className="space-y-3">
+                    <div className="space-y-2">
+                      <Label htmlFor="wasteFacilities">Waste Facilities</Label>
+                      <Textarea id="wasteFacilities" name="wasteFacilities" placeholder="Describe waste disposal arrangements..." data-testid="input-waste-facilities" />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="waterFacilities">Water Facilities</Label>
+                      <Textarea id="waterFacilities" name="waterFacilities" placeholder="Describe water supply arrangements..." data-testid="input-water-facilities" />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="loadingBays">Loading Bays</Label>
+                      <Textarea id="loadingBays" name="loadingBays" placeholder="Describe loading bay locations and access..." data-testid="input-loading-bays" />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border-t pt-4">
+                  <h4 className="font-medium mb-3">Contact & Connectivity</h4>
+                  <div className="space-y-3">
+                    <div className="space-y-2">
+                      <Label htmlFor="keyContactDetails">Key Contact Details</Label>
+                      <Textarea id="keyContactDetails" name="keyContactDetails" placeholder="Names, phone numbers, roles..." data-testid="input-key-contacts" />
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="wifiName">Wi-Fi Name</Label>
+                        <Input id="wifiName" name="wifiName" placeholder="Network name" data-testid="input-wifi-name" />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="wifiPassword">Wi-Fi Password</Label>
+                        <Input id="wifiPassword" name="wifiPassword" placeholder="Network password" data-testid="input-wifi-password" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
                 <DialogFooter>
                   <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)}>Cancel</Button>
                   <Button type="submit" disabled={isSubmitting || !selectedCategoryId} data-testid="button-create-event">

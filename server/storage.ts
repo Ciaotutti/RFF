@@ -6,6 +6,7 @@ import {
   traderCheckIns, marketIncidents, siteDiaryEntries, marketPhotos, marketChecklists, dailySummaries,
   organiserNotifications, traderNotifications, complianceDocuments, traderInterestRequests,
   traderStaff, staffInductions, marketBroadcasts, traderNotes,
+  marketDocuments,
   type User, type InsertUser,
   type Trader, type InsertTrader,
   type Employee, type InsertEmployee,
@@ -33,6 +34,7 @@ import {
   type StaffInduction, type InsertStaffInduction,
   type MarketBroadcast, type InsertMarketBroadcast,
   type TraderNote, type InsertTraderNote,
+  type MarketDocument, type InsertMarketDocument,
   applicationMessages,
   type ApplicationMessage, type InsertApplicationMessage,
   conversationThreads, conversationMessages,
@@ -236,6 +238,12 @@ export interface IStorage {
   createStaffMember(staff: InsertStaffMember): Promise<StaffMember>;
   updateStaffMember(id: string, staff: Partial<InsertStaffMember>): Promise<StaffMember | undefined>;
   deleteStaffMember(id: string): Promise<boolean>;
+
+  // Market document operations
+  getMarketDocuments(marketId: string): Promise<MarketDocument[]>;
+  getMarketDocumentsByType(marketId: string, documentType: string): Promise<MarketDocument[]>;
+  createMarketDocument(doc: InsertMarketDocument): Promise<MarketDocument>;
+  deleteMarketDocument(id: string): Promise<boolean>;
 
   // Activity log operations
   createActivityLog(log: InsertActivityLog): Promise<ActivityLog>;
@@ -1355,6 +1363,27 @@ export class DatabaseStorage implements IStorage {
   async getActivityLogCount(): Promise<number> {
     const [result] = await db.select({ count: sql<number>`count(*)` }).from(activityLogs);
     return Number(result.count);
+  }
+
+  // Market document operations
+  async getMarketDocuments(marketId: string): Promise<MarketDocument[]> {
+    return await db.select().from(marketDocuments).where(eq(marketDocuments.marketId, marketId)).orderBy(marketDocuments.uploadedAt);
+  }
+
+  async getMarketDocumentsByType(marketId: string, documentType: string): Promise<MarketDocument[]> {
+    return await db.select().from(marketDocuments)
+      .where(and(eq(marketDocuments.marketId, marketId), eq(marketDocuments.documentType, documentType)))
+      .orderBy(marketDocuments.uploadedAt);
+  }
+
+  async createMarketDocument(doc: InsertMarketDocument): Promise<MarketDocument> {
+    const [created] = await db.insert(marketDocuments).values(doc).returning();
+    return created;
+  }
+
+  async deleteMarketDocument(id: string): Promise<boolean> {
+    const result = await db.delete(marketDocuments).where(eq(marketDocuments.id, id)).returning();
+    return result.length > 0;
   }
 }
 

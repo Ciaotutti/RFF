@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRoute } from "wouter";
 import OrganiserLayout from "@/components/OrganiserLayout";
 import { Button } from "@/components/ui/button";
@@ -26,10 +26,18 @@ import {
   UserPlus,
   Loader2,
   Filter,
-  X
+  X,
+  Upload,
+  FileText,
+  Wifi,
+  Phone,
+  Droplets,
+  Truck,
+  Download
 } from "lucide-react";
 import { Link } from "wouter";
-import type { Market, Trader, TraderMarketInvitation } from "@shared/schema";
+import type { Market, Trader, TraderMarketInvitation, MarketDocument } from "@shared/schema";
+import { MARKET_DOCUMENT_TYPE_LABELS, type MarketDocumentType } from "@shared/schema";
 
 const FALLBACK_CATEGORY_OPTIONS = [
   "Food", "Craft", "Produce", "Bakery", "Drinks", "Hot Food", "Street Food", "Desserts", "Other"
@@ -97,13 +105,17 @@ export default function ManageMarket() {
   const [market, setMarket] = useState<Market | null>(null);
   const [allTraders, setAllTraders] = useState<Trader[]>([]);
   const [invitations, setInvitations] = useState<TraderMarketInvitation[]>([]);
+  const [marketDocs, setMarketDocs] = useState<MarketDocument[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isInviting, setIsInviting] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
   const [selectedTraders, setSelectedTraders] = useState<string[]>([]);
   const [eventStatus, setEventStatus] = useState<string>("");
   const [isSavingStatus, setIsSavingStatus] = useState(false);
   const [filters, setFilters] = useState<TraderFilters>({ ...emptyFilters });
   const [showFilters, setShowFilters] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploadDocType, setUploadDocType] = useState<MarketDocumentType>("general");
 
   useEffect(() => {
     if (id) {
@@ -115,10 +127,11 @@ export default function ManageMarket() {
 
   const fetchData = async () => {
     try {
-      const [marketRes, tradersRes, invitationsRes] = await Promise.all([
+      const [marketRes, tradersRes, invitationsRes, docsRes] = await Promise.all([
         fetch(`/api/markets/${id}`),
         fetch('/api/traders'),
-        fetch(`/api/invitations/market/${id}`)
+        fetch(`/api/invitations/market/${id}`),
+        fetch(`/api/markets/${id}/documents`)
       ]);
       
       if (marketRes.ok) {
@@ -134,10 +147,53 @@ export default function ManageMarket() {
         const invitationsData = await invitationsRes.json();
         setInvitations(invitationsData);
       }
+      if (docsRes.ok) {
+        const docsData = await docsRes.json();
+        setMarketDocs(docsData);
+      }
     } catch (error) {
       console.error("Error fetching data:", error);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleDocUpload = async (file: File) => {
+    if (!id) return;
+    setIsUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('documentType', uploadDocType);
+      const res = await fetch(`/api/markets/${id}/documents`, {
+        method: 'POST',
+        body: formData,
+      });
+      if (res.ok) {
+        const doc = await res.json();
+        setMarketDocs(prev => [...prev, doc]);
+        toast({ title: "Document Uploaded", description: `${file.name} has been uploaded.` });
+      } else {
+        throw new Error('Upload failed');
+      }
+    } catch {
+      toast({ title: "Error", description: "Failed to upload document.", variant: "destructive" });
+    } finally {
+      setIsUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const handleDeleteDoc = async (docId: string) => {
+    if (!id) return;
+    try {
+      const res = await fetch(`/api/markets/${id}/documents/${docId}`, { method: 'DELETE' });
+      if (res.ok) {
+        setMarketDocs(prev => prev.filter(d => d.id !== docId));
+        toast({ title: "Document Removed" });
+      }
+    } catch {
+      toast({ title: "Error", description: "Failed to delete document.", variant: "destructive" });
     }
   };
 
@@ -448,6 +504,191 @@ export default function ManageMarket() {
                 </Card>
               </div>
             </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2"><Droplets className="h-4 w-4" /> Facilities</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="space-y-2">
+                    <Label>Waste Facilities</Label>
+                    <Textarea
+                      defaultValue={market.wasteFacilities || ''}
+                      placeholder="Describe waste disposal arrangements..."
+                      data-testid="input-manage-waste"
+                      onBlur={(e) => {
+                        fetch(`/api/markets/${id}`, {
+                          method: 'PATCH',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ wasteFacilities: e.target.value || null })
+                        });
+                      }}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Water Facilities</Label>
+                    <Textarea
+                      defaultValue={market.waterFacilities || ''}
+                      placeholder="Describe water supply arrangements..."
+                      data-testid="input-manage-water"
+                      onBlur={(e) => {
+                        fetch(`/api/markets/${id}`, {
+                          method: 'PATCH',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ waterFacilities: e.target.value || null })
+                        });
+                      }}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Loading Bays</Label>
+                    <Textarea
+                      defaultValue={market.loadingBays || ''}
+                      placeholder="Describe loading bay locations and access..."
+                      data-testid="input-manage-loading"
+                      onBlur={(e) => {
+                        fetch(`/api/markets/${id}`, {
+                          method: 'PATCH',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ loadingBays: e.target.value || null })
+                        });
+                      }}
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2"><Phone className="h-4 w-4" /> Contact & Wi-Fi</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="space-y-2">
+                    <Label>Key Contact Details</Label>
+                    <Textarea
+                      defaultValue={market.keyContactDetails || ''}
+                      placeholder="Names, phone numbers, roles..."
+                      data-testid="input-manage-contacts"
+                      onBlur={(e) => {
+                        fetch(`/api/markets/${id}`, {
+                          method: 'PATCH',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ keyContactDetails: e.target.value || null })
+                        });
+                      }}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label className="flex items-center gap-1"><Wifi className="h-3 w-3" /> Wi-Fi Name</Label>
+                      <Input
+                        defaultValue={market.wifiName || ''}
+                        placeholder="Network name"
+                        data-testid="input-manage-wifi-name"
+                        onBlur={(e) => {
+                          fetch(`/api/markets/${id}`, {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ wifiName: e.target.value || null })
+                          });
+                        }}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Wi-Fi Password</Label>
+                      <Input
+                        defaultValue={market.wifiPassword || ''}
+                        placeholder="Network password"
+                        data-testid="input-manage-wifi-password"
+                        onBlur={(e) => {
+                          fetch(`/api/markets/${id}`, {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ wifiPassword: e.target.value || null })
+                          });
+                        }}
+                      />
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle className="flex items-center gap-2"><FileText className="h-4 w-4" /> Market Documents</CardTitle>
+                  <CardDescription>Upload emergency exit routes, permits, and other documents.</CardDescription>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Select value={uploadDocType} onValueChange={(v) => setUploadDocType(v as MarketDocumentType)}>
+                    <SelectTrigger className="w-[180px]" data-testid="select-doc-type">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(Object.entries(MARKET_DOCUMENT_TYPE_LABELS) as [MarketDocumentType, string][]).map(([key, label]) => (
+                        <SelectItem key={key} value={key}>{label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) handleDocUpload(file);
+                    }}
+                    data-testid="input-doc-file"
+                  />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={isUploading}
+                    onClick={() => fileInputRef.current?.click()}
+                    data-testid="button-upload-doc"
+                  >
+                    {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                    Upload
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {marketDocs.length === 0 ? (
+                  <div className="text-center py-6 text-muted-foreground border border-dashed rounded-lg">
+                    <FileText className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                    <p>No documents uploaded yet</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {marketDocs.map(doc => (
+                      <div key={doc.id} className="flex items-center justify-between p-3 border rounded-lg" data-testid={`doc-row-${doc.id}`}>
+                        <div className="flex items-center gap-3">
+                          <FileText className="h-4 w-4 text-muted-foreground" />
+                          <div>
+                            <p className="text-sm font-medium">{doc.fileName}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {MARKET_DOCUMENT_TYPE_LABELS[doc.documentType as MarketDocumentType] || doc.documentType}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <a href={doc.fileUrl} target="_blank" rel="noopener noreferrer">
+                            <Button variant="ghost" size="sm" data-testid={`button-download-doc-${doc.id}`}>
+                              <Download className="h-4 w-4" />
+                            </Button>
+                          </a>
+                          <Button variant="ghost" size="sm" onClick={() => handleDeleteDoc(doc.id)} data-testid={`button-delete-doc-${doc.id}`}>
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
           </TabsContent>
 
           <TabsContent value="traders" className="space-y-6 pt-6">
@@ -714,7 +955,9 @@ export default function ManageMarket() {
                               {trader.businessName.substring(0, 2).toUpperCase()}
                             </div>
                             <div>
-                              <h4 className="font-semibold text-sm">{trader.businessName}</h4>
+                              <Link href={`/organiser/traders/${trader.id}`}>
+                                <h4 className="font-semibold text-sm text-primary hover:underline cursor-pointer" data-testid={`link-trader-${trader.id}`}>{trader.businessName}</h4>
+                              </Link>
                               <p className="text-xs text-muted-foreground">{trader.category} • {trader.contactName}</p>
                             </div>
                           </div>

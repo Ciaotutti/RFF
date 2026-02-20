@@ -706,6 +706,53 @@ export async function registerRoutes(
     }
   });
 
+  // Market document routes
+  app.get("/api/markets/:marketId/documents", async (req, res) => {
+    try {
+      const docs = await storage.getMarketDocuments(req.params.marketId);
+      res.json(docs);
+    } catch (error) {
+      console.error("Error fetching market documents:", error);
+      res.status(500).json({ error: "Failed to fetch market documents" });
+    }
+  });
+
+  app.post("/api/markets/:marketId/documents", upload.single('file'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: "No file uploaded" });
+      }
+      const { documentType } = req.body;
+      if (!documentType) {
+        return res.status(400).json({ error: "Document type is required" });
+      }
+      const fileUrl = `/uploads/${req.file.filename}`;
+      const doc = await storage.createMarketDocument({
+        marketId: req.params.marketId,
+        documentType,
+        fileName: req.file.originalname,
+        fileUrl,
+      });
+      res.status(201).json(doc);
+    } catch (error) {
+      console.error("Error uploading market document:", error);
+      res.status(500).json({ error: "Failed to upload market document" });
+    }
+  });
+
+  app.delete("/api/markets/:marketId/documents/:docId", async (req, res) => {
+    try {
+      const success = await storage.deleteMarketDocument(req.params.docId);
+      if (!success) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting market document:", error);
+      res.status(500).json({ error: "Failed to delete market document" });
+    }
+  });
+
   // Trader market invitations routes
   app.get("/api/invitations/market/:marketId", async (req, res) => {
     try {

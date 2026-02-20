@@ -271,6 +271,12 @@ export const markets = pgTable("markets", {
   capacity: text("capacity").notNull().default("50"),
   status: text("status").notNull().default("upcoming"), // 'upcoming' | 'live' | 'completed' | 'cancelled'
   cancellationReason: text("cancellation_reason"),
+  wasteFacilities: text("waste_facilities"),
+  waterFacilities: text("water_facilities"),
+  loadingBays: text("loading_bays"),
+  keyContactDetails: text("key_contact_details"),
+  wifiName: text("wifi_name"),
+  wifiPassword: text("wifi_password"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -283,6 +289,40 @@ export const insertMarketSchema = createInsertSchema(markets).omit({
 
 export type InsertMarket = z.infer<typeof insertMarketSchema>;
 export type Market = typeof markets.$inferSelect;
+
+// Market documents table (file uploads for emergency exits, permits, general docs)
+export const MARKET_DOCUMENT_TYPES = [
+  'emergency_exit_route',
+  'permit_build',
+  'permit_derig',
+  'general',
+] as const;
+
+export type MarketDocumentType = typeof MARKET_DOCUMENT_TYPES[number];
+
+export const MARKET_DOCUMENT_TYPE_LABELS: Record<MarketDocumentType, string> = {
+  emergency_exit_route: 'Emergency Exit Route',
+  permit_build: 'Permit for Build',
+  permit_derig: 'Permit for De-rig',
+  general: 'General Document',
+};
+
+export const marketDocuments = pgTable("market_documents", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  marketId: varchar("market_id").notNull().references(() => markets.id, { onDelete: "cascade" }),
+  documentType: text("document_type").notNull(), // One of MARKET_DOCUMENT_TYPES
+  fileName: text("file_name").notNull(),
+  fileUrl: text("file_url").notNull(),
+  uploadedAt: timestamp("uploaded_at").notNull().defaultNow(),
+});
+
+export const insertMarketDocumentSchema = createInsertSchema(marketDocuments).omit({
+  id: true,
+  uploadedAt: true,
+});
+
+export type InsertMarketDocument = z.infer<typeof insertMarketDocumentSchema>;
+export type MarketDocument = typeof marketDocuments.$inferSelect;
 
 // Trader category access (links traders to market categories they have permission to)
 export const traderCategoryAccess = pgTable("trader_category_access", {
@@ -400,6 +440,14 @@ export const marketsRelations = relations(markets, ({ one, many }) => ({
     references: [marketCategories.id],
   }),
   invitations: many(traderMarketInvitations),
+  documents: many(marketDocuments),
+}));
+
+export const marketDocumentsRelations = relations(marketDocuments, ({ one }) => ({
+  market: one(markets, {
+    fields: [marketDocuments.marketId],
+    references: [markets.id],
+  }),
 }));
 
 export const traderCategoryAccessRelations = relations(traderCategoryAccess, ({ one }) => ({
