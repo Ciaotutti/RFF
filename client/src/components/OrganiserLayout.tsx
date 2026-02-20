@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useQuery } from "@tanstack/react-query";
 import OrganiserNotifications from "@/components/OrganiserNotifications";
+import ActivityLogSidebar from "@/components/ActivityLogSidebar";
 import { useLiveSync } from "@/hooks/useLiveSync";
 
 interface LayoutProps {
@@ -171,6 +172,8 @@ export default function OrganiserLayout({ children }: LayoutProps) {
           </div>
         </div>
       </main>
+
+      <ActivityLogSidebar />
     </div>
   );
 }

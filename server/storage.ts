@@ -39,7 +39,9 @@ import {
   type ConversationThread, type InsertConversationThread,
   type ConversationMessage, type InsertConversationMessage,
   staffMembers,
-  type StaffMember, type InsertStaffMember
+  type StaffMember, type InsertStaffMember,
+  activityLogs,
+  type ActivityLog, type InsertActivityLog
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, ilike, sql, inArray, and, desc } from "drizzle-orm";
@@ -234,6 +236,11 @@ export interface IStorage {
   createStaffMember(staff: InsertStaffMember): Promise<StaffMember>;
   updateStaffMember(id: string, staff: Partial<InsertStaffMember>): Promise<StaffMember | undefined>;
   deleteStaffMember(id: string): Promise<boolean>;
+
+  // Activity log operations
+  createActivityLog(log: InsertActivityLog): Promise<ActivityLog>;
+  getActivityLogs(limit?: number, offset?: number): Promise<ActivityLog[]>;
+  getActivityLogCount(): Promise<number>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1313,6 +1320,21 @@ export class DatabaseStorage implements IStorage {
   async deleteStaffMember(id: string): Promise<boolean> {
     const result = await db.delete(staffMembers).where(eq(staffMembers.id, id)).returning();
     return result.length > 0;
+  }
+
+  // Activity log operations
+  async createActivityLog(log: InsertActivityLog): Promise<ActivityLog> {
+    const [created] = await db.insert(activityLogs).values(log).returning();
+    return created;
+  }
+
+  async getActivityLogs(limit: number = 50, offset: number = 0): Promise<ActivityLog[]> {
+    return await db.select().from(activityLogs).orderBy(desc(activityLogs.createdAt)).limit(limit).offset(offset);
+  }
+
+  async getActivityLogCount(): Promise<number> {
+    const [result] = await db.select({ count: sql<number>`count(*)` }).from(activityLogs);
+    return Number(result.count);
   }
 }
 

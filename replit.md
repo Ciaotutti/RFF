@@ -69,6 +69,12 @@ Organisers can invite employees and freelancers via the Staffing section (`/orga
 ### Market Manual & Code of Conduct
 Organisers can upload a Market Manual and Code of Conduct document (PDF, DOC, JPG, PNG) for each market category. These are stored as files in the `uploads/` directory with URLs saved in the `market_categories` table (`market_manual_url`, `market_manual_file_name`, `code_of_conduct_url`, `code_of_conduct_file_name`). Upload/replace/delete controls are available directly on each market card in the organiser Markets page. Traders see these documents on their Schedule page (as badges on market cards) and on the Market Details/Logistics page (as a dedicated "Market Documents" card). Documents open in a new tab.
 
+### Activity Log
+An activity log tracks every significant action across the platform and is visible only to organisers via a slide-out sidebar panel in the organiser portal. Logged actions include: market creation/cancellation, invitation sent, interest request accepted/rejected, document uploaded/approved/rejected, application approved, and messages sent. Data is stored in the `activity_logs` table and fetched via `GET /api/activity-logs`. The sidebar auto-refreshes every 15 seconds. Each entry shows an icon, description, and timestamp.
+
+### Trader Schedule Visibility
+Traders see only markets relevant to them on the Schedule page — markets where they have an invitation (pending, accepted, or declined). This is fetched via `GET /api/markets/trader/:traderId/relevant`. Organisers continue to see all markets.
+
 ### Route Structure
 - **Authentication**: `/`, `/login`
 - **Trader Portal**: `/dashboard`, `/schedule`, `/documents`, `/messages`, `/profile`

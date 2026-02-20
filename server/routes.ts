@@ -78,6 +78,25 @@ const documentConfirmSchema = z.object({
 const documentParseRequestSchema = z.object({
   traderId: z.string().min(1, "traderId is required"),
 });
+import type { InsertActivityLog } from "@shared/schema";
+
+async function logActivity(data: Omit<InsertActivityLog, 'actorType'> & { actorType?: string }) {
+  try {
+    await storage.createActivityLog({
+      actionType: data.actionType,
+      description: data.description,
+      actorType: data.actorType || 'organiser',
+      actorName: data.actorName || null,
+      targetType: data.targetType || null,
+      targetId: data.targetId || null,
+      targetName: data.targetName || null,
+      metadata: data.metadata || null,
+    });
+  } catch (err) {
+    console.error("Failed to write activity log:", err);
+  }
+}
+
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -120,6 +139,20 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  // Activity log routes
+  app.get("/api/activity-logs", async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 50;
+      const offset = parseInt(req.query.offset as string) || 0;
+      const logs = await storage.getActivityLogs(limit, offset);
+      const count = await storage.getActivityLogCount();
+      res.json({ logs, total: count });
+    } catch (error) {
+      console.error("Error fetching activity logs:", error);
+      res.status(500).json({ error: "Failed to fetch activity logs" });
+    }
+  });
+
   // Trader routes
   app.get("/api/traders", async (req, res) => {
     try {
@@ -544,6 +577,13 @@ export async function registerRoutes(
     try {
       const validatedData = insertMarketSchema.parse(req.body);
       const market = await storage.createMarket(validatedData);
+      await logActivity({
+        actionType: 'market_created',
+        description: `Market "${market.name}" created for ${market.date}`,
+        targetType: 'market',
+        targetId: market.id,
+        targetName: market.name,
+      });
       res.status(201).json(withAutoStatus(market));
     } catch (error) {
       console.error("Error creating market:", error);
@@ -594,6 +634,14 @@ export async function registerRoutes(
       if (!market) {
         return res.status(404).json({ error: "Market not found" });
       }
+
+      await logActivity({
+        actionType: 'market_cancelled',
+        description: `Market "${market.name}" cancelled${reason ? `: ${reason}` : ''}`,
+        targetType: 'market',
+        targetId: market.id,
+        targetName: market.name,
+      });
 
       if (sendMessage && messageContent) {
         const interestRequests = await storage.getInterestRequestsByMarketId(req.params.id);
@@ -735,6 +783,16 @@ export async function registerRoutes(
         // Broadcast for live sync
         io.emit('notifications:updated', { type: 'trader', traderId: invitation.traderId });
       }
+      
+      const trader = await storage.getTraderById(invitation.traderId);
+      const marketForLog = await storage.getMarketById(invitation.marketId);
+      await logActivity({
+        actionType: 'invitation_sent',
+        description: `Invitation sent to "${trader?.businessName || 'Unknown'}" for "${marketForLog?.name || 'Unknown market'}"`,
+        targetType: 'invitation',
+        targetId: invitation.id,
+        targetName: trader?.businessName || undefined,
+      });
       
       res.status(201).json(invitation);
     } catch (error) {
@@ -970,6 +1028,16 @@ export async function registerRoutes(
         io.emit('notifications:updated', { type: 'trader', traderId: request.traderId });
       }
       
+      const trader = await storage.getTraderById(request.traderId);
+      const marketForLog = await storage.getMarketById(request.marketId);
+      await logActivity({
+        actionType: 'interest_accepted',
+        description: `Interest request from "${trader?.businessName || 'Unknown'}" accepted for "${marketForLog?.name || 'Unknown'}"`,
+        targetType: 'interest_request',
+        targetId: request.id,
+        targetName: trader?.businessName || undefined,
+      });
+      
       res.json(updatedRequest);
     } catch (error) {
       console.error("Error accepting interest request:", error);
@@ -1024,6 +1092,16 @@ export async function registerRoutes(
         io.emit('interest-request:updated', { traderId: request.traderId, requestId: request.id, status: 'rejected' });
         io.emit('notifications:updated', { type: 'trader', traderId: request.traderId });
       }
+      
+      const trader = await storage.getTraderById(request.traderId);
+      const marketForLog = await storage.getMarketById(request.marketId);
+      await logActivity({
+        actionType: 'interest_rejected',
+        description: `Interest request from "${trader?.businessName || 'Unknown'}" rejected for "${marketForLog?.name || 'Unknown'}"`,
+        targetType: 'interest_request',
+        targetId: request.id,
+        targetName: trader?.businessName || undefined,
+      });
       
       res.json(updatedRequest);
     } catch (error) {
@@ -1457,6 +1535,14 @@ export async function registerRoutes(
         io.emit('notifications:updated', { type: 'trader', traderId });
       }
       
+      await logActivity({
+        actionType: 'message_sent',
+        description: `Message "${subject}" sent to ${traderIds.length} trader${traderIds.length === 1 ? '' : 's'}`,
+        targetType: 'message',
+        targetId: message.id,
+        targetName: subject,
+      });
+      
       res.status(201).json(message);
     } catch (error) {
       console.error("Error sending message:", error);
@@ -1723,6 +1809,14 @@ export async function registerRoutes(
       const trader = await storage.createTrader(traderData);
       
       await storage.updateTraderApplicationStatus(req.params.id, 'approved');
+
+      await logActivity({
+        actionType: 'application_approved',
+        description: `Application from "${application.companyName}" approved and trader profile created`,
+        targetType: 'trader',
+        targetId: trader.id,
+        targetName: application.companyName,
+      });
 
       res.status(201).json({ trader, message: "Trader profile created successfully" });
     } catch (error) {
@@ -2308,6 +2402,17 @@ export async function registerRoutes(
       io.emit('document:created', { traderId, documentId: document.id });
       io.emit('notifications:updated', { type: 'organiser' });
 
+      const docLabel = documentType.replace(/_/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase());
+      await logActivity({
+        actionType: 'document_uploaded',
+        description: `${trader.businessName} uploaded ${docLabel} document`,
+        actorType: 'trader',
+        actorName: trader.businessName,
+        targetType: 'document',
+        targetId: document.id,
+        targetName: docLabel,
+      });
+
       res.status(201).json(document);
     } catch (error) {
       console.error("Error uploading document:", error);
@@ -2456,6 +2561,15 @@ export async function registerRoutes(
       // Broadcast for live sync
       io.emit('document:reviewed', { traderId: document.traderId, documentId: document.id, status });
       io.emit('notifications:updated', { type: 'trader', traderId: document.traderId });
+      
+      const traderForLog = await storage.getTraderById(document.traderId);
+      await logActivity({
+        actionType: status === 'approved' ? 'document_approved' : 'document_rejected',
+        description: `${docTypeName} document ${status} for "${traderForLog?.businessName || 'Unknown'}"`,
+        targetType: 'document',
+        targetId: document.id,
+        targetName: traderForLog?.businessName || undefined,
+      });
       
       res.json(document);
     } catch (error) {
