@@ -1,5 +1,5 @@
 import MarketManagerLayout from "@/components/MarketManagerLayout";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -8,7 +8,6 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { 
   AlertTriangle, 
-  Camera, 
   Clock, 
   Plus, 
   FileText,
@@ -17,10 +16,12 @@ import {
   CheckCircle2,
   AlertCircle,
   XCircle,
-  Upload,
-  X
+  CalendarDays,
+  ShieldAlert
 } from "lucide-react";
 import { useState } from "react";
+import { useParams } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 
 interface Incident {
@@ -30,10 +31,11 @@ interface Incident {
   severity: "low" | "medium" | "high" | "critical";
   location: string;
   reporter: string;
+  date: string;
   time: string;
   status: "open" | "in-progress" | "resolved";
   description: string;
-  photos: number;
+  preventionAction: string;
 }
 
 const severityConfig = {
@@ -51,8 +53,19 @@ const statusConfig = {
 
 export default function IncidentReporting() {
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [uploadedPhotos, setUploadedPhotos] = useState<string[]>([]);
   const [filter, setFilter] = useState("all");
+  const params = useParams<{ marketId: string }>();
+  const marketId = params.marketId || "1";
+
+  const { data: market } = useQuery({
+    queryKey: ["/api/markets", marketId],
+    queryFn: async () => {
+      const res = await fetch(`/api/markets/${marketId}`);
+      if (!res.ok) throw new Error("Failed to fetch market");
+      return res.json();
+    },
+    enabled: !!marketId,
+  });
 
   const incidents: Incident[] = [
     {
@@ -62,10 +75,11 @@ export default function IncidentReporting() {
       severity: "high",
       location: "Food Court - Section B",
       reporter: "Jamie D.",
-      time: "10:45 AM",
+      date: "20/02/2026",
+      time: "10:45",
       status: "in-progress",
       description: "Customer slipped on wet floor near the coffee stall. No serious injury but requested first aid.",
-      photos: 2,
+      preventionAction: "Place wet floor signs immediately after cleaning. Schedule cleaning during quieter periods.",
     },
     {
       id: "INC002",
@@ -74,10 +88,11 @@ export default function IncidentReporting() {
       severity: "medium",
       location: "Stall A05 / A06",
       reporter: "Jamie D.",
-      time: "09:30 AM",
+      date: "20/02/2026",
+      time: "09:30",
       status: "resolved",
       description: "Disagreement over stall boundary. Resolved with mediation.",
-      photos: 0,
+      preventionAction: "Clearly mark stall boundaries before market day. Provide printed layout to each trader.",
     },
     {
       id: "INC003",
@@ -86,10 +101,11 @@ export default function IncidentReporting() {
       severity: "low",
       location: "Stall C12",
       reporter: "Sarah M.",
-      time: "Yesterday",
+      date: "19/02/2026",
+      time: "08:15",
       status: "open",
       description: "Gazebo frame bent during setup. Needs replacement.",
-      photos: 3,
+      preventionAction: "Inspect all gazebo frames before each market. Replace any showing signs of wear.",
     },
     {
       id: "INC004",
@@ -98,24 +114,17 @@ export default function IncidentReporting() {
       severity: "critical",
       location: "South Power Grid",
       reporter: "Jamie D.",
-      time: "Yesterday",
+      date: "19/02/2026",
+      time: "14:00",
       status: "resolved",
       description: "Complete power failure affecting 8 stalls. Electrician called and resolved within 2 hours.",
-      photos: 1,
+      preventionAction: "Carry out pre-market electrical safety checks. Have backup generator available on site.",
     },
   ];
 
   const filteredIncidents = filter === "all" 
     ? incidents 
     : incidents.filter(i => i.status === filter);
-
-  const handlePhotoUpload = () => {
-    setUploadedPhotos([...uploadedPhotos, `photo_${uploadedPhotos.length + 1}.jpg`]);
-  };
-
-  const removePhoto = (index: number) => {
-    setUploadedPhotos(uploadedPhotos.filter((_, i) => i !== index));
-  };
 
   return (
     <MarketManagerLayout>
@@ -139,6 +148,46 @@ export default function IncidentReporting() {
                 <DialogTitle className="text-xl font-serif">Report New Incident</DialogTitle>
               </DialogHeader>
               <div className="space-y-6 py-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="incident-date">Date of Incident</Label>
+                    <Input 
+                      id="incident-date" 
+                      type="date"
+                      defaultValue={new Date().toISOString().split("T")[0]}
+                      data-testid="input-incident-date"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="incident-time">Time of Incident</Label>
+                    <Input 
+                      id="incident-time" 
+                      type="time"
+                      defaultValue={new Date().toTimeString().slice(0, 5)}
+                      data-testid="input-incident-time"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="person-completing">Person Completing the Assessment</Label>
+                  <Input 
+                    id="person-completing" 
+                    placeholder="Your full name"
+                    data-testid="input-person-completing"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Which Market</Label>
+                  <Input 
+                    value={market?.name || "Loading..."}
+                    disabled
+                    className="bg-muted"
+                    data-testid="input-market-name"
+                  />
+                </div>
+
                 <div className="space-y-2">
                   <Label htmlFor="title">Incident Title</Label>
                   <Input 
@@ -192,7 +241,8 @@ export default function IncidentReporting() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="description">Full Description</Label>
+                  <Label htmlFor="description">About the Incident</Label>
+                  <p className="text-xs text-muted-foreground">Please give as much detail as possible</p>
                   <Textarea 
                     id="description" 
                     placeholder="Describe what happened, who was involved, and any immediate actions taken..."
@@ -209,26 +259,26 @@ export default function IncidentReporting() {
                   />
                 </div>
 
-                <div className="space-y-3">
-                  <Label>Photos/Evidence</Label>
-                  <div className="border-2 border-dashed border-muted-foreground/25 rounded-lg p-6 text-center hover:border-primary/50 transition-colors cursor-pointer" onClick={handlePhotoUpload}>
-                    <Upload className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
-                    <p className="text-sm text-muted-foreground">Click to upload photos</p>
-                    <p className="text-xs text-muted-foreground/70 mt-1">PNG, JPG up to 10MB each</p>
-                  </div>
-                  {uploadedPhotos.length > 0 && (
-                    <div className="flex flex-wrap gap-2 mt-3">
-                      {uploadedPhotos.map((photo, index) => (
-                        <div key={index} className="flex items-center gap-2 px-3 py-1.5 bg-muted rounded-md text-sm">
-                          <Camera className="h-4 w-4 text-muted-foreground" />
-                          {photo}
-                          <button onClick={() => removePhoto(index)} className="text-muted-foreground hover:text-foreground">
-                            <X className="h-4 w-4" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                <div className="space-y-2">
+                  <Label htmlFor="signature">Signature</Label>
+                  <Input 
+                    id="signature" 
+                    placeholder="Type your full name as signature"
+                    data-testid="input-signature"
+                  />
+                </div>
+
+                <div className="space-y-2 p-4 rounded-lg border border-amber-200 bg-amber-50">
+                  <Label htmlFor="prevention-action" className="flex items-center gap-2 text-amber-800">
+                    <ShieldAlert className="h-4 w-4" />
+                    What action is required to prevent a recurrence of the incident?
+                  </Label>
+                  <Textarea 
+                    id="prevention-action" 
+                    placeholder="Describe the steps or measures needed to prevent this from happening again..."
+                    className="min-h-[100px] bg-white"
+                    data-testid="textarea-prevention-action"
+                  />
                 </div>
 
                 <div className="flex justify-end gap-3 pt-4 border-t">
@@ -331,7 +381,24 @@ export default function IncidentReporting() {
                             </Badge>
                           </div>
                           <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{incident.description}</p>
+                          {incident.preventionAction && (
+                            <div className="mt-2 p-2 rounded bg-amber-50 border border-amber-200">
+                              <p className="text-xs font-medium text-amber-800 flex items-center gap-1">
+                                <ShieldAlert className="h-3 w-3" />
+                                Prevention Action:
+                              </p>
+                              <p className="text-xs text-amber-700 mt-0.5">{incident.preventionAction}</p>
+                            </div>
+                          )}
                           <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
+                            <span className="flex items-center gap-1">
+                              <CalendarDays className="h-3 w-3" />
+                              {incident.date}
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <Clock className="h-3 w-3" />
+                              {incident.time}
+                            </span>
                             <span className="flex items-center gap-1">
                               <MapPin className="h-3 w-3" />
                               {incident.location}
@@ -340,16 +407,6 @@ export default function IncidentReporting() {
                               <User className="h-3 w-3" />
                               {incident.reporter}
                             </span>
-                            <span className="flex items-center gap-1">
-                              <Clock className="h-3 w-3" />
-                              {incident.time}
-                            </span>
-                            {incident.photos > 0 && (
-                              <span className="flex items-center gap-1">
-                                <Camera className="h-3 w-3" />
-                                {incident.photos} photos
-                              </span>
-                            )}
                           </div>
                         </div>
                       </div>
