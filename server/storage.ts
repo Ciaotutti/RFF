@@ -37,7 +37,9 @@ import {
   type ApplicationMessage, type InsertApplicationMessage,
   conversationThreads, conversationMessages,
   type ConversationThread, type InsertConversationThread,
-  type ConversationMessage, type InsertConversationMessage
+  type ConversationMessage, type InsertConversationMessage,
+  staffMembers,
+  type StaffMember, type InsertStaffMember
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, ilike, sql, inArray, and, desc } from "drizzle-orm";
@@ -223,6 +225,14 @@ export interface IStorage {
   markThreadRead(threadId: string, side: 'trader' | 'organiser'): Promise<void>;
   getTraderTotalUnreadThreads(traderId: string): Promise<number>;
   getOrganiserTotalUnreadThreads(): Promise<number>;
+
+  // Staff member operations
+  getAllStaffMembers(): Promise<StaffMember[]>;
+  getStaffMemberById(id: string): Promise<StaffMember | undefined>;
+  getStaffMemberByInviteToken(token: string): Promise<StaffMember | undefined>;
+  createStaffMember(staff: InsertStaffMember): Promise<StaffMember>;
+  updateStaffMember(id: string, staff: Partial<InsertStaffMember>): Promise<StaffMember | undefined>;
+  deleteStaffMember(id: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1252,6 +1262,40 @@ export class DatabaseStorage implements IStorage {
       .from(conversationThreads)
       .where(sql`${conversationThreads.organiserUnreadCount} > 0`);
     return Number(result[0]?.count || 0);
+  }
+
+  // Staff member operations
+  async getAllStaffMembers(): Promise<StaffMember[]> {
+    return await db.select().from(staffMembers).orderBy(desc(staffMembers.createdAt));
+  }
+
+  async getStaffMemberById(id: string): Promise<StaffMember | undefined> {
+    const [staff] = await db.select().from(staffMembers).where(eq(staffMembers.id, id));
+    return staff || undefined;
+  }
+
+  async getStaffMemberByInviteToken(token: string): Promise<StaffMember | undefined> {
+    const [staff] = await db.select().from(staffMembers).where(eq(staffMembers.inviteToken, token));
+    return staff || undefined;
+  }
+
+  async createStaffMember(staff: InsertStaffMember): Promise<StaffMember> {
+    const [created] = await db.insert(staffMembers).values(staff).returning();
+    return created;
+  }
+
+  async updateStaffMember(id: string, staff: Partial<InsertStaffMember>): Promise<StaffMember | undefined> {
+    const [updated] = await db
+      .update(staffMembers)
+      .set({ ...staff, updatedAt: new Date() })
+      .where(eq(staffMembers.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async deleteStaffMember(id: string): Promise<boolean> {
+    const result = await db.delete(staffMembers).where(eq(staffMembers.id, id)).returning();
+    return result.length > 0;
   }
 }
 

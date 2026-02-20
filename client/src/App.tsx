@@ -28,6 +28,8 @@ import Waitlist from "@/pages/organiser/Waitlist";
 import BulkMessaging from "@/pages/organiser/BulkMessaging";
 import OrganiserInterestRequests from "@/pages/organiser/OrganiserInterestRequests";
 import OrganiserApprovals from "@/pages/organiser/OrganiserApprovals";
+import Staffing from "@/pages/organiser/Staffing";
+import StaffInvite from "@/pages/StaffInvite";
 import MarketSelect from "@/pages/market-manager/MarketSelect";
 import MarketManagerDashboard from "@/pages/market-manager/Dashboard";
 import OpeningChecks from "@/pages/market-manager/OpeningChecks";
@@ -75,6 +77,10 @@ function Router() {
       <Route path="/organiser/waitlist" component={Waitlist} />
       <Route path="/organiser/messaging" component={BulkMessaging} />
       <Route path="/organiser/interest-requests" component={OrganiserInterestRequests} />
+      <Route path="/organiser/staffing" component={Staffing} />
+
+      {/* Staff Invite Route */}
+      <Route path="/staff-invite/:token" component={StaffInvite} />
 
       {/* Market Manager Routes */}
       <Route path="/market-manager" component={MarketSelect} />

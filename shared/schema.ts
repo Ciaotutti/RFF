@@ -963,5 +963,47 @@ export const conversationMessagesRelations = relations(conversationMessages, ({ 
   }),
 }));
 
+// Organisation Staff Members table (organisers and market managers)
+export const staffMembers = pgTable("staff_members", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  email: text("email").notNull(),
+  phone: text("phone"),
+  address: text("address"),
+  nextOfKinName: text("next_of_kin_name"),
+  nextOfKinPhone: text("next_of_kin_phone"),
+  nextOfKinRelation: text("next_of_kin_relation"),
+  role: text("role").notNull().default("market_manager"), // 'market_manager' | 'organiser'
+  canApproveDocuments: boolean("can_approve_documents").notNull().default(false),
+  canManageWaitlist: boolean("can_manage_waitlist").notNull().default(false),
+  canManageMarkets: boolean("can_manage_markets").notNull().default(false),
+  inviteToken: text("invite_token").notNull().unique(),
+  inviteStatus: text("invite_status").notNull().default("pending"), // 'pending' | 'accepted'
+  profileCompleted: boolean("profile_completed").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertStaffMemberSchema = createInsertSchema(staffMembers).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).partial({
+  phone: true,
+  address: true,
+  nextOfKinName: true,
+  nextOfKinPhone: true,
+  nextOfKinRelation: true,
+  role: true,
+  canApproveDocuments: true,
+  canManageWaitlist: true,
+  canManageMarkets: true,
+  inviteStatus: true,
+  profileCompleted: true,
+});
+
+export type InsertStaffMember = z.infer<typeof insertStaffMemberSchema>;
+export type StaffMember = typeof staffMembers.$inferSelect;
+
 // Re-export chat models for AI integration
 export * from "./models/chat";

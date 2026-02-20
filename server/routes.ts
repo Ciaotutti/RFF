@@ -10,7 +10,7 @@ import {
   insertMarketPhotoSchema, insertMarketChecklistSchema, insertDailySummarySchema,
   insertComplianceDocumentSchema, DOCUMENT_TYPES, insertTraderInterestRequestSchema,
   updateInvitationDetailsSchema, insertTraderStaffSchema, insertStaffInductionSchema,
-  DocumentType
+  DocumentType, insertStaffMemberSchema
 } from "@shared/schema";
 import { parseDocument, isDocumentExpiringSoon, isDocumentExpired } from "./services/documentParser";
 import { z } from "zod";
@@ -3020,6 +3020,130 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error fetching unread count:", error);
       res.status(500).json({ error: "Failed to fetch unread count" });
+    }
+  });
+
+  // ===== Staff Member Routes =====
+
+  app.get("/api/staff-members", async (req, res) => {
+    try {
+      const staffList = await storage.getAllStaffMembers();
+      res.json(staffList);
+    } catch (error) {
+      console.error("Error fetching staff members:", error);
+      res.status(500).json({ error: "Failed to fetch staff members" });
+    }
+  });
+
+  app.get("/api/staff-members/:id", async (req, res) => {
+    try {
+      const staff = await storage.getStaffMemberById(req.params.id);
+      if (!staff) {
+        return res.status(404).json({ error: "Staff member not found" });
+      }
+      res.json(staff);
+    } catch (error) {
+      console.error("Error fetching staff member:", error);
+      res.status(500).json({ error: "Failed to fetch staff member" });
+    }
+  });
+
+  app.post("/api/staff-members", async (req, res) => {
+    try {
+      const crypto = await import("crypto");
+      const inviteToken = crypto.randomBytes(32).toString("hex");
+      const data = insertStaffMemberSchema.parse({ ...req.body, inviteToken });
+      const staff = await storage.createStaffMember(data);
+      res.status(201).json(staff);
+    } catch (error: any) {
+      console.error("Error creating staff member:", error);
+      if (error.name === "ZodError") {
+        return res.status(400).json({ error: "Invalid data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create staff member" });
+    }
+  });
+
+  app.patch("/api/staff-members/:id", async (req, res) => {
+    try {
+      const updateSchema = z.object({
+        name: z.string().optional(),
+        email: z.string().email().optional(),
+        phone: z.string().optional(),
+        address: z.string().optional(),
+        role: z.enum(["market_manager", "organiser"]).optional(),
+        canApproveDocuments: z.boolean().optional(),
+        canManageWaitlist: z.boolean().optional(),
+        canManageMarkets: z.boolean().optional(),
+      });
+      const data = updateSchema.parse(req.body);
+      const staff = await storage.updateStaffMember(req.params.id, data);
+      if (!staff) {
+        return res.status(404).json({ error: "Staff member not found" });
+      }
+      res.json(staff);
+    } catch (error: any) {
+      console.error("Error updating staff member:", error);
+      if (error.name === "ZodError") {
+        return res.status(400).json({ error: "Invalid data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update staff member" });
+    }
+  });
+
+  app.delete("/api/staff-members/:id", async (req, res) => {
+    try {
+      const deleted = await storage.deleteStaffMember(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Staff member not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting staff member:", error);
+      res.status(500).json({ error: "Failed to delete staff member" });
+    }
+  });
+
+  app.get("/api/staff-invite/:token", async (req, res) => {
+    try {
+      const staff = await storage.getStaffMemberByInviteToken(req.params.token);
+      if (!staff) {
+        return res.status(404).json({ error: "Invalid invite link" });
+      }
+      res.json(staff);
+    } catch (error) {
+      console.error("Error fetching staff invite:", error);
+      res.status(500).json({ error: "Failed to fetch staff invite" });
+    }
+  });
+
+  app.patch("/api/staff-invite/:token", async (req, res) => {
+    try {
+      const profileSchema = z.object({
+        name: z.string().optional(),
+        phone: z.string().optional(),
+        address: z.string().optional(),
+        nextOfKinName: z.string().optional(),
+        nextOfKinPhone: z.string().optional(),
+        nextOfKinRelation: z.string().optional(),
+      });
+      const profileData = profileSchema.parse(req.body);
+      const staff = await storage.getStaffMemberByInviteToken(req.params.token);
+      if (!staff) {
+        return res.status(404).json({ error: "Invalid invite link" });
+      }
+      const updated = await storage.updateStaffMember(staff.id, {
+        ...profileData,
+        inviteStatus: "accepted",
+        profileCompleted: true,
+      });
+      res.json(updated);
+    } catch (error: any) {
+      console.error("Error completing staff profile:", error);
+      if (error.name === "ZodError") {
+        return res.status(400).json({ error: "Invalid data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to complete profile" });
     }
   });
 

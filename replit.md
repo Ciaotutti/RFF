@@ -63,11 +63,15 @@ A daily background scheduler checks all compliance documents for approaching exp
 ### Booking Summary Feature
 Organisers can send consolidated booking summaries to traders as in-app messages. This can be done for individual traders or in bulk for a chosen date range, detailing market name, date, location, time, and stall number for each booking.
 
+### Staffing System
+Organisers can invite employees and freelancers via the Staffing section (`/organiser/staffing`). Staff members are created with a unique invite token; the organiser shares the link (`/staff-invite/:token`) for the person to complete their profile (name, phone, address, next of kin). Each staff member is assigned a role: **Market Manager** (access to market manager portal only) or **Organiser** (access to organiser portal). Organisers have three granular permission toggles: approve/reject documents, approve/reject waitlist, and create/cancel markets. The `staff_members` table stores all details including invite status and permissions. Zod validation on PATCH endpoints prevents privilege escalation via API.
+
 ### Route Structure
 - **Authentication**: `/`, `/login`
 - **Trader Portal**: `/dashboard`, `/schedule`, `/documents`, `/messages`, `/profile`
-- **Organiser Admin**: `/organiser/*`
+- **Organiser Admin**: `/organiser/*` (includes `/organiser/staffing`)
 - **Market Manager**: `/market-manager/:marketId/*`
+- **Staff Invite**: `/staff-invite/:token`
 
 ## External Dependencies
 
