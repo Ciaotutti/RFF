@@ -8,7 +8,7 @@ import { useState, useMemo, useRef, useEffect } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useQuery } from "@tanstack/react-query";
 import type { Trader, MarketCategory, TraderCategoryAccess } from "@shared/schema";
-import { PRIMARY_TAGS, PRIMARY_TAG_LABELS, type PrimaryTag } from "@shared/tagConstants";
+import { PRIMARY_TAGS, PRIMARY_TAG_LABELS, SUB_CATEGORIES_BY_PRIMARY, type PrimaryTag } from "@shared/tagConstants";
 
 function MultiSelectFilter({ 
   label, 
@@ -103,9 +103,17 @@ function MultiSelectFilter({
 
 export default function OrganiserTraders() {
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string[]>([]);
+  const [subTagFilter, setSubTagFilter] = useState<string[]>([]);
   const [categoryFilter, setCategoryFilter] = useState<string[]>([]);
   const [marketCategoryFilter, setMarketCategoryFilter] = useState<string[]>([]);
+
+  const subTagOptions = useMemo(() => {
+    if (categoryFilter.length !== 1) return [];
+    const primary = categoryFilter[0] as PrimaryTag;
+    const subCats = SUB_CATEGORIES_BY_PRIMARY[primary];
+    if (!subCats) return [];
+    return subCats.flatMap(cat => cat.options.map(opt => ({ value: opt, label: opt })));
+  }, [categoryFilter]);
 
   const { data: traders = [], isLoading, isError, error } = useQuery<Trader[]>({
     queryKey: ['traders'],
@@ -167,14 +175,25 @@ export default function OrganiserTraders() {
       const matchesSearch = t.businessName.toLowerCase().includes(searchLower) || 
                             t.contactName.toLowerCase().includes(searchLower) ||
                             contactNamesMatch;
-      const matchesStatus = statusFilter.length === 0 || statusFilter.includes(t.status);
       const matchesCategory = categoryFilter.length === 0 || (t.primaryTag && categoryFilter.includes(t.primaryTag));
+      let matchesSubTag = true;
+      if (subTagFilter.length > 0 && t.subTags) {
+        try {
+          const parsed: Record<string, string[]> = JSON.parse(t.subTags);
+          const allTags = Object.values(parsed).flat();
+          matchesSubTag = subTagFilter.some(tag => allTags.includes(tag));
+        } catch {
+          matchesSubTag = false;
+        }
+      } else if (subTagFilter.length > 0) {
+        matchesSubTag = false;
+      }
       const traderCategoryIds = traderCategoryAccessMap[t.id] || [];
       const matchesMarketCategory = marketCategoryFilter.length === 0 || marketCategoryFilter.some(id => traderCategoryIds.includes(id));
       
-      return matchesSearch && matchesStatus && matchesCategory && matchesMarketCategory;
+      return matchesSearch && matchesCategory && matchesSubTag && matchesMarketCategory;
     }),
-    [traders, search, statusFilter, categoryFilter, marketCategoryFilter, traderCategoryAccessMap]
+    [traders, search, subTagFilter, categoryFilter, marketCategoryFilter, traderCategoryAccessMap]
   );
 
   const getStatusBadge = (status: Trader['status']) => {
@@ -205,7 +224,12 @@ export default function OrganiserTraders() {
     return categoryIds.length;
   };
 
-  const hasActiveFilters = statusFilter.length > 0 || categoryFilter.length > 0 || marketCategoryFilter.length > 0 || search.length > 0;
+  const handleCategoryChange = (values: string[]) => {
+    setCategoryFilter(values);
+    setSubTagFilter([]);
+  };
+
+  const hasActiveFilters = subTagFilter.length > 0 || categoryFilter.length > 0 || marketCategoryFilter.length > 0 || search.length > 0;
 
   return (
     <OrganiserLayout>
@@ -242,18 +266,13 @@ export default function OrganiserTraders() {
             label="All Categories"
             options={primaryTagOptions}
             selected={categoryFilter}
-            onChange={setCategoryFilter}
+            onChange={handleCategoryChange}
           />
           <MultiSelectFilter
-            label="All Statuses"
-            options={[
-              { value: 'active', label: 'Active' },
-              { value: 'pending', label: 'Pending' },
-              { value: 'incomplete', label: 'Incomplete' },
-              { value: 'suspended', label: 'Suspended' },
-            ]}
-            selected={statusFilter}
-            onChange={setStatusFilter}
+            label={categoryFilter.length === 1 ? "Sub-categories" : "Select a category first"}
+            options={subTagOptions}
+            selected={subTagFilter}
+            onChange={setSubTagFilter}
           />
         </div>
 
@@ -404,7 +423,7 @@ export default function OrganiserTraders() {
                 <div className="flex flex-col items-center gap-2">
                   <Search className="h-8 w-8 text-slate-300" />
                   <p>No traders found matching your criteria.</p>
-                  <Button variant="link" onClick={() => {setSearch(""); setStatusFilter([]); setCategoryFilter([]); setMarketCategoryFilter([]);}}>
+                  <Button variant="link" onClick={() => {setSearch(""); setSubTagFilter([]); setCategoryFilter([]); setMarketCategoryFilter([]);}}>
                     Clear all filters
                   </Button>
                 </div>
