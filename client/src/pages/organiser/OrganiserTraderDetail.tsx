@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { 
   ArrowLeft, 
   Mail, 
@@ -25,6 +25,7 @@ import {
   ShieldX,
   Send,
   Plus,
+  MessageSquare,
   Globe,
   Instagram,
   Facebook,
@@ -45,7 +46,10 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import type { Trader, MarketCategory, TraderCategoryAccess, ComplianceDocument, TraderNote } from "@shared/schema";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+import type { Trader, MarketCategory, TraderCategoryAccess, ComplianceDocument, TraderNote, ConversationThread, ConversationMessage } from "@shared/schema";
 
 const DOCUMENT_TYPE_LABELS: Record<string, string> = {
   insurance: 'Insurance',
@@ -85,6 +89,14 @@ export default function OrganiserTraderDetail() {
   const [messageSubject, setMessageSubject] = useState("");
   const [messageContent, setMessageContent] = useState("");
   const [sendingMessage, setSendingMessage] = useState(false);
+  const [conversationThreads, setConversationThreads] = useState<ConversationThread[]>([]);
+  const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
+  const [threadMessages, setThreadMessages] = useState<ConversationMessage[]>([]);
+  const [loadingThreads, setLoadingThreads] = useState(false);
+  const [loadingMessages, setLoadingMessages] = useState(false);
+  const [replyContent, setReplyContent] = useState("");
+  const [isNewThread, setIsNewThread] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
   
   const [noteDialogOpen, setNoteDialogOpen] = useState(false);
   const [noteContent, setNoteContent] = useState("");
@@ -290,7 +302,66 @@ export default function OrganiserTraderDetail() {
 
   const stats = getComplianceStats();
 
-  const handleSendMessage = async () => {
+  const fetchConversationThreads = async () => {
+    if (!traderId) return;
+    setLoadingThreads(true);
+    try {
+      const res = await fetch(`/api/conversations/trader/${traderId}`);
+      if (res.ok) {
+        const threads = await res.json();
+        setConversationThreads(threads);
+      }
+    } catch (error) {
+      console.error('Failed to fetch threads:', error);
+    } finally {
+      setLoadingThreads(false);
+    }
+  };
+
+  const fetchThreadMessages = async (threadId: string) => {
+    setLoadingMessages(true);
+    try {
+      const res = await fetch(`/api/conversations/${threadId}/messages`);
+      if (res.ok) {
+        const msgs = await res.json();
+        setThreadMessages(msgs);
+        await fetch(`/api/conversations/${threadId}/read`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ side: 'organiser' }),
+        });
+      }
+    } catch (error) {
+      console.error('Failed to fetch messages:', error);
+    } finally {
+      setLoadingMessages(false);
+    }
+  };
+
+  useEffect(() => {
+    if (selectedThreadId) {
+      fetchThreadMessages(selectedThreadId);
+    } else {
+      setThreadMessages([]);
+    }
+  }, [selectedThreadId]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [threadMessages]);
+
+  const openMessageDialog = () => {
+    setMessageDialogOpen(true);
+    setIsNewThread(false);
+    setSelectedThreadId(null);
+    setThreadMessages([]);
+    setReplyContent("");
+    setMessageSubject("");
+    setMessageContent("");
+    fetchConversationThreads();
+  };
+
+  const handleSendNewMessage = async () => {
     if (!traderId || !messageSubject.trim() || !messageContent.trim()) return;
     
     setSendingMessage(true);
@@ -307,13 +378,16 @@ export default function OrganiserTraderDetail() {
       });
       
       if (res.ok) {
+        const data = await res.json();
         toast({
           title: "Message Sent",
           description: `Your message has been sent to ${trader?.businessName}.`,
         });
-        setMessageDialogOpen(false);
+        setIsNewThread(false);
         setMessageSubject("");
         setMessageContent("");
+        await fetchConversationThreads();
+        setSelectedThreadId(data.thread.id);
       } else {
         throw new Error('Failed to send message');
       }
@@ -323,6 +397,39 @@ export default function OrganiserTraderDetail() {
         variant: "destructive",
         title: "Error",
         description: "Failed to send message. Please try again.",
+      });
+    } finally {
+      setSendingMessage(false);
+    }
+  };
+
+  const handleSendReply = async () => {
+    if (!selectedThreadId || !replyContent.trim()) return;
+    
+    setSendingMessage(true);
+    try {
+      const res = await fetch(`/api/conversations/${selectedThreadId}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          content: replyContent,
+          senderType: 'organiser',
+        })
+      });
+      
+      if (res.ok) {
+        setReplyContent("");
+        await fetchThreadMessages(selectedThreadId);
+        await fetchConversationThreads();
+      } else {
+        throw new Error('Failed to send reply');
+      }
+    } catch (error) {
+      console.error('Failed to send reply:', error);
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to send reply. Please try again.",
       });
     } finally {
       setSendingMessage(false);
@@ -469,7 +576,7 @@ export default function OrganiserTraderDetail() {
           <Button variant="outline" onClick={() => setBookingSummaryDialogOpen(true)} data-testid="button-send-booking-summary">
             <Calendar className="mr-2 h-4 w-4" /> Send Booking Summary
           </Button>
-          <Button variant="outline" onClick={() => setMessageDialogOpen(true)} data-testid="button-message-trader">
+          <Button variant="outline" onClick={openMessageDialog} data-testid="button-message-trader">
             <Mail className="mr-2 h-4 w-4" /> Message Trader
           </Button>
         </div>
@@ -1133,53 +1240,196 @@ export default function OrganiserTraderDetail() {
       </div>
 
         <Dialog open={messageDialogOpen} onOpenChange={setMessageDialogOpen}>
-          <DialogContent className="sm:max-w-[500px]">
+          <DialogContent className="sm:max-w-[700px] max-h-[85vh] flex flex-col">
             <DialogHeader>
-              <DialogTitle>Message {trader.businessName}</DialogTitle>
+              <DialogTitle>Messages with {trader.businessName}</DialogTitle>
               <DialogDescription>
-                Send a message to this trader. They will receive it in their inbox.
+                View conversation history or start a new subject.
               </DialogDescription>
             </DialogHeader>
-            <div className="space-y-4 py-4">
-              <div className="space-y-2">
-                <Label htmlFor="subject">Subject</Label>
-                <Input
-                  id="subject"
-                  placeholder="Enter message subject..."
-                  value={messageSubject}
-                  onChange={(e) => setMessageSubject(e.target.value)}
-                  data-testid="input-message-subject"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="content">Message</Label>
-                <Textarea
-                  id="content"
-                  placeholder="Type your message here..."
-                  rows={5}
-                  value={messageContent}
-                  onChange={(e) => setMessageContent(e.target.value)}
-                  data-testid="input-message-content"
-                />
-              </div>
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setMessageDialogOpen(false)} data-testid="button-cancel-message">
-                Cancel
-              </Button>
-              <Button 
-                onClick={handleSendMessage} 
-                disabled={sendingMessage || !messageSubject.trim() || !messageContent.trim()}
-                data-testid="button-send-message"
-              >
-                {sendingMessage ? (
-                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+            <div className="flex-1 flex flex-col gap-4 overflow-hidden">
+              <div className="flex items-center gap-2">
+                {!isNewThread ? (
+                  <>
+                    <div className="flex-1">
+                      <Select
+                        value={selectedThreadId || ""}
+                        onValueChange={(value) => {
+                          setSelectedThreadId(value);
+                          setIsNewThread(false);
+                        }}
+                      >
+                        <SelectTrigger data-testid="select-thread-subject">
+                          <SelectValue placeholder={loadingThreads ? "Loading conversations..." : conversationThreads.length > 0 ? "Select a conversation..." : "No conversations yet"} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {conversationThreads.map((thread) => (
+                            <SelectItem key={thread.id} value={thread.id} data-testid={`thread-option-${thread.id}`}>
+                              <div className="flex items-center gap-2">
+                                <span>{thread.subject}</span>
+                                {thread.organiserUnreadCount > 0 && (
+                                  <Badge variant="destructive" className="text-xs px-1.5 py-0">{thread.organiserUnreadCount}</Badge>
+                                )}
+                              </div>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setIsNewThread(true);
+                        setSelectedThreadId(null);
+                        setThreadMessages([]);
+                      }}
+                      data-testid="button-new-thread"
+                    >
+                      <Plus className="h-4 w-4 mr-1" /> New Subject
+                    </Button>
+                  </>
                 ) : (
-                  <Send className="h-4 w-4 mr-2" />
+                  <>
+                    <div className="flex-1">
+                      <Input
+                        placeholder="Enter new subject..."
+                        value={messageSubject}
+                        onChange={(e) => setMessageSubject(e.target.value)}
+                        data-testid="input-message-subject"
+                      />
+                    </div>
+                    {conversationThreads.length > 0 && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setIsNewThread(false);
+                          setMessageSubject("");
+                          setMessageContent("");
+                        }}
+                        data-testid="button-back-to-threads"
+                      >
+                        Back
+                      </Button>
+                    )}
+                  </>
                 )}
-                Send Message
-              </Button>
-            </DialogFooter>
+              </div>
+
+              {isNewThread ? (
+                <div className="flex flex-col gap-3">
+                  <div className="space-y-2">
+                    <Label htmlFor="content">Message</Label>
+                    <Textarea
+                      id="content"
+                      placeholder="Type your message here..."
+                      rows={5}
+                      value={messageContent}
+                      onChange={(e) => setMessageContent(e.target.value)}
+                      data-testid="input-message-content"
+                    />
+                  </div>
+                  <div className="flex justify-end">
+                    <Button
+                      onClick={handleSendNewMessage}
+                      disabled={sendingMessage || !messageSubject.trim() || !messageContent.trim()}
+                      data-testid="button-send-message"
+                    >
+                      {sendingMessage ? (
+                        <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                      ) : (
+                        <Send className="h-4 w-4 mr-2" />
+                      )}
+                      Send Message
+                    </Button>
+                  </div>
+                </div>
+              ) : selectedThreadId ? (
+                <div className="flex flex-col gap-3 flex-1 overflow-hidden">
+                  <ScrollArea className="flex-1 border rounded-lg p-4" style={{ maxHeight: '350px' }}>
+                    {loadingMessages ? (
+                      <div className="flex items-center justify-center py-8">
+                        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                      </div>
+                    ) : threadMessages.length === 0 ? (
+                      <p className="text-sm text-muted-foreground text-center py-8">No messages in this thread yet.</p>
+                    ) : (
+                      <div className="space-y-3">
+                        {threadMessages.map((msg) => (
+                          <div
+                            key={msg.id}
+                            className={cn(
+                              "flex flex-col max-w-[80%] rounded-lg px-3 py-2",
+                              msg.senderType === 'organiser'
+                                ? "ml-auto bg-primary text-primary-foreground"
+                                : "mr-auto bg-muted"
+                            )}
+                            data-testid={`message-bubble-${msg.id}`}
+                          >
+                            <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                            <span className={cn(
+                              "text-xs mt-1",
+                              msg.senderType === 'organiser' ? "text-primary-foreground/70" : "text-muted-foreground"
+                            )}>
+                              {msg.senderType === 'organiser' ? 'You' : trader.businessName} · {new Date(msg.createdAt).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
+                            </span>
+                          </div>
+                        ))}
+                        <div ref={messagesEndRef} />
+                      </div>
+                    )}
+                  </ScrollArea>
+                  <div className="flex items-end gap-2">
+                    <Textarea
+                      placeholder="Type a reply..."
+                      rows={2}
+                      value={replyContent}
+                      onChange={(e) => setReplyContent(e.target.value)}
+                      className="flex-1"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                          e.preventDefault();
+                          handleSendReply();
+                        }
+                      }}
+                      data-testid="input-reply-content"
+                    />
+                    <Button
+                      onClick={handleSendReply}
+                      disabled={sendingMessage || !replyContent.trim()}
+                      size="icon"
+                      data-testid="button-send-reply"
+                    >
+                      {sendingMessage ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Send className="h-4 w-4" />
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
+                  <MessageSquare className="h-10 w-10 mb-3" />
+                  {conversationThreads.length > 0 ? (
+                    <p className="text-sm">Select a conversation above or start a new subject.</p>
+                  ) : (
+                    <>
+                      <p className="text-sm mb-3">No conversations with this trader yet.</p>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setIsNewThread(true)}
+                        data-testid="button-start-first-thread"
+                      >
+                        <Plus className="h-4 w-4 mr-1" /> Start a Conversation
+                      </Button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
           </DialogContent>
         </Dialog>
 
