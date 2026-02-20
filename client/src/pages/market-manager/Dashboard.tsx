@@ -11,15 +11,12 @@ import {
   CheckCircle2,
   Clock,
   TrendingUp,
-  MapPin,
-  Cloud,
-  Wind,
   ArrowRight,
-  Loader2
+  ClipboardList
 } from "lucide-react";
 import { Link, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import type { Market, MarketCategory, TraderCheckIn } from "@shared/schema";
+import type { Market, TraderCheckIn } from "@shared/schema";
 
 export default function MarketManagerDashboard() {
   const params = useParams<{ marketId: string }>();
@@ -33,16 +30,6 @@ export default function MarketManagerDashboard() {
       if (!res.ok) throw new Error("Failed to fetch market");
       return res.json();
     },
-  });
-
-  const { data: category } = useQuery<MarketCategory>({
-    queryKey: ["/api/market-categories", market?.categoryId],
-    queryFn: async () => {
-      const res = await fetch(`/api/market-categories/${market?.categoryId}`);
-      if (!res.ok) throw new Error("Failed to fetch category");
-      return res.json();
-    },
-    enabled: !!market?.categoryId,
   });
 
   const { data: checkIns = [] } = useQuery<TraderCheckIn[]>({
@@ -86,18 +73,6 @@ export default function MarketManagerDashboard() {
             <p className="text-muted-foreground mt-1">
               {market?.date ? `Event date: ${market.date}` : "Select a market to get started"}
             </p>
-          </div>
-          <div className="flex items-center gap-3 text-sm">
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-blue-50 text-blue-700 border border-blue-100">
-              <Cloud className="h-4 w-4" />
-              <span>18°C</span>
-              <Wind className="h-4 w-4 ml-1" />
-              <span>Light breeze</span>
-            </div>
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-muted text-muted-foreground border">
-              <MapPin className="h-4 w-4" />
-              <span>{category?.location || market?.name || "Loading..."}</span>
-            </div>
           </div>
         </div>
 
@@ -296,13 +271,23 @@ export default function MarketManagerDashboard() {
         </div>
 
         {/* Quick Actions */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
           <Link href={`${basePath}/traders`}>
             <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-primary text-primary-foreground" data-testid="card-quick-checkin">
               <CardContent className="p-6">
                 <Users className="h-8 w-8 opacity-90 mb-3" />
                 <p className="font-semibold">Check In Trader</p>
                 <p className="text-sm opacity-80 mt-1">8 traders remaining</p>
+              </CardContent>
+            </Card>
+          </Link>
+
+          <Link href={`${basePath}/opening`}>
+            <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-green-600 text-white" data-testid="card-quick-opening">
+              <CardContent className="p-6">
+                <ClipboardList className="h-8 w-8 opacity-90 mb-3" />
+                <p className="font-semibold">Opening Checklists</p>
+                <p className="text-sm opacity-80 mt-1">Start of day tasks</p>
               </CardContent>
             </Card>
           </Link>
