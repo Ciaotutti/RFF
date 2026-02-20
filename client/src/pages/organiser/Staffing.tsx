@@ -21,7 +21,13 @@ export default function Staffing() {
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
   const [viewDialogOpen, setViewDialogOpen] = useState(false);
   const [selectedStaff, setSelectedStaff] = useState<StaffMember | null>(null);
-  const [newStaff, setNewStaff] = useState({ name: "", email: "", phone: "" });
+  const [newStaff, setNewStaff] = useState({ 
+    name: "", email: "", phone: "", 
+    role: "market_manager" as string,
+    canApproveDocuments: false,
+    canManageWaitlist: false,
+    canManageMarkets: false,
+  });
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -35,7 +41,7 @@ export default function Staffing() {
   });
 
   const createMutation = useMutation({
-    mutationFn: async (data: { name: string; email: string; phone: string }) => {
+    mutationFn: async (data: { name: string; email: string; phone: string; role: string; canApproveDocuments: boolean; canManageWaitlist: boolean; canManageMarkets: boolean }) => {
       const res = await fetch("/api/staff-members", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -47,7 +53,7 @@ export default function Staffing() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/staff-members"] });
       setInviteDialogOpen(false);
-      setNewStaff({ name: "", email: "", phone: "" });
+      setNewStaff({ name: "", email: "", phone: "", role: "market_manager", canApproveDocuments: false, canManageWaitlist: false, canManageMarkets: false });
       toast({ title: "Staff member invited", description: "An invite link has been generated." });
     },
     onError: () => {
@@ -152,6 +158,63 @@ export default function Staffing() {
                     onChange={(e) => setNewStaff({ ...newStaff, phone: e.target.value })}
                     data-testid="input-staff-phone"
                   />
+                </div>
+
+                <div className="border-t pt-4 mt-2 space-y-4">
+                  <div className="space-y-2">
+                    <Label>Role</Label>
+                    <Select
+                      value={newStaff.role}
+                      onValueChange={(value) => setNewStaff({ ...newStaff, role: value })}
+                    >
+                      <SelectTrigger data-testid="select-new-staff-role">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="organiser">Organiser</SelectItem>
+                        <SelectItem value="market_manager">Market Manager</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {newStaff.role === "organiser" && (
+                    <div className="space-y-3">
+                      <p className="text-sm text-muted-foreground">Organiser Responsibilities</p>
+                      <div className="flex items-center justify-between">
+                        <Label htmlFor="new-perm-docs" className="text-sm font-normal cursor-pointer">
+                          Approve / Reject Documents
+                        </Label>
+                        <Switch
+                          id="new-perm-docs"
+                          checked={newStaff.canApproveDocuments}
+                          onCheckedChange={(checked) => setNewStaff({ ...newStaff, canApproveDocuments: checked })}
+                          data-testid="switch-new-approve-documents"
+                        />
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <Label htmlFor="new-perm-waitlist" className="text-sm font-normal cursor-pointer">
+                          Approve / Reject Waitlist
+                        </Label>
+                        <Switch
+                          id="new-perm-waitlist"
+                          checked={newStaff.canManageWaitlist}
+                          onCheckedChange={(checked) => setNewStaff({ ...newStaff, canManageWaitlist: checked })}
+                          data-testid="switch-new-manage-waitlist"
+                        />
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <Label htmlFor="new-perm-markets" className="text-sm font-normal cursor-pointer">
+                          Create & Cancel Markets
+                        </Label>
+                        <Switch
+                          id="new-perm-markets"
+                          checked={newStaff.canManageMarkets}
+                          onCheckedChange={(checked) => setNewStaff({ ...newStaff, canManageMarkets: checked })}
+                          data-testid="switch-new-manage-markets"
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
               <DialogFooter>
