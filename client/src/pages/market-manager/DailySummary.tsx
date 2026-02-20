@@ -33,10 +33,19 @@ interface CheckInWithTrader extends TraderCheckIn {
   trader: Trader | null;
 }
 
+interface AttendanceEntry {
+  traderId: string;
+  traderName: string;
+  stallNumber: string | null;
+  status: string;
+  checkedInAt: string | null;
+}
+
 interface SummaryData {
   market: Market;
   category: MarketCategory | null;
   checkIns: CheckInWithTrader[];
+  attendanceList: AttendanceEntry[];
   incidents: MarketIncident[];
   diaryEntries: SiteDiaryEntry[];
   photos: MarketPhoto[];
@@ -114,10 +123,12 @@ export default function DailySummaryPage() {
   const handleSaveSummary = () => {
     if (!summaryData) return;
 
-    const checkIns = summaryData.checkIns || [];
-    const totalTraders = checkIns.length;
-    const tradersCheckedIn = checkIns.filter(c => c.status === "checked-in").length;
-    const tradersNoShow = checkIns.filter(c => c.status === "no-show").length;
+    const attList = (summaryData.attendanceList && summaryData.attendanceList.length > 0)
+      ? summaryData.attendanceList
+      : (summaryData.checkIns || []).map(c => ({ status: c.status }));
+    const totalTraders = attList.length;
+    const tradersCheckedIn = attList.filter(a => a.status === "checked-in").length;
+    const tradersNoShow = attList.filter(a => a.status === "no-show").length;
 
     const openingChecklist = summaryData.checklists?.find(c => c.type === "opening");
     const closingChecklist = summaryData.checklists?.find(c => c.type === "closing");
@@ -165,12 +176,19 @@ export default function DailySummaryPage() {
     );
   }
 
-  const { market, category, checkIns, incidents, diaryEntries, photos, checklists, existingSummary } = summaryData;
+  const { market, category, checkIns, attendanceList = [], incidents, diaryEntries, photos, checklists, existingSummary } = summaryData;
 
-  const totalTraders = checkIns.length;
-  const tradersCheckedIn = checkIns.filter(c => c.status === "checked-in").length;
-  const tradersNoShow = checkIns.filter(c => c.status === "no-show").length;
-  const tradersLate = checkIns.filter(c => c.status === "late").length;
+  const attendance = attendanceList.length > 0 ? attendanceList : checkIns.map(c => ({
+    traderId: c.traderId,
+    traderName: c.trader?.businessName || "Unknown Trader",
+    stallNumber: c.stallNumber,
+    status: c.status,
+    checkedInAt: c.checkedInAt,
+  }));
+  const totalTraders = attendance.length;
+  const tradersCheckedIn = attendance.filter(a => a.status === "checked-in").length;
+  const tradersNoShow = attendance.filter(a => a.status === "no-show").length;
+  const tradersLate = attendance.filter(a => a.status === "late").length;
   const checkInRate = totalTraders > 0 ? Math.round((tradersCheckedIn / totalTraders) * 100) : 0;
 
   const openingChecklist = checklists.find(c => c.type === "opening");
@@ -727,20 +745,61 @@ export default function DailySummaryPage() {
                     <span className="font-medium">{totalTraders}</span>
                   </div>
                   <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
-                    <span className="text-sm">Checked In</span>
+                    <span className="text-sm">Checked In (On Time)</span>
                     <span className="font-medium text-green-600">{tradersCheckedIn}</span>
-                  </div>
-                  <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
-                    <span className="text-sm">No-Shows</span>
-                    <span className="font-medium text-red-600">{tradersNoShow}</span>
                   </div>
                   <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
                     <span className="text-sm">Late Arrivals</span>
                     <span className="font-medium text-amber-600">{tradersLate}</span>
                   </div>
+                  <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
+                    <span className="text-sm">No-Shows</span>
+                    <span className="font-medium text-red-600">{tradersNoShow}</span>
+                  </div>
                 </div>
               </div>
             </div>
+
+            {attendance.length > 0 && (
+              <div className="space-y-4">
+                <h3 className="font-semibold flex items-center gap-2">
+                  <Users className="h-5 w-5 text-primary" />
+                  Individual Trader Attendance
+                </h3>
+                <div className="rounded-lg border overflow-hidden">
+                  <div className="grid grid-cols-4 gap-4 p-3 bg-muted/50 text-sm font-medium text-muted-foreground border-b">
+                    <span>Trader</span>
+                    <span>Stall</span>
+                    <span>Status</span>
+                    <span>Time</span>
+                  </div>
+                  <div className="divide-y">
+                    {attendance.map((entry) => (
+                      <div key={entry.traderId} className="grid grid-cols-4 gap-4 p-3 text-sm items-center" data-testid={`row-trader-attendance-${entry.traderId}`}>
+                        <span className="font-medium truncate">{entry.traderName}</span>
+                        <span className="text-muted-foreground">{entry.stallNumber || "-"}</span>
+                        <Badge variant="outline" className={cn(
+                          entry.status === "checked-in" ? "bg-green-50 text-green-700 border-green-200" :
+                          entry.status === "late" ? "bg-amber-50 text-amber-700 border-amber-200" :
+                          entry.status === "no-show" ? "bg-red-50 text-red-700 border-red-200" :
+                          "bg-muted text-muted-foreground"
+                        )}>
+                          {entry.status === "checked-in" ? "On Time" :
+                           entry.status === "late" ? "Late" :
+                           entry.status === "no-show" ? "No Show" :
+                           "Expected"}
+                        </Badge>
+                        <span className="text-muted-foreground">
+                          {entry.checkedInAt
+                            ? new Date(entry.checkedInAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+                            : "-"}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
 
             {incidents.length > 0 && (
               <div className="space-y-4">

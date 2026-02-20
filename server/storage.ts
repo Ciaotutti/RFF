@@ -827,6 +827,23 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Daily summary operations
+  async getAllDailySummaries(): Promise<(DailySummary & { marketName: string; marketDate: string })[]> {
+    const results = await db
+      .select({
+        summary: dailySummaries,
+        marketName: markets.name,
+        marketDate: markets.date,
+      })
+      .from(dailySummaries)
+      .innerJoin(markets, eq(dailySummaries.marketId, markets.id))
+      .orderBy(desc(dailySummaries.submittedAt));
+    return results.map(r => ({
+      ...r.summary,
+      marketName: r.marketName,
+      marketDate: r.marketDate,
+    }));
+  }
+
   async getDailySummaryByMarketId(marketId: string): Promise<DailySummary | undefined> {
     const [summary] = await db.select().from(dailySummaries).where(eq(dailySummaries.marketId, marketId));
     return summary || undefined;

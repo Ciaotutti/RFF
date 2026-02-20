@@ -2030,6 +2030,17 @@ export async function registerRoutes(
     }
   });
 
+  // Organiser - All Daily Summaries
+  app.get("/api/daily-summaries", async (req, res) => {
+    try {
+      const summaries = await storage.getAllDailySummaries();
+      res.json(summaries);
+    } catch (error) {
+      console.error("Error fetching all daily summaries:", error);
+      res.status(500).json({ error: "Failed to fetch daily summaries" });
+    }
+  });
+
   // Market Manager - Daily Summary
   app.get("/api/markets/:marketId/daily-summary", async (req, res) => {
     try {
@@ -2092,9 +2103,15 @@ export async function registerRoutes(
         category = await storage.getMarketCategoryById(market.categoryId);
       }
 
-      // Get trader info for check-ins
-      const traderIds = checkIns.map(c => c.traderId);
-      const traders = await Promise.all(traderIds.map(id => storage.getTraderById(id)));
+      // Get invited traders for this market (accepted invitations)
+      const invitations = await storage.getInvitationsByMarketId(marketId);
+      const acceptedInvitations = invitations.filter(inv => inv.status === "accepted");
+
+      // Get trader info for check-ins AND invited traders
+      const checkInTraderIds = checkIns.map(c => c.traderId);
+      const invitedTraderIds = acceptedInvitations.map(inv => inv.traderId);
+      const allTraderIds = Array.from(new Set([...checkInTraderIds, ...invitedTraderIds]));
+      const traders = await Promise.all(allTraderIds.map(id => storage.getTraderById(id)));
       const tradersMap = Object.fromEntries(traders.filter(Boolean).map(t => [t!.id, t]));
 
       const checkInsWithTraders = checkIns.map(checkIn => ({
@@ -2102,10 +2119,24 @@ export async function registerRoutes(
         trader: tradersMap[checkIn.traderId] || null
       }));
 
+      // Build full attendance list: all invited traders with their check-in status
+      const attendanceList = acceptedInvitations.map(inv => {
+        const checkIn = checkIns.find(c => c.traderId === inv.traderId);
+        const trader = tradersMap[inv.traderId];
+        return {
+          traderId: inv.traderId,
+          traderName: trader?.businessName || "Unknown Trader",
+          stallNumber: inv.stallNumber || checkIn?.stallNumber || null,
+          status: checkIn?.status || "expected",
+          checkedInAt: checkIn?.checkedInAt || null,
+        };
+      });
+
       res.json({
         market,
         category,
         checkIns: checkInsWithTraders,
+        attendanceList,
         incidents,
         diaryEntries,
         photos,

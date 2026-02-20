@@ -78,10 +78,19 @@ Traders see only markets relevant to them on the Schedule page — markets where
 ### Trader Tagging System
 When organisers approve or save traders to the repository from the waitlist, a tagging dialog appears. Organisers select a primary tag (Produce, Food, or Crafts) and then multi-select sub-category tags specific to that primary tag. Tag constants are defined in `shared/tagConstants.ts`. Tags are stored as `primaryTag` (text) and `subTags` (JSON string) on both the `traders` and `trader_applications` tables. When approving from the repository tab, existing tags are pre-populated in the dialog.
 
+### Daily Summary Feature
+Market managers can submit end-of-day reports including trader check-ins, market incidents, site diary entries, photos, and checklist completion. This data is compiled into a daily summary for organiser review.
+
+### Organiser Daily Summaries View
+Organisers can view all submitted daily summaries via `/organiser/daily-summaries`. Summaries are grouped by market name and show attendance breakdown (on time / late / no show), opening/closing checklist status, incident counts, highlights, issues, and manager notes. Data is fetched via `GET /api/daily-summaries` which joins `daily_summaries` with `markets` to include market name and date.
+
+### Market Manager Attendance Tracking
+The market manager daily summary page shows a full individual trader attendance list sourced from accepted invitations. Each trader shows their name, stall number, check-in status (On Time / Late / No Show / Expected), and check-in time. This uses the `attendanceList` field from the summary-data API endpoint.
+
 ### Route Structure
 - **Authentication**: `/`, `/login`
 - **Trader Portal**: `/dashboard`, `/schedule`, `/documents`, `/messages`, `/profile`
-- **Organiser Admin**: `/organiser/*` (includes `/organiser/staffing`)
+- **Organiser Admin**: `/organiser/*` (includes `/organiser/staffing`, `/organiser/daily-summaries`)
 - **Market Manager**: `/market-manager/:marketId/*`
 - **Staff Invite**: `/staff-invite/:token`
 

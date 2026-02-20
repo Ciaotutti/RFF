@@ -10,6 +10,7 @@ import {
   Search,
   Map,
   ClipboardList,
+  ClipboardCheck,
   MessageSquare,
   Store,
   Inbox,
@@ -66,6 +67,7 @@ export default function OrganiserLayout({ children }: LayoutProps) {
     { icon: Inbox, label: "Interest Requests", href: "/organiser/interest-requests" },
     { icon: MessageSquare, label: "Messaging", href: "/organiser/messaging", badge: unreadMessageCount > 0 ? unreadMessageCount : undefined },
     { icon: FileText, label: "Approvals", href: "/organiser/approvals" },
+    { icon: ClipboardCheck, label: "Daily Summaries", href: "/organiser/daily-summaries" },
     { icon: UserPlus, label: "Staffing", href: "/organiser/staffing" },
     { icon: User, label: "My Profile", href: "/organiser/my-profile" },
   ];
