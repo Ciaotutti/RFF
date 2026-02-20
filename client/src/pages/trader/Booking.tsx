@@ -578,10 +578,10 @@ export default function Booking() {
                             </Button>
                           </div>
                         ) : invitation.status === 'accepted' && market && (
-                          <Link href={`/market/${market.id}/stall-map`}>
-                            <Button size="sm" variant="outline" data-testid={`button-stall-map-${invitation.id}`}>
+                          <Link href={`/market/${market.id}`}>
+                            <Button size="sm" variant="outline" data-testid={`button-view-details-${invitation.id}`}>
                               <LayoutGrid className="mr-1 h-4 w-4" />
-                              View Stall Map
+                              View Details
                             </Button>
                           </Link>
                         )}

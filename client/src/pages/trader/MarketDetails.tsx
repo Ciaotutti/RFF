@@ -19,7 +19,8 @@ import {
   Droplets,
   LayoutGrid,
   AlertTriangle,
-  Download
+  Download,
+  Zap
 } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import type { Market } from "@shared/schema";
@@ -56,6 +57,7 @@ export default function MarketDetails() {
   const [market, setMarket] = useState<MarketWithCategory | null>(null);
   const [marketDocs, setMarketDocs] = useState<MarketDocument[]>([]);
   const [stallNumber, setStallNumber] = useState<string | null>(null);
+  const [stallAmenities, setStallAmenities] = useState<string[]>([]);
   
   const marketId = params?.id;
 
@@ -73,9 +75,12 @@ export default function MarketDetails() {
         fetch('/api/traders'),
       ]);
 
+      let marketData: MarketWithCategory | null = null;
+      let assignedStallNumber: string | null = null;
+
       if (marketRes.ok) {
-        const data = await marketRes.json();
-        setMarket(data);
+        marketData = await marketRes.json();
+        setMarket(marketData);
       }
 
       if (docsRes.ok) {
@@ -94,9 +99,24 @@ export default function MarketDetails() {
             const invitations: Invitation[] = await invRes.json();
             const thisInvitation = invitations.find(inv => inv.marketId === marketId);
             if (thisInvitation?.stallNumber) {
-              setStallNumber(thisInvitation.stallNumber);
+              assignedStallNumber = thisInvitation.stallNumber;
+              setStallNumber(assignedStallNumber);
             }
           }
+        }
+      }
+
+      if (marketData?.categoryId && assignedStallNumber) {
+        try {
+          const stallsRes = await fetch(`/api/stalls/category/${marketData.categoryId}`);
+          if (stallsRes.ok) {
+            const allStalls = await stallsRes.json();
+            const myStall = allStalls.find((s: { number: string; amenities: string[] }) => s.number === assignedStallNumber);
+            if (myStall?.amenities) {
+              setStallAmenities(myStall.amenities);
+            }
+          }
+        } catch {
         }
       }
     } catch (error) {
@@ -184,7 +204,19 @@ export default function MarketDetails() {
                   <LayoutGrid className="h-4 w-4 text-muted-foreground mt-0.5" />
                   <div>
                     <p className="text-sm font-medium">Your Stall</p>
-                    <Badge variant="outline" className="mt-0.5" data-testid="text-stall-number">Stall {stallNumber}</Badge>
+                    <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                      <Badge variant="outline" data-testid="text-stall-number">Stall {stallNumber}</Badge>
+                      {stallAmenities.includes('power') && (
+                        <Badge variant="secondary" className="gap-1 bg-amber-50 text-amber-700 border-amber-200" data-testid="badge-power">
+                          <Zap className="h-3 w-3" /> Power
+                        </Badge>
+                      )}
+                      {stallAmenities.includes('water') && (
+                        <Badge variant="secondary" className="gap-1 bg-blue-50 text-blue-700 border-blue-200" data-testid="badge-water">
+                          <Droplets className="h-3 w-3" /> Water
+                        </Badge>
+                      )}
+                    </div>
                   </div>
                 </div>
               )}
