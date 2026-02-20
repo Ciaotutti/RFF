@@ -13,14 +13,13 @@ import {
 } from "@/components/ui/select";
 import { 
   Send, 
-  MessageSquare, 
+  MessageSquare,
   Clock, 
   AlertTriangle,
   Cloud,
   CheckCircle2,
   Zap,
   Bell,
-  MessageCircle,
   Loader2
 } from "lucide-react";
 import { useState } from "react";
@@ -83,7 +82,7 @@ export default function QuickComms() {
   const [selectedMessage, setSelectedMessage] = useState<QuickMessage | null>(null);
   const [customMessage, setCustomMessage] = useState("");
   const [customUrgency, setCustomUrgency] = useState<"normal" | "urgent" | "emergency">("normal");
-  const [sendMethod, setSendMethod] = useState<"sms" | "push" | "whatsapp" | "all">("all");
+  const sendMethod = "push";
 
   const { data: invitations = [] } = useQuery<TraderMarketInvitation[]>({
     queryKey: ["/api/invitations/market", marketId],
@@ -154,10 +153,8 @@ export default function QuickComms() {
 
   const getChannelIcon = (channel: string) => {
     switch (channel) {
-      case 'whatsapp': return <MessageCircle className="h-3 w-3 text-green-500" />;
-      case 'sms': return <MessageSquare className="h-3 w-3 text-blue-500" />;
       case 'push': return <Bell className="h-3 w-3 text-purple-500" />;
-      default: return <Zap className="h-3 w-3 text-amber-500" />;
+      default: return <Bell className="h-3 w-3 text-purple-500" />;
     }
   };
 
@@ -234,7 +231,6 @@ export default function QuickComms() {
                 />
                 <div className="flex items-center justify-between text-sm text-muted-foreground">
                   <span>{messageToSend.length} characters</span>
-                  <span>SMS limit: 160 characters</span>
                 </div>
                 
                 {!selectedMessage && (
@@ -262,47 +258,13 @@ export default function QuickComms() {
                 <CardTitle>Send Options</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="space-y-3">
-                  <Label>Delivery Channel</Label>
-                  <div className="space-y-2">
-                    {[
-                      { value: "all", label: "All Channels (Best Reach)", icon: Zap, color: "text-amber-500" },
-                      { value: "whatsapp", label: "WhatsApp Broadcast", icon: MessageCircle, color: "text-green-500" },
-                      { value: "sms", label: "SMS Only", icon: MessageSquare, color: "text-blue-500" },
-                      { value: "push", label: "Push Notification Only", icon: Bell, color: "text-purple-500" },
-                    ].map((option) => (
-                      <label 
-                        key={option.value}
-                        className={cn(
-                          "flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-all",
-                          sendMethod === option.value ? "border-primary bg-primary/5" : "border-border hover:border-primary/50"
-                        )}
-                      >
-                        <input
-                          type="radio"
-                          name="sendMethod"
-                          value={option.value}
-                          checked={sendMethod === option.value}
-                          onChange={(e) => setSendMethod(e.target.value as any)}
-                          className="sr-only"
-                        />
-                        <div className={cn(
-                          "w-8 h-8 rounded-full border flex items-center justify-center bg-background",
-                          sendMethod === option.value ? "border-primary ring-1 ring-primary" : "border-muted"
-                        )}>
-                          <option.icon className={cn("h-4 w-4", option.color)} />
-                        </div>
-                        <div className="flex-1">
-                          <span className="text-sm font-medium block">{option.label}</span>
-                          {option.value === "whatsapp" && (
-                            <span className="text-xs text-muted-foreground">Sent to trader's verified number</span>
-                          )}
-                        </div>
-                        {sendMethod === option.value && (
-                          <div className="w-2 h-2 rounded-full bg-primary" />
-                        )}
-                      </label>
-                    ))}
+                <div className="flex items-center gap-3 p-3 rounded-lg border border-primary bg-primary/5" data-testid="channel-push-notification">
+                  <div className="w-8 h-8 rounded-full border border-primary ring-1 ring-primary flex items-center justify-center bg-background">
+                    <Bell className="h-4 w-4 text-purple-500" />
+                  </div>
+                  <div className="flex-1">
+                    <span className="text-sm font-medium block">Push Notification</span>
+                    <span className="text-xs text-muted-foreground">Sent to all traders via app notification</span>
                   </div>
                 </div>
 
