@@ -50,6 +50,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import type { Trader, MarketCategory, TraderCategoryAccess, ComplianceDocument, TraderNote, ConversationThread, ConversationMessage } from "@shared/schema";
+import { PRIMARY_TAG_LABELS, type PrimaryTag } from "@shared/tagConstants";
+import { Tag } from "lucide-react";
 
 const DOCUMENT_TYPE_LABELS: Record<string, string> = {
   insurance: 'Insurance',
@@ -568,9 +570,24 @@ export default function OrganiserTraderDetail() {
             </Button>
           </Link>
           <div className="flex-1">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 flex-wrap">
               <h1 className="text-2xl font-serif font-bold">{trader.businessName}</h1>
               <Badge>{trader.status}</Badge>
+              {trader.primaryTag && (
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    "text-xs border",
+                    trader.primaryTag === 'produce' && "bg-green-50 text-green-800 border-green-300",
+                    trader.primaryTag === 'food' && "bg-amber-50 text-amber-800 border-amber-300",
+                    trader.primaryTag === 'crafts' && "bg-purple-50 text-purple-800 border-purple-300",
+                  )}
+                  data-testid="badge-primary-tag"
+                >
+                  <Tag className="h-3 w-3 mr-1" />
+                  {PRIMARY_TAG_LABELS[trader.primaryTag as PrimaryTag] || trader.primaryTag}
+                </Badge>
+              )}
             </div>
           </div>
           <Button variant="outline" onClick={() => setBookingSummaryDialogOpen(true)} data-testid="button-send-booking-summary">
@@ -762,6 +779,38 @@ export default function OrganiserTraderDetail() {
                         <p className="text-sm font-medium">{trader.category}</p>
                       </div>
                     </div>
+
+                    {trader.primaryTag && (
+                      <div data-testid="text-trader-tags" className="space-y-2">
+                        <p className="text-xs text-muted-foreground mb-1">Tags</p>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              "text-xs border",
+                              trader.primaryTag === 'produce' && "bg-green-50 text-green-800 border-green-300",
+                              trader.primaryTag === 'food' && "bg-amber-50 text-amber-800 border-amber-300",
+                              trader.primaryTag === 'crafts' && "bg-purple-50 text-purple-800 border-purple-300",
+                            )}
+                          >
+                            {PRIMARY_TAG_LABELS[trader.primaryTag as PrimaryTag] || trader.primaryTag}
+                          </Badge>
+                          {trader.subTags && (() => {
+                            try {
+                              const parsed: Record<string, string[]> = JSON.parse(trader.subTags);
+                              const allTags = Object.values(parsed).flat();
+                              return allTags.map((tag) => (
+                                <Badge key={tag} variant="secondary" className="text-xs" data-testid={`badge-sub-tag-${tag.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase()}`}>
+                                  {tag}
+                                </Badge>
+                              ));
+                            } catch {
+                              return null;
+                            }
+                          })()}
+                        </div>
+                      </div>
+                    )}
 
                     {trader.description && (
                       <div data-testid="text-description">
