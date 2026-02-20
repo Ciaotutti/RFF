@@ -2,11 +2,17 @@ import OrganiserLayout from "@/components/OrganiserLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { jsPDF } from "jspdf";
-import { Loader2, FileText, CheckCircle2, XCircle, AlertTriangle, Clock, ChevronDown, ChevronRight, Download, Eye, EyeOff, Calendar, Users } from "lucide-react";
+import {
+  Loader2, FileText, CheckCircle2, XCircle, AlertTriangle, Clock,
+  ChevronDown, ChevronRight, Download, Eye, EyeOff, Calendar, Users,
+  Camera, BookOpen, ShieldAlert
+} from "lucide-react";
+import { cn } from "@/lib/utils";
 import { format } from "date-fns";
+import type { MarketIncident, SiteDiaryEntry, MarketPhoto, MarketChecklist, Trader, TraderCheckIn } from "@shared/schema";
 
 interface DailySummaryWithMarket {
   id: string;
@@ -32,14 +38,343 @@ interface DailySummaryWithMarket {
   marketDate: string;
 }
 
+interface AttendanceEntry {
+  traderId: string;
+  traderName: string;
+  stallNumber: string | null;
+  status: string;
+  checkedInAt: string | null;
+}
+
+interface CheckInWithTrader extends TraderCheckIn {
+  trader: Trader | null;
+}
+
+interface MarketSummaryData {
+  attendanceList: AttendanceEntry[];
+  checkIns: CheckInWithTrader[];
+  incidents: MarketIncident[];
+  diaryEntries: SiteDiaryEntry[];
+  photos: MarketPhoto[];
+  checklists: MarketChecklist[];
+}
+
 function safeParse(json: string | null): string[] {
   if (!json) return [];
   try { return JSON.parse(json); } catch { return []; }
 }
 
-function downloadSummaryPDF(summary: DailySummaryWithMarket) {
+function ExpandedSummaryView({ summary, fullData, isLoadingData }: { summary: DailySummaryWithMarket; fullData?: MarketSummaryData; isLoadingData: boolean }) {
+  const highlights = safeParse(summary.highlights);
+  const issues = safeParse(summary.issues);
+
+  if (isLoadingData) {
+    return (
+      <div className="mt-4 ml-7 flex items-center gap-2 text-sm text-muted-foreground py-4">
+        <Loader2 className="h-4 w-4 animate-spin" />
+        Loading full summary details...
+      </div>
+    );
+  }
+
+  const attendance = fullData?.attendanceList?.length
+    ? fullData.attendanceList
+    : (fullData?.checkIns || []).map(c => ({
+        traderId: c.traderId,
+        traderName: c.trader?.businessName || "Unknown Trader",
+        stallNumber: c.stallNumber,
+        status: c.status,
+        checkedInAt: c.checkedInAt,
+      }));
+  const incidents = fullData?.incidents || [];
+  const diaryEntries = fullData?.diaryEntries || [];
+  const photos = fullData?.photos || [];
+  const checklists = fullData?.checklists || [];
+  const openingChecklist = checklists.find(c => c.type === "opening");
+  const closingChecklist = checklists.find(c => c.type === "closing");
+
+  const photosByCategory = photos.reduce<Record<string, MarketPhoto[]>>((acc, p) => {
+    const cat = p.category || "general";
+    if (!acc[cat]) acc[cat] = [];
+    acc[cat].push(p);
+    return acc;
+  }, {});
+
+  return (
+    <div className="mt-4 ml-7 space-y-6 pb-2">
+      <div className="space-y-3">
+        <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+          <Users className="h-3.5 w-3.5" />
+          Trader Attendance ({attendance.length})
+        </h4>
+        {attendance.length > 0 ? (
+          <div className="rounded-lg border overflow-hidden">
+            <div className="grid grid-cols-4 gap-4 p-2.5 bg-muted/50 text-xs font-medium text-muted-foreground border-b">
+              <span>Trader</span>
+              <span>Stall</span>
+              <span>Status</span>
+              <span>Time</span>
+            </div>
+            <div className="divide-y">
+              {attendance.map((entry) => (
+                <div key={entry.traderId} className="grid grid-cols-4 gap-4 p-2.5 text-sm items-center" data-testid={`row-attendance-${entry.traderId}`}>
+                  <span className="font-medium truncate">{entry.traderName}</span>
+                  <span className="text-muted-foreground">{entry.stallNumber || "-"}</span>
+                  <Badge variant="outline" className={cn(
+                    "text-xs",
+                    entry.status === "checked-in" ? "bg-green-50 text-green-700 border-green-200" :
+                    entry.status === "late" ? "bg-amber-50 text-amber-700 border-amber-200" :
+                    entry.status === "no-show" ? "bg-red-50 text-red-700 border-red-200" :
+                    "bg-muted text-muted-foreground"
+                  )}>
+                    {entry.status === "checked-in" ? "On Time" :
+                     entry.status === "late" ? "Late" :
+                     entry.status === "no-show" ? "No Show" :
+                     "Expected"}
+                  </Badge>
+                  <span className="text-muted-foreground text-xs">
+                    {entry.checkedInAt
+                      ? new Date(entry.checkedInAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+                      : "-"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">No trader attendance data available.</p>
+        )}
+      </div>
+
+      <div className="space-y-3">
+        <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+          <CheckCircle2 className="h-3.5 w-3.5" />
+          Checklists
+        </h4>
+        <div className="grid grid-cols-2 gap-4">
+          <div className="rounded-lg border p-3">
+            <div className="flex items-center gap-2 mb-2">
+              {summary.openingChecklistComplete ? (
+                <CheckCircle2 className="h-4 w-4 text-green-600" />
+              ) : (
+                <XCircle className="h-4 w-4 text-red-500" />
+              )}
+              <span className="text-sm font-medium">Opening Checks</span>
+            </div>
+            {summary.openingTime && (
+              <p className="text-xs text-muted-foreground mb-2">Completed at {summary.openingTime}</p>
+            )}
+            {openingChecklist && (() => {
+              const items = safeParse(openingChecklist.items);
+              return items.length > 0 ? (
+                <ul className="space-y-1">
+                  {items.map((item: any, i: number) => (
+                    <li key={i} className="flex items-center gap-1.5 text-xs">
+                      {(typeof item === "object" && item.completed) ? (
+                        <CheckCircle2 className="h-3 w-3 text-green-500 shrink-0" />
+                      ) : (
+                        <XCircle className="h-3 w-3 text-red-400 shrink-0" />
+                      )}
+                      <span>{typeof item === "object" ? item.label || item.text || item.name : item}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null;
+            })()}
+          </div>
+          <div className="rounded-lg border p-3">
+            <div className="flex items-center gap-2 mb-2">
+              {summary.closingChecklistComplete ? (
+                <CheckCircle2 className="h-4 w-4 text-green-600" />
+              ) : (
+                <XCircle className="h-4 w-4 text-red-500" />
+              )}
+              <span className="text-sm font-medium">Closing Checks</span>
+            </div>
+            {summary.closingTime && (
+              <p className="text-xs text-muted-foreground mb-2">Completed at {summary.closingTime}</p>
+            )}
+            {closingChecklist && (() => {
+              const items = safeParse(closingChecklist.items);
+              return items.length > 0 ? (
+                <ul className="space-y-1">
+                  {items.map((item: any, i: number) => (
+                    <li key={i} className="flex items-center gap-1.5 text-xs">
+                      {(typeof item === "object" && item.completed) ? (
+                        <CheckCircle2 className="h-3 w-3 text-green-500 shrink-0" />
+                      ) : (
+                        <XCircle className="h-3 w-3 text-red-400 shrink-0" />
+                      )}
+                      <span>{typeof item === "object" ? item.label || item.text || item.name : item}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null;
+            })()}
+          </div>
+        </div>
+      </div>
+
+      {incidents.length > 0 && (
+        <div className="space-y-3">
+          <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+            <ShieldAlert className="h-3.5 w-3.5" />
+            Incidents ({incidents.length})
+          </h4>
+          <div className="space-y-3">
+            {incidents.map((incident) => (
+              <div key={incident.id} className="rounded-lg border p-3 space-y-2" data-testid={`card-incident-${incident.id}`}>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline" className={cn(
+                      "text-xs",
+                      incident.severity === "critical" ? "bg-red-100 text-red-800 border-red-300" :
+                      incident.severity === "high" ? "bg-orange-100 text-orange-800 border-orange-300" :
+                      incident.severity === "medium" ? "bg-amber-100 text-amber-800 border-amber-300" :
+                      "bg-gray-100 text-gray-700 border-gray-300"
+                    )}>
+                      {incident.severity}
+                    </Badge>
+                    <Badge variant="outline" className="text-xs capitalize">{incident.type}</Badge>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {incident.resolved ? (
+                      <Badge className="text-xs bg-green-100 text-green-700 border-green-200">Resolved</Badge>
+                    ) : (
+                      <Badge variant="outline" className="text-xs bg-amber-50 text-amber-700 border-amber-200">Open</Badge>
+                    )}
+                  </div>
+                </div>
+                <p className="text-sm">{incident.description}</p>
+                {incident.location && (
+                  <p className="text-xs text-muted-foreground">Location: {incident.location}</p>
+                )}
+                {incident.actionsTaken && (
+                  <div>
+                    <p className="text-xs font-medium text-muted-foreground">Actions Taken</p>
+                    <p className="text-sm">{incident.actionsTaken}</p>
+                  </div>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  Reported: {format(new Date(incident.reportedAt), "d MMM yyyy, HH:mm")}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {diaryEntries.length > 0 && (
+        <div className="space-y-3">
+          <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+            <BookOpen className="h-3.5 w-3.5" />
+            Site Diary ({diaryEntries.length})
+          </h4>
+          <div className="space-y-2">
+            {diaryEntries.map((entry) => (
+              <div key={entry.id} className="rounded-lg border p-3 space-y-1" data-testid={`card-diary-${entry.id}`}>
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline" className="text-xs capitalize">{entry.category}</Badge>
+                  <Badge variant="outline" className={cn(
+                    "text-xs",
+                    entry.priority === "high" ? "bg-red-50 text-red-700 border-red-200" :
+                    entry.priority === "medium" ? "bg-amber-50 text-amber-700 border-amber-200" :
+                    "bg-gray-50 text-gray-600 border-gray-200"
+                  )}>
+                    {entry.priority}
+                  </Badge>
+                  {entry.author && <span className="text-xs text-muted-foreground">by {entry.author}</span>}
+                </div>
+                <p className="text-sm">{entry.content}</p>
+                <p className="text-xs text-muted-foreground">
+                  {format(new Date(entry.createdAt), "d MMM yyyy, HH:mm")}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {photos.length > 0 && (
+        <div className="space-y-3">
+          <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+            <Camera className="h-3.5 w-3.5" />
+            Photos ({photos.length})
+          </h4>
+          {Object.entries(photosByCategory).map(([category, catPhotos]) => (
+            <div key={category} className="space-y-2">
+              <p className="text-xs font-medium capitalize text-muted-foreground">{category}</p>
+              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2">
+                {catPhotos.map((photo) => (
+                  <a
+                    key={photo.id}
+                    href={photo.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block rounded-lg overflow-hidden border hover:ring-2 hover:ring-primary transition-all"
+                    data-testid={`photo-${photo.id}`}
+                  >
+                    <img
+                      src={photo.url}
+                      alt={photo.caption || "Market photo"}
+                      className="w-full h-24 object-cover"
+                    />
+                    {photo.caption && (
+                      <p className="text-[10px] text-muted-foreground p-1 truncate">{photo.caption}</p>
+                    )}
+                  </a>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {highlights.length > 0 && (
+        <div className="space-y-1.5">
+          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Highlights</p>
+          <ul className="text-sm space-y-1">
+            {highlights.map((h: string, i: number) => (
+              <li key={i} className="flex items-start gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 text-green-500 mt-0.5 shrink-0" />
+                <span>{h}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {issues.length > 0 && (
+        <div className="space-y-1.5">
+          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Issues</p>
+          <ul className="text-sm space-y-1">
+            {issues.map((issue: string, i: number) => (
+              <li key={i} className="flex items-start gap-1.5">
+                <AlertTriangle className="h-3.5 w-3.5 text-amber-500 mt-0.5 shrink-0" />
+                <span>{issue}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {summary.managerNotes && (
+        <div className="space-y-1.5">
+          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Manager Notes</p>
+          <p className="text-sm bg-muted/50 rounded-lg p-3">{summary.managerNotes}</p>
+        </div>
+      )}
+
+      <div className="flex items-center gap-2 text-xs text-muted-foreground pt-2 border-t">
+        <Clock className="h-3.5 w-3.5" />
+        Submitted {format(new Date(summary.submittedAt), "d MMM yyyy, HH:mm")}
+      </div>
+    </div>
+  );
+}
+
+function downloadFullSummaryPDF(summary: DailySummaryWithMarket, fullData?: MarketSummaryData | null) {
   const doc = new jsPDF();
-  const lateTraders = Math.max(0, summary.totalTraders - summary.tradersCheckedIn - summary.tradersNoShow);
   const highlights = safeParse(summary.highlights);
   const issues = safeParse(summary.issues);
 
@@ -69,22 +404,38 @@ function downloadSummaryPDF(summary: DailySummaryWithMarket) {
 
   addText("Daily Summary Report", 18, true);
   y += 3;
-
   addText(summary.marketName, 14, true);
   const dateStr = summary.marketDate ? format(new Date(summary.marketDate), "EEEE, d MMMM yyyy") : "Unknown Date";
   addText(dateStr, 11);
-  if (summary.submittedBy) {
-    addText(`Submitted by: ${summary.submittedBy}`, 10);
-  }
+  if (summary.submittedBy) addText(`Submitted by: ${summary.submittedBy}`, 10);
   addText(`Submitted: ${format(new Date(summary.submittedAt), "d MMM yyyy, HH:mm")}`, 10);
   y += 5;
   addLine();
 
-  addText("Attendance", 13, true);
-  addText(`Total Traders: ${summary.totalTraders}`, 10);
-  addText(`On Time: ${summary.tradersCheckedIn}`, 10);
-  addText(`Late: ${lateTraders}`, 10);
-  addText(`No Show: ${summary.tradersNoShow}`, 10);
+  const attendance = fullData?.attendanceList?.length
+    ? fullData.attendanceList
+    : (fullData?.checkIns || []).map(c => ({
+        traderId: c.traderId,
+        traderName: c.trader?.businessName || "Unknown Trader",
+        stallNumber: c.stallNumber,
+        status: c.status,
+        checkedInAt: c.checkedInAt,
+      }));
+
+  addText("Trader Attendance", 13, true);
+  if (attendance.length > 0) {
+    attendance.forEach(entry => {
+      const statusLabel = entry.status === "checked-in" ? "On Time" :
+        entry.status === "late" ? "Late" :
+        entry.status === "no-show" ? "No Show" : "Expected";
+      const time = entry.checkedInAt
+        ? new Date(entry.checkedInAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+        : "-";
+      addText(`  ${entry.traderName} | Stall: ${entry.stallNumber || "-"} | ${statusLabel} | ${time}`, 9);
+    });
+  } else {
+    addText(`  Total: ${summary.totalTraders} | On Time: ${summary.tradersCheckedIn} | No Show: ${summary.tradersNoShow}`, 10);
+  }
   y += 3;
   addLine();
 
@@ -94,9 +445,38 @@ function downloadSummaryPDF(summary: DailySummaryWithMarket) {
   y += 3;
   addLine();
 
-  if (summary.incidentCount > 0) {
-    addText("Incidents", 13, true);
-    addText(`${summary.incidentCount} incident${summary.incidentCount !== 1 ? "s" : ""} reported`, 10);
+  const incidents = fullData?.incidents || [];
+  if (incidents.length > 0) {
+    addText(`Incidents (${incidents.length})`, 13, true);
+    incidents.forEach((inc, idx) => {
+      addText(`${idx + 1}. [${inc.severity.toUpperCase()}] ${inc.type}`, 10, true);
+      addText(`   ${inc.description}`, 9);
+      if (inc.location) addText(`   Location: ${inc.location}`, 9);
+      if (inc.actionsTaken) addText(`   Actions: ${inc.actionsTaken}`, 9);
+      addText(`   Status: ${inc.resolved ? "Resolved" : "Open"} | Reported: ${format(new Date(inc.reportedAt), "d MMM yyyy, HH:mm")}`, 9);
+      y += 2;
+    });
+    addLine();
+  }
+
+  const diaryEntries = fullData?.diaryEntries || [];
+  if (diaryEntries.length > 0) {
+    addText(`Site Diary (${diaryEntries.length})`, 13, true);
+    diaryEntries.forEach((entry, idx) => {
+      addText(`${idx + 1}. [${entry.category}] ${entry.priority} priority${entry.author ? ` - by ${entry.author}` : ""}`, 10, true);
+      addText(`   ${entry.content}`, 9);
+      addText(`   ${format(new Date(entry.createdAt), "d MMM yyyy, HH:mm")}`, 9);
+      y += 2;
+    });
+    addLine();
+  }
+
+  const photos = fullData?.photos || [];
+  if (photos.length > 0) {
+    addText(`Photos (${photos.length})`, 13, true);
+    photos.forEach((photo, idx) => {
+      addText(`${idx + 1}. [${photo.category}] ${photo.caption || "No caption"}`, 9);
+    });
     y += 3;
     addLine();
   }
@@ -118,15 +498,118 @@ function downloadSummaryPDF(summary: DailySummaryWithMarket) {
   if (summary.managerNotes) {
     addText("Manager Notes", 13, true);
     addText(summary.managerNotes, 10);
-    y += 3;
   }
 
   const fileName = `daily-summary-${summary.marketName.replace(/\s+/g, "-").toLowerCase()}-${summary.marketDate || "unknown"}.pdf`;
   doc.save(fileName);
 }
 
+function SummaryRow({ summary }: { summary: DailySummaryWithMarket }) {
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
+  const queryClient = useQueryClient();
+
+  const { data: fullData, isLoading: isLoadingData } = useQuery<MarketSummaryData>({
+    queryKey: [`/api/markets/${summary.marketId}/summary-data`],
+    queryFn: async () => {
+      const res = await fetch(`/api/markets/${summary.marketId}/summary-data`);
+      if (!res.ok) throw new Error("Failed to fetch");
+      return res.json();
+    },
+    enabled: isExpanded || isDownloading,
+  });
+
+  const handleDownload = async () => {
+    let data = fullData;
+    if (!data) {
+      setIsDownloading(true);
+      try {
+        data = await queryClient.fetchQuery<MarketSummaryData>({
+          queryKey: [`/api/markets/${summary.marketId}/summary-data`],
+          queryFn: async () => {
+            const res = await fetch(`/api/markets/${summary.marketId}/summary-data`);
+            if (!res.ok) throw new Error("Failed to fetch");
+            return res.json();
+          },
+        });
+      } catch {
+        data = null as any;
+      }
+      setIsDownloading(false);
+    }
+    downloadFullSummaryPDF(summary, data || null);
+  };
+
+  const dateStr = summary.marketDate
+    ? format(new Date(summary.marketDate), "EEEE, d MMM yyyy")
+    : "Unknown Date";
+
+  return (
+    <div className="py-3" data-testid={`card-summary-${summary.id}`}>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <Calendar className="h-4 w-4 text-muted-foreground" />
+          <div>
+            <p className="font-medium text-sm">{dateStr}</p>
+            <div className="flex items-center gap-3 text-xs text-muted-foreground mt-0.5">
+              {summary.submittedBy && <span>By {summary.submittedBy}</span>}
+              <span className="flex items-center gap-1">
+                <Users className="h-3 w-3" />
+                {summary.totalTraders} traders
+              </span>
+              {summary.incidentCount > 0 && (
+                <span className="flex items-center gap-1 text-amber-600">
+                  <AlertTriangle className="h-3 w-3" />
+                  {summary.incidentCount} incident{summary.incidentCount !== 1 ? "s" : ""}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5 text-xs"
+            onClick={handleDownload}
+            disabled={isDownloading}
+            data-testid={`button-download-${summary.id}`}
+          >
+            {isDownloading ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Download className="h-3.5 w-3.5" />
+            )}
+            PDF
+          </Button>
+          <Button
+            variant={isExpanded ? "secondary" : "outline"}
+            size="sm"
+            className="gap-1.5 text-xs"
+            onClick={() => setIsExpanded(!isExpanded)}
+            data-testid={`button-view-${summary.id}`}
+          >
+            {isExpanded ? (
+              <>
+                <EyeOff className="h-3.5 w-3.5" />
+                Hide
+              </>
+            ) : (
+              <>
+                <Eye className="h-3.5 w-3.5" />
+                View
+              </>
+            )}
+          </Button>
+        </div>
+      </div>
+
+      {isExpanded && <ExpandedSummaryView summary={summary} fullData={fullData} isLoadingData={isLoadingData} />}
+    </div>
+  );
+}
+
 export default function DailySummaries() {
-  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [collapsedMarkets, setCollapsedMarkets] = useState<Set<string>>(new Set());
 
   const { data: summaries = [], isLoading } = useQuery<DailySummaryWithMarket[]>({
@@ -144,15 +627,6 @@ export default function DailySummaries() {
     acc[key].push(s);
     return acc;
   }, {});
-
-  const toggleExpand = (id: string) => {
-    setExpandedIds(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
 
   const toggleMarketCollapse = (marketName: string) => {
     setCollapsedMarkets(prev => {
@@ -207,177 +681,9 @@ export default function DailySummaries() {
               {!collapsedMarkets.has(marketName) && (
                 <CardContent className="pt-0">
                   <div className="divide-y">
-                    {marketSummaries.map((summary) => {
-                      const isExpanded = expandedIds.has(summary.id);
-                      const lateTraders = Math.max(0, summary.totalTraders - summary.tradersCheckedIn - summary.tradersNoShow);
-                      const highlights = safeParse(summary.highlights);
-                      const issues = safeParse(summary.issues);
-                      const dateStr = summary.marketDate
-                        ? format(new Date(summary.marketDate), "EEEE, d MMM yyyy")
-                        : "Unknown Date";
-
-                      return (
-                        <div key={summary.id} className="py-3" data-testid={`card-summary-${summary.id}`}>
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                              <Calendar className="h-4 w-4 text-muted-foreground" />
-                              <div>
-                                <p className="font-medium text-sm">{dateStr}</p>
-                                <div className="flex items-center gap-3 text-xs text-muted-foreground mt-0.5">
-                                  {summary.submittedBy && <span>By {summary.submittedBy}</span>}
-                                  <span className="flex items-center gap-1">
-                                    <Users className="h-3 w-3" />
-                                    {summary.totalTraders} traders
-                                  </span>
-                                  {summary.incidentCount > 0 && (
-                                    <span className="flex items-center gap-1 text-amber-600">
-                                      <AlertTriangle className="h-3 w-3" />
-                                      {summary.incidentCount} incident{summary.incidentCount !== 1 ? "s" : ""}
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="gap-1.5 text-xs"
-                                onClick={() => downloadSummaryPDF(summary)}
-                                data-testid={`button-download-${summary.id}`}
-                              >
-                                <Download className="h-3.5 w-3.5" />
-                                PDF
-                              </Button>
-                              <Button
-                                variant={isExpanded ? "secondary" : "outline"}
-                                size="sm"
-                                className="gap-1.5 text-xs"
-                                onClick={() => toggleExpand(summary.id)}
-                                data-testid={`button-view-${summary.id}`}
-                              >
-                                {isExpanded ? (
-                                  <>
-                                    <EyeOff className="h-3.5 w-3.5" />
-                                    Hide
-                                  </>
-                                ) : (
-                                  <>
-                                    <Eye className="h-3.5 w-3.5" />
-                                    View
-                                  </>
-                                )}
-                              </Button>
-                            </div>
-                          </div>
-
-                          {isExpanded && (
-                            <div className="mt-4 ml-7 space-y-4 pb-2">
-                              <div className="grid grid-cols-3 gap-3 text-center max-w-sm">
-                                <div className="rounded-lg bg-green-50 p-2">
-                                  <p className="text-lg font-bold text-green-700">{summary.tradersCheckedIn}</p>
-                                  <p className="text-[10px] text-green-600">On Time</p>
-                                </div>
-                                <div className="rounded-lg bg-amber-50 p-2">
-                                  <p className="text-lg font-bold text-amber-700">{lateTraders}</p>
-                                  <p className="text-[10px] text-amber-600">Late</p>
-                                </div>
-                                <div className="rounded-lg bg-red-50 p-2">
-                                  <p className="text-lg font-bold text-red-700">{summary.tradersNoShow}</p>
-                                  <p className="text-[10px] text-red-600">No Show</p>
-                                </div>
-                              </div>
-
-                              <div className="flex items-center gap-6 text-sm">
-                                <div className="flex items-center gap-2">
-                                  {summary.openingChecklistComplete ? (
-                                    <CheckCircle2 className="h-4 w-4 text-green-600" />
-                                  ) : (
-                                    <XCircle className="h-4 w-4 text-red-500" />
-                                  )}
-                                  <span>Opening Checks</span>
-                                  {summary.openingTime && (
-                                    <span className="text-xs text-muted-foreground">({summary.openingTime})</span>
-                                  )}
-                                </div>
-                                <div className="flex items-center gap-2">
-                                  {summary.closingChecklistComplete ? (
-                                    <CheckCircle2 className="h-4 w-4 text-green-600" />
-                                  ) : (
-                                    <XCircle className="h-4 w-4 text-red-500" />
-                                  )}
-                                  <span>Closing Checks</span>
-                                  {summary.closingTime && (
-                                    <span className="text-xs text-muted-foreground">({summary.closingTime})</span>
-                                  )}
-                                </div>
-                              </div>
-
-                              {summary.incidentCount > 0 && (
-                                <div className="flex items-center gap-2 text-sm text-amber-700 bg-amber-50 rounded-lg px-3 py-2 max-w-sm">
-                                  <AlertTriangle className="h-4 w-4" />
-                                  <span>{summary.incidentCount} incident{summary.incidentCount !== 1 ? "s" : ""} reported</span>
-                                </div>
-                              )}
-
-                              {summary.diaryEntryCount > 0 && (
-                                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                                  <FileText className="h-4 w-4" />
-                                  <span>{summary.diaryEntryCount} site diary entr{summary.diaryEntryCount !== 1 ? "ies" : "y"}</span>
-                                </div>
-                              )}
-
-                              {summary.photoCount > 0 && (
-                                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                                  <FileText className="h-4 w-4" />
-                                  <span>{summary.photoCount} photo{summary.photoCount !== 1 ? "s" : ""} uploaded</span>
-                                </div>
-                              )}
-
-                              {highlights.length > 0 && (
-                                <div className="space-y-1.5">
-                                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Highlights</p>
-                                  <ul className="text-sm space-y-1">
-                                    {highlights.map((h: string, i: number) => (
-                                      <li key={i} className="flex items-start gap-1.5">
-                                        <CheckCircle2 className="h-3.5 w-3.5 text-green-500 mt-0.5 shrink-0" />
-                                        <span>{h}</span>
-                                      </li>
-                                    ))}
-                                  </ul>
-                                </div>
-                              )}
-
-                              {issues.length > 0 && (
-                                <div className="space-y-1.5">
-                                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Issues</p>
-                                  <ul className="text-sm space-y-1">
-                                    {issues.map((issue: string, i: number) => (
-                                      <li key={i} className="flex items-start gap-1.5">
-                                        <AlertTriangle className="h-3.5 w-3.5 text-amber-500 mt-0.5 shrink-0" />
-                                        <span>{issue}</span>
-                                      </li>
-                                    ))}
-                                  </ul>
-                                </div>
-                              )}
-
-                              {summary.managerNotes && (
-                                <div className="space-y-1.5">
-                                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Manager Notes</p>
-                                  <p className="text-sm bg-muted/50 rounded-lg p-3">{summary.managerNotes}</p>
-                                </div>
-                              )}
-
-                              <div className="flex items-center gap-2 text-xs text-muted-foreground pt-2 border-t">
-                                <Clock className="h-3.5 w-3.5" />
-                                Submitted {format(new Date(summary.submittedAt), "d MMM yyyy, HH:mm")}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
+                    {marketSummaries.map((summary) => (
+                      <SummaryRow key={summary.id} summary={summary} />
+                    ))}
                   </div>
                 </CardContent>
               )}
