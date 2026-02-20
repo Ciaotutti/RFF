@@ -75,6 +75,9 @@ An activity log tracks every significant action across the platform and is visib
 ### Trader Schedule Visibility
 Traders see only markets relevant to them on the Schedule page — markets where they have an invitation (pending, accepted, or declined). This is fetched via `GET /api/markets/trader/:traderId/relevant`. Organisers continue to see all markets.
 
+### Trader Tagging System
+When organisers approve or save traders to the repository from the waitlist, a tagging dialog appears. Organisers select a primary tag (Produce, Food, or Crafts) and then multi-select sub-category tags specific to that primary tag. Tag constants are defined in `shared/tagConstants.ts`. Tags are stored as `primaryTag` (text) and `subTags` (JSON string) on both the `traders` and `trader_applications` tables. When approving from the repository tab, existing tags are pre-populated in the dialog.
+
 ### Route Structure
 - **Authentication**: `/`, `/login`
 - **Trader Portal**: `/dashboard`, `/schedule`, `/documents`, `/messages`, `/profile`

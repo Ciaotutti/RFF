@@ -53,6 +53,10 @@ export const traders = pgTable("traders", {
   qualityStandards: text("quality_standards").array().notNull().default(sql`ARRAY[]::text[]`),
   
   notes: text("notes"),
+  
+  primaryTag: text("primary_tag"), // 'produce' | 'food' | 'crafts'
+  subTags: text("sub_tags"), // JSON string of selected sub-category tags
+  
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -83,6 +87,8 @@ export const insertTraderSchema = createInsertSchema(traders).omit({
   experience: true,
   tradingDates: true,
   qualityStandards: true,
+  primaryTag: true,
+  subTags: true,
 });
 
 export type InsertTrader = z.infer<typeof insertTraderSchema>;
@@ -526,6 +532,10 @@ export const traderApplications = pgTable("trader_applications", {
   phone: text("phone").notNull(),
   email: text("email").notNull(),
   
+  // Tags (assigned by organiser during approval/save to repository)
+  primaryTag: text("primary_tag"), // 'produce' | 'food' | 'crafts'
+  subTags: text("sub_tags"), // JSON string of selected sub-category tags
+  
   // Metadata
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -545,6 +555,8 @@ export const insertTraderApplicationSchema = createInsertSchema(traderApplicatio
   gasUsage: true,
   stallPreference: true,
   vehicleDimensions: true,
+  primaryTag: true,
+  subTags: true,
 });
 
 export type InsertTraderApplication = z.infer<typeof insertTraderApplicationSchema>;

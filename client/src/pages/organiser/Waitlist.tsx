@@ -35,13 +35,16 @@ import {
   FileText,
   Send,
   UserPlus,
-  AlertTriangle
+  AlertTriangle,
+  Tag
 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
+import TraderTaggingDialog from "@/components/TraderTaggingDialog";
+import { PRIMARY_TAG_LABELS, type PrimaryTag, type TraderSubTags } from "@shared/tagConstants";
 
 interface TraderApplication {
   id: string;
@@ -62,6 +65,8 @@ interface TraderApplication {
   contactName: string;
   phone: string;
   email: string;
+  primaryTag: string | null;
+  subTags: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -100,6 +105,9 @@ export default function Waitlist() {
   const [approvedApplication, setApprovedApplication] = useState<TraderApplication | null>(null);
   const [inviteEmail, setInviteEmail] = useState('');
   const [customApprovalMessage, setCustomApprovalMessage] = useState('');
+  const [taggingDialogOpen, setTaggingDialogOpen] = useState(false);
+  const [taggingAction, setTaggingAction] = useState<'approve' | 'save'>('approve');
+  const [taggingApplication, setTaggingApplication] = useState<TraderApplication | null>(null);
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -159,8 +167,11 @@ export default function Waitlist() {
   const [approvedTraderId, setApprovedTraderId] = useState<string | null>(null);
 
   const approveMutation = useMutation({
-    mutationFn: async ({ id }: { id: string; application: TraderApplication }) => {
-      const res = await apiRequest('POST', `/api/trader-applications/${id}/approve`);
+    mutationFn: async ({ id, primaryTag, subTags }: { id: string; application: TraderApplication; primaryTag?: string; subTags?: Record<string, string[]> }) => {
+      const res = await apiRequest('POST', `/api/trader-applications/${id}/approve`, {
+        primaryTag,
+        subTags: subTags ? JSON.stringify(subTags) : undefined,
+      });
       return await res.json();
     },
     onSuccess: (data, { application }) => {
@@ -194,11 +205,13 @@ export default function Waitlist() {
   });
 
   const saveToRepositoryMutation = useMutation({
-    mutationFn: async ({ id, application }: { id: string; application: TraderApplication }) => {
+    mutationFn: async ({ id, application, primaryTag, subTags }: { id: string; application: TraderApplication; primaryTag?: string; subTags?: Record<string, string[]> }) => {
       const automatedMessage = getRepositoryMessage(application.contactName);
       const res = await apiRequest('PATCH', `/api/trader-applications/${id}/status`, { 
         status: 'saved',
-        automatedMessage
+        automatedMessage,
+        primaryTag,
+        subTags: subTags ? JSON.stringify(subTags) : undefined,
       });
       return res.json();
     },
@@ -266,6 +279,41 @@ export default function Waitlist() {
     saved: savedApplications.length,
     approved: approvedApplications.length,
     rejected: rejectedApplications.length,
+  };
+
+  const handleApproveClick = (application: TraderApplication) => {
+    setTaggingApplication(application);
+    setTaggingAction('approve');
+    setDetailsDialogOpen(false);
+    setTaggingDialogOpen(true);
+  };
+
+  const handleSaveToRepositoryClick = (application: TraderApplication) => {
+    setTaggingApplication(application);
+    setTaggingAction('save');
+    setDetailsDialogOpen(false);
+    setTaggingDialogOpen(true);
+  };
+
+  const handleTaggingConfirm = (primaryTag: PrimaryTag, subTags: TraderSubTags) => {
+    if (!taggingApplication) return;
+    if (taggingAction === 'approve') {
+      approveMutation.mutate({
+        id: taggingApplication.id,
+        application: taggingApplication,
+        primaryTag,
+        subTags,
+      });
+    } else {
+      saveToRepositoryMutation.mutate({
+        id: taggingApplication.id,
+        application: taggingApplication,
+        primaryTag,
+        subTags,
+      });
+    }
+    setTaggingDialogOpen(false);
+    setTaggingApplication(null);
   };
 
   const isPending = approveMutation.isPending || saveToRepositoryMutation.isPending || rejectMutation.isPending || restoreToPendingMutation.isPending;
@@ -438,6 +486,16 @@ export default function Waitlist() {
                         </span>
                       </div>
                       <div className="flex gap-1 mt-2 flex-wrap">
+                        {application.primaryTag && (
+                          <Badge className={`text-xs ${
+                            application.primaryTag === 'produce' ? 'bg-emerald-100 text-emerald-700' :
+                            application.primaryTag === 'food' ? 'bg-orange-100 text-orange-700' :
+                            'bg-violet-100 text-violet-700'
+                          }`} data-testid={`badge-primary-tag-${application.id}`}>
+                            <Tag className="h-2.5 w-2.5 mr-1" />
+                            {PRIMARY_TAG_LABELS[application.primaryTag as PrimaryTag] || application.primaryTag}
+                          </Badge>
+                        )}
                         {application.selectedMarkets.slice(0, 3).map(market => (
                           <Badge key={market} variant="outline" className="text-xs">
                             <MapPin className="h-2.5 w-2.5 mr-1" />
@@ -508,6 +566,41 @@ export default function Waitlist() {
                     </div>
                   </div>
                 )}
+                {selectedApplication.primaryTag && (
+                  <>
+                    <div>
+                      <h4 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-3">Assigned Tags</h4>
+                      <div className="space-y-2">
+                        <Badge className={`text-xs ${
+                          selectedApplication.primaryTag === 'produce' ? 'bg-emerald-100 text-emerald-700' :
+                          selectedApplication.primaryTag === 'food' ? 'bg-orange-100 text-orange-700' :
+                          'bg-violet-100 text-violet-700'
+                        }`}>
+                          <Tag className="h-3 w-3 mr-1" />
+                          {PRIMARY_TAG_LABELS[selectedApplication.primaryTag as PrimaryTag] || selectedApplication.primaryTag}
+                        </Badge>
+                        {selectedApplication.subTags && (() => {
+                          try {
+                            const parsed = JSON.parse(selectedApplication.subTags) as Record<string, string[]>;
+                            return (
+                              <div className="flex flex-wrap gap-1 mt-2">
+                                {Object.entries(parsed).flatMap(([, values]) =>
+                                  values.map((v) => (
+                                    <Badge key={v} variant="secondary" className="text-xs">
+                                      {v}
+                                    </Badge>
+                                  ))
+                                )}
+                              </div>
+                            );
+                          } catch { return null; }
+                        })()}
+                      </div>
+                    </div>
+                    <Separator />
+                  </>
+                )}
+
                 {/* Contact Information */}
                 <div>
                   <h4 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-3">Contact Information</h4>
@@ -678,19 +771,19 @@ export default function Waitlist() {
                 </Button>
                 <Button 
                   variant="outline" 
-                  onClick={() => selectedApplication && saveToRepositoryMutation.mutate({ id: selectedApplication.id, application: selectedApplication })}
+                  onClick={() => selectedApplication && handleSaveToRepositoryClick(selectedApplication)}
                   disabled={isPending}
                   data-testid="button-save-repository"
                 >
-                  {saveToRepositoryMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Archive className="h-4 w-4 mr-1" />}
+                  <Archive className="h-4 w-4 mr-1" />
                   Save to Repository
                 </Button>
                 <Button 
-                  onClick={() => selectedApplication && approveMutation.mutate({ id: selectedApplication.id, application: selectedApplication })}
+                  onClick={() => selectedApplication && handleApproveClick(selectedApplication)}
                   disabled={isPending}
                   data-testid="button-approve"
                 >
-                  {approveMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <CheckCircle2 className="h-4 w-4 mr-1" />}
+                  <CheckCircle2 className="h-4 w-4 mr-1" />
                   Approve
                 </Button>
               </>
@@ -716,11 +809,11 @@ export default function Waitlist() {
                   Move to Pending
                 </Button>
                 <Button 
-                  onClick={() => selectedApplication && approveMutation.mutate({ id: selectedApplication.id, application: selectedApplication })}
+                  onClick={() => selectedApplication && handleApproveClick(selectedApplication)}
                   disabled={isPending}
                   data-testid="button-approve"
                 >
-                  {approveMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <CheckCircle2 className="h-4 w-4 mr-1" />}
+                  <CheckCircle2 className="h-4 w-4 mr-1" />
                   Approve
                 </Button>
               </>
@@ -737,11 +830,11 @@ export default function Waitlist() {
                   Restore to Pending
                 </Button>
                 <Button 
-                  onClick={() => selectedApplication && approveMutation.mutate({ id: selectedApplication.id, application: selectedApplication })}
+                  onClick={() => selectedApplication && handleApproveClick(selectedApplication)}
                   disabled={isPending}
                   data-testid="button-approve-rejected"
                 >
-                  {approveMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <CheckCircle2 className="h-4 w-4 mr-1" />}
+                  <CheckCircle2 className="h-4 w-4 mr-1" />
                   Approve
                 </Button>
               </>
@@ -898,6 +991,20 @@ export default function Waitlist() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <TraderTaggingDialog
+        open={taggingDialogOpen}
+        onOpenChange={(open) => {
+          setTaggingDialogOpen(open);
+          if (!open) setTaggingApplication(null);
+        }}
+        traderName={taggingApplication?.companyName || ''}
+        actionLabel={taggingAction === 'approve' ? 'Approve & Tag' : 'Save to Repository & Tag'}
+        onConfirm={handleTaggingConfirm}
+        isPending={approveMutation.isPending || saveToRepositoryMutation.isPending}
+        initialPrimaryTag={taggingApplication?.primaryTag}
+        initialSubTags={taggingApplication?.subTags}
+      />
     </OrganiserLayout>
   );
 }

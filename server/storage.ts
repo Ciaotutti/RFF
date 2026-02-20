@@ -143,7 +143,7 @@ export interface IStorage {
   getTraderApplicationsByStatus(status: string): Promise<TraderApplication[]>;
   getTraderApplicationById(id: string): Promise<TraderApplication | undefined>;
   createTraderApplication(application: InsertTraderApplication): Promise<TraderApplication>;
-  updateTraderApplicationStatus(id: string, status: string): Promise<TraderApplication | undefined>;
+  updateTraderApplicationStatus(id: string, status: string, tags?: { primaryTag?: string; subTags?: string }): Promise<TraderApplication | undefined>;
   deleteTraderApplication(id: string): Promise<boolean>;
   createApplicationMessage(data: InsertApplicationMessage): Promise<ApplicationMessage>;
   
@@ -729,10 +729,13 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
-  async updateTraderApplicationStatus(id: string, status: string): Promise<TraderApplication | undefined> {
+  async updateTraderApplicationStatus(id: string, status: string, tags?: { primaryTag?: string; subTags?: string }): Promise<TraderApplication | undefined> {
+    const updateData: Record<string, any> = { status, updatedAt: new Date() };
+    if (tags?.primaryTag) updateData.primaryTag = tags.primaryTag;
+    if (tags?.subTags) updateData.subTags = tags.subTags;
     const [updated] = await db
       .update(traderApplications)
-      .set({ status, updatedAt: new Date() })
+      .set(updateData)
       .where(eq(traderApplications.id, id))
       .returning();
     return updated || undefined;

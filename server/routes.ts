@@ -1728,7 +1728,7 @@ export async function registerRoutes(
 
   app.patch("/api/trader-applications/:id/status", async (req, res) => {
     try {
-      const { status, automatedMessage } = req.body;
+      const { status, automatedMessage, primaryTag, subTags } = req.body;
       if (!status || !['pending', 'saved', 'approved', 'rejected'].includes(status)) {
         return res.status(400).json({ error: "Invalid status" });
       }
@@ -1738,7 +1738,8 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Application not found" });
       }
 
-      const application = await storage.updateTraderApplicationStatus(req.params.id, status);
+      const tagData = primaryTag ? { primaryTag, subTags: typeof subTags === 'string' ? subTags : JSON.stringify(subTags) } : undefined;
+      const application = await storage.updateTraderApplicationStatus(req.params.id, status, tagData);
       if (!application) {
         return res.status(404).json({ error: "Application not found" });
       }
@@ -1769,6 +1770,8 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Application not found" });
       }
 
+      const { primaryTag, subTags } = req.body || {};
+
       const stallSizeMap: Record<string, string> = {
         'stall': 'medium',
         'small': 'small',
@@ -1779,7 +1782,7 @@ export async function registerRoutes(
         'trailer': 'large',
       };
       
-      const traderData = {
+      const traderData: any = {
         businessName: application.companyName,
         contactName: application.contactName,
         email: application.email,
@@ -1806,9 +1809,13 @@ export async function registerRoutes(
         qualityStandards: application.qualityStandards || [],
       };
 
+      if (primaryTag) traderData.primaryTag = primaryTag;
+      if (subTags) traderData.subTags = typeof subTags === 'string' ? subTags : JSON.stringify(subTags);
+
       const trader = await storage.createTrader(traderData);
       
-      await storage.updateTraderApplicationStatus(req.params.id, 'approved');
+      const tagData = primaryTag ? { primaryTag, subTags: typeof subTags === 'string' ? subTags : JSON.stringify(subTags) } : undefined;
+      await storage.updateTraderApplicationStatus(req.params.id, 'approved', tagData);
 
       await logActivity({
         actionType: 'application_approved',
