@@ -3104,6 +3104,32 @@ export async function registerRoutes(
     }
   });
 
+  app.patch("/api/staff-members/:id/profile", async (req, res) => {
+    try {
+      const profileSchema = z.object({
+        name: z.string().optional(),
+        phone: z.string().optional(),
+        address: z.string().optional(),
+        nextOfKinName: z.string().optional(),
+        nextOfKinPhone: z.string().optional(),
+        nextOfKinRelation: z.string().optional(),
+      });
+      const profileData = profileSchema.parse(req.body);
+      const staff = await storage.getStaffMemberById(req.params.id);
+      if (!staff) {
+        return res.status(404).json({ error: "Staff member not found" });
+      }
+      const updated = await storage.updateStaffMember(req.params.id, profileData);
+      res.json(updated);
+    } catch (error: any) {
+      console.error("Error updating staff profile:", error);
+      if (error.name === "ZodError") {
+        return res.status(400).json({ error: "Invalid data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update profile" });
+    }
+  });
+
   app.get("/api/staff-invite/:token", async (req, res) => {
     try {
       const staff = await storage.getStaffMemberByInviteToken(req.params.token);

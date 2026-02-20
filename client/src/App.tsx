@@ -30,6 +30,9 @@ import OrganiserInterestRequests from "@/pages/organiser/OrganiserInterestReques
 import OrganiserApprovals from "@/pages/organiser/OrganiserApprovals";
 import Staffing from "@/pages/organiser/Staffing";
 import StaffInvite from "@/pages/StaffInvite";
+import StaffMyProfile from "@/pages/StaffMyProfile";
+import OrganiserLayout from "@/components/OrganiserLayout";
+import MarketManagerLayout from "@/components/MarketManagerLayout";
 import MarketSelect from "@/pages/market-manager/MarketSelect";
 import MarketManagerDashboard from "@/pages/market-manager/Dashboard";
 import OpeningChecks from "@/pages/market-manager/OpeningChecks";
@@ -43,6 +46,46 @@ import QuickComms from "@/pages/market-manager/QuickComms";
 import DailySummary from "@/pages/market-manager/DailySummary";
 import EmergencyProcedures from "@/pages/market-manager/EmergencyProcedures";
 import TraderProfiles from "@/pages/market-manager/TraderProfiles";
+import { useQuery } from "@tanstack/react-query";
+import type { StaffMember } from "@shared/schema";
+
+function OrganiserStaffProfile() {
+  const { data: staffMembers = [] } = useQuery<StaffMember[]>({
+    queryKey: ["/api/staff-members"],
+    queryFn: async () => {
+      const res = await fetch("/api/staff-members");
+      return res.json();
+    },
+  });
+  const organiserStaff = staffMembers.find(s => s.role === "organiser") || staffMembers[0];
+  if (!organiserStaff) {
+    return (
+      <OrganiserLayout>
+        <div className="text-center py-12 text-muted-foreground">No staff profile found. Please set up a staff member first.</div>
+      </OrganiserLayout>
+    );
+  }
+  return <StaffMyProfile staffId={organiserStaff.id} layout={OrganiserLayout} />;
+}
+
+function MarketManagerStaffProfile({ marketId }: { marketId: string }) {
+  const { data: staffMembers = [] } = useQuery<StaffMember[]>({
+    queryKey: ["/api/staff-members"],
+    queryFn: async () => {
+      const res = await fetch("/api/staff-members");
+      return res.json();
+    },
+  });
+  const mmStaff = staffMembers.find(s => s.role === "market_manager") || staffMembers[0];
+  if (!mmStaff) {
+    return (
+      <MarketManagerLayout>
+        <div className="text-center py-12 text-muted-foreground">No staff profile found. Please set up a staff member first.</div>
+      </MarketManagerLayout>
+    );
+  }
+  return <StaffMyProfile staffId={mmStaff.id} layout={MarketManagerLayout} />;
+}
 
 function Router() {
   return (
@@ -78,6 +121,7 @@ function Router() {
       <Route path="/organiser/messaging" component={BulkMessaging} />
       <Route path="/organiser/interest-requests" component={OrganiserInterestRequests} />
       <Route path="/organiser/staffing" component={Staffing} />
+      <Route path="/organiser/my-profile">{() => <OrganiserStaffProfile />}</Route>
 
       {/* Staff Invite Route */}
       <Route path="/staff-invite/:token" component={StaffInvite} />
@@ -96,6 +140,7 @@ function Router() {
       <Route path="/market-manager/:marketId/summary" component={DailySummary} />
       <Route path="/market-manager/:marketId/emergency" component={EmergencyProcedures} />
       <Route path="/market-manager/:marketId/profiles" component={TraderProfiles} />
+      <Route path="/market-manager/:marketId/my-profile">{(params: { marketId: string }) => <MarketManagerStaffProfile marketId={params.marketId} />}</Route>
 
       <Route component={NotFound} />
     </Switch>

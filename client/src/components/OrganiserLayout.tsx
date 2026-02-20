@@ -13,7 +13,8 @@ import {
   MessageSquare,
   Store,
   Inbox,
-  UserPlus
+  UserPlus,
+  User
 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -65,6 +66,7 @@ export default function OrganiserLayout({ children }: LayoutProps) {
     { icon: MessageSquare, label: "Messaging", href: "/organiser/messaging", badge: unreadMessageCount > 0 ? unreadMessageCount : undefined },
     { icon: FileText, label: "Approvals", href: "/organiser/approvals" },
     { icon: UserPlus, label: "Staffing", href: "/organiser/staffing" },
+    { icon: User, label: "My Profile", href: "/organiser/my-profile" },
   ];
 
   return (
