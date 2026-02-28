@@ -1535,7 +1535,7 @@ export async function registerRoutes(
   });
 
   // Trader category access routes
-  app.get("/api/category-access", requiresAuth, async (_req, res) => {
+  app.get("/api/category-access", requireStaff, async (_req, res) => {
     try {
       res.set('Cache-Control', 'no-store');
       const access = await storage.getAllCategoryAccess();
@@ -1557,7 +1557,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/category-access/category/:categoryId", requiresAuth, async (req, res) => {
+  app.get("/api/category-access/category/:categoryId", requireStaff, async (req, res) => {
     try {
       const access = await storage.getCategoryAccessByCategoryId(req.params.categoryId);
       res.json(access);
@@ -2554,7 +2554,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/trader-notifications", requiresAuth, async (req, res) => {
+  app.post("/api/trader-notifications", requireStaff, async (req, res) => {
     try {
       const { insertTraderNotificationSchema } = await import("@shared/schema");
       const validationResult = insertTraderNotificationSchema.safeParse(req.body);
@@ -2949,6 +2949,8 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Document not found" });
       }
 
+      if (isTraderRole(req) && document.traderId !== req.session.user!.entityId) return denyAccess(res);
+
       if (document.traderId !== traderId) {
         return res.status(403).json({ error: "You are not authorized to parse this document" });
       }
@@ -2999,6 +3001,8 @@ export async function registerRoutes(
       if (!document) {
         return res.status(404).json({ error: "Document not found" });
       }
+
+      if (isTraderRole(req) && document.traderId !== req.session.user!.entityId) return denyAccess(res);
 
       if (document.traderId !== traderId) {
         return res.status(403).json({ error: "You are not authorized to confirm this document" });
