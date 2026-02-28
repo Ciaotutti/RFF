@@ -36,7 +36,16 @@ import {
   Truck,
   Ruler,
   Star,
-  User
+  User,
+  UserCheck,
+  Shield,
+  MessageSquarePlus,
+  Clock,
+  Trash2,
+  Flag,
+  ThumbsUp,
+  Info,
+  Tag
 } from "lucide-react";
 import { Link, useRoute } from "wouter";
 import { Separator } from "@/components/ui/separator";
@@ -48,10 +57,10 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
-import type { Trader, MarketCategory, TraderCategoryAccess, ComplianceDocument, TraderNote, ConversationThread, ConversationMessage } from "@shared/schema";
+import type { Trader, MarketCategory, TraderCategoryAccess, ComplianceDocument, TraderNote, ConversationThread, ConversationMessage, ScorecardFeedback, ScorecardNote, Market } from "@shared/schema";
 import { PRIMARY_TAG_LABELS, type PrimaryTag } from "@shared/tagConstants";
-import { Tag } from "lucide-react";
 
 const DOCUMENT_TYPE_LABELS: Record<string, string> = {
   insurance: 'Insurance',
@@ -76,6 +85,68 @@ const DOCUMENT_TYPES = [
   'gas_safety_certificate',
   'pat_certificate'
 ] as const;
+
+function ScorecardStarRating({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  return (
+    <div className="flex gap-1">
+      {[1, 2, 3, 4, 5].map((star) => (
+        <button
+          key={star}
+          type="button"
+          onClick={() => onChange(star)}
+          className="focus:outline-none"
+        >
+          <Star
+            className={`h-6 w-6 transition-colors ${
+              star <= value ? "fill-amber-400 text-amber-400" : "text-slate-300 hover:text-amber-300"
+            }`}
+          />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function ScorecardDisplayStars({ rating }: { rating: number }) {
+  if (rating === 0) return <span className="text-sm text-slate-400">Not rated</span>;
+  return (
+    <div className="flex gap-0.5">
+      {[1, 2, 3, 4, 5].map((star) => (
+        <Star
+          key={star}
+          className={`h-4 w-4 ${
+            star <= Math.round(rating) ? "fill-amber-400 text-amber-400" : "text-slate-200"
+          }`}
+        />
+      ))}
+    </div>
+  );
+}
+
+function getScorecardNoteTypeIcon(type: string) {
+  switch (type) {
+    case "positive": return <ThumbsUp className="h-4 w-4 text-emerald-600" />;
+    case "warning": return <AlertTriangle className="h-4 w-4 text-amber-600" />;
+    case "complaint": return <Flag className="h-4 w-4 text-red-600" />;
+    default: return <Info className="h-4 w-4 text-blue-600" />;
+  }
+}
+
+function getScorecardNoteTypeBadge(type: string) {
+  switch (type) {
+    case "positive": return <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100">Positive</Badge>;
+    case "warning": return <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-100">Warning</Badge>;
+    case "complaint": return <Badge className="bg-red-100 text-red-700 hover:bg-red-100">Complaint</Badge>;
+    default: return <Badge className="bg-blue-100 text-blue-700 hover:bg-blue-100">General</Badge>;
+  }
+}
+
+function getScorecardScoreColor(score: number): string {
+  if (score >= 4) return "text-emerald-600";
+  if (score >= 3) return "text-amber-600";
+  if (score >= 1) return "text-red-600";
+  return "text-slate-400";
+}
 
 export default function OrganiserTraderDetail() {
   const [match, params] = useRoute("/organiser/traders/:id");
@@ -119,6 +190,31 @@ export default function OrganiserTraderDetail() {
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [sendingSummary, setSendingSummary] = useState(false);
   
+  const [scorecardSummary, setScorecardSummary] = useState<{
+    attendance: { total: number; onTime: number; late: number; noShow: number; rate: number; punctualityRate: number };
+    compliance: { total: number; approved: number; expired: number; rate: number };
+    feedback: { count: number; avgAttitude: number; avgPresentation: number; avgRules: number };
+    overallScore: number;
+  } | null>(null);
+  const [scorecardFeedbackList, setScorecardFeedbackList] = useState<ScorecardFeedback[]>([]);
+  const [scorecardNotes, setScorecardNotes] = useState<ScorecardNote[]>([]);
+  const [scorecardMarkets, setScorecardMarkets] = useState<Market[]>([]);
+  const [showScorecardFeedbackDialog, setShowScorecardFeedbackDialog] = useState(false);
+  const [showScorecardNoteDialog, setShowScorecardNoteDialog] = useState(false);
+  const [scorecardFeedbackData, setScorecardFeedbackData] = useState({
+    attitudeRating: 0,
+    presentationRating: 0,
+    rulesRating: 0,
+    comment: "",
+  });
+  const [scorecardNoteData, setScorecardNoteData] = useState({
+    noteType: "general",
+    content: "",
+  });
+  const [submittingScorecardFeedback, setSubmittingScorecardFeedback] = useState(false);
+  const [submittingScorecardNote, setSubmittingScorecardNote] = useState(false);
+  const [deletingScorecardNote, setDeletingScorecardNote] = useState<string | null>(null);
+  
   const traderId = params?.id;
 
   useEffect(() => {
@@ -129,13 +225,17 @@ export default function OrganiserTraderDetail() {
 
   const fetchData = async () => {
     try {
-      const [traderRes, categoriesRes, accessRes, checkInsRes, documentsRes, notesRes] = await Promise.all([
+      const [traderRes, categoriesRes, accessRes, checkInsRes, documentsRes, notesRes, scorecardSummaryRes, scorecardFeedbackRes, scorecardNotesRes, marketsRes] = await Promise.all([
         fetch(`/api/traders/${traderId}`),
         fetch('/api/market-categories'),
         fetch(`/api/category-access/trader/${traderId}`),
         fetch(`/api/traders/${traderId}/check-ins`),
         fetch(`/api/documents/trader/${traderId}`),
-        fetch(`/api/traders/${traderId}/notes`)
+        fetch(`/api/traders/${traderId}/notes`),
+        fetch(`/api/scorecard-summary/trader/${traderId}`),
+        fetch(`/api/scorecard-feedback/trader/${traderId}`),
+        fetch(`/api/scorecard-notes/trader/${traderId}`),
+        fetch('/api/markets')
       ]);
       
       if (traderRes.ok) {
@@ -163,10 +263,122 @@ export default function OrganiserTraderDetail() {
         const notesData = await notesRes.json();
         setTraderNotes(notesData);
       }
+      if (scorecardSummaryRes.ok) {
+        setScorecardSummary(await scorecardSummaryRes.json());
+      }
+      if (scorecardFeedbackRes.ok) {
+        setScorecardFeedbackList(await scorecardFeedbackRes.json());
+      }
+      if (scorecardNotesRes.ok) {
+        setScorecardNotes(await scorecardNotesRes.json());
+      }
+      if (marketsRes.ok) {
+        setScorecardMarkets(await marketsRes.json());
+      }
     } catch (error) {
       console.error('Failed to fetch data:', error);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const fetchScorecardData = async () => {
+    if (!traderId) return;
+    try {
+      const [summaryRes, feedbackRes, notesRes, marketsRes] = await Promise.all([
+        fetch(`/api/scorecard-summary/trader/${traderId}`),
+        fetch(`/api/scorecard-feedback/trader/${traderId}`),
+        fetch(`/api/scorecard-notes/trader/${traderId}`),
+        fetch('/api/markets')
+      ]);
+      if (summaryRes.ok) setScorecardSummary(await summaryRes.json());
+      if (feedbackRes.ok) setScorecardFeedbackList(await feedbackRes.json());
+      if (notesRes.ok) setScorecardNotes(await notesRes.json());
+      if (marketsRes.ok) setScorecardMarkets(await marketsRes.json());
+    } catch (error) {
+      console.error('Failed to fetch scorecard data:', error);
+    }
+  };
+
+  const getScorecardMarketName = (marketId: string | null) => {
+    if (!marketId) return "General";
+    const market = scorecardMarkets.find(m => m.id === marketId);
+    return market ? market.name : "Unknown Market";
+  };
+
+  const handleSubmitScorecardFeedback = async () => {
+    const hasRating = scorecardFeedbackData.attitudeRating > 0 || scorecardFeedbackData.presentationRating > 0 || scorecardFeedbackData.rulesRating > 0;
+    if (!hasRating && !scorecardFeedbackData.comment.trim()) {
+      toast({ title: "Error", description: "Please provide at least one rating or comment", variant: "destructive" });
+      return;
+    }
+    setSubmittingScorecardFeedback(true);
+    try {
+      const res = await fetch("/api/scorecard-feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          traderId,
+          submittedBy: "Organiser",
+          submitterRole: "organiser",
+          attitudeRating: scorecardFeedbackData.attitudeRating || undefined,
+          presentationRating: scorecardFeedbackData.presentationRating || undefined,
+          rulesRating: scorecardFeedbackData.rulesRating || undefined,
+          comment: scorecardFeedbackData.comment.trim() || undefined,
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to submit feedback");
+      toast({ title: "Feedback Submitted", description: "Your rating has been recorded" });
+      setShowScorecardFeedbackDialog(false);
+      setScorecardFeedbackData({ attitudeRating: 0, presentationRating: 0, rulesRating: 0, comment: "" });
+      fetchScorecardData();
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to submit feedback", variant: "destructive" });
+    } finally {
+      setSubmittingScorecardFeedback(false);
+    }
+  };
+
+  const handleSubmitScorecardNote = async () => {
+    if (!scorecardNoteData.content.trim()) {
+      toast({ title: "Error", description: "Please enter a note", variant: "destructive" });
+      return;
+    }
+    setSubmittingScorecardNote(true);
+    try {
+      const res = await fetch("/api/scorecard-notes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          traderId,
+          authorName: "Organiser",
+          noteType: scorecardNoteData.noteType,
+          content: scorecardNoteData.content.trim(),
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to add note");
+      toast({ title: "Note Added", description: "Your note has been saved to the scorecard" });
+      setShowScorecardNoteDialog(false);
+      setScorecardNoteData({ noteType: "general", content: "" });
+      fetchScorecardData();
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to add note", variant: "destructive" });
+    } finally {
+      setSubmittingScorecardNote(false);
+    }
+  };
+
+  const handleDeleteScorecardNote = async (noteId: string) => {
+    setDeletingScorecardNote(noteId);
+    try {
+      const res = await fetch(`/api/scorecard-notes/${noteId}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete note");
+      toast({ title: "Note Deleted" });
+      fetchScorecardData();
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to delete note", variant: "destructive" });
+    } finally {
+      setDeletingScorecardNote(null);
     }
   };
 
@@ -747,6 +959,13 @@ export default function OrganiserTraderDetail() {
                 >
                   Booking History
                 </TabsTrigger>
+                <TabsTrigger 
+                  value="scorecard" 
+                  className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3"
+                  data-testid="tab-scorecard"
+                >
+                  Scorecard
+                </TabsTrigger>
               </TabsList>
 
               <TabsContent value="profile" className="space-y-6 mt-6">
@@ -1283,6 +1502,275 @@ export default function OrganiserTraderDetail() {
                   </CardContent>
                 </Card>
               </TabsContent>
+
+              <TabsContent value="scorecard" className="space-y-6 mt-6">
+                {scorecardSummary ? (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className={`text-3xl font-bold ${getScorecardScoreColor(scorecardSummary.overallScore)}`} data-testid="text-scorecard-overall-score">
+                          {scorecardSummary.overallScore > 0 ? scorecardSummary.overallScore.toFixed(1) : "-"}
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium text-slate-700">Overall Score</p>
+                          <p className="text-xs text-slate-500">out of 5.0</p>
+                        </div>
+                      </div>
+                      <div className="flex gap-2">
+                        <Button
+                          className="bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700"
+                          onClick={() => setShowScorecardFeedbackDialog(true)}
+                          data-testid="button-scorecard-add-feedback"
+                        >
+                          <Star className="h-4 w-4 mr-2" />
+                          Add Rating
+                        </Button>
+                        <Button
+                          variant="outline"
+                          onClick={() => setShowScorecardNoteDialog(true)}
+                          data-testid="button-scorecard-add-note"
+                        >
+                          <Plus className="h-4 w-4 mr-2" />
+                          Add Note
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <Card className="border-0 shadow-lg shadow-slate-200/50">
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-sm font-medium flex items-center gap-2">
+                            <UserCheck className="h-4 w-4 text-blue-600" />
+                            Attendance
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          {scorecardSummary.attendance.total > 0 ? (
+                            <div className="space-y-3">
+                              <div className="flex items-end gap-2">
+                                <p className={`text-3xl font-bold ${scorecardSummary.attendance.rate >= 80 ? "text-emerald-600" : scorecardSummary.attendance.rate >= 60 ? "text-amber-600" : "text-red-600"}`} data-testid="text-scorecard-attendance-rate">
+                                  {scorecardSummary.attendance.rate}%
+                                </p>
+                                <p className="text-sm text-slate-500 pb-1">attendance rate</p>
+                              </div>
+                              <Progress value={scorecardSummary.attendance.rate} className="h-2" />
+                              <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                                <div>
+                                  <p className="font-semibold text-emerald-600" data-testid="text-scorecard-ontime">{scorecardSummary.attendance.onTime}</p>
+                                  <p className="text-slate-500">On Time</p>
+                                </div>
+                                <div>
+                                  <p className="font-semibold text-amber-600" data-testid="text-scorecard-late">{scorecardSummary.attendance.late}</p>
+                                  <p className="text-slate-500">Late</p>
+                                </div>
+                                <div>
+                                  <p className="font-semibold text-red-600" data-testid="text-scorecard-noshow">{scorecardSummary.attendance.noShow}</p>
+                                  <p className="text-slate-500">No Show</p>
+                                </div>
+                              </div>
+                            </div>
+                          ) : (
+                            <p className="text-sm text-slate-400 py-4">No attendance data yet</p>
+                          )}
+                        </CardContent>
+                      </Card>
+
+                      <Card className="border-0 shadow-lg shadow-slate-200/50">
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-sm font-medium flex items-center gap-2">
+                            <Shield className="h-4 w-4 text-violet-600" />
+                            Document Compliance
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          {scorecardSummary.compliance.total > 0 ? (
+                            <div className="space-y-3">
+                              <div className="flex items-end gap-2">
+                                <p className={`text-3xl font-bold ${scorecardSummary.compliance.rate >= 80 ? "text-emerald-600" : scorecardSummary.compliance.rate >= 60 ? "text-amber-600" : "text-red-600"}`} data-testid="text-scorecard-compliance-rate">
+                                  {scorecardSummary.compliance.rate}%
+                                </p>
+                                <p className="text-sm text-slate-500 pb-1">approved</p>
+                              </div>
+                              <Progress value={scorecardSummary.compliance.rate} className="h-2" />
+                              <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                                <div>
+                                  <p className="font-semibold text-emerald-600">{scorecardSummary.compliance.approved}</p>
+                                  <p className="text-slate-500">Approved</p>
+                                </div>
+                                <div>
+                                  <p className="font-semibold text-red-600">{scorecardSummary.compliance.expired}</p>
+                                  <p className="text-slate-500">Expired</p>
+                                </div>
+                                <div>
+                                  <p className="font-semibold text-slate-600">{scorecardSummary.compliance.total}</p>
+                                  <p className="text-slate-500">Total</p>
+                                </div>
+                              </div>
+                            </div>
+                          ) : (
+                            <p className="text-sm text-slate-400 py-4">No documents uploaded</p>
+                          )}
+                        </CardContent>
+                      </Card>
+
+                      <Card className="border-0 shadow-lg shadow-slate-200/50">
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-sm font-medium flex items-center gap-2">
+                            <Star className="h-4 w-4 text-amber-500" />
+                            Feedback Ratings
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          {scorecardSummary.feedback.count > 0 ? (
+                            <div className="space-y-3">
+                              <div className="space-y-2">
+                                <div className="flex items-center justify-between">
+                                  <span className="text-xs text-slate-500">Attitude</span>
+                                  <ScorecardDisplayStars rating={scorecardSummary.feedback.avgAttitude} />
+                                </div>
+                                <div className="flex items-center justify-between">
+                                  <span className="text-xs text-slate-500">Presentation</span>
+                                  <ScorecardDisplayStars rating={scorecardSummary.feedback.avgPresentation} />
+                                </div>
+                                <div className="flex items-center justify-between">
+                                  <span className="text-xs text-slate-500">Market Rules</span>
+                                  <ScorecardDisplayStars rating={scorecardSummary.feedback.avgRules} />
+                                </div>
+                              </div>
+                              <p className="text-xs text-slate-400">{scorecardSummary.feedback.count} review{scorecardSummary.feedback.count !== 1 ? 's' : ''} total</p>
+                            </div>
+                          ) : (
+                            <p className="text-sm text-slate-400 py-4">No feedback yet</p>
+                          )}
+                        </CardContent>
+                      </Card>
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                      <Card className="border-0 shadow-lg shadow-slate-200/50">
+                        <CardHeader>
+                          <CardTitle className="text-lg flex items-center gap-2">
+                            <MessageSquarePlus className="h-5 w-5 text-violet-600" />
+                            Feedback History
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          {scorecardFeedbackList.length === 0 ? (
+                            <p className="text-sm text-slate-400 py-4">No feedback has been submitted yet</p>
+                          ) : (
+                            <div className="space-y-4">
+                              {scorecardFeedbackList.map((fb) => (
+                                <div key={fb.id} className="border rounded-lg p-3 space-y-2" data-testid={`scorecard-feedback-item-${fb.id}`}>
+                                  <div className="flex items-center justify-between">
+                                    <div className="flex items-center gap-2">
+                                      <Badge variant="outline" className="text-xs">
+                                        {fb.submitterRole === "organiser" ? "Organiser" : "Market Manager"}
+                                      </Badge>
+                                      <span className="text-sm font-medium text-slate-700">{fb.submittedBy}</span>
+                                    </div>
+                                    <div className="flex items-center gap-1 text-xs text-slate-400">
+                                      <Clock className="h-3 w-3" />
+                                      {new Date(fb.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                                    </div>
+                                  </div>
+                                  {fb.marketId && (
+                                    <p className="text-xs text-slate-500">Market: {getScorecardMarketName(fb.marketId)}</p>
+                                  )}
+                                  <div className="grid grid-cols-3 gap-2 text-xs">
+                                    {fb.attitudeRating && (
+                                      <div>
+                                        <span className="text-slate-500">Attitude</span>
+                                        <div className="flex gap-0.5 mt-0.5">
+                                          {[1,2,3,4,5].map(s => (
+                                            <Star key={s} className={`h-3 w-3 ${s <= fb.attitudeRating! ? "fill-amber-400 text-amber-400" : "text-slate-200"}`} />
+                                          ))}
+                                        </div>
+                                      </div>
+                                    )}
+                                    {fb.presentationRating && (
+                                      <div>
+                                        <span className="text-slate-500">Presentation</span>
+                                        <div className="flex gap-0.5 mt-0.5">
+                                          {[1,2,3,4,5].map(s => (
+                                            <Star key={s} className={`h-3 w-3 ${s <= fb.presentationRating! ? "fill-amber-400 text-amber-400" : "text-slate-200"}`} />
+                                          ))}
+                                        </div>
+                                      </div>
+                                    )}
+                                    {fb.rulesRating && (
+                                      <div>
+                                        <span className="text-slate-500">Rules</span>
+                                        <div className="flex gap-0.5 mt-0.5">
+                                          {[1,2,3,4,5].map(s => (
+                                            <Star key={s} className={`h-3 w-3 ${s <= fb.rulesRating! ? "fill-amber-400 text-amber-400" : "text-slate-200"}`} />
+                                          ))}
+                                        </div>
+                                      </div>
+                                    )}
+                                  </div>
+                                  {fb.comment && (
+                                    <p className="text-sm text-slate-600 italic">"{fb.comment}"</p>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </CardContent>
+                      </Card>
+
+                      <Card className="border-0 shadow-lg shadow-slate-200/50">
+                        <CardHeader>
+                          <CardTitle className="text-lg flex items-center gap-2">
+                            <Flag className="h-5 w-5 text-blue-600" />
+                            Notes & Flags
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          {scorecardNotes.length === 0 ? (
+                            <p className="text-sm text-slate-400 py-4">No notes have been added yet</p>
+                          ) : (
+                            <div className="space-y-3">
+                              {scorecardNotes.map((note) => (
+                                <div key={note.id} className="border rounded-lg p-3 space-y-2" data-testid={`scorecard-note-item-${note.id}`}>
+                                  <div className="flex items-center justify-between">
+                                    <div className="flex items-center gap-2">
+                                      {getScorecardNoteTypeIcon(note.noteType)}
+                                      {getScorecardNoteTypeBadge(note.noteType)}
+                                      <span className="text-sm text-slate-600">by {note.authorName}</span>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                      <span className="text-xs text-slate-400">
+                                        {new Date(note.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                                      </span>
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-6 w-6 text-slate-400 hover:text-red-600"
+                                        onClick={() => handleDeleteScorecardNote(note.id)}
+                                        disabled={deletingScorecardNote === note.id}
+                                        data-testid={`button-scorecard-delete-note-${note.id}`}
+                                      >
+                                        <Trash2 className="h-3 w-3" />
+                                      </Button>
+                                    </div>
+                                  </div>
+                                  <p className="text-sm text-slate-700">{note.content}</p>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </CardContent>
+                      </Card>
+                    </div>
+                  </>
+                ) : (
+                  <Card>
+                    <CardContent className="py-8">
+                      <p className="text-sm text-muted-foreground text-center">No scorecard data available yet.</p>
+                    </CardContent>
+                  </Card>
+                )}
+              </TabsContent>
             </Tabs>
           </div>
         </div>
@@ -1685,6 +2173,100 @@ export default function OrganiserTraderDetail() {
                 Send Summary
               </Button>
             </DialogFooter>
+          </DialogContent>
+        </Dialog>
+        <Dialog open={showScorecardFeedbackDialog} onOpenChange={setShowScorecardFeedbackDialog}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Rate Trader</DialogTitle>
+              <DialogDescription>
+                Add your rating for {trader.businessName}. All ratings are optional.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-5 py-2">
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">Attitude / Professionalism</Label>
+                <ScorecardStarRating value={scorecardFeedbackData.attitudeRating} onChange={(v) => setScorecardFeedbackData(d => ({ ...d, attitudeRating: v }))} />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">Stall Presentation</Label>
+                <ScorecardStarRating value={scorecardFeedbackData.presentationRating} onChange={(v) => setScorecardFeedbackData(d => ({ ...d, presentationRating: v }))} />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">Following Market Rules</Label>
+                <ScorecardStarRating value={scorecardFeedbackData.rulesRating} onChange={(v) => setScorecardFeedbackData(d => ({ ...d, rulesRating: v }))} />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">Comment (optional)</Label>
+                <Textarea
+                  placeholder="Any additional notes..."
+                  value={scorecardFeedbackData.comment}
+                  onChange={(e) => setScorecardFeedbackData(d => ({ ...d, comment: e.target.value }))}
+                  rows={3}
+                  data-testid="input-scorecard-feedback-comment"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <Button variant="outline" onClick={() => setShowScorecardFeedbackDialog(false)}>Cancel</Button>
+                <Button
+                  onClick={handleSubmitScorecardFeedback}
+                  disabled={submittingScorecardFeedback}
+                  className="bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700"
+                  data-testid="button-submit-scorecard-feedback"
+                >
+                  {submittingScorecardFeedback && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+                  Submit Rating
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={showScorecardNoteDialog} onOpenChange={setShowScorecardNoteDialog}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Add Note</DialogTitle>
+              <DialogDescription>
+                Add a note or flag to {trader.businessName}'s scorecard.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-2">
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">Type</Label>
+                <Select value={scorecardNoteData.noteType} onValueChange={(v) => setScorecardNoteData(d => ({ ...d, noteType: v }))}>
+                  <SelectTrigger data-testid="select-scorecard-note-type">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="general">General Note</SelectItem>
+                    <SelectItem value="positive">Positive Feedback</SelectItem>
+                    <SelectItem value="warning">Warning</SelectItem>
+                    <SelectItem value="complaint">Complaint</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">Note</Label>
+                <Textarea
+                  placeholder="Enter your note..."
+                  value={scorecardNoteData.content}
+                  onChange={(e) => setScorecardNoteData(d => ({ ...d, content: e.target.value }))}
+                  rows={4}
+                  data-testid="input-scorecard-note-content"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <Button variant="outline" onClick={() => setShowScorecardNoteDialog(false)}>Cancel</Button>
+                <Button
+                  onClick={handleSubmitScorecardNote}
+                  disabled={submittingScorecardNote}
+                  data-testid="button-submit-scorecard-note"
+                >
+                  {submittingScorecardNote && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+                  Add Note
+                </Button>
+              </div>
+            </div>
           </DialogContent>
         </Dialog>
     </OrganiserLayout>
