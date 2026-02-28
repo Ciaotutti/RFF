@@ -319,7 +319,7 @@ function EmergencyContactsSection({
 export default function Markets() {
   const [, setLocation] = useLocation();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingMarket, setEditingMarket] = useState<MarketCategory | null>(null);
   const [togglingLockId, setTogglingLockId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<MarketCategory>>({});
   const [createEmergencyContacts, setCreateEmergencyContacts] = useState(DEFAULT_EMERGENCY_CONTACTS.map(c => ({ ...c })));
@@ -372,7 +372,7 @@ export default function Markets() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/market-categories"] });
-      setEditingId(null);
+      setEditingMarket(null);
       setEditForm({});
       toast({ title: "Market Updated", description: "Market details have been updated." });
     },
@@ -424,7 +424,7 @@ export default function Markets() {
   };
 
   const startEdit = (market: MarketCategory) => {
-    setEditingId(market.id);
+    setEditingMarket(market);
     setEditForm({
       name: market.name,
       location: market.location || "",
@@ -437,8 +437,8 @@ export default function Markets() {
   };
 
   const saveEdit = () => {
-    if (editingId) {
-      updateMutation.mutate({ id: editingId, data: editForm });
+    if (editingMarket) {
+      updateMutation.mutate({ id: editingMarket.id, data: editForm });
     }
   };
 
@@ -559,12 +559,10 @@ export default function Markets() {
             {markets.map((market) => (
               <Card
                 key={market.id}
-                className={`group hover:shadow-md transition-all ${editingId !== market.id ? 'cursor-pointer' : ''}`}
+                className="group hover:shadow-md transition-all cursor-pointer"
                 data-testid={`card-market-${market.id}`}
                 onClick={() => {
-                  if (editingId !== market.id) {
-                    setLocation(`/organiser/events?category=${market.id}`);
-                  }
+                  setLocation(`/organiser/events?category=${market.id}`);
                 }}
               >
                 <CardHeader className="pb-3">
@@ -572,205 +570,206 @@ export default function Markets() {
                     <Badge variant="outline" className="mb-2">
                       Market
                     </Badge>
-                    {editingId !== market.id && (
-                      <div className="flex gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            startEdit(market);
-                          }}
-                          data-testid={`button-edit-market-${market.id}`}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className={`h-8 w-8 ${market.locked ? 'text-amber-600 hover:text-amber-700' : 'text-muted-foreground hover:text-foreground'}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toggleLockMutation.mutate({ id: market.id, locked: !market.locked });
-                          }}
-                          disabled={togglingLockId === market.id}
-                          title={market.locked ? "Unlock market" : "Lock market"}
-                          data-testid={`button-lock-market-${market.id}`}
-                        >
-                          {togglingLockId === market.id ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : market.locked ? (
-                            <Lock className="h-4 w-4" />
-                          ) : (
-                            <Unlock className="h-4 w-4" />
-                          )}
-                        </Button>
-                      </div>
-                    )}
+                    <div className="flex gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          startEdit(market);
+                        }}
+                        data-testid={`button-edit-market-${market.id}`}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className={`h-8 w-8 ${market.locked ? 'text-amber-600 hover:text-amber-700' : 'text-muted-foreground hover:text-foreground'}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleLockMutation.mutate({ id: market.id, locked: !market.locked });
+                        }}
+                        disabled={togglingLockId === market.id}
+                        title={market.locked ? "Unlock market" : "Lock market"}
+                        data-testid={`button-lock-market-${market.id}`}
+                      >
+                        {togglingLockId === market.id ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : market.locked ? (
+                          <Lock className="h-4 w-4" />
+                        ) : (
+                          <Unlock className="h-4 w-4" />
+                        )}
+                      </Button>
+                    </div>
                   </div>
 
-                  {editingId === market.id ? (
-                    <div className="space-y-3">
-                      <div>
-                        <Label className="text-xs">Name</Label>
-                        <Input
-                          value={editForm.name || ""}
-                          onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-                          className="mt-1"
-                          data-testid="input-edit-name"
-                        />
-                      </div>
-                      <div>
-                        <Label className="text-xs">Location</Label>
-                        <Input
-                          value={editForm.location || ""}
-                          onChange={(e) => setEditForm({ ...editForm, location: e.target.value })}
-                          className="mt-1"
-                          data-testid="input-edit-location"
-                        />
-                      </div>
-                      <div>
-                        <Label className="text-xs">Description</Label>
-                        <Textarea
-                          value={editForm.description || ""}
-                          onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
-                          rows={2}
-                          className="mt-1"
-                          data-testid="input-edit-description"
-                        />
-                      </div>
-                      <div>
-                        <Label className="text-xs">Site Contacts</Label>
-                        <Textarea
-                          value={editForm.siteContacts || ""}
-                          onChange={(e) => setEditForm({ ...editForm, siteContacts: e.target.value })}
-                          rows={3}
-                          className="mt-1"
-                          data-testid="input-edit-contacts"
-                        />
-                      </div>
-                      <EmergencyContactsSection
-                        emergencyContacts={(editForm.emergencyContacts as any) || DEFAULT_EMERGENCY_CONTACTS}
-                        keyLocations={(editForm.keyLocations as any) || DEFAULT_KEY_LOCATIONS}
-                        quickReference={(editForm.quickReference as any) || DEFAULT_QUICK_REFERENCE}
-                        onChangeContacts={(contacts) => setEditForm({ ...editForm, emergencyContacts: contacts })}
-                        onChangeLocations={(locations) => setEditForm({ ...editForm, keyLocations: locations })}
-                        onChangeQuickRef={(ref) => setEditForm({ ...editForm, quickReference: ref })}
-                        defaultOpen
-                      />
-                      <div className="border-t pt-3 space-y-2">
-                        <p className="text-xs font-medium text-muted-foreground">Market Documents</p>
-                        <DocumentUploadButton
-                          marketId={market.id}
-                          documentType="market_manual"
-                          currentFileName={market.marketManualFileName}
-                          currentFileUrl={market.marketManualUrl}
-                          label="Market Manual"
-                          onSuccess={invalidateMarkets}
-                        />
-                        <DocumentUploadButton
-                          marketId={market.id}
-                          documentType="code_of_conduct"
-                          currentFileName={market.codeOfConductFileName}
-                          currentFileUrl={market.codeOfConductUrl}
-                          label="Code of Conduct"
-                          onSuccess={invalidateMarkets}
-                        />
-                      </div>
-                      <div className="flex gap-2 pt-2">
-                        <Button
-                          size="sm"
-                          onClick={saveEdit}
-                          disabled={updateMutation.isPending}
-                          data-testid="button-save-edit"
-                        >
-                          {updateMutation.isPending ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <>
-                              <Check className="h-4 w-4 mr-1" /> Save
-                            </>
-                          )}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => {
-                            setEditingId(null);
-                            setEditForm({});
-                          }}
-                          data-testid="button-cancel-edit"
-                        >
-                          <X className="h-4 w-4 mr-1" /> Cancel
-                        </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <>
-                      <div className="flex items-center gap-2">
-                        <CardTitle className="text-xl group-hover:text-primary transition-colors">
-                          {market.name}
-                        </CardTitle>
-                        {market.locked && (
-                          <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">
-                            <Lock className="h-3 w-3 mr-1" />
-                            Locked
-                          </Badge>
-                        )}
-                      </div>
-                      {market.location && (
-                        <CardDescription className="flex items-center gap-1 mt-1">
-                          <MapPin className="h-3 w-3" /> {market.location}
-                        </CardDescription>
-                      )}
-                    </>
+                  <div className="flex items-center gap-2">
+                    <CardTitle className="text-xl group-hover:text-primary transition-colors">
+                      {market.name}
+                    </CardTitle>
+                    {market.locked && (
+                      <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">
+                        <Lock className="h-3 w-3 mr-1" />
+                        Locked
+                      </Badge>
+                    )}
+                  </div>
+                  {market.location && (
+                    <CardDescription className="flex items-center gap-1 mt-1">
+                      <MapPin className="h-3 w-3" /> {market.location}
+                    </CardDescription>
                   )}
                 </CardHeader>
 
-                {editingId !== market.id && (
-                  <CardContent>
-                    {market.description && (
-                      <p className="text-sm text-muted-foreground mb-3">{market.description}</p>
-                    )}
-                    {market.siteContacts && (
-                      <div className="bg-muted/50 rounded-md p-3 mb-3">
-                        <p className="text-xs font-medium text-muted-foreground mb-1">Site Contacts</p>
-                        <p className="text-sm whitespace-pre-line">{market.siteContacts}</p>
-                      </div>
-                    )}
-                    <div className="space-y-2 mb-3" onClick={(e) => e.stopPropagation()}>
-                      <p className="text-xs font-medium text-muted-foreground">Market Documents</p>
-                      <DocumentUploadButton
-                        marketId={market.id}
-                        documentType="market_manual"
-                        currentFileName={market.marketManualFileName}
-                        currentFileUrl={market.marketManualUrl}
-                        label="Market Manual"
-                        onSuccess={invalidateMarkets}
-                      />
-                      <DocumentUploadButton
-                        marketId={market.id}
-                        documentType="code_of_conduct"
-                        currentFileName={market.codeOfConductFileName}
-                        currentFileUrl={market.codeOfConductUrl}
-                        label="Code of Conduct"
-                        onSuccess={invalidateMarkets}
-                      />
+                <CardContent>
+                  {market.description && (
+                    <p className="text-sm text-muted-foreground mb-3">{market.description}</p>
+                  )}
+                  {market.siteContacts && (
+                    <div className="bg-muted/50 rounded-md p-3 mb-3">
+                      <p className="text-xs font-medium text-muted-foreground mb-1">Site Contacts</p>
+                      <p className="text-sm whitespace-pre-line">{market.siteContacts}</p>
                     </div>
-                    {!market.description && !market.siteContacts && (
-                      <p className="text-sm text-muted-foreground italic">No details added yet.</p>
-                    )}
-                    <div className="flex items-center justify-end text-sm text-primary font-medium mt-3 pt-3 border-t group-hover:underline">
-                      View Events <ChevronRight className="h-4 w-4 ml-1" />
-                    </div>
-                  </CardContent>
-                )}
+                  )}
+                  <div className="space-y-2 mb-3" onClick={(e) => e.stopPropagation()}>
+                    <p className="text-xs font-medium text-muted-foreground">Market Documents</p>
+                    <DocumentUploadButton
+                      marketId={market.id}
+                      documentType="market_manual"
+                      currentFileName={market.marketManualFileName}
+                      currentFileUrl={market.marketManualUrl}
+                      label="Market Manual"
+                      onSuccess={invalidateMarkets}
+                    />
+                    <DocumentUploadButton
+                      marketId={market.id}
+                      documentType="code_of_conduct"
+                      currentFileName={market.codeOfConductFileName}
+                      currentFileUrl={market.codeOfConductUrl}
+                      label="Code of Conduct"
+                      onSuccess={invalidateMarkets}
+                    />
+                  </div>
+                  {!market.description && !market.siteContacts && (
+                    <p className="text-sm text-muted-foreground italic">No details added yet.</p>
+                  )}
+                  <div className="flex items-center justify-end text-sm text-primary font-medium mt-3 pt-3 border-t group-hover:underline">
+                    View Events <ChevronRight className="h-4 w-4 ml-1" />
+                  </div>
+                </CardContent>
               </Card>
             ))}
           </div>
         )}
       </div>
+
+      <Dialog open={!!editingMarket} onOpenChange={(open) => { if (!open) { setEditingMarket(null); setEditForm({}); } }}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Edit Market</DialogTitle>
+            <DialogDescription>
+              Update the details for {editingMarket?.name || "this market"}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="edit-name">Market Name</Label>
+              <Input
+                id="edit-name"
+                value={editForm.name || ""}
+                onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                data-testid="input-edit-name"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-location">Location</Label>
+              <Input
+                id="edit-location"
+                value={editForm.location || ""}
+                onChange={(e) => setEditForm({ ...editForm, location: e.target.value })}
+                data-testid="input-edit-location"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-description">Description</Label>
+              <Textarea
+                id="edit-description"
+                value={editForm.description || ""}
+                onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                rows={3}
+                data-testid="input-edit-description"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-contacts">Site Contacts</Label>
+              <Textarea
+                id="edit-contacts"
+                value={editForm.siteContacts || ""}
+                onChange={(e) => setEditForm({ ...editForm, siteContacts: e.target.value })}
+                rows={3}
+                data-testid="input-edit-contacts"
+              />
+            </div>
+            <EmergencyContactsSection
+              emergencyContacts={(editForm.emergencyContacts as any) || DEFAULT_EMERGENCY_CONTACTS}
+              keyLocations={(editForm.keyLocations as any) || DEFAULT_KEY_LOCATIONS}
+              quickReference={(editForm.quickReference as any) || DEFAULT_QUICK_REFERENCE}
+              onChangeContacts={(contacts) => setEditForm({ ...editForm, emergencyContacts: contacts })}
+              onChangeLocations={(locations) => setEditForm({ ...editForm, keyLocations: locations })}
+              onChangeQuickRef={(ref) => setEditForm({ ...editForm, quickReference: ref })}
+              defaultOpen
+            />
+            {editingMarket && (
+              <div className="border-t pt-4 space-y-2">
+                <Label className="text-sm font-medium">Market Documents</Label>
+                <DocumentUploadButton
+                  marketId={editingMarket.id}
+                  documentType="market_manual"
+                  currentFileName={editingMarket.marketManualFileName}
+                  currentFileUrl={editingMarket.marketManualUrl}
+                  label="Market Manual"
+                  onSuccess={invalidateMarkets}
+                />
+                <DocumentUploadButton
+                  marketId={editingMarket.id}
+                  documentType="code_of_conduct"
+                  currentFileName={editingMarket.codeOfConductFileName}
+                  currentFileUrl={editingMarket.codeOfConductUrl}
+                  label="Code of Conduct"
+                  onSuccess={invalidateMarkets}
+                />
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => { setEditingMarket(null); setEditForm({}); }}
+              data-testid="button-cancel-edit"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={saveEdit}
+              disabled={updateMutation.isPending}
+              data-testid="button-save-edit"
+            >
+              {updateMutation.isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...
+                </>
+              ) : (
+                "Save Changes"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
     </OrganiserLayout>
   );
