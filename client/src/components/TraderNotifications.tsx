@@ -134,6 +134,7 @@ export default function TraderNotifications({ traderId }: TraderNotificationsPro
         <Button 
           variant="ghost" 
           size="icon" 
+          aria-label="Notifications"
           className="relative text-sidebar-foreground hover:bg-sidebar-accent"
           data-testid="button-trader-notifications"
         >

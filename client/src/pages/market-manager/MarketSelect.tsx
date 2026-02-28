@@ -30,6 +30,7 @@ import {
   Filter
 } from "lucide-react";
 import type { Market, MarketCategory } from "@shared/schema";
+import { useToast } from "@/hooks/use-toast";
 import { isToday, parseISO, isFuture, isPast } from "date-fns";
 
 const getStatusBadge = (status: string, date: string) => {
@@ -44,6 +45,7 @@ const getStatusBadge = (status: string, date: string) => {
 };
 
 export default function MarketSelect() {
+  const { toast } = useToast();
   const [markets, setMarkets] = useState<Market[]>([]);
   const [categories, setCategories] = useState<MarketCategory[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -70,6 +72,7 @@ export default function MarketSelect() {
       }
     } catch (error) {
       console.error("Error fetching markets:", error);
+      toast({ variant: "destructive", title: "Error", description: "Failed to load markets. Please try again." });
     } finally {
       setIsLoading(false);
     }
@@ -84,6 +87,7 @@ export default function MarketSelect() {
       }
     } catch (error) {
       console.error("Error fetching categories:", error);
+      toast({ variant: "destructive", title: "Error", description: "Failed to load categories. Please try again." });
     }
   };
 

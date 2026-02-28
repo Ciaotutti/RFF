@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import type { Market } from "@shared/schema";
+import { useToast } from "@/hooks/use-toast";
 
 interface MarketWithCategory extends Market {
   categoryDetails?: {
@@ -51,6 +52,7 @@ interface Invitation {
 }
 
 export default function MarketDetails() {
+  const { toast } = useToast();
   const [match, params] = useRoute("/market/:id");
   const [, setLocation] = useLocation();
   const [isLoading, setIsLoading] = useState(true);
@@ -121,6 +123,7 @@ export default function MarketDetails() {
       }
     } catch (error) {
       console.error('Failed to fetch market data:', error);
+      toast({ variant: "destructive", title: "Error", description: "Failed to load market details. Please try again." });
     } finally {
       setIsLoading(false);
     }
@@ -158,7 +161,7 @@ export default function MarketDetails() {
     <Layout>
       <div className="max-w-3xl mx-auto space-y-6">
         <div className="flex items-center gap-4">
-          <Button variant="outline" size="icon" onClick={() => setLocation("/schedule")} data-testid="button-back">
+          <Button variant="outline" size="icon" aria-label="Go back" onClick={() => setLocation("/schedule")} data-testid="button-back">
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <div>

@@ -770,6 +770,7 @@ export default function Profile() {
                   <Button 
                     variant="outline" 
                     size="icon" 
+                    aria-label="Previous"
                     onClick={navigatePrevious}
                     data-testid="button-calendar-prev"
                   >
@@ -787,6 +788,7 @@ export default function Profile() {
                   <Button 
                     variant="outline" 
                     size="icon" 
+                    aria-label="Next"
                     onClick={navigateNext}
                     data-testid="button-calendar-next"
                   >

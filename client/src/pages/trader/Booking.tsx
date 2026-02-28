@@ -104,6 +104,7 @@ export default function Booking() {
       }
     } catch (error) {
       console.error('Failed to fetch markets:', error);
+      toast({ variant: "destructive", title: "Error", description: "Failed to load markets. Please try again." });
     } finally {
       setIsLoading(false);
     }
@@ -118,6 +119,7 @@ export default function Booking() {
       }
     } catch (error) {
       console.error('Failed to fetch all markets:', error);
+      toast({ variant: "destructive", title: "Error", description: "Failed to load markets. Please try again." });
     }
   };
 
@@ -131,6 +133,7 @@ export default function Booking() {
       }
     } catch (error) {
       console.error('Failed to fetch invitations:', error);
+      toast({ variant: "destructive", title: "Error", description: "Failed to load invitations. Please try again." });
     }
   };
 
@@ -144,6 +147,7 @@ export default function Booking() {
       }
     } catch (error) {
       console.error('Failed to fetch interest requests:', error);
+      toast({ variant: "destructive", title: "Error", description: "Failed to load interest requests. Please try again." });
     }
   };
 
@@ -353,7 +357,7 @@ export default function Booking() {
       <Layout>
         <div className="space-y-6">
           <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" onClick={() => setSelectedMarket(null)} data-testid="button-back">
+            <Button variant="ghost" size="icon" aria-label="Go back" onClick={() => setSelectedMarket(null)} data-testid="button-back">
               <ArrowLeft className="h-4 w-4" />
             </Button>
             <div>

@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/useAuth";
 import { Loader2 } from "lucide-react";
 import React, { Suspense } from "react";
+import ErrorBoundary from "@/components/ErrorBoundary";
 
 const NotFound = React.lazy(() => import("@/pages/not-found"));
 const Login = React.lazy(() => import("@/pages/trader/Login"));
@@ -170,12 +171,14 @@ function Router() {
 
 function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Toaster />
-        <Router />
-      </TooltipProvider>
-    </QueryClientProvider>
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <Toaster />
+          <Router />
+        </TooltipProvider>
+      </QueryClientProvider>
+    </ErrorBoundary>
   );
 }
 

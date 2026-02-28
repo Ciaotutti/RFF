@@ -70,6 +70,7 @@ export default function TraderProfiles() {
       }
     } catch (error) {
       console.error('Failed to fetch traders:', error);
+      toast({ variant: "destructive", title: "Error", description: "Failed to load traders. Please try again." });
     } finally {
       setIsLoading(false);
     }
@@ -85,6 +86,7 @@ export default function TraderProfiles() {
       }
     } catch (error) {
       console.error('Failed to fetch documents:', error);
+      toast({ variant: "destructive", title: "Error", description: "Failed to load documents. Please try again." });
     } finally {
       setLoadingDocuments(false);
     }
@@ -107,6 +109,7 @@ export default function TraderProfiles() {
       }
     } catch (error) {
       console.error('Failed to fetch notes:', error);
+      toast({ variant: "destructive", title: "Error", description: "Failed to load notes. Please try again." });
     } finally {
       setLoadingNotes(false);
     }

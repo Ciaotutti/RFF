@@ -447,7 +447,7 @@ export default function TraderCheckIn() {
                               </Button>
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
-                                  <Button variant="ghost" size="icon" data-testid={`button-more-${trader.traderId}`}>
+                                  <Button variant="ghost" size="icon" aria-label="More options" data-testid={`button-more-${trader.traderId}`}>
                                     <MoreVertical className="h-4 w-4" />
                                   </Button>
                                 </DropdownMenuTrigger>
@@ -463,7 +463,7 @@ export default function TraderCheckIn() {
                           {(trader.status === "checked-in" || trader.status === "late") && (
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="icon">
+                                <Button variant="ghost" size="icon" aria-label="More options">
                                   <MoreVertical className="h-4 w-4" />
                                 </Button>
                               </DropdownMenuTrigger>

@@ -140,7 +140,7 @@ export default function Layout({ children }: LayoutProps) {
         {/* Mobile Header */}
         <div className="lg:hidden p-4 border-b bg-white flex items-center justify-between shadow-sm sticky top-0 z-30">
           <div className="flex items-center gap-3">
-            <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(true)}>
+            <Button variant="ghost" size="icon" aria-label="Open menu" onClick={() => setSidebarOpen(true)}>
               <Menu className="h-6 w-6" />
             </Button>
             <span className="font-serif font-bold text-primary">Real Food Portal</span>

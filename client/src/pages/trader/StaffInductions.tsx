@@ -168,7 +168,7 @@ export default function StaffInductions() {
       <div className="space-y-6">
         <div className="flex items-center gap-4">
           <Link href="/dashboard">
-            <Button variant="ghost" size="icon" data-testid="button-back">
+            <Button variant="ghost" size="icon" aria-label="Go back" data-testid="button-back">
               <ArrowLeft className="h-4 w-4" />
             </Button>
           </Link>

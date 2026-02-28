@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/select";
 import { Link } from "wouter";
 import type { Market, Trader, ComplianceDocument } from "@shared/schema";
+import { useToast } from "@/hooks/use-toast";
 
 interface PendingDocument extends ComplianceDocument {
   trader: Trader;
@@ -66,6 +67,7 @@ const DOCUMENT_TYPE_LABELS: Record<string, string> = {
 
 export default function OrganiserDashboard() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const [markets, setMarkets] = useState<Market[]>([]);
   const [traders, setTraders] = useState<Trader[]>([]);
   const [documentStats, setDocumentStats] = useState<DocumentStats>({ pending: 0, expired: 0, approved: 0, total: 0 });
@@ -152,6 +154,7 @@ export default function OrganiserDashboard() {
       setActivityFeed(activities.slice(0, 8));
     } catch (error) {
       console.error('Failed to fetch data:', error);
+      toast({ variant: "destructive", title: "Error", description: "Failed to load dashboard data. Please try again." });
     } finally {
       setIsLoading(false);
     }
@@ -379,6 +382,7 @@ export default function OrganiserDashboard() {
                 <Button 
                   variant="outline" 
                   size="icon" 
+                  aria-label="Previous"
                   onClick={navigatePrevious}
                   data-testid="button-calendar-prev"
                 >
@@ -396,6 +400,7 @@ export default function OrganiserDashboard() {
                 <Button 
                   variant="outline" 
                   size="icon" 
+                  aria-label="Next"
                   onClick={navigateNext}
                   data-testid="button-calendar-next"
                 >

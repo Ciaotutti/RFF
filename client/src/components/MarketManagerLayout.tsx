@@ -178,7 +178,7 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
         {/* Header */}
         <header className="h-16 border-b bg-background flex items-center justify-between px-4 lg:px-8 sticky top-0 z-30">
           <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setSidebarOpen(true)} data-testid="button-mobile-menu">
+            <Button variant="ghost" size="icon" aria-label="Open menu" className="lg:hidden" onClick={() => setSidebarOpen(true)} data-testid="button-mobile-menu">
               <Menu className="h-6 w-6" />
             </Button>
             <div className="relative hidden md:block w-96">
@@ -194,7 +194,7 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
               <Sun className="h-3 w-3" />
               Market Open
             </Badge>
-            <Button variant="ghost" size="icon" className="relative">
+            <Button variant="ghost" size="icon" aria-label="Notifications" className="relative">
               <Bell className="h-5 w-5" />
               <span className="absolute top-2 right-2 h-2 w-2 bg-red-500 rounded-full" />
             </Button>

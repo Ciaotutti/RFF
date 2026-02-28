@@ -127,10 +127,12 @@ export default function OrganiserEvents() {
           }
         } catch (summaryError) {
           console.error("Error fetching daily summaries:", summaryError);
+          toast({ variant: "destructive", title: "Error", description: "Failed to load daily summaries. Please try again." });
         }
       }
     } catch (error) {
       console.error("Error fetching markets:", error);
+      toast({ variant: "destructive", title: "Error", description: "Failed to load markets. Please try again." });
     } finally {
       setIsLoading(false);
     }
@@ -145,6 +147,7 @@ export default function OrganiserEvents() {
       }
     } catch (error) {
       console.error("Error fetching market categories:", error);
+      toast({ variant: "destructive", title: "Error", description: "Failed to load market categories. Please try again." });
     }
   };
 

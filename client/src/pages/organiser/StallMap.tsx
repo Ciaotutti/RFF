@@ -388,14 +388,14 @@ export default function StallMap() {
                   </CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Button variant="outline" size="icon" onClick={() => setZoom(z => Math.max(0.5, z - 0.1))} data-testid="button-zoom-out">
+                  <Button variant="outline" size="icon" aria-label="Zoom out" onClick={() => setZoom(z => Math.max(0.5, z - 0.1))} data-testid="button-zoom-out">
                     <ZoomOut className="h-4 w-4" />
                   </Button>
                   <span className="text-sm font-medium w-12 text-center">{Math.round(zoom * 100)}%</span>
-                  <Button variant="outline" size="icon" onClick={() => setZoom(z => Math.min(2, z + 0.1))} data-testid="button-zoom-in">
+                  <Button variant="outline" size="icon" aria-label="Zoom in" onClick={() => setZoom(z => Math.min(2, z + 0.1))} data-testid="button-zoom-in">
                     <ZoomIn className="h-4 w-4" />
                   </Button>
-                  <Button variant="outline" size="icon" onClick={() => setZoom(1)} data-testid="button-reset-zoom">
+                  <Button variant="outline" size="icon" aria-label="Reset zoom" onClick={() => setZoom(1)} data-testid="button-reset-zoom">
                     <RotateCcw className="h-4 w-4" />
                   </Button>
                 </div>

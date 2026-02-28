@@ -93,7 +93,7 @@ export default function Notifications() {
             <Check className="h-4 w-4 mr-2" />
             Mark all read
           </Button>
-          <Button variant="ghost" size="icon" data-testid="button-settings">
+          <Button variant="ghost" size="icon" aria-label="Settings" data-testid="button-settings">
             <Settings className="h-4 w-4" />
           </Button>
         </div>

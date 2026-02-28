@@ -28,6 +28,7 @@ import { Link } from "wouter";
 import { format, parseISO } from "date-fns";
 import type { Market } from "@shared/schema";
 import { Mail, UserCheck, UserX } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 
 interface MarketWithCategory extends Market {
   categoryDetails?: {
@@ -186,6 +187,7 @@ const MarketCard = ({ market }: { market: MarketWithCategory }) => {
 };
 
 export default function Schedule() {
+  const { toast } = useToast();
   const [markets, setMarkets] = useState<MarketWithCategory[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [traderId, setTraderId] = useState<string | null>(null);
@@ -229,6 +231,7 @@ export default function Schedule() {
       }
     } catch (error) {
       console.error("Error fetching trader markets:", error);
+      toast({ variant: "destructive", title: "Error", description: "Failed to load markets. Please try again." });
     } finally {
       setIsLoading(false);
     }
@@ -258,7 +261,7 @@ export default function Schedule() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <Link href="/dashboard">
-              <Button variant="ghost" size="icon">
+              <Button variant="ghost" size="icon" aria-label="Go back">
                 <ArrowLeft className="h-4 w-4" />
               </Button>
             </Link>

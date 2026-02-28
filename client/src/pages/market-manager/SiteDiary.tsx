@@ -345,7 +345,7 @@ export default function SiteDiary() {
                               </div>
                             </div>
                             <div className="flex gap-1">
-                              <Button variant="ghost" size="icon" className="text-slate-400 hover:text-slate-600">
+                              <Button variant="ghost" size="icon" aria-label="Edit entry" className="text-slate-400 hover:text-slate-600">
                                 <Edit2 className="h-4 w-4" />
                               </Button>
                               <Button 

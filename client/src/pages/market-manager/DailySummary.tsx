@@ -880,7 +880,7 @@ export default function DailySummaryPage() {
                       onKeyDown={(e) => e.key === "Enter" && handleAddHighlight()}
                       data-testid="input-highlight"
                     />
-                    <Button variant="outline" size="icon" onClick={handleAddHighlight} data-testid="button-add-highlight">
+                    <Button variant="outline" size="icon" aria-label="Add highlight" onClick={handleAddHighlight} data-testid="button-add-highlight">
                       <Plus className="h-4 w-4" />
                     </Button>
                   </div>
@@ -910,7 +910,7 @@ export default function DailySummaryPage() {
                       onKeyDown={(e) => e.key === "Enter" && handleAddIssue()}
                       data-testid="input-issue"
                     />
-                    <Button variant="outline" size="icon" onClick={handleAddIssue} data-testid="button-add-issue">
+                    <Button variant="outline" size="icon" aria-label="Add issue" onClick={handleAddIssue} data-testid="button-add-issue">
                       <Plus className="h-4 w-4" />
                     </Button>
                   </div>

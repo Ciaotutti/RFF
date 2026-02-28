@@ -301,7 +301,7 @@ export default function SitePhotos() {
                           <p className="text-white font-medium">{photo.caption}</p>
                         </div>
                         <div className="flex gap-1">
-                          <Button size="icon" variant="ghost" className="text-white hover:bg-white/20">
+                          <Button size="icon" variant="ghost" aria-label="Download photo" className="text-white hover:bg-white/20">
                             <Download className="h-4 w-4" />
                           </Button>
                           <Button 
@@ -364,7 +364,7 @@ export default function SitePhotos() {
                           </div>
                         </div>
                         <div className="flex gap-1">
-                          <Button size="icon" variant="ghost">
+                          <Button size="icon" variant="ghost" aria-label="Download photo">
                             <Download className="h-4 w-4" />
                           </Button>
                           <Button 

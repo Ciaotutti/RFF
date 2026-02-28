@@ -70,6 +70,7 @@ export default function OrganiserApprovals() {
       }
     } catch (error) {
       console.error('Failed to fetch documents:', error);
+      toast({ variant: "destructive", title: "Error", description: "Failed to load documents. Please try again." });
     } finally {
       setIsLoading(false);
     }
@@ -94,6 +95,7 @@ export default function OrganiserApprovals() {
       }
     } catch (error) {
       console.error('Failed to approve document:', error);
+      toast({ variant: "destructive", title: "Error", description: "Failed to approve document. Please try again." });
     }
   };
 
@@ -109,6 +111,7 @@ export default function OrganiserApprovals() {
       }
     } catch (error) {
       console.error('Failed to reject document:', error);
+      toast({ variant: "destructive", title: "Error", description: "Failed to reject document. Please try again." });
     }
   };
 

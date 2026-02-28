@@ -39,6 +39,11 @@ The application uses Socket.io for real-time updates, broadcasting events like `
 - **Shared Types**: Centralized schema definitions for client and server.
 - **Storage Interface**: Abstracted database operations (`server/storage.ts`).
 - **Layout Components**: Role-specific layouts for consistent UI and navigation.
+- **Error Boundary**: Global React error boundary (`client/src/components/ErrorBoundary.tsx`) wraps the app to catch render crashes and show a friendly fallback UI.
+- **Toast Error Notifications**: All data-fetching catch blocks show user-facing toast notifications (destructive variant) instead of silently logging errors.
+- **Route Authorization**: All API routes protected with role-based middleware (`requiresAuth`, `requireStaff`, `requireOrganiser`). Public routes: `/api/auth/*`, `/api/staff-invite/:token`, `/api/trader-invite/:token`, `/api/trader-applications` POST.
+- **PATCH Validation**: All PATCH routes validate input with Zod `.partial()` schemas, returning 400 with details on validation failure.
+- **Accessibility**: All icon-only buttons have descriptive `aria-label` attributes.
 
 ### Category-Based Market Access
 A category-based permission model allows traders to access markets associated with specific venue brands (e.g., "Canopy Market"). Organisers grant access at the brand level, and traders can then view and request spots at events under those categories.

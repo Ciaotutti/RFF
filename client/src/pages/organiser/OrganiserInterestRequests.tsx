@@ -78,6 +78,7 @@ export default function OrganiserInterestRequests() {
       }
     } catch (error) {
       console.error('Failed to fetch data:', error);
+      toast({ variant: "destructive", title: "Error", description: "Failed to load data. Please try again." });
     } finally {
       setIsLoading(false);
     }
@@ -92,6 +93,7 @@ export default function OrganiserInterestRequests() {
       }
     } catch (error) {
       console.error('Failed to fetch requests:', error);
+      toast({ variant: "destructive", title: "Error", description: "Failed to load requests. Please try again." });
     }
   };
 

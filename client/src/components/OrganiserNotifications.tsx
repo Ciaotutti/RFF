@@ -115,6 +115,7 @@ export default function OrganiserNotifications() {
         <Button 
           variant="ghost" 
           size="icon" 
+          aria-label="Notifications"
           className="relative"
           data-testid="button-notifications"
         >

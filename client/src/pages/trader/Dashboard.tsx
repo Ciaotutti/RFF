@@ -25,6 +25,7 @@ import {
 import { Link } from "wouter";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Market, TraderMarketInvitation, ComplianceDocument } from "@shared/schema";
+import { useToast } from "@/hooks/use-toast";
 
 const DOCUMENT_TYPES = [
   'insurance',
@@ -52,6 +53,7 @@ const DOCUMENT_TYPE_LABELS: Record<string, string> = {
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const [markets, setMarkets] = useState<Market[]>([]);
   const [allMarkets, setAllMarkets] = useState<Market[]>([]);
   const [documents, setDocuments] = useState<ComplianceDocument[]>([]);
@@ -86,6 +88,7 @@ export default function Dashboard() {
         }
       } catch (error) {
         console.error('Failed to fetch all markets:', error);
+        toast({ variant: "destructive", title: "Error", description: "Failed to load markets. Please try again." });
       }
     };
     fetchAllMarkets();
@@ -101,6 +104,7 @@ export default function Dashboard() {
       }
     } catch (error) {
       console.error('Failed to fetch markets:', error);
+      toast({ variant: "destructive", title: "Error", description: "Failed to load markets. Please try again." });
     } finally {
       setIsLoading(false);
     }
@@ -116,6 +120,7 @@ export default function Dashboard() {
       }
     } catch (error) {
       console.error('Failed to fetch compliance documents:', error);
+      toast({ variant: "destructive", title: "Error", description: "Failed to load documents. Please try again." });
     }
   };
 
@@ -457,6 +462,7 @@ export default function Dashboard() {
                   <Button 
                     variant="outline" 
                     size="icon" 
+                    aria-label="Previous"
                     onClick={navigatePrevious}
                     data-testid="button-calendar-prev"
                   >
@@ -474,6 +480,7 @@ export default function Dashboard() {
                   <Button 
                     variant="outline" 
                     size="icon" 
+                    aria-label="Next"
                     onClick={navigateNext}
                     data-testid="button-calendar-next"
                   >

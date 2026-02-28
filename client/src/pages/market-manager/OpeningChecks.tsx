@@ -183,7 +183,7 @@ export default function OpeningChecks() {
                         </div>
                         
                         {item.requiresPhoto && (
-                          <Button variant="ghost" size="icon" className="shrink-0">
+                          <Button variant="ghost" size="icon" aria-label="Take photo" className="shrink-0">
                             <Camera className="h-4 w-4 text-slate-400" />
                           </Button>
                         )}
