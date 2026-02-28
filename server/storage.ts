@@ -61,6 +61,7 @@ export interface IStorage {
   // Trader operations
   getAllTraders(): Promise<Trader[]>;
   getTraderById(id: string): Promise<Trader | undefined>;
+  getTraderByEmail(email: string): Promise<Trader | undefined>;
   getTraderByAuth0UserId(auth0UserId: string): Promise<Trader | undefined>;
   getTraderByInviteToken(token: string): Promise<Trader | undefined>;
   createTrader(trader: InsertTrader): Promise<Trader>;
@@ -240,11 +241,15 @@ export interface IStorage {
   // Staff member operations
   getAllStaffMembers(): Promise<StaffMember[]>;
   getStaffMemberById(id: string): Promise<StaffMember | undefined>;
+  getStaffMemberByEmail(email: string): Promise<StaffMember | undefined>;
   getStaffMemberByInviteToken(token: string): Promise<StaffMember | undefined>;
   getStaffMemberByAuth0UserId(auth0UserId: string): Promise<StaffMember | undefined>;
   createStaffMember(staff: InsertStaffMember): Promise<StaffMember>;
   updateStaffMember(id: string, staff: Partial<InsertStaffMember>): Promise<StaffMember | undefined>;
   deleteStaffMember(id: string): Promise<boolean>;
+
+  // Cross-table email uniqueness check
+  isEmailInUse(email: string): Promise<{ inUse: boolean; usedBy?: string }>;
 
   // Market document operations
   getMarketDocuments(marketId: string): Promise<MarketDocument[]>;
@@ -304,6 +309,11 @@ export class DatabaseStorage implements IStorage {
     return trader || undefined;
   }
 
+  async getTraderByEmail(email: string): Promise<Trader | undefined> {
+    const [trader] = await db.select().from(traders).where(eq(traders.email, email.toLowerCase()));
+    return trader || undefined;
+  }
+
   async getTraderByAuth0UserId(auth0UserId: string): Promise<Trader | undefined> {
     const [trader] = await db.select().from(traders).where(eq(traders.auth0UserId, auth0UserId));
     return trader || undefined;
@@ -315,7 +325,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createTrader(trader: InsertTrader): Promise<Trader> {
-    const [newTrader] = await db.insert(traders).values(trader).returning();
+    const [newTrader] = await db.insert(traders).values({ ...trader, email: trader.email.toLowerCase() }).returning();
     return newTrader;
   }
 
@@ -769,7 +779,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createTraderApplication(application: InsertTraderApplication): Promise<TraderApplication> {
-    const [created] = await db.insert(traderApplications).values(application).returning();
+    const [created] = await db.insert(traderApplications).values({ ...application, email: application.email.toLowerCase() }).returning();
     return created;
   }
 
@@ -1362,6 +1372,11 @@ export class DatabaseStorage implements IStorage {
     return staff || undefined;
   }
 
+  async getStaffMemberByEmail(email: string): Promise<StaffMember | undefined> {
+    const [staff] = await db.select().from(staffMembers).where(eq(staffMembers.email, email.toLowerCase()));
+    return staff || undefined;
+  }
+
   async getStaffMemberByInviteToken(token: string): Promise<StaffMember | undefined> {
     const [staff] = await db.select().from(staffMembers).where(eq(staffMembers.inviteToken, token));
     return staff || undefined;
@@ -1373,7 +1388,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createStaffMember(staff: InsertStaffMember): Promise<StaffMember> {
-    const [created] = await db.insert(staffMembers).values(staff).returning();
+    const [created] = await db.insert(staffMembers).values({ ...staff, email: staff.email.toLowerCase() }).returning();
     return created;
   }
 
@@ -1389,6 +1404,17 @@ export class DatabaseStorage implements IStorage {
   async deleteStaffMember(id: string): Promise<boolean> {
     const result = await db.delete(staffMembers).where(eq(staffMembers.id, id)).returning();
     return result.length > 0;
+  }
+
+  async isEmailInUse(email: string): Promise<{ inUse: boolean; usedBy?: string }> {
+    const normalizedEmail = email.toLowerCase();
+    const [existingStaff] = await db.select({ id: staffMembers.id }).from(staffMembers).where(eq(staffMembers.email, normalizedEmail));
+    if (existingStaff) return { inUse: true, usedBy: "staff member" };
+    const [existingTrader] = await db.select({ id: traders.id }).from(traders).where(eq(traders.email, normalizedEmail));
+    if (existingTrader) return { inUse: true, usedBy: "trader" };
+    const [existingApp] = await db.select({ id: traderApplications.id }).from(traderApplications).where(eq(traderApplications.email, normalizedEmail));
+    if (existingApp) return { inUse: true, usedBy: "trader application" };
+    return { inUse: false };
   }
 
   // Activity log operations

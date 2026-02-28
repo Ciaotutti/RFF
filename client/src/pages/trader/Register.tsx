@@ -66,10 +66,16 @@ export default function Register() {
       });
       setLocation("/login");
     },
-    onError: () => {
+    onError: (error: Error) => {
+      let description = "There was an error submitting your application. Please try again.";
+      try {
+        const jsonStr = error.message.replace(/^\d+:\s*/, "");
+        const parsed = JSON.parse(jsonStr);
+        if (parsed.error) description = parsed.error;
+      } catch {}
       toast({
         title: "Submission Failed",
-        description: "There was an error submitting your application. Please try again.",
+        description,
         variant: "destructive",
       });
     },

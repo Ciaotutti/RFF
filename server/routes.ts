@@ -169,6 +169,11 @@ export async function registerRoutes(
       });
       const { name, email, password } = setupSchema.parse(req.body);
 
+      const emailCheck = await storage.isEmailInUse(email);
+      if (emailCheck.inUse) {
+        return res.status(409).json({ error: `This email is already in use by an existing ${emailCheck.usedBy}.` });
+      }
+
       let auth0UserId: string | undefined;
       try {
         const auth0Result = await createAuth0User({ email, password, name });
@@ -264,7 +269,13 @@ export async function registerRoutes(
   app.post("/api/traders", async (req, res) => {
     try {
       const validatedData = insertTraderSchema.parse(req.body);
-      const trader = await storage.createTrader(validatedData);
+
+      const emailCheck = await storage.isEmailInUse(validatedData.email);
+      if (emailCheck.inUse) {
+        return res.status(409).json({ error: `This email is already in use by an existing ${emailCheck.usedBy}.` });
+      }
+
+      const trader = await storage.createTrader({ ...validatedData, email: validatedData.email.toLowerCase() });
       res.status(201).json(trader);
     } catch (error) {
       console.error("Error creating trader:", error);
@@ -1849,6 +1860,12 @@ export async function registerRoutes(
   app.post("/api/trader-applications", async (req, res) => {
     try {
       const validatedData = insertTraderApplicationSchema.parse(req.body);
+
+      const emailCheck = await storage.isEmailInUse(validatedData.email);
+      if (emailCheck.inUse) {
+        return res.status(409).json({ error: "This email address is already in use. If you already have an account, please sign in instead." });
+      }
+
       const application = await storage.createTraderApplication(validatedData);
       res.status(201).json(application);
     } catch (error) {
@@ -1947,6 +1964,11 @@ export async function registerRoutes(
       const inviteToken = crypto.randomBytes(32).toString("hex");
       traderData.inviteToken = inviteToken;
       traderData.inviteStatus = "pending";
+
+      const existingTrader = await storage.getTraderByEmail(application.email);
+      if (existingTrader) {
+        return res.status(409).json({ error: "A trader with this email already exists." });
+      }
 
       const trader = await storage.createTrader(traderData);
       
@@ -3474,6 +3496,11 @@ export async function registerRoutes(
 
   app.post("/api/staff-members", requireOrganiser, async (req, res) => {
     try {
+      const emailCheck = await storage.isEmailInUse(req.body.email);
+      if (emailCheck.inUse) {
+        return res.status(409).json({ error: `This email is already in use by an existing ${emailCheck.usedBy}.` });
+      }
+
       const crypto = await import("crypto");
       const inviteToken = crypto.randomBytes(32).toString("hex");
       const data = insertStaffMemberSchema.parse({ ...req.body, inviteToken });

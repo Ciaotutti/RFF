@@ -129,6 +129,9 @@ Market managers can submit optional feedback via a "Feedback" button on the trad
 ### Trader Checks System
 Market managers can complete compliance checklists for each trader linked to a market. The checklist covers General checks, Food Hygiene/Safety, High-Risk Food Traders, Gas, Electrical Equipment, Fire Fighting, Low-Risk Food Traders, and Alcohol Traders. Each check item has Yes/No/N/A response options and a notes field. Forms can be saved as drafts and returned to later, or submitted. Submitted checks appear in the organiser Daily Summaries page under a collapsible "Trader Checks" section, where organisers can view each trader's completed form. Submitted traders show a green icon on the trader checks list page. Data is stored in the `trader_checks` table with check items as JSONB. Routes: `/market-manager/:marketId/trader-checks` (list), `/market-manager/:marketId/trader-checks/:traderId` (form).
 
+### Email Uniqueness
+Unique email constraints are enforced at both the database level (unique indexes on `traders.email`, `trader_applications.email`, and `staff_members.email`) and the application level (cross-table `isEmailInUse()` check in storage). All email inserts are normalized to lowercase. Creation routes for staff members, traders, trader applications, and the setup route all validate email uniqueness before inserting, returning 409 with a user-friendly message. Client-side forms (Register, Staffing) parse and display these errors.
+
 ### Route Structure
 - **Authentication**: `/`, `/login`, `/setup` (one-time first account creation)
 - **Trader Portal**: `/dashboard`, `/schedule`, `/documents`, `/messages`, `/profile`

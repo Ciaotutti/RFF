@@ -23,7 +23,7 @@ export const traders = pgTable("traders", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   businessName: text("business_name").notNull(),
   contactName: text("contact_name").notNull(),
-  email: text("email").notNull(),
+  email: text("email").notNull().unique(),
   phone: text("phone").notNull(),
   contactNames: text("contact_names").array().notNull().default(sql`ARRAY[]::text[]`),
   emails: text("emails").array().notNull().default(sql`ARRAY[]::text[]`),
@@ -585,7 +585,7 @@ export const traderApplications = pgTable("trader_applications", {
   // Contact details
   contactName: text("contact_name").notNull(),
   phone: text("phone").notNull(),
-  email: text("email").notNull(),
+  email: text("email").notNull().unique(),
   
   // Tags (assigned by organiser during approval/save to repository)
   primaryTag: text("primary_tag"), // 'produce' | 'food' | 'crafts'
@@ -1038,7 +1038,7 @@ export const conversationMessagesRelations = relations(conversationMessages, ({ 
 export const staffMembers = pgTable("staff_members", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
-  email: text("email").notNull(),
+  email: text("email").notNull().unique(),
   phone: text("phone"),
   address: text("address"),
   nextOfKinName: text("next_of_kin_name"),

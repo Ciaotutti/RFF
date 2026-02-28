@@ -47,7 +47,10 @@ export default function Staffing() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      if (!res.ok) throw new Error("Failed to create staff member");
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error || "Failed to create staff member");
+      }
       return res.json();
     },
     onSuccess: () => {
@@ -56,8 +59,8 @@ export default function Staffing() {
       setNewStaff({ name: "", email: "", phone: "", role: "market_manager", canApproveDocuments: false, canManageWaitlist: false, canManageMarkets: false });
       toast({ title: "Staff member invited", description: "An invite link has been generated." });
     },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to create staff member.", variant: "destructive" });
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
     },
   });
 
