@@ -23,7 +23,7 @@ export default function MarketManagerDashboard() {
   const marketId = params.marketId || "1";
   const basePath = `/market-manager/${marketId}`;
 
-  const { data: market, isLoading: marketLoading } = useQuery<Market>({
+  const { data: market } = useQuery<Market>({
     queryKey: ["/api/markets", marketId],
     queryFn: async () => {
       const res = await fetch(`/api/markets/${marketId}`);

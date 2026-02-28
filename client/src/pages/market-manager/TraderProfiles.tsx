@@ -12,7 +12,6 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
-  ExternalLink,
   Download,
   Loader2,
   Eye,
@@ -23,7 +22,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, MessageSquare } from "lucide-react";
+import { Plus } from "lucide-react";
 import type { Trader, ComplianceDocument, TraderNote } from "@shared/schema";
 
 const DOCUMENT_TYPE_LABELS: Record<string, string> = {

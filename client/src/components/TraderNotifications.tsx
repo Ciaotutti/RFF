@@ -11,7 +11,6 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { 
   Bell, 
   MessageSquare, 
-  FileText, 
   AlertCircle, 
   Calendar,
   CheckCircle2,

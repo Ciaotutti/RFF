@@ -36,7 +36,7 @@ interface LayoutProps {
 export default function OrganiserLayout({ children }: LayoutProps) {
   const [location] = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const { role, user, logout } = useAuth();
+  const { user, logout } = useAuth();
 
   // Enable live sync for real-time updates
   useLiveSync({ isOrganiser: true });

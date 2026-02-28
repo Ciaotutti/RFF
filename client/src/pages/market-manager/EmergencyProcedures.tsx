@@ -12,14 +12,12 @@ import {
   Users,
   CloudRain,
   Zap,
-  ChevronRight,
   ExternalLink,
   Navigation,
   Clock,
   CheckCircle2,
   Loader2
 } from "lucide-react";
-import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { useQuery } from "@tanstack/react-query";
@@ -67,7 +65,6 @@ const DEFAULT_LOCATIONS = [
 ];
 
 export default function EmergencyProcedures() {
-  const [expandedProcedure, setExpandedProcedure] = useState<string | null>(null);
   const params = useParams<{ marketId: string }>();
   const marketId = params.marketId;
 

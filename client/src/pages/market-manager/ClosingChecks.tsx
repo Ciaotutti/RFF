@@ -10,7 +10,6 @@ import { Progress } from "@/components/ui/progress";
 import { 
   CheckCircle2, 
   Clock, 
-  AlertTriangle,
   Save,
   Shield,
   Zap,

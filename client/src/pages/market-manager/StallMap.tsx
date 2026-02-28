@@ -14,7 +14,7 @@ import {
   Loader2,
   AlertTriangle
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
@@ -89,7 +89,7 @@ export default function StallMapPage() {
     },
   });
 
-  const stalls: DisplayStall[] = dbStalls.map(stall => {
+  const stalls: DisplayStall[] = useMemo(() => dbStalls.map(stall => {
     const trader = stall.traderId ? traders.find(t => t.id === stall.traderId) : null;
     const checkIn = checkIns.find(c => c.stallNumber === stall.number || c.traderId === stall.traderId);
     
@@ -122,18 +122,17 @@ export default function StallMapPage() {
       } : undefined,
       status,
     };
-  });
+  }), [dbStalls, traders, checkIns]);
 
   const rows = Array.from(new Set(stalls.map(s => s.row))).sort();
-  const stallsPerRow = Math.max(...rows.map(row => stalls.filter(s => s.row === row).length), 8);
 
-  const filteredStalls = stalls.filter(stall => {
+  const filteredStalls = useMemo(() => stalls.filter(stall => {
     const matchesSearch = searchTerm === "" || 
       stall.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
       stall.trader?.name.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesFilter = !filterStatus || stall.status === filterStatus;
     return matchesSearch && matchesFilter;
-  });
+  }), [stalls, searchTerm, filterStatus]);
 
   const stats = {
     total: stalls.length,

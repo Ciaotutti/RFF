@@ -12,14 +12,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { 
-  Search, 
   Mail,
   Send,
   Inbox,
   Plus,
   MessageSquare,
   Loader2,
-  ArrowLeft
+  ArrowLeft,
+  Search
 } from "lucide-react";
 import type { Trader, ConversationThread, ConversationMessage } from "@shared/schema";
 

@@ -10,7 +10,6 @@ import {
   Mail, 
   Inbox,
   X,
-  ChevronRight,
   ChevronLeft
 } from "lucide-react";
 import type { TraderMessage, Message } from "@shared/schema";

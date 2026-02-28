@@ -33,6 +33,7 @@ The application uses Socket.io for real-time updates, broadcasting events like `
 - **ORM**: Drizzle ORM
 - **Schema**: Defined in `shared/schema.ts`
 - **Migrations**: Drizzle Kit
+- **Indexes**: Foreign key indexes on `compliance_documents(trader_id)`, `trader_market_invitations(trader_id, market_id)`, `trader_category_access(trader_id, category_id)`, `trader_interest_requests(trader_id, market_id)`, `trader_notifications(trader_id)`, `markets(category_id)`
 
 ### Key Design Patterns
 - **Shared Types**: Centralized schema definitions for client and server.

@@ -1,12 +1,12 @@
 import type { Express } from "express";
-import { createServer, type Server } from "http";
+import type { Server } from "http";
 import { storage } from "./storage";
 import { io } from "./index";
-import { requiresAuth, requireOrganiser, requireStaff, requireTrader, verifyAuth0Credentials } from "./auth";
+import { requireOrganiser, requireStaff, verifyAuth0Credentials } from "./auth";
 import { 
   insertTraderSchema, insertEmployeeSchema, insertMarketSchema, 
   insertTraderMarketInvitationSchema, insertMarketCategorySchema, insertTraderCategoryAccessSchema, 
-  insertStallSchema, insertMessageTemplateSchema, insertMessageSchema, insertTraderApplicationSchema,
+  insertStallSchema, insertMessageTemplateSchema, insertTraderApplicationSchema,
   insertTraderCheckInSchema, insertMarketIncidentSchema, insertSiteDiaryEntrySchema, 
   insertMarketPhotoSchema, insertMarketChecklistSchema, insertDailySummarySchema,
   insertComplianceDocumentSchema, DOCUMENT_TYPES, insertTraderInterestRequestSchema,
@@ -57,7 +57,7 @@ function clearReauthFailures(req: Request) {
   const key = req.session.user?.email || req.ip || "unknown";
   reauthAttempts.delete(key);
 }
-import { parseISO, isToday, isPast, isBefore, startOfDay } from "date-fns";
+import { parseISO, isToday, isBefore, startOfDay } from "date-fns";
 
 function computeMarketStatus(market: { status: string; date: string; endDate?: string | null }): string {
   if (market.status === 'cancelled') return 'cancelled';
@@ -259,8 +259,10 @@ export async function registerRoutes(
     try {
       const limit = parseInt(req.query.limit as string) || 50;
       const offset = parseInt(req.query.offset as string) || 0;
-      const logs = await storage.getActivityLogs(limit, offset);
-      const count = await storage.getActivityLogCount();
+      const [logs, count] = await Promise.all([
+        storage.getActivityLogs(limit, offset),
+        storage.getActivityLogCount()
+      ]);
       res.json({ logs, total: count });
     } catch (error) {
       console.error("Error fetching activity logs:", error);
@@ -269,7 +271,7 @@ export async function registerRoutes(
   });
 
   // Trader routes
-  app.get("/api/traders", requireStaff, async (req, res) => {
+  app.get("/api/traders", requireStaff, async (_req, res) => {
     try {
       const traders = await storage.getAllTraders();
       res.json(traders);
@@ -394,7 +396,7 @@ export async function registerRoutes(
   });
 
   // Market categories routes (market brands/venues)
-  app.get("/api/market-categories", async (req, res) => {
+  app.get("/api/market-categories", async (_req, res) => {
     try {
       const categories = await storage.getAllMarketCategories();
       res.json(categories);
@@ -524,7 +526,7 @@ export async function registerRoutes(
   });
 
   // Markets routes (new unified system)
-  app.get("/api/markets", async (req, res) => {
+  app.get("/api/markets", async (_req, res) => {
     try {
       const allMarkets = await storage.getAllMarkets();
       res.json(allMarkets.map(withAutoStatus));
@@ -1046,7 +1048,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/interest-requests/all", async (req, res) => {
+  app.get("/api/interest-requests/all", async (_req, res) => {
     try {
       const requests = await storage.getAllInterestRequests();
       res.json(requests);
@@ -1056,7 +1058,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/interest-requests/pending", async (req, res) => {
+  app.get("/api/interest-requests/pending", async (_req, res) => {
     try {
       const requests = await storage.getPendingInterestRequests();
       res.json(requests);
@@ -1090,9 +1092,10 @@ export async function registerRoutes(
       const validatedData = insertTraderInterestRequestSchema.parse(req.body);
       const request = await storage.createInterestRequest(validatedData);
       
-      // Create a notification for the organiser
-      const trader = await storage.getTraderById(req.body.traderId);
-      const market = await storage.getMarketById(req.body.marketId);
+      const [trader, market] = await Promise.all([
+        storage.getTraderById(req.body.traderId),
+        storage.getMarketById(req.body.marketId)
+      ]);
       if (trader && market) {
         await storage.createOrganiserNotification({
           type: 'application',
@@ -1188,8 +1191,10 @@ export async function registerRoutes(
         io.emit('notifications:updated', { type: 'trader', traderId: request.traderId });
       }
       
-      const trader = await storage.getTraderById(request.traderId);
-      const marketForLog = await storage.getMarketById(request.marketId);
+      const [trader, marketForLog] = await Promise.all([
+        storage.getTraderById(request.traderId),
+        storage.getMarketById(request.marketId)
+      ]);
       await logActivity({
         actionType: 'interest_accepted',
         description: `Interest request from "${trader?.businessName || 'Unknown'}" accepted for "${marketForLog?.name || 'Unknown'}"`,
@@ -1253,8 +1258,10 @@ export async function registerRoutes(
         io.emit('notifications:updated', { type: 'trader', traderId: request.traderId });
       }
       
-      const trader = await storage.getTraderById(request.traderId);
-      const marketForLog = await storage.getMarketById(request.marketId);
+      const [trader, marketForLog] = await Promise.all([
+        storage.getTraderById(request.traderId),
+        storage.getMarketById(request.marketId)
+      ]);
       await logActivity({
         actionType: 'interest_rejected',
         description: `Interest request from "${trader?.businessName || 'Unknown'}" rejected for "${marketForLog?.name || 'Unknown'}"`,
@@ -1406,7 +1413,7 @@ export async function registerRoutes(
   });
 
   // Market categories routes
-  app.get("/api/categories", async (req, res) => {
+  app.get("/api/categories", async (_req, res) => {
     try {
       const categories = await storage.getAllMarketCategories();
       res.json(categories);
@@ -1441,7 +1448,7 @@ export async function registerRoutes(
   });
 
   // Trader category access routes
-  app.get("/api/category-access", async (req, res) => {
+  app.get("/api/category-access", async (_req, res) => {
     try {
       res.set('Cache-Control', 'no-store');
       const access = await storage.getAllCategoryAccess();
@@ -1572,7 +1579,7 @@ export async function registerRoutes(
   });
 
   // Message template routes
-  app.get("/api/message-templates", async (req, res) => {
+  app.get("/api/message-templates", async (_req, res) => {
     try {
       const templates = await storage.getAllMessageTemplates();
       res.json(templates);
@@ -1633,7 +1640,7 @@ export async function registerRoutes(
   });
 
   // Message routes
-  app.get("/api/messages", async (req, res) => {
+  app.get("/api/messages", async (_req, res) => {
     try {
       const allMessages = await storage.getAllMessages();
       res.json(allMessages);
@@ -1794,7 +1801,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/trader-applications/duplicates", async (req, res) => {
+  app.get("/api/trader-applications/duplicates", async (_req, res) => {
     try {
       const allApplications = await storage.getAllTraderApplications();
       const allTraders = await storage.getAllTraders();
@@ -2218,7 +2225,7 @@ export async function registerRoutes(
   });
 
   // Organiser - All Daily Summaries
-  app.get("/api/daily-summaries", async (req, res) => {
+  app.get("/api/daily-summaries", async (_req, res) => {
     try {
       const summaries = await storage.getAllDailySummaries();
       res.json(summaries);
@@ -2337,7 +2344,7 @@ export async function registerRoutes(
   });
 
   // Organiser notifications API
-  app.get("/api/organiser-notifications", async (req, res) => {
+  app.get("/api/organiser-notifications", async (_req, res) => {
     try {
       const notifications = await storage.getAllOrganiserNotifications();
       res.json(notifications);
@@ -2401,7 +2408,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/organiser-notifications/mark-all-read", async (req, res) => {
+  app.post("/api/organiser-notifications/mark-all-read", async (_req, res) => {
     try {
       await storage.markAllOrganiserNotificationsAsRead();
       res.json({ success: true });
@@ -2481,12 +2488,12 @@ export async function registerRoutes(
   });
 
   // Compliance document routes
-  app.get("/api/documents/types", async (req, res) => {
+  app.get("/api/documents/types", async (_req, res) => {
     res.json(DOCUMENT_TYPES);
   });
 
   // Static routes must come before dynamic :id route
-  app.get("/api/documents/pending", async (req, res) => {
+  app.get("/api/documents/pending", async (_req, res) => {
     try {
       const documents = await storage.getAllPendingDocuments();
       res.json(documents);
@@ -2496,7 +2503,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/documents/expired", async (req, res) => {
+  app.get("/api/documents/expired", async (_req, res) => {
     try {
       const documents = await storage.getAllExpiredDocuments();
       res.json(documents);
@@ -2506,7 +2513,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/documents/stats", async (req, res) => {
+  app.get("/api/documents/stats", async (_req, res) => {
     try {
       const stats = await storage.getDocumentStats();
       res.json(stats);
@@ -3542,7 +3549,7 @@ export async function registerRoutes(
 
   // ===== Staff Member Routes =====
 
-  app.get("/api/staff-members", requireOrganiser, async (req, res) => {
+  app.get("/api/staff-members", requireOrganiser, async (_req, res) => {
     try {
       const staffList = await storage.getAllStaffMembers();
       res.json(staffList);

@@ -1,8 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   Popover,
   PopoverContent,
@@ -15,7 +14,6 @@ import {
   FileText, 
   AlertCircle, 
   Users,
-  Check,
   CheckCheck
 } from "lucide-react";
 import type { OrganiserNotification } from "@shared/schema";

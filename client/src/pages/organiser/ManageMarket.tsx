@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { useRoute } from "wouter";
 import OrganiserLayout from "@/components/OrganiserLayout";
 import { Button } from "@/components/ui/button";
@@ -197,8 +197,8 @@ export default function ManageMarket() {
     }
   };
 
-  const traderCategories = Array.from(new Set(allTraders.map(t => t.category).filter(Boolean)));
-  const categoryOptions = traderCategories.length > 0 ? traderCategories : FALLBACK_CATEGORY_OPTIONS;
+  const traderCategories = useMemo(() => Array.from(new Set(allTraders.map(t => t.category).filter(Boolean))), [allTraders]);
+  const categoryOptions = useMemo(() => traderCategories.length > 0 ? traderCategories : FALLBACK_CATEGORY_OPTIONS, [traderCategories]);
 
   const invitedTraderIds = invitations.map(inv => inv.traderId);
   const uninvitedTraders = allTraders.filter(t => !invitedTraderIds.includes(t.id));
@@ -213,7 +213,7 @@ export default function ManageMarket() {
     (filters.waterRequired !== null ? 1 : 0) + 
     (filters.gasUsage !== null ? 1 : 0);
 
-  const availableTraders = uninvitedTraders.filter(trader => {
+  const availableTraders = useMemo(() => uninvitedTraders.filter(trader => {
     if (filters.categories.length > 0) {
       if (!filters.categories.some(c => trader.category?.toLowerCase() === c.toLowerCase())) return false;
     }
@@ -236,7 +236,7 @@ export default function ManageMarket() {
       if ((trader.gasUsage ?? false) !== filters.gasUsage) return false;
     }
     return true;
-  });
+  }), [uninvitedTraders, filters]);
 
   const toggleArrayFilter = (key: keyof Pick<TraderFilters, 'categories' | 'dietaryOptions' | 'powerRequirements' | 'stallSizes' | 'qualityStandards'>, value: string) => {
     setFilters(prev => ({

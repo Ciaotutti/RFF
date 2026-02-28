@@ -41,7 +41,7 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
   const params = useParams<{ marketId: string }>();
   const marketId = params.marketId || "1";
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const { role, user, logout } = useAuth();
+  const { user, logout } = useAuth();
 
   const { data: market, isLoading: marketLoading } = useQuery<Market>({
     queryKey: ["/api/markets", marketId],
@@ -70,12 +70,6 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
     { icon: User, label: "Trader Profiles", href: `${basePath}/profiles` },
     { icon: UserCircle, label: "My Profile", href: `${basePath}/my-profile` },
   ];
-
-  const currentDate = new Date().toLocaleDateString('en-GB', { 
-    weekday: 'short', 
-    day: 'numeric', 
-    month: 'short'
-  });
 
   return (
     <div className="min-h-screen bg-muted/20 flex font-sans text-foreground">

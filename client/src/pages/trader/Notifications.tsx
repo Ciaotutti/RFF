@@ -16,8 +16,7 @@ import {
   Clock,
   Check,
   Settings,
-  BellOff,
-  Trash2
+  BellOff
 } from "lucide-react";
 
 interface Notification {

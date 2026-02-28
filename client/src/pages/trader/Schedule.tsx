@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import Layout from "@/components/Layout";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -96,7 +96,6 @@ const getInvitationBadge = (invitationStatus: string) => {
 
 const MarketCard = ({ market }: { market: MarketWithCategory }) => {
   const isLive = market.status === 'live';
-  const isCompleted = market.status === 'completed';
   const isCancelled = market.status === 'cancelled';
   const isPending = market.invitationStatus === 'pending';
   const isDeclined = market.invitationStatus === 'declined';

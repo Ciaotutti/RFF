@@ -1,5 +1,5 @@
 import { sql, relations } from "drizzle-orm";
-import { pgTable, text, varchar, boolean, timestamp, integer, jsonb, date } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, boolean, timestamp, integer, jsonb, date, index } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -179,7 +179,9 @@ export const complianceDocuments = pgTable("compliance_documents", {
   alert30DaySent: boolean("alert_30_day_sent").default(false),
   alert7DaySent: boolean("alert_7_day_sent").default(false),
   alertExpiredSent: boolean("alert_expired_sent").default(false),
-});
+}, (table) => [
+  index("compliance_documents_trader_id_idx").on(table.traderId),
+]);
 
 export const insertComplianceDocumentSchema = createInsertSchema(complianceDocuments).omit({
   id: true,
@@ -289,7 +291,9 @@ export const markets = pgTable("markets", {
   wifiPassword: text("wifi_password"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
-});
+}, (table) => [
+  index("markets_category_id_idx").on(table.categoryId),
+]);
 
 export const insertMarketSchema = createInsertSchema(markets).omit({
   id: true,
@@ -340,7 +344,10 @@ export const traderCategoryAccess = pgTable("trader_category_access", {
   traderId: varchar("trader_id").notNull().references(() => traders.id, { onDelete: "cascade" }),
   categoryId: varchar("category_id").notNull().references(() => marketCategories.id, { onDelete: "cascade" }),
   grantedAt: timestamp("granted_at").notNull().defaultNow(),
-});
+}, (table) => [
+  index("category_access_trader_id_idx").on(table.traderId),
+  index("category_access_category_id_idx").on(table.categoryId),
+]);
 
 export const insertTraderCategoryAccessSchema = createInsertSchema(traderCategoryAccess).omit({
   id: true,
@@ -364,7 +371,10 @@ export const traderMarketInvitations = pgTable("trader_market_invitations", {
   staffCount: integer("staff_count"), // Number of staff attending
   specialRequests: text("special_requests"), // Any special requirements or notes
   detailsSubmittedAt: timestamp("details_submitted_at"), // When trader submitted market details
-});
+}, (table) => [
+  index("invitations_trader_id_idx").on(table.traderId),
+  index("invitations_market_id_idx").on(table.marketId),
+]);
 
 export const insertTraderMarketInvitationSchema = createInsertSchema(traderMarketInvitations).omit({
   id: true,
@@ -797,7 +807,9 @@ export const traderNotifications = pgTable("trader_notifications", {
   isRead: boolean("is_read").notNull().default(false),
   readAt: timestamp("read_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+}, (table) => [
+  index("trader_notifications_trader_id_idx").on(table.traderId),
+]);
 
 export const insertTraderNotificationSchema = createInsertSchema(traderNotifications).omit({
   id: true,
@@ -825,7 +837,10 @@ export const traderInterestRequests = pgTable("trader_interest_requests", {
   assignedStallNumber: text("assigned_stall_number"), // Stall number assigned when accepted
   createdAt: timestamp("created_at").notNull().defaultNow(),
   respondedAt: timestamp("responded_at"),
-});
+}, (table) => [
+  index("interest_requests_trader_id_idx").on(table.traderId),
+  index("interest_requests_market_id_idx").on(table.marketId),
+]);
 
 export const insertTraderInterestRequestSchema = createInsertSchema(traderInterestRequests).omit({
   id: true,
