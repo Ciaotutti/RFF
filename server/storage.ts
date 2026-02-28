@@ -70,6 +70,7 @@ export interface IStorage {
   
   // Employee operations
   getEmployeesByTraderId(traderId: string): Promise<Employee[]>;
+  getEmployeeById(id: string): Promise<Employee | undefined>;
   createEmployee(employee: InsertEmployee): Promise<Employee>;
   updateEmployee(id: string, employee: Partial<InsertEmployee>): Promise<Employee | undefined>;
   deleteEmployee(id: string): Promise<boolean>;
@@ -101,6 +102,7 @@ export interface IStorage {
   
   // Trader market invitation operations (for specific event bookings)
   getInvitationsByTraderId(traderId: string): Promise<TraderMarketInvitation[]>;
+  getInvitationById(id: string): Promise<TraderMarketInvitation | undefined>;
   getInvitationsByMarketId(marketId: string): Promise<TraderMarketInvitation[]>;
   getAllInvitations(): Promise<TraderMarketInvitation[]>;
   createInvitation(invitation: InsertTraderMarketInvitation): Promise<TraderMarketInvitation>;
@@ -131,6 +133,7 @@ export interface IStorage {
   
   // Trader message operations
   getTraderMessagesByTraderId(traderId: string): Promise<TraderMessage[]>;
+  getTraderMessageById(id: string): Promise<TraderMessage | undefined>;
   getTraderMessagesWithDetails(traderId: string): Promise<(TraderMessage & { message: Message })[]>;
   getUnreadTraderMessages(traderId: string): Promise<(TraderMessage & { message: Message })[]>;
   getUnacknowledgedAlerts(traderId: string): Promise<(TraderMessage & { message: Message })[]>;
@@ -168,6 +171,7 @@ export interface IStorage {
   getUnreadTraderNotifications(traderId: string): Promise<TraderNotification[]>;
   getTraderNotificationCount(traderId: string): Promise<number>;
   createTraderNotification(notification: InsertTraderNotification): Promise<TraderNotification>;
+  getTraderNotificationById(id: string): Promise<TraderNotification | undefined>;
   markTraderNotificationAsRead(id: string): Promise<TraderNotification | undefined>;
   markAllTraderNotificationsAsRead(traderId: string): Promise<void>;
   
@@ -206,6 +210,7 @@ export interface IStorage {
   getInductionsByStaffId(staffId: string): Promise<StaffInduction[]>;
   getInductionsByTraderId(traderId: string): Promise<StaffInduction[]>;
   createInduction(induction: InsertStaffInduction): Promise<StaffInduction>;
+  getInductionById(id: string): Promise<StaffInduction | undefined>;
   updateInduction(id: string, data: Partial<InsertStaffInduction>): Promise<StaffInduction | undefined>;
   deleteInduction(id: string): Promise<boolean>;
   
@@ -352,6 +357,11 @@ export class DatabaseStorage implements IStorage {
   // Employee operations
   async getEmployeesByTraderId(traderId: string): Promise<Employee[]> {
     return await db.select().from(employees).where(eq(employees.traderId, traderId));
+  }
+
+  async getEmployeeById(id: string): Promise<Employee | undefined> {
+    const [employee] = await db.select().from(employees).where(eq(employees.id, id));
+    return employee || undefined;
   }
 
   async createEmployee(employee: InsertEmployee): Promise<Employee> {
@@ -516,6 +526,11 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(traderMarketInvitations).where(eq(traderMarketInvitations.traderId, traderId));
   }
 
+  async getInvitationById(id: string): Promise<TraderMarketInvitation | undefined> {
+    const [inv] = await db.select().from(traderMarketInvitations).where(eq(traderMarketInvitations.id, id));
+    return inv || undefined;
+  }
+
   async getInvitationsByMarketId(marketId: string): Promise<TraderMarketInvitation[]> {
     return await db.select().from(traderMarketInvitations).where(eq(traderMarketInvitations.marketId, marketId));
   }
@@ -640,6 +655,11 @@ export class DatabaseStorage implements IStorage {
   // Trader message operations
   async getTraderMessagesByTraderId(traderId: string): Promise<TraderMessage[]> {
     return await db.select().from(traderMessages).where(eq(traderMessages.traderId, traderId));
+  }
+
+  async getTraderMessageById(id: string): Promise<TraderMessage | undefined> {
+    const [msg] = await db.select().from(traderMessages).where(eq(traderMessages.id, id));
+    return msg || undefined;
   }
 
   async getTraderMessagesWithDetails(traderId: string): Promise<(TraderMessage & { message: Message })[]> {
@@ -951,6 +971,11 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
+  async getTraderNotificationById(id: string): Promise<TraderNotification | undefined> {
+    const [notif] = await db.select().from(traderNotifications).where(eq(traderNotifications.id, id));
+    return notif || undefined;
+  }
+
   async markTraderNotificationAsRead(id: string): Promise<TraderNotification | undefined> {
     const [updated] = await db.update(traderNotifications)
       .set({ isRead: true, readAt: new Date() })
@@ -1180,6 +1205,11 @@ export class DatabaseStorage implements IStorage {
   async createInduction(induction: InsertStaffInduction): Promise<StaffInduction> {
     const [newInduction] = await db.insert(staffInductions).values(induction).returning();
     return newInduction;
+  }
+
+  async getInductionById(id: string): Promise<StaffInduction | undefined> {
+    const [induction] = await db.select().from(staffInductions).where(eq(staffInductions.id, id));
+    return induction || undefined;
   }
 
   async updateInduction(id: string, data: Partial<InsertStaffInduction>): Promise<StaffInduction | undefined> {

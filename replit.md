@@ -42,6 +42,7 @@ The application uses Socket.io for real-time updates, broadcasting events like `
 - **Error Boundary**: Global React error boundary (`client/src/components/ErrorBoundary.tsx`) wraps the app to catch render crashes and show a friendly fallback UI.
 - **Toast Error Notifications**: All data-fetching catch blocks show user-facing toast notifications (destructive variant) instead of silently logging errors.
 - **Route Authorization**: All API routes protected with role-based middleware (`requiresAuth`, `requireStaff`, `requireOrganiser`). Public routes: `/api/auth/*`, `/api/staff-invite/:token`, `/api/trader-invite/:token`, `/api/trader-applications` POST.
+- **Trader Data Isolation**: `enforceTraderScope` middleware ensures traders can only access their own data via URL params. Inline ownership checks on resource-by-ID routes (employees, staff, inductions, invitations, documents, messages, notifications, conversations, interest requests) verify the resource belongs to the requesting trader. POST routes enforce `body.traderId` matches session. Scorecards and trader-checks are staff-only.
 - **PATCH Validation**: All PATCH routes validate input with Zod `.partial()` schemas, returning 400 with details on validation failure.
 - **Accessibility**: All icon-only buttons have descriptive `aria-label` attributes.
 

@@ -197,6 +197,18 @@ export function requireTrader(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
+export function enforceTraderScope(paramName: string = "traderId") {
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (!req.session.user) return res.status(401).json({ error: "Not authenticated" });
+    if (req.session.user.role !== "trader") return next();
+    const requestedId = req.params[paramName];
+    if (requestedId && requestedId !== req.session.user.entityId) {
+      return res.status(403).json({ error: "Access denied" });
+    }
+    next();
+  };
+}
+
 export async function verifyAuth0Credentials(email: string, password: string): Promise<{ success: boolean; error?: string }> {
   try {
     const tokenResponse = await fetch(`https://${AUTH0_DOMAIN}/oauth/token`, {
