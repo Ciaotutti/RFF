@@ -21,6 +21,16 @@ function getManagementClient(): ManagementClient {
   return managementClient;
 }
 
+export async function getAuth0UserByEmail(email: string): Promise<{ user_id: string } | null> {
+  const client = getManagementClient();
+  const response = await client.usersByEmail.getByEmail({ email });
+  const users = response.data;
+  if (users && users.length > 0) {
+    return { user_id: users[0].user_id! };
+  }
+  return null;
+}
+
 export async function createAuth0User(params: {
   email: string;
   password: string;
@@ -35,8 +45,6 @@ export async function createAuth0User(params: {
     connection: params.connection || "Username-Password-Authentication",
     email_verified: true,
   });
-  console.log("Auth0 create user response keys:", JSON.stringify(Object.keys(response)));
-  console.log("Auth0 create user response.data:", JSON.stringify(response.data));
   const userId = response.data?.user_id || (response as any).user_id;
   if (!userId) {
     throw new Error("Auth0 did not return a user_id");

@@ -15,7 +15,7 @@ import {
 } from "@shared/schema";
 import { parseDocument, isDocumentExpiringSoon, isDocumentExpired } from "./services/documentParser";
 import { sendStaffInviteEmail } from "./resend";
-import { createAuth0User } from "./auth0Management";
+import { createAuth0User, getAuth0UserByEmail } from "./auth0Management";
 import { z } from "zod";
 import { parseISO, isToday, isPast, isBefore, startOfDay } from "date-fns";
 
@@ -174,11 +174,17 @@ export async function registerRoutes(
         auth0UserId = auth0Result.user_id;
       } catch (auth0Error: any) {
         console.error("Failed to create Auth0 user during setup:", auth0Error);
-        const message = auth0Error?.message || "Failed to create account";
-        if (message.includes("already exists")) {
-          return res.status(409).json({ error: "An account with this email already exists in Auth0." });
+        const message = auth0Error?.message || auth0Error?.error_description || "Failed to create account";
+        if (message.includes("already exists") || message.includes("The user already exists")) {
+          const existing = await getAuth0UserByEmail(email);
+          if (existing) {
+            auth0UserId = existing.user_id;
+          } else {
+            return res.status(500).json({ error: "Account exists in Auth0 but could not be retrieved. Please try again." });
+          }
+        } else {
+          return res.status(500).json({ error: "Failed to create account. Please try again." });
         }
-        return res.status(500).json({ error: "Failed to create account. Please try again." });
       }
 
       const crypto = await import("crypto");
