@@ -21,7 +21,8 @@ import {
   User,
   UserCircle,
   ChevronDown,
-  Loader2
+  Loader2,
+  ArrowRightLeft
 } from "lucide-react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -29,6 +30,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import type { Market } from "@shared/schema";
+import { useAuth } from "@/hooks/useAuth";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -39,6 +41,7 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
   const params = useParams<{ marketId: string }>();
   const marketId = params.marketId || "1";
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { role } = useAuth();
 
   const { data: market, isLoading: marketLoading } = useQuery<Market>({
     queryKey: ["/api/markets", marketId],
@@ -141,6 +144,20 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
             );
           })}
         </nav>
+
+        {role === "organiser" && (
+          <div className="px-4 pb-2">
+            <Link href="/organiser/dashboard">
+              <div className="flex items-center gap-3 px-3 py-2.5 rounded-md bg-sidebar-accent/30 border border-sidebar-border/50 hover:bg-sidebar-accent hover:border-sidebar-border transition-all cursor-pointer" data-testid="link-switch-organiser">
+                <ArrowRightLeft className="h-4 w-4 text-secondary" />
+                <div>
+                  <p className="text-sm font-medium text-sidebar-foreground">Organiser Portal</p>
+                  <p className="text-xs text-sidebar-foreground/60">Switch portal</p>
+                </div>
+              </div>
+            </Link>
+          </div>
+        )}
 
         <div className="p-4 border-t border-sidebar-border">
           <div className="flex items-center gap-3 px-3 py-3 rounded-md bg-sidebar-accent/50 mb-3">
