@@ -14,6 +14,7 @@ import {
   insertScorecardFeedbackSchema, insertScorecardNoteSchema
 } from "@shared/schema";
 import { parseDocument, isDocumentExpiringSoon, isDocumentExpired } from "./services/documentParser";
+import { sendStaffInviteEmail } from "./resend";
 import { z } from "zod";
 import { parseISO, isToday, isPast, isBefore, startOfDay } from "date-fns";
 
@@ -3379,6 +3380,18 @@ export async function registerRoutes(
       const inviteToken = crypto.randomBytes(32).toString("hex");
       const data = insertStaffMemberSchema.parse({ ...req.body, inviteToken });
       const staff = await storage.createStaffMember(data);
+
+      try {
+        await sendStaffInviteEmail({
+          to: staff.email,
+          staffName: staff.name,
+          role: staff.role,
+          inviteToken: staff.inviteToken,
+        });
+      } catch (emailError) {
+        console.error("Failed to send invite email (staff still created):", emailError);
+      }
+
       res.status(201).json(staff);
     } catch (error: any) {
       console.error("Error creating staff member:", error);
