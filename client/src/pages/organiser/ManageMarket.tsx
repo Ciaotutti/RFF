@@ -388,12 +388,6 @@ export default function ManageMarket() {
             >
               Traders & Allocations
             </TabsTrigger>
-            <TabsTrigger 
-              value="settings" 
-              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none py-3 px-1"
-            >
-              Settings
-            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="details" className="space-y-6 pt-6">
@@ -992,31 +986,6 @@ export default function ManageMarket() {
             </Card>
           </TabsContent>
 
-          <TabsContent value="settings" className="space-y-6 pt-6">
-             <Card>
-                <CardHeader>
-                  <CardTitle>Advanced Settings</CardTitle>
-                  <CardDescription>Configure specific rules for this market day.</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                   <div className="flex items-center justify-between p-4 border rounded-lg">
-                      <div className="space-y-0.5">
-                        <Label className="text-base">Allow Instant Booking</Label>
-                        <p className="text-sm text-muted-foreground">Traders can book without manual approval if they meet criteria.</p>
-                      </div>
-                      <input type="checkbox" className="toggle" />
-                   </div>
-                   
-                   <div className="flex items-center justify-between p-4 border rounded-lg">
-                      <div className="space-y-0.5">
-                        <Label className="text-base">Require Power Info</Label>
-                        <p className="text-sm text-muted-foreground">Ask traders for power requirements during checkout.</p>
-                      </div>
-                      <input type="checkbox" className="toggle" defaultChecked />
-                   </div>
-                </CardContent>
-             </Card>
-          </TabsContent>
         </Tabs>
       </div>
     </OrganiserLayout>
