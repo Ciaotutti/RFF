@@ -105,7 +105,7 @@ export default function OrganiserLayout({ children }: LayoutProps) {
           </h1>
         </div>
 
-        <nav className="flex-1 p-4 space-y-1">
+        <nav className="flex-1 overflow-auto p-4 space-y-1">
           {navItems.map((item) => {
             const isActive = location.startsWith(item.href);
             return (
