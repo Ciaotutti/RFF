@@ -23,7 +23,7 @@ function getManagementClient(): ManagementClient {
 
 export async function getAuth0UserByEmail(email: string): Promise<{ user_id: string } | null> {
   const client = getManagementClient();
-  const response = await client.users.getAll({ q: `email:"${email}"`, search_engine: "v3" });
+  const response = await client.users.list({ q: `email:"${email}"`, search_engine: "v3" });
   const users = response.data;
   if (users && users.length > 0) {
     return { user_id: users[0].user_id! };
