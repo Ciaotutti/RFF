@@ -76,7 +76,7 @@ export async function sendStaffInviteEmail(params: {
               <table width="100%" cellpadding="0" cellspacing="0" style="max-width: 560px; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(45,90,58,0.1);">
                 <tr>
                   <td style="background-color: #2d5a3a; padding: 32px 40px; text-align: center;">
-                    <img src="https://www.realfoodfestival.co.uk/wp-content/uploads/2021/02/logo.svg" alt="Real Food Festival" style="height: 48px; margin-bottom: 12px; filter: brightness(0) invert(1);" />
+                    <h1 style="margin: 0 0 8px; color: #ffffff; font-size: 24px; font-weight: 700; font-family: Georgia, 'Times New Roman', serif; letter-spacing: 0.5px;">Real Food Festival</h1>
                     <p style="margin: 0; color: rgba(255,255,255,0.85); font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">Staff Management Portal</p>
                   </td>
                 </tr>
@@ -169,7 +169,7 @@ export async function sendTraderInviteEmail(params: {
               <table width="100%" cellpadding="0" cellspacing="0" style="max-width: 560px; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(45,90,58,0.1);">
                 <tr>
                   <td style="background-color: #2d5a3a; padding: 32px 40px; text-align: center;">
-                    <img src="https://www.realfoodfestival.co.uk/wp-content/uploads/2021/02/logo.svg" alt="Real Food Festival" style="height: 48px; margin-bottom: 12px; filter: brightness(0) invert(1);" />
+                    <h1 style="margin: 0 0 8px; color: #ffffff; font-size: 24px; font-weight: 700; font-family: Georgia, 'Times New Roman', serif; letter-spacing: 0.5px;">Real Food Festival</h1>
                     <p style="margin: 0; color: rgba(255,255,255,0.85); font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">Trader Portal</p>
                   </td>
                 </tr>
