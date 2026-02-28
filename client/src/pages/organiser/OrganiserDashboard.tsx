@@ -295,12 +295,12 @@ export default function OrganiserDashboard() {
     <OrganiserLayout>
       <div className="space-y-6">
         {/* Welcome Header */}
-        <div className="flex items-end justify-between rounded-xl px-6 py-5" style={{ background: 'linear-gradient(135deg, hsl(140 35% 25% / 0.08) 0%, hsl(35 60% 60% / 0.12) 50%, hsl(40 30% 98% / 0.6) 100%)' }}>
+        <div className="flex items-end justify-between rounded-xl px-6 py-5 bg-primary">
           <div>
-            <h1 className="text-2xl font-serif font-bold text-foreground">Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 18 ? 'afternoon' : 'evening'}{user?.name ? `, ${user.name.split(' ')[0]}` : ''}</h1>
-            <p className="mt-0.5 text-sm text-muted-foreground">Here's what's happening with your markets today.</p>
+            <h1 className="text-2xl font-serif font-bold text-primary-foreground">Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 18 ? 'afternoon' : 'evening'}{user?.name ? `, ${user.name.split(' ')[0]}` : ''}</h1>
+            <p className="mt-0.5 text-sm text-primary-foreground/70">Here's what's happening with your markets today.</p>
           </div>
-          <p className="text-sm text-muted-foreground hidden md:block">{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          <p className="text-sm text-primary-foreground/70 hidden md:block">{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
         </div>
 
         {attentionItems > 0 && (
