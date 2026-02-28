@@ -2379,7 +2379,7 @@ export async function registerRoutes(
   });
 
   // Market Manager - Complete summary data in one call
-  app.get("/api/markets/:marketId/summary-data", requiresAuth, async (req, res) => {
+  app.get("/api/markets/:marketId/summary-data", requireStaff, async (req, res) => {
     try {
       const marketId = req.params.marketId;
       const [market, checkIns, incidents, diaryEntries, photos, checklists, existingSummary] = await Promise.all([
@@ -2489,7 +2489,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/organiser-notifications", requiresAuth, async (req, res) => {
+  app.post("/api/organiser-notifications", requireStaff, async (req, res) => {
     try {
       const notification = await storage.createOrganiserNotification(req.body);
       io.emit('notifications:updated', { type: 'organiser' });
@@ -2777,7 +2777,7 @@ export async function registerRoutes(
     try {
       const validatedData = insertComplianceDocumentSchema.parse(req.body);
       
-      // Allow custom document types - no longer restrict to preset types only
+      if (isTraderRole(req) && validatedData.traderId !== req.session.user!.entityId) return denyAccess(res);
       
       // Verify trader exists
       const trader = await storage.getTraderById(validatedData.traderId);
