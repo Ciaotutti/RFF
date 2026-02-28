@@ -295,7 +295,7 @@ export default function OrganiserDashboard() {
     <OrganiserLayout>
       <div className="space-y-6">
         {/* Welcome Header */}
-        <div className="flex items-end justify-between">
+        <div className="flex items-end justify-between rounded-xl px-6 py-5" style={{ background: 'linear-gradient(135deg, hsl(140 35% 25% / 0.08) 0%, hsl(35 60% 60% / 0.12) 50%, hsl(40 30% 98% / 0.6) 100%)' }}>
           <div>
             <h1 className="text-2xl font-serif font-bold text-foreground">Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 18 ? 'afternoon' : 'evening'}{user?.name ? `, ${user.name.split(' ')[0]}` : ''}</h1>
             <p className="mt-0.5 text-sm text-muted-foreground">Here's what's happening with your markets today.</p>
@@ -324,27 +324,27 @@ export default function OrganiserDashboard() {
         {/* Stat Cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <Link href="/organiser/traders" className="block">
-            <Card className="shadow-sm border hover:shadow-md hover:border-primary/30 transition-all cursor-pointer" data-testid="card-total-traders">
+            <Card className="shadow-sm border border-primary/15 bg-primary/[0.04] hover:shadow-md hover:border-primary/30 transition-all cursor-pointer border-t-[3px] border-t-primary/40" data-testid="card-total-traders">
               <CardContent className="p-5">
-                <div className="text-2xl font-bold text-foreground" data-testid="text-total-traders-count">{totalTraders}</div>
+                <div className="text-2xl font-bold text-primary" data-testid="text-total-traders-count">{totalTraders}</div>
                 <p className="text-xs text-muted-foreground mt-0.5">Total Traders</p>
               </CardContent>
             </Card>
           </Link>
           
           <Link href="/organiser/approvals" className="block">
-            <Card className="shadow-sm border hover:shadow-md hover:border-secondary/40 transition-all cursor-pointer" data-testid="card-pending-approvals">
+            <Card className="shadow-sm border border-secondary/20 bg-secondary/[0.06] hover:shadow-md hover:border-secondary/40 transition-all cursor-pointer border-t-[3px] border-t-secondary/50" data-testid="card-pending-approvals">
               <CardContent className="p-5">
-                <div className="text-2xl font-bold text-foreground" data-testid="text-pending-count">{documentStats.pending}</div>
+                <div className="text-2xl font-bold text-secondary" data-testid="text-pending-count">{documentStats.pending}</div>
                 <p className="text-xs text-muted-foreground mt-0.5">Pending Approvals</p>
               </CardContent>
             </Card>
           </Link>
           
           <Link href="/organiser/events" className="block">
-            <Card className="shadow-sm border hover:shadow-md hover:border-primary/30 transition-all cursor-pointer" data-testid="card-upcoming-events">
+            <Card className="shadow-sm border border-chart-3/15 bg-chart-3/[0.04] hover:shadow-md hover:border-chart-3/30 transition-all cursor-pointer border-t-[3px] border-t-chart-3/40" data-testid="card-upcoming-events">
               <CardContent className="p-5">
-                <div className="text-2xl font-bold text-foreground" data-testid="text-events-count">{upcomingEvents}</div>
+                <div className="text-2xl font-bold text-chart-3" data-testid="text-events-count">{upcomingEvents}</div>
                 <p className="text-xs text-muted-foreground mt-0.5 truncate">
                   {markets.length > 0 ? `Next: ${markets[0].name}` : 'No events scheduled'}
                 </p>
@@ -353,9 +353,9 @@ export default function OrganiserDashboard() {
           </Link>
           
           <Link href="/organiser/approvals" className="block">
-            <Card className={`shadow-sm border hover:shadow-md transition-all cursor-pointer ${documentStats.expired > 0 ? 'border-destructive/30 hover:border-destructive/50' : 'hover:border-primary/30'}`} data-testid="card-compliance-alerts">
+            <Card className={`shadow-sm border hover:shadow-md transition-all cursor-pointer border-t-[3px] ${documentStats.expired > 0 ? 'border-destructive/20 bg-destructive/[0.04] border-t-destructive/40 hover:border-destructive/40' : 'border-chart-4/15 bg-chart-4/[0.04] border-t-chart-4/40 hover:border-chart-4/30'}`} data-testid="card-compliance-alerts">
               <CardContent className="p-5">
-                <div className={`text-2xl font-bold ${documentStats.expired > 0 ? 'text-destructive' : 'text-foreground'}`} data-testid="text-expired-count">{documentStats.expired}</div>
+                <div className={`text-2xl font-bold ${documentStats.expired > 0 ? 'text-destructive' : 'text-chart-4'}`} data-testid="text-expired-count">{documentStats.expired}</div>
                 <p className="text-xs text-muted-foreground mt-0.5">Compliance Alerts</p>
               </CardContent>
             </Card>
@@ -363,7 +363,7 @@ export default function OrganiserDashboard() {
         </div>
 
         {/* Calendar Preview */}
-        <Card className="shadow-sm">
+        <Card className="shadow-sm border-l-4 border-l-primary/30">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
               <div>
@@ -508,7 +508,7 @@ export default function OrganiserDashboard() {
         </Card>
 
         <div className="space-y-6">
-            <Card>
+            <Card className="border-l-4 border-l-secondary/40">
               <CardHeader>
                 <CardTitle>Activity Feed</CardTitle>
                 <CardDescription>Recent actions across your markets</CardDescription>
@@ -551,7 +551,7 @@ export default function OrganiserDashboard() {
               </CardContent>
             </Card>
 
-            <Card className="shadow-sm">
+            <Card className="shadow-sm border-l-4 border-l-primary/30">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Clock className="h-5 w-5 text-secondary" />
