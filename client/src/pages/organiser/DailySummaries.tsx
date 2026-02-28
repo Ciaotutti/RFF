@@ -537,39 +537,162 @@ function downloadFullSummaryPDF(summary: DailySummaryWithMarket, fullData?: Mark
   const highlights = safeParse(summary.highlights);
   const issues = safeParse(summary.issues);
 
-  let y = 20;
-  const lineHeight = 7;
   const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
   const margin = 20;
-  const maxWidth = pageWidth - margin * 2;
+  const contentWidth = pageWidth - margin * 2;
+  const lineHeight = 6;
 
-  const addText = (text: string, fontSize: number, bold: boolean = false) => {
+  const GREEN = { r: 42, g: 86, b: 54 };
+  const GOLD = { r: 194, g: 155, b: 70 };
+  const CHARCOAL = { r: 35, g: 40, b: 35 };
+  const LIGHT_GREEN = { r: 235, g: 245, b: 238 };
+  const LIGHT_GOLD = { r: 252, g: 247, b: 235 };
+  const WHITE = { r: 255, g: 255, b: 255 };
+  const GREY = { r: 120, g: 120, b: 120 };
+
+  let y = 0;
+  let currentPage = 1;
+
+  const footerHeight = 14;
+  const headerHeight = 18;
+  const safeBottom = pageHeight - footerHeight - 5;
+
+  const addFooter = () => {
+    doc.setFillColor(GREEN.r, GREEN.g, GREEN.b);
+    doc.rect(0, pageHeight - footerHeight, pageWidth, footerHeight, "F");
+    doc.setFontSize(7);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(WHITE.r, WHITE.g, WHITE.b);
+    doc.text("Real Food Markets — Daily Summary Report", margin, pageHeight - 5);
+    doc.text(`Page ${currentPage}`, pageWidth - margin, pageHeight - 5, { align: "right" });
+    doc.setTextColor(CHARCOAL.r, CHARCOAL.g, CHARCOAL.b);
+  };
+
+  const addContinuationHeader = () => {
+    doc.setFillColor(GREEN.r, GREEN.g, GREEN.b);
+    doc.rect(0, 0, pageWidth, 12, "F");
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(GOLD.r, GOLD.g, GOLD.b);
+    doc.text("REAL FOOD MARKETS", margin, 8);
+    doc.setTextColor(WHITE.r, WHITE.g, WHITE.b);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7);
+    doc.text(`${summary.marketName} — Daily Summary`, pageWidth - margin, 8, { align: "right" });
+    doc.setFillColor(GOLD.r, GOLD.g, GOLD.b);
+    doc.rect(0, 12, pageWidth, 1.5, "F");
+    doc.setTextColor(CHARCOAL.r, CHARCOAL.g, CHARCOAL.b);
+  };
+
+  const checkPage = (neededSpace: number = 20) => {
+    if (y > safeBottom - neededSpace) {
+      addFooter();
+      doc.addPage();
+      currentPage++;
+      addContinuationHeader();
+      y = headerHeight;
+    }
+  };
+
+  const addText = (text: string, fontSize: number, bold: boolean = false, color = CHARCOAL, indent = 0) => {
     doc.setFontSize(fontSize);
     doc.setFont("helvetica", bold ? "bold" : "normal");
-    const lines = doc.splitTextToSize(text, maxWidth);
+    doc.setTextColor(color.r, color.g, color.b);
+    const lines = doc.splitTextToSize(text, contentWidth - indent);
     for (const line of lines) {
-      if (y > 270) { doc.addPage(); y = 20; }
-      doc.text(line, margin, y);
+      checkPage();
+      doc.text(line, margin + indent, y);
       y += lineHeight;
     }
   };
 
-  const addLine = () => {
-    if (y > 270) { doc.addPage(); y = 20; }
-    doc.setDrawColor(200, 200, 200);
+  const addSectionHeader = (title: string) => {
+    checkPage(15);
+    y += 3;
+    doc.setFillColor(LIGHT_GREEN.r, LIGHT_GREEN.g, LIGHT_GREEN.b);
+    doc.roundedRect(margin, y - 5, contentWidth, 9, 1.5, 1.5, "F");
+    doc.setFillColor(GREEN.r, GREEN.g, GREEN.b);
+    doc.rect(margin, y - 5, 3, 9, "F");
+    doc.setFontSize(11);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(GREEN.r, GREEN.g, GREEN.b);
+    doc.text(title, margin + 7, y + 1);
+    y += 10;
+  };
+
+  const addGoldDivider = () => {
+    checkPage();
+    doc.setDrawColor(GOLD.r, GOLD.g, GOLD.b);
+    doc.setLineWidth(0.5);
     doc.line(margin, y, pageWidth - margin, y);
+    doc.setLineWidth(0.2);
     y += 5;
   };
 
-  addText("Daily Summary Report", 18, true);
-  y += 3;
-  addText(summary.marketName, 14, true);
+  doc.setFillColor(GREEN.r, GREEN.g, GREEN.b);
+  doc.rect(0, 0, pageWidth, 48, "F");
+
+  doc.setFillColor(GOLD.r, GOLD.g, GOLD.b);
+  doc.rect(0, 48, pageWidth, 2, "F");
+
+  doc.setFontSize(10);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(GOLD.r, GOLD.g, GOLD.b);
+  doc.text("REAL FOOD MARKETS", margin, 14);
+
+  doc.setFontSize(20);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(WHITE.r, WHITE.g, WHITE.b);
+  doc.text("Daily Summary Report", margin, 26);
+
+  doc.setFontSize(12);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(WHITE.r, WHITE.g, WHITE.b);
+  doc.text(summary.marketName, margin, 35);
+
   const dateStr = summary.marketDate ? format(new Date(summary.marketDate), "EEEE, d MMMM yyyy") : "Unknown Date";
-  addText(dateStr, 11);
-  if (summary.submittedBy) addText(`Submitted by: ${summary.submittedBy}`, 10);
-  addText(`Submitted: ${format(new Date(summary.submittedAt), "d MMM yyyy, HH:mm")}`, 10);
-  y += 5;
-  addLine();
+  doc.setFontSize(10);
+  doc.setTextColor(200, 220, 200);
+  doc.text(dateStr, margin, 43);
+
+  doc.setFillColor(LIGHT_GOLD.r, LIGHT_GOLD.g, LIGHT_GOLD.b);
+  doc.rect(margin, 55, contentWidth, 14, "F");
+  doc.setDrawColor(GOLD.r, GOLD.g, GOLD.b);
+  doc.setLineWidth(0.3);
+  doc.rect(margin, 55, contentWidth, 14, "S");
+
+  doc.setFontSize(8);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(GREY.r, GREY.g, GREY.b);
+  if (summary.submittedBy) {
+    doc.text(`Submitted by: ${summary.submittedBy}`, margin + 4, 62);
+  }
+  doc.text(`Date: ${format(new Date(summary.submittedAt), "d MMM yyyy, HH:mm")}`, margin + 4, 67);
+
+  const statsY = 55;
+  const statsX = pageWidth - margin - 60;
+  doc.setFontSize(16);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(GREEN.r, GREEN.g, GREEN.b);
+  doc.text(String(summary.totalTraders), statsX + 10, statsY + 8);
+  doc.setFontSize(7);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(GREY.r, GREY.g, GREY.b);
+  doc.text("Traders", statsX + 10, statsY + 12);
+
+  if (summary.incidentCount > 0) {
+    doc.setFontSize(16);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(180, 60, 30);
+    doc.text(String(summary.incidentCount), statsX + 40, statsY + 8);
+    doc.setFontSize(7);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(GREY.r, GREY.g, GREY.b);
+    doc.text("Incidents", statsX + 40, statsY + 12);
+  }
+
+  y = 78;
 
   const attendance = fullData?.attendanceList?.length
     ? fullData.attendanceList
@@ -581,83 +704,191 @@ function downloadFullSummaryPDF(summary: DailySummaryWithMarket, fullData?: Mark
         checkedInAt: c.checkedInAt,
       }));
 
-  addText("Trader Attendance", 13, true);
+  addSectionHeader("Trader Attendance");
   if (attendance.length > 0) {
-    attendance.forEach(entry => {
+    const colWidths = [contentWidth * 0.4, contentWidth * 0.15, contentWidth * 0.25, contentWidth * 0.2];
+    const colX = [margin, margin + colWidths[0], margin + colWidths[0] + colWidths[1], margin + colWidths[0] + colWidths[1] + colWidths[2]];
+
+    checkPage(15);
+    doc.setFillColor(GREEN.r, GREEN.g, GREEN.b);
+    doc.rect(margin, y - 4, contentWidth, 7, "F");
+    doc.setFontSize(7.5);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(WHITE.r, WHITE.g, WHITE.b);
+    doc.text("Trader", colX[0] + 3, y);
+    doc.text("Stall", colX[1] + 3, y);
+    doc.text("Status", colX[2] + 3, y);
+    doc.text("Time", colX[3] + 3, y);
+    y += 6;
+
+    attendance.forEach((entry, idx) => {
+      checkPage(8);
+      if (idx % 2 === 0) {
+        doc.setFillColor(248, 250, 248);
+        doc.rect(margin, y - 4, contentWidth, 7, "F");
+      }
       const statusLabel = entry.status === "checked-in" ? "On Time" :
         entry.status === "late" ? "Late" :
         entry.status === "no-show" ? "No Show" : "Expected";
       const time = entry.checkedInAt
         ? new Date(entry.checkedInAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
         : "-";
-      addText(`  ${entry.traderName} | Stall: ${entry.stallNumber || "-"} | ${statusLabel} | ${time}`, 9);
+
+      doc.setFontSize(8);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(CHARCOAL.r, CHARCOAL.g, CHARCOAL.b);
+      doc.text(entry.traderName.substring(0, 30), colX[0] + 3, y);
+      doc.text(entry.stallNumber || "-", colX[1] + 3, y);
+
+      const statusColor = entry.status === "checked-in" ? GREEN :
+        entry.status === "late" ? { r: 180, g: 130, b: 20 } :
+        entry.status === "no-show" ? { r: 180, g: 50, b: 40 } : GREY;
+      doc.setTextColor(statusColor.r, statusColor.g, statusColor.b);
+      doc.setFont("helvetica", "bold");
+      doc.text(statusLabel, colX[2] + 3, y);
+
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(GREY.r, GREY.g, GREY.b);
+      doc.text(time, colX[3] + 3, y);
+      y += 7;
     });
   } else {
-    addText(`  Total: ${summary.totalTraders} | On Time: ${summary.tradersCheckedIn} | No Show: ${summary.tradersNoShow}`, 10);
+    addText(`Total: ${summary.totalTraders}  |  On Time: ${summary.tradersCheckedIn}  |  No Show: ${summary.tradersNoShow}`, 9, false, CHARCOAL, 2);
   }
-  y += 3;
-  addLine();
+  y += 2;
+  addGoldDivider();
 
-  addText("Checklists", 13, true);
-  addText(`Opening Checks: ${summary.openingChecklistComplete ? "Completed" : "Not Completed"}${summary.openingTime ? ` (${summary.openingTime})` : ""}`, 10);
-  addText(`Closing Checks: ${summary.closingChecklistComplete ? "Completed" : "Not Completed"}${summary.closingTime ? ` (${summary.closingTime})` : ""}`, 10);
-  y += 3;
-  addLine();
+  addSectionHeader("Checklists");
+  const openIcon = summary.openingChecklistComplete ? "PASS" : "FAIL";
+  const closeIcon = summary.closingChecklistComplete ? "PASS" : "FAIL";
+  const openColor = summary.openingChecklistComplete ? GREEN : { r: 180, g: 50, b: 40 };
+  const closeColor = summary.closingChecklistComplete ? GREEN : { r: 180, g: 50, b: 40 };
+
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(openColor.r, openColor.g, openColor.b);
+  doc.text(`[${openIcon}]`, margin + 2, y);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(CHARCOAL.r, CHARCOAL.g, CHARCOAL.b);
+  doc.text(`  Opening Checks${summary.openingTime ? ` — ${summary.openingTime}` : ""}`, margin + 16, y);
+  y += lineHeight;
+
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(closeColor.r, closeColor.g, closeColor.b);
+  doc.text(`[${closeIcon}]`, margin + 2, y);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(CHARCOAL.r, CHARCOAL.g, CHARCOAL.b);
+  doc.text(`  Closing Checks${summary.closingTime ? ` — ${summary.closingTime}` : ""}`, margin + 16, y);
+  y += lineHeight + 2;
+  addGoldDivider();
 
   const incidents = fullData?.incidents || [];
   if (incidents.length > 0) {
-    addText(`Incidents (${incidents.length})`, 13, true);
+    addSectionHeader(`Incidents (${incidents.length})`);
     incidents.forEach((inc, idx) => {
-      addText(`${idx + 1}. [${inc.severity.toUpperCase()}] ${inc.type}`, 10, true);
-      addText(`   ${inc.description}`, 9);
-      if (inc.location) addText(`   Location: ${inc.location}`, 9);
-      if (inc.actionsTaken) addText(`   Actions: ${inc.actionsTaken}`, 9);
-      addText(`   Status: ${inc.resolved ? "Resolved" : "Open"} | Reported: ${format(new Date(inc.reportedAt), "d MMM yyyy, HH:mm")}`, 9);
-      y += 2;
+      checkPage(20);
+
+      doc.setFillColor(255, 248, 245);
+      doc.roundedRect(margin + 2, y - 4, contentWidth - 4, 6, 1, 1, "F");
+      doc.setFontSize(8);
+      doc.setFont("helvetica", "bold");
+      const sevColor = inc.severity === "critical" || inc.severity === "high"
+        ? { r: 180, g: 50, b: 40 } : { r: 180, g: 130, b: 20 };
+      doc.setTextColor(sevColor.r, sevColor.g, sevColor.b);
+      doc.text(`${idx + 1}. [${inc.severity.toUpperCase()}] ${inc.type}`, margin + 5, y);
+      y += 7;
+
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(CHARCOAL.r, CHARCOAL.g, CHARCOAL.b);
+      addText(inc.description, 8, false, CHARCOAL, 5);
+      if (inc.location) addText(`Location: ${inc.location}`, 8, false, GREY, 5);
+      if (inc.actionsTaken) addText(`Actions: ${inc.actionsTaken}`, 8, false, GREY, 5);
+
+      const resolvedColor = inc.resolved ? GREEN : { r: 180, g: 130, b: 20 };
+      doc.setTextColor(resolvedColor.r, resolvedColor.g, resolvedColor.b);
+      doc.setFontSize(7);
+      doc.text(`${inc.resolved ? "Resolved" : "Open"} — Reported: ${format(new Date(inc.reportedAt), "d MMM yyyy, HH:mm")}`, margin + 5, y);
+      y += 8;
     });
-    addLine();
+    addGoldDivider();
   }
 
   const diaryEntries = fullData?.diaryEntries || [];
   if (diaryEntries.length > 0) {
-    addText(`Site Diary (${diaryEntries.length})`, 13, true);
+    addSectionHeader(`Site Diary (${diaryEntries.length})`);
     diaryEntries.forEach((entry, idx) => {
-      addText(`${idx + 1}. [${entry.category}] ${entry.priority} priority${entry.author ? ` - by ${entry.author}` : ""}`, 10, true);
-      addText(`   ${entry.content}`, 9);
-      addText(`   ${format(new Date(entry.createdAt), "d MMM yyyy, HH:mm")}`, 9);
-      y += 2;
+      checkPage(15);
+      doc.setFontSize(8);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(GREEN.r, GREEN.g, GREEN.b);
+      doc.text(`${idx + 1}. [${entry.category}] ${entry.priority} priority`, margin + 2, y);
+      if (entry.author) {
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(GREY.r, GREY.g, GREY.b);
+        doc.text(` — by ${entry.author}`, margin + 2 + doc.getTextWidth(`${idx + 1}. [${entry.category}] ${entry.priority} priority`), y);
+      }
+      y += lineHeight;
+      addText(entry.content, 8, false, CHARCOAL, 4);
+      doc.setFontSize(7);
+      doc.setTextColor(GREY.r, GREY.g, GREY.b);
+      doc.text(format(new Date(entry.createdAt), "d MMM yyyy, HH:mm"), margin + 4, y);
+      y += 7;
     });
-    addLine();
+    addGoldDivider();
   }
 
   const photos = fullData?.photos || [];
   if (photos.length > 0) {
-    addText(`Photos (${photos.length})`, 13, true);
+    addSectionHeader(`Photos (${photos.length})`);
     photos.forEach((photo, idx) => {
-      addText(`${idx + 1}. [${photo.category}] ${photo.caption || "No caption"}`, 9);
+      addText(`${idx + 1}. [${photo.category}] ${photo.caption || "No caption"}`, 8, false, CHARCOAL, 2);
     });
-    y += 3;
-    addLine();
+    y += 2;
+    addGoldDivider();
   }
 
   if (highlights.length > 0) {
-    addText("Highlights", 13, true);
-    highlights.forEach(h => addText(`  - ${h}`, 10));
-    y += 3;
-    addLine();
+    addSectionHeader("Highlights");
+    highlights.forEach((h: string) => {
+      checkPage();
+      doc.setFillColor(GREEN.r, GREEN.g, GREEN.b);
+      doc.circle(margin + 5, y - 1.5, 1.2, "F");
+      addText(h, 9, false, CHARCOAL, 6);
+    });
+    y += 2;
+    addGoldDivider();
   }
 
   if (issues.length > 0) {
-    addText("Issues", 13, true);
-    issues.forEach(issue => addText(`  - ${issue}`, 10));
-    y += 3;
-    addLine();
+    addSectionHeader("Issues");
+    issues.forEach((issue: string) => {
+      checkPage();
+      doc.setFillColor(GOLD.r, GOLD.g, GOLD.b);
+      doc.circle(margin + 5, y - 1.5, 1.2, "F");
+      addText(issue, 9, false, CHARCOAL, 6);
+    });
+    y += 2;
+    addGoldDivider();
   }
 
   if (summary.managerNotes) {
-    addText("Manager Notes", 13, true);
-    addText(summary.managerNotes, 10);
+    addSectionHeader("Manager Notes");
+    doc.setFillColor(LIGHT_GOLD.r, LIGHT_GOLD.g, LIGHT_GOLD.b);
+    const noteLines = doc.splitTextToSize(summary.managerNotes, contentWidth - 10);
+    const noteHeight = noteLines.length * 5 + 6;
+    checkPage(noteHeight);
+    doc.roundedRect(margin + 2, y - 4, contentWidth - 4, noteHeight, 2, 2, "F");
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(CHARCOAL.r, CHARCOAL.g, CHARCOAL.b);
+    for (const line of noteLines) {
+      doc.text(line, margin + 6, y);
+      y += 5;
+    }
+    y += 3;
   }
+
+  addFooter();
 
   const fileName = `daily-summary-${summary.marketName.replace(/\s+/g, "-").toLowerCase()}-${summary.marketDate || "unknown"}.pdf`;
   doc.save(fileName);
