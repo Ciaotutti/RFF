@@ -174,8 +174,9 @@ export async function registerRoutes(
         auth0UserId = auth0Result.user_id;
       } catch (auth0Error: any) {
         console.error("Failed to create Auth0 user during setup:", auth0Error);
-        const message = auth0Error?.message || auth0Error?.error_description || "Failed to create account";
-        if (message.includes("already exists") || message.includes("The user already exists")) {
+        const message = auth0Error?.message || auth0Error?.error_description || auth0Error?.body?.message || "Failed to create account";
+        const statusCode = auth0Error?.statusCode || 0;
+        if (statusCode === 409 || message.includes("already exists") || message.includes("The user already exists")) {
           const existing = await getAuth0UserByEmail(email);
           if (existing) {
             auth0UserId = existing.user_id;
