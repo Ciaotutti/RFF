@@ -309,8 +309,8 @@ export default function OrganiserTraders() {
                     </Link>
                   </div>
                   
-                  <div className="flex items-center gap-2 mb-4 max-w-full">
-                    <Badge variant="outline" className="bg-slate-50 text-slate-600 font-normal max-w-[200px] truncate shrink" title={trader.category}>
+                  <div className="flex items-start gap-2 mb-4 flex-wrap">
+                    <Badge variant="outline" className="bg-slate-50 text-slate-600 font-normal whitespace-normal text-left leading-snug">
                       {trader.category}
                     </Badge>
                     {getStatusBadge(trader.status)}
