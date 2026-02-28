@@ -55,47 +55,29 @@ import EmergencyProcedures from "@/pages/market-manager/EmergencyProcedures";
 import TraderProfiles from "@/pages/market-manager/TraderProfiles";
 import TraderChecks from "@/pages/market-manager/TraderChecks";
 import TraderCheckForm from "@/pages/market-manager/TraderCheckForm";
-import { useQuery } from "@tanstack/react-query";
-import type { StaffMember } from "@shared/schema";
 
 function OrganiserStaffProfile() {
-  const { data: staffMembers = [] } = useQuery<StaffMember[]>({
-    queryKey: ["/api/staff-members"],
-    queryFn: async () => {
-      const res = await fetch("/api/staff-members");
-      if (!res.ok) return [];
-      return res.json();
-    },
-  });
-  const organiserStaff = staffMembers.find(s => s.role === "organiser") || staffMembers[0];
-  if (!organiserStaff) {
+  const { user } = useAuth();
+  if (!user?.entityId) {
     return (
       <OrganiserLayout>
         <div className="text-center py-12 text-muted-foreground">No staff profile found. Please set up a staff member first.</div>
       </OrganiserLayout>
     );
   }
-  return <StaffMyProfile staffId={organiserStaff.id} layout={OrganiserLayout} />;
+  return <StaffMyProfile staffId={user.entityId} layout={OrganiserLayout} />;
 }
 
 function MarketManagerStaffProfile({ marketId }: { marketId: string }) {
-  const { data: staffMembers = [] } = useQuery<StaffMember[]>({
-    queryKey: ["/api/staff-members"],
-    queryFn: async () => {
-      const res = await fetch("/api/staff-members");
-      if (!res.ok) return [];
-      return res.json();
-    },
-  });
-  const mmStaff = staffMembers.find(s => s.role === "market_manager") || staffMembers[0];
-  if (!mmStaff) {
+  const { user } = useAuth();
+  if (!user?.entityId) {
     return (
       <MarketManagerLayout>
         <div className="text-center py-12 text-muted-foreground">No staff profile found. Please set up a staff member first.</div>
       </MarketManagerLayout>
     );
   }
-  return <StaffMyProfile staffId={mmStaff.id} layout={MarketManagerLayout} />;
+  return <StaffMyProfile staffId={user.entityId} layout={MarketManagerLayout} />;
 }
 
 function ProtectedRoute({ component: Component, ...rest }: { component: React.ComponentType<any>; path: string }) {
