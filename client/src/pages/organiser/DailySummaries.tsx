@@ -532,10 +532,38 @@ function TraderChecksSection({ marketId }: { marketId: string }) {
   );
 }
 
-function downloadFullSummaryPDF(summary: DailySummaryWithMarket, fullData?: MarketSummaryData | null) {
+function loadLogoAsDataUrl(): Promise<string | null> {
+  return new Promise((resolve) => {
+    fetch("https://www.realfoodfestival.co.uk/wp-content/uploads/2021/02/logo.svg")
+      .then(res => res.text())
+      .then(svgText => {
+        const svgDataUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgText);
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement("canvas");
+          const size = 120;
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) { resolve(null); return; }
+          ctx.filter = "brightness(0) invert(1)";
+          ctx.drawImage(img, 0, 0, size, size);
+          resolve(canvas.toDataURL("image/png"));
+        };
+        img.onerror = () => resolve(null);
+        img.src = svgDataUrl;
+      })
+      .catch(() => resolve(null));
+  });
+}
+
+async function downloadFullSummaryPDF(summary: DailySummaryWithMarket, fullData?: MarketSummaryData | null) {
   const doc = new jsPDF();
   const highlights = safeParse(summary.highlights);
   const issues = safeParse(summary.issues);
+
+  let logoDataUrl: string | null = null;
+  try { logoDataUrl = await loadLogoAsDataUrl(); } catch { /* continue without logo */ }
 
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -562,26 +590,30 @@ function downloadFullSummaryPDF(summary: DailySummaryWithMarket, fullData?: Mark
     doc.setFillColor(GREEN.r, GREEN.g, GREEN.b);
     doc.rect(0, pageHeight - footerHeight, pageWidth, footerHeight, "F");
     doc.setFontSize(7);
-    doc.setFont("helvetica", "normal");
+    doc.setFont("times", "normal");
     doc.setTextColor(WHITE.r, WHITE.g, WHITE.b);
-    doc.text("Real Food Markets — Daily Summary Report", margin, pageHeight - 5);
+    doc.text("Real Food Markets \u2014 Daily Summary Report", margin, pageHeight - 5);
     doc.text(`Page ${currentPage}`, pageWidth - margin, pageHeight - 5, { align: "right" });
     doc.setTextColor(CHARCOAL.r, CHARCOAL.g, CHARCOAL.b);
   };
 
   const addContinuationHeader = () => {
     doc.setFillColor(GREEN.r, GREEN.g, GREEN.b);
-    doc.rect(0, 0, pageWidth, 12, "F");
-    doc.setFontSize(8);
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(GOLD.r, GOLD.g, GOLD.b);
-    doc.text("REAL FOOD MARKETS", margin, 8);
+    doc.rect(0, 0, pageWidth, 14, "F");
+    if (logoDataUrl) {
+      doc.addImage(logoDataUrl, "PNG", margin, 2, 10, 10);
+    }
+    const textOffset = logoDataUrl ? margin + 13 : margin;
+    doc.setFontSize(10);
+    doc.setFont("times", "bold");
     doc.setTextColor(WHITE.r, WHITE.g, WHITE.b);
-    doc.setFont("helvetica", "normal");
+    doc.text("Real Food", textOffset, 9);
+    doc.setTextColor(WHITE.r, WHITE.g, WHITE.b);
+    doc.setFont("times", "normal");
     doc.setFontSize(7);
-    doc.text(`${summary.marketName} — Daily Summary`, pageWidth - margin, 8, { align: "right" });
+    doc.text(`${summary.marketName} \u2014 Daily Summary`, pageWidth - margin, 9, { align: "right" });
     doc.setFillColor(GOLD.r, GOLD.g, GOLD.b);
-    doc.rect(0, 12, pageWidth, 1.5, "F");
+    doc.rect(0, 14, pageWidth, 1.5, "F");
     doc.setTextColor(CHARCOAL.r, CHARCOAL.g, CHARCOAL.b);
   };
 
@@ -615,7 +647,7 @@ function downloadFullSummaryPDF(summary: DailySummaryWithMarket, fullData?: Mark
     doc.setFillColor(GREEN.r, GREEN.g, GREEN.b);
     doc.rect(margin, y - 5, 3, 9, "F");
     doc.setFontSize(11);
-    doc.setFont("helvetica", "bold");
+    doc.setFont("times", "bold");
     doc.setTextColor(GREEN.r, GREEN.g, GREEN.b);
     doc.text(title, margin + 7, y + 1);
     y += 10;
@@ -631,30 +663,40 @@ function downloadFullSummaryPDF(summary: DailySummaryWithMarket, fullData?: Mark
   };
 
   doc.setFillColor(GREEN.r, GREEN.g, GREEN.b);
-  doc.rect(0, 0, pageWidth, 48, "F");
+  doc.rect(0, 0, pageWidth, 50, "F");
 
   doc.setFillColor(GOLD.r, GOLD.g, GOLD.b);
-  doc.rect(0, 48, pageWidth, 2, "F");
+  doc.rect(0, 50, pageWidth, 2, "F");
 
-  doc.setFontSize(10);
-  doc.setFont("helvetica", "bold");
-  doc.setTextColor(GOLD.r, GOLD.g, GOLD.b);
-  doc.text("REAL FOOD MARKETS", margin, 14);
+  if (logoDataUrl) {
+    doc.addImage(logoDataUrl, "PNG", margin, 8, 18, 18);
+  }
+  const brandX = logoDataUrl ? margin + 22 : margin;
 
-  doc.setFontSize(20);
-  doc.setFont("helvetica", "bold");
+  doc.setFontSize(18);
+  doc.setFont("times", "bold");
   doc.setTextColor(WHITE.r, WHITE.g, WHITE.b);
-  doc.text("Daily Summary Report", margin, 26);
+  doc.text("Real Food", brandX, 18);
 
-  doc.setFontSize(12);
+  doc.setFontSize(9);
+  doc.setFont("times", "normal");
+  doc.setTextColor(GOLD.r, GOLD.g, GOLD.b);
+  doc.text("MARKETS", brandX, 24);
+
+  doc.setFontSize(14);
+  doc.setFont("times", "bold");
+  doc.setTextColor(WHITE.r, WHITE.g, WHITE.b);
+  doc.text("Daily Summary Report", margin, 36);
+
+  doc.setFontSize(11);
   doc.setFont("helvetica", "normal");
   doc.setTextColor(WHITE.r, WHITE.g, WHITE.b);
-  doc.text(summary.marketName, margin, 35);
+  doc.text(summary.marketName, margin, 43);
 
   const dateStr = summary.marketDate ? format(new Date(summary.marketDate), "EEEE, d MMMM yyyy") : "Unknown Date";
-  doc.setFontSize(10);
+  doc.setFontSize(9);
   doc.setTextColor(200, 220, 200);
-  doc.text(dateStr, margin, 43);
+  doc.text(dateStr, margin, 49);
 
   doc.setFillColor(LIGHT_GOLD.r, LIGHT_GOLD.g, LIGHT_GOLD.b);
   doc.rect(margin, 55, contentWidth, 14, "F");
@@ -927,7 +969,7 @@ function SummaryRow({ summary }: { summary: DailySummaryWithMarket }) {
       }
       setIsDownloading(false);
     }
-    downloadFullSummaryPDF(summary, data || null);
+    await downloadFullSummaryPDF(summary, data || null);
   };
 
   const dateStr = summary.marketDate
