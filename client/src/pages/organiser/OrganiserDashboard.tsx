@@ -1,4 +1,5 @@
 import OrganiserLayout from "@/components/OrganiserLayout";
+import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -64,6 +65,7 @@ const DOCUMENT_TYPE_LABELS: Record<string, string> = {
 
 
 export default function OrganiserDashboard() {
+  const { user } = useAuth();
   const [markets, setMarkets] = useState<Market[]>([]);
   const [traders, setTraders] = useState<Trader[]>([]);
   const [documentStats, setDocumentStats] = useState<DocumentStats>({ pending: 0, expired: 0, approved: 0, total: 0 });
@@ -293,7 +295,7 @@ export default function OrganiserDashboard() {
         {/* Welcome Header */}
         <div className="flex items-end justify-between">
           <div>
-            <h1 className="text-2xl font-serif font-bold text-foreground">Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 18 ? 'afternoon' : 'evening'}</h1>
+            <h1 className="text-2xl font-serif font-bold text-foreground">Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 18 ? 'afternoon' : 'evening'}{user?.name ? `, ${user.name.split(' ')[0]}` : ''}</h1>
             <p className="mt-0.5 text-sm text-muted-foreground">Here's what's happening with your markets today.</p>
           </div>
           <p className="text-sm text-muted-foreground hidden md:block">{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>

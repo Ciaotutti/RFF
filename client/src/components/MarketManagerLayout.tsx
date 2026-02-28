@@ -41,7 +41,7 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
   const params = useParams<{ marketId: string }>();
   const marketId = params.marketId || "1";
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const { role } = useAuth();
+  const { role, user } = useAuth();
 
   const { data: market, isLoading: marketLoading } = useQuery<Market>({
     queryKey: ["/api/markets", marketId],
@@ -160,11 +160,11 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
         <div className="p-4 border-t border-sidebar-border">
           <div className="flex items-center gap-3 px-3 py-3 rounded-md bg-sidebar-accent/50 mb-3">
             <div className="h-8 w-8 rounded-full bg-secondary text-secondary-foreground flex items-center justify-center font-bold">
-              JD
+              {user?.name ? user.name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) : '?'}
             </div>
             <div className="overflow-hidden">
-              <p className="text-sm font-medium truncate">Jamie Davies</p>
-              <p className="text-xs opacity-70 truncate">Event Manager</p>
+              <p className="text-sm font-medium truncate">{user?.name || 'Not signed in'}</p>
+              <p className="text-xs opacity-70 truncate">{user?.email || ''}</p>
             </div>
           </div>
           <Link href="/login">
