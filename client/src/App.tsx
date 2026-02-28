@@ -61,6 +61,7 @@ function OrganiserStaffProfile() {
     queryKey: ["/api/staff-members"],
     queryFn: async () => {
       const res = await fetch("/api/staff-members");
+      if (!res.ok) return [];
       return res.json();
     },
   });
@@ -80,6 +81,7 @@ function MarketManagerStaffProfile({ marketId }: { marketId: string }) {
     queryKey: ["/api/staff-members"],
     queryFn: async () => {
       const res = await fetch("/api/staff-members");
+      if (!res.ok) return [];
       return res.json();
     },
   });
