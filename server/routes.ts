@@ -2999,7 +2999,7 @@ export async function registerRoutes(
   // Export traders endpoint - returns all data needed for CSV export
   app.get("/api/traders/export/xlsx", async (_req, res) => {
     try {
-      const XLSX = await import("xlsx");
+      const ExcelJS = await import("exceljs");
       const [allTraders, allCategoryAccess, categories] = await Promise.all([
         storage.getAllTraders(),
         storage.getAllCategoryAccess(),
@@ -3026,15 +3026,24 @@ export async function registerRoutes(
         'Markets Count': (accessByTrader.get(t.id) || []).length,
       }));
 
-      const wb = XLSX.utils.book_new();
-      const ws = XLSX.utils.json_to_sheet(rows);
-      XLSX.utils.book_append_sheet(wb, ws, 'Trader Matrix');
-      const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet('Trader Matrix');
+
+      const columns = [
+        'Business Name', 'Contact Name(s)', 'Email(s)', 'Phone(s)',
+        'Category', 'Primary Tag', 'Status', 'Market Access', 'Markets Count'
+      ];
+      ws.columns = columns.map(header => ({ header, key: header }));
+      for (const row of rows) {
+        ws.addRow(row);
+      }
+
+      const buf = await wb.xlsx.writeBuffer();
 
       const date = new Date().toISOString().split('T')[0];
       res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
       res.setHeader('Content-Disposition', `attachment; filename="trader-matrix-${date}.xlsx"`);
-      res.send(buf);
+      res.send(Buffer.from(buf));
     } catch (error) {
       console.error("Error exporting trader matrix:", error);
       res.status(500).json({ error: "Failed to export" });
