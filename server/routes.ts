@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { io } from "./index";
+import { requiresAuth, requireOrganiser, requireStaff, requireTrader } from "./auth";
 import { 
   insertTraderSchema, insertEmployeeSchema, insertMarketEventSchema, insertMarketSchema, 
   insertTraderMarketInvitationSchema, insertMarketCategorySchema, insertTraderCategoryAccessSchema, 
@@ -14,7 +15,7 @@ import {
   insertScorecardFeedbackSchema, insertScorecardNoteSchema
 } from "@shared/schema";
 import { parseDocument, isDocumentExpiringSoon, isDocumentExpired } from "./services/documentParser";
-import { sendStaffInviteEmail } from "./resend";
+import { sendStaffInviteEmail, sendTraderInviteEmail } from "./resend";
 import { createAuth0User, getAuth0UserByEmail } from "./auth0Management";
 import { z } from "zod";
 import { parseISO, isToday, isPast, isBefore, startOfDay } from "date-fns";
@@ -191,7 +192,7 @@ export async function registerRoutes(
       const crypto = await import("crypto");
       const inviteToken = crypto.randomBytes(32).toString("hex");
 
-      await storage.createStaffMember({
+      const newStaff = await storage.createStaffMember({
         name,
         email,
         inviteToken,
@@ -208,6 +209,8 @@ export async function registerRoutes(
         sub: auth0UserId || email,
         email,
         name,
+        role: "organiser" as const,
+        entityId: newStaff.id,
       };
 
       res.json({ success: true, user: req.session.user });
@@ -221,7 +224,7 @@ export async function registerRoutes(
   });
 
   // Activity log routes
-  app.get("/api/activity-logs", async (req, res) => {
+  app.get("/api/activity-logs", requireOrganiser, async (req, res) => {
     try {
       const limit = parseInt(req.query.limit as string) || 50;
       const offset = parseInt(req.query.offset as string) || 0;
@@ -235,7 +238,7 @@ export async function registerRoutes(
   });
 
   // Trader routes
-  app.get("/api/traders", async (req, res) => {
+  app.get("/api/traders", requireStaff, async (req, res) => {
     try {
       const traders = await storage.getAllTraders();
       res.json(traders);
@@ -1746,7 +1749,7 @@ export async function registerRoutes(
   });
 
   // Trader application routes
-  app.get("/api/trader-applications", async (req, res) => {
+  app.get("/api/trader-applications", requireOrganiser, async (req, res) => {
     try {
       const { status } = req.query;
       let applications;
@@ -1940,10 +1943,26 @@ export async function registerRoutes(
       if (primaryTag) traderData.primaryTag = primaryTag;
       if (subTags) traderData.subTags = typeof subTags === 'string' ? subTags : JSON.stringify(subTags);
 
+      const crypto = await import("crypto");
+      const inviteToken = crypto.randomBytes(32).toString("hex");
+      traderData.inviteToken = inviteToken;
+      traderData.inviteStatus = "pending";
+
       const trader = await storage.createTrader(traderData);
       
       const tagData = primaryTag ? { primaryTag, subTags: typeof subTags === 'string' ? subTags : JSON.stringify(subTags) } : undefined;
       await storage.updateTraderApplicationStatus(req.params.id, 'approved', tagData);
+
+      try {
+        await sendTraderInviteEmail({
+          to: application.email,
+          traderName: application.contactName,
+          businessName: application.companyName,
+          inviteToken,
+        });
+      } catch (emailError) {
+        console.error("Failed to send trader invite email:", emailError);
+      }
 
       await logActivity({
         actionType: 'application_approved',
@@ -1953,7 +1972,7 @@ export async function registerRoutes(
         targetName: application.companyName,
       });
 
-      res.status(201).json({ trader, message: "Trader profile created successfully" });
+      res.status(201).json({ trader, message: "Trader profile created and invite email sent" });
     } catch (error) {
       console.error("Error approving application:", error);
       res.status(500).json({ error: "Failed to approve application" });
@@ -3430,7 +3449,7 @@ export async function registerRoutes(
 
   // ===== Staff Member Routes =====
 
-  app.get("/api/staff-members", async (req, res) => {
+  app.get("/api/staff-members", requireOrganiser, async (req, res) => {
     try {
       const staffList = await storage.getAllStaffMembers();
       res.json(staffList);
@@ -3453,7 +3472,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/staff-members", async (req, res) => {
+  app.post("/api/staff-members", requireOrganiser, async (req, res) => {
     try {
       const crypto = await import("crypto");
       const inviteToken = crypto.randomBytes(32).toString("hex");
@@ -3508,7 +3527,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/staff-members/:id", async (req, res) => {
+  app.delete("/api/staff-members/:id", requireOrganiser, async (req, res) => {
     try {
       const deleted = await storage.deleteStaffMember(req.params.id);
       if (!deleted) {
@@ -3612,6 +3631,83 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Invalid data", details: error.errors });
       }
       res.status(500).json({ error: "Failed to complete profile" });
+    }
+  });
+
+  app.get("/api/trader-invite/:token", async (req, res) => {
+    try {
+      const trader = await storage.getTraderByInviteToken(req.params.token);
+      if (!trader) {
+        return res.status(404).json({ error: "Invalid invite link" });
+      }
+      res.json(trader);
+    } catch (error) {
+      console.error("Error fetching trader invite:", error);
+      res.status(500).json({ error: "Failed to fetch trader invite" });
+    }
+  });
+
+  app.post("/api/trader-invite/:token/accept", async (req, res) => {
+    try {
+      const acceptSchema = z.object({
+        password: z.string().min(8, "Password must be at least 8 characters"),
+      });
+      const { password } = acceptSchema.parse(req.body);
+
+      const trader = await storage.getTraderByInviteToken(req.params.token);
+      if (!trader) {
+        return res.status(404).json({ error: "Invalid invite link" });
+      }
+      if (trader.inviteStatus === "accepted") {
+        return res.status(400).json({ error: "This invite has already been accepted" });
+      }
+
+      let auth0UserId: string | undefined;
+      try {
+        const auth0Result = await createAuth0User({
+          email: trader.email,
+          password,
+          name: trader.contactName,
+        });
+        auth0UserId = auth0Result.user_id;
+      } catch (auth0Error: any) {
+        console.error("Failed to create Auth0 user for trader:", auth0Error);
+        const message = auth0Error?.message || "Failed to create account";
+        if (message.includes("already exists")) {
+          const existing = await getAuth0UserByEmail(trader.email);
+          if (existing) {
+            auth0UserId = existing.user_id;
+          } else {
+            return res.status(409).json({ error: "An account with this email already exists. Please sign in instead." });
+          }
+        } else {
+          return res.status(500).json({ error: "Failed to create your account. Please try again." });
+        }
+      }
+
+      const updated = await storage.updateTrader(trader.id, {
+        auth0UserId,
+        inviteStatus: "accepted",
+        status: "active",
+      });
+
+      await logActivity({
+        actionType: "trader_account_created",
+        description: `Trader ${trader.contactName} (${trader.businessName}) completed account setup`,
+        actorType: "trader",
+        actorName: trader.contactName,
+        targetType: "trader",
+        targetId: trader.id,
+        targetName: trader.businessName,
+      });
+
+      res.json(updated);
+    } catch (error: any) {
+      console.error("Error accepting trader invite:", error);
+      if (error.name === "ZodError") {
+        return res.status(400).json({ error: "Invalid data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create account" });
     }
   });
 

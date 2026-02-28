@@ -134,3 +134,99 @@ export async function sendStaffInviteEmail(params: {
   console.log('Invite email sent successfully:', data);
   return data;
 }
+
+export async function sendTraderInviteEmail(params: {
+  to: string;
+  traderName: string;
+  businessName: string;
+  inviteToken: string;
+}) {
+  const { client, fromEmail } = await getUncachableResendClient();
+
+  const baseUrl = process.env.REPLIT_DEV_DOMAIN
+    ? `https://${process.env.REPLIT_DEV_DOMAIN}`
+    : process.env.REPLIT_DEPLOYMENT_URL
+    ? `https://${process.env.REPLIT_DEPLOYMENT_URL}`
+    : 'http://localhost:5000';
+
+  const inviteUrl = `${baseUrl}/trader-invite/${params.inviteToken}`;
+
+  const { data, error } = await client.emails.send({
+    from: fromEmail || 'onboarding@resend.dev',
+    to: params.to,
+    subject: `Real Food Festival — Your application has been approved!`,
+    html: `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      </head>
+      <body style="margin: 0; padding: 0; background-color: #faf9f5; font-family: Georgia, 'Times New Roman', serif;">
+        <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #faf9f5; padding: 40px 20px;">
+          <tr>
+            <td align="center">
+              <table width="100%" cellpadding="0" cellspacing="0" style="max-width: 560px; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(45,90,58,0.1);">
+                <tr>
+                  <td style="background-color: #2d5a3a; padding: 32px 40px; text-align: center;">
+                    <img src="https://www.realfoodfestival.co.uk/wp-content/uploads/2021/02/logo.svg" alt="Real Food Festival" style="height: 48px; margin-bottom: 12px; filter: brightness(0) invert(1);" />
+                    <p style="margin: 0; color: rgba(255,255,255,0.85); font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">Trader Portal</p>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding: 40px;">
+                    <h2 style="margin: 0 0 16px; color: #2d5a3a; font-size: 22px; font-weight: 600; font-family: Georgia, 'Times New Roman', serif;">Welcome to Real Food Festival!</h2>
+                    <p style="margin: 0 0 16px; color: #4a5a4e; font-size: 15px; line-height: 1.7; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                      Hi ${params.traderName},
+                    </p>
+                    <p style="margin: 0 0 16px; color: #4a5a4e; font-size: 15px; line-height: 1.7; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                      Great news! Your application for <strong style="color: #2d5a3a;">${params.businessName}</strong> has been approved. You're now invited to join the <strong style="color: #2d5a3a;">Real Food Festival</strong> trader community.
+                    </p>
+                    <p style="margin: 0 0 24px; color: #4a5a4e; font-size: 15px; line-height: 1.7; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                      Click the button below to set up your account, review your details, and get started.
+                    </p>
+                    <table width="100%" cellpadding="0" cellspacing="0">
+                      <tr>
+                        <td align="center" style="padding: 8px 0 32px;">
+                          <a href="${inviteUrl}" style="display: inline-block; background-color: #c8882a; color: #ffffff; text-decoration: none; padding: 14px 36px; border-radius: 8px; font-size: 15px; font-weight: 600; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                            Set Up Your Account
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+                    <p style="margin: 0 0 8px; color: #8a9a8e; font-size: 13px; line-height: 1.5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                      If the button doesn't work, copy and paste this link into your browser:
+                    </p>
+                    <p style="margin: 0 0 24px; color: #2d5a3a; font-size: 13px; line-height: 1.5; word-break: break-all; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                      ${inviteUrl}
+                    </p>
+                    <hr style="border: none; border-top: 1px solid #e8e4da; margin: 24px 0;" />
+                    <p style="margin: 0; color: #8a9a8e; font-size: 12px; line-height: 1.5; text-align: center; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                      This invitation was sent to ${params.to}. If you weren't expecting this, you can safely ignore it.
+                    </p>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="background-color: #f5f3ed; padding: 20px 40px; text-align: center; border-top: 1px solid #e8e4da;">
+                    <p style="margin: 0; color: #8a9a8e; font-size: 12px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                      &copy; ${new Date().getFullYear()} Real Food Festival. All rights reserved.
+                    </p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+      </body>
+      </html>
+    `,
+  });
+
+  if (error) {
+    console.error('Failed to send trader invite email:', error);
+    throw new Error(`Failed to send trader invite email: ${error.message}`);
+  }
+
+  console.log('Trader invite email sent successfully:', data);
+  return data;
+}

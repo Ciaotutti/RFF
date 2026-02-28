@@ -34,6 +34,7 @@ import DailySummaries from "@/pages/organiser/DailySummaries";
 import TraderScorecards from "@/pages/organiser/TraderScorecards";
 import TraderScorecardDetail from "@/pages/organiser/TraderScorecardDetail";
 import StaffInvite from "@/pages/StaffInvite";
+import TraderInvite from "@/pages/TraderInvite";
 import StaffMyProfile from "@/pages/StaffMyProfile";
 import OrganiserLayout from "@/components/OrganiserLayout";
 import MarketManagerLayout from "@/components/MarketManagerLayout";
@@ -137,6 +138,9 @@ function Router() {
 
       {/* Staff Invite Route */}
       <Route path="/staff-invite/:token" component={StaffInvite} />
+
+      {/* Trader Invite Route */}
+      <Route path="/trader-invite/:token" component={TraderInvite} />
 
       {/* Market Manager Routes */}
       <Route path="/market-manager" component={MarketSelect} />

@@ -6,13 +6,16 @@ interface AuthUser {
   name: string;
   picture?: string;
   email_verified?: boolean;
+  role?: "organiser" | "market_manager" | "trader";
+  entityId?: string;
 }
 
 interface AuthState {
   isAuthenticated: boolean;
   user: AuthUser | null;
+  role: "organiser" | "market_manager" | "trader" | null;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  login: (email: string, password: string) => Promise<{ success: boolean; error?: string; redirectTo?: string }>;
   logout: () => Promise<void>;
 }
 
@@ -41,7 +44,7 @@ export function useAuth(): AuthState {
       return { success: false, error: data.error || "Login failed" };
     }
     queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
-    return { success: true };
+    return { success: true, redirectTo: data.redirectTo };
   };
 
   const logout = async () => {
@@ -53,6 +56,7 @@ export function useAuth(): AuthState {
   return {
     isAuthenticated: data?.isAuthenticated || false,
     user: data?.user || null,
+    role: data?.user?.role || null,
     isLoading,
     login,
     logout,

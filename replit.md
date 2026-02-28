@@ -54,6 +54,14 @@ A real-time notification system informs traders about new messages from organise
 ### Trader Profile Features
 Traders manage a comprehensive profile including business description, logo, website, social media links, food specialization, dietary options, contact information, and operational requirements (stall size, power, water, gas, vehicle dimensions).
 
+### Trader Onboarding Flow
+1. Trader registers interest via a public form (no login required)
+2. Organiser reviews interest requests in the organiser portal
+3. On approval, trader receives a branded Real Food Festival invite email
+4. Trader clicks the invite link (`/trader-invite/:token`), reviews pre-filled info, and sets a password
+5. Auth0 account is created, trader can log in to their portal
+6. Traders table has `auth0UserId`, `inviteToken`, and `inviteStatus` fields for tracking
+
 ### Interest Request & Invitation System
 Traders register interest in markets. Organisers review these requests, and upon acceptance, assign a stall and generate an invitation. Traders then submit specific market-day details (products, arrival time, staff count, special requests) via the invitation.
 
@@ -63,17 +71,26 @@ A daily background scheduler checks all compliance documents for approaching exp
 ### Booking Summary Feature
 Organisers can send consolidated booking summaries to traders as in-app messages. This can be done for individual traders or in bulk for a chosen date range, detailing market name, date, location, time, and stall number for each booking.
 
-### Authentication
-- **Provider**: Auth0 (via `express-openid-connect`)
-- **Routes**: `/api/auth/login`, `/api/auth/logout`, `/api/auth/callback`, `/api/auth/me`
-- **Frontend**: `useAuth` hook (`client/src/hooks/useAuth.ts`) provides `isAuthenticated`, `user`, `login()`, `logout()`
-- **Configuration**: Auth0 domain, client ID stored as env vars; client secret stored as Replit secret
-- **Auth0 Management API**: Used via `server/auth0Management.ts` to create users when staff accept invitations
+### Authentication & Role-Based Access
+- **Provider**: Auth0 (session-based Resource Owner Password Grant — no redirects, keeps branded login page)
+- **Session Storage**: PostgreSQL via `connect-pg-simple`
+- **Session Data**: Includes `role` ("organiser" | "market_manager" | "trader") and `entityId` (staff member or trader ID)
+- **Routes**: `/api/auth/login`, `/api/auth/logout`, `/api/auth/me`
+- **Frontend**: `useAuth` hook (`client/src/hooks/useAuth.ts`) provides `isAuthenticated`, `user`, `role`, `login()`, `logout()`
+- **Middleware** (`server/auth.ts`): `requiresAuth`, `requireOrganiser`, `requireStaff`, `requireTrader`
+- **Portal Access**:
+  - Organisers → organiser portal + market manager portal
+  - Market Managers → market manager portal only
+  - Traders → trader portal only (scoped to own data)
+- **Login Flow**: Single login page (no role tabs); server determines role from Auth0 user ID lookup and returns `redirectTo`
+- **Auth0 Management API**: Used via `server/auth0Management.ts` to create users when staff/traders accept invitations
+- **Configuration**: Auth0 domain, client ID stored as env vars; AUTH0_CLIENT_SECRET stored as Replit secret
 
 ### Email (Resend)
 - **Integration**: Resend via Replit connector
-- **Utility**: `server/resend.ts` provides `sendStaffInviteEmail()` and `getUncachableResendClient()`
-- **Usage**: Automatically sends branded invite emails when organisers add staff members
+- **Utility**: `server/resend.ts` provides `sendStaffInviteEmail()`, `sendTraderInviteEmail()`, and `getUncachableResendClient()`
+- **Usage**: Automatically sends branded Real Food Festival emails when organisers add staff members or approve trader applications
+- **Branding**: Deep forest green header, harvest gold CTA button, cream background, RFF logo
 
 ### Staffing System
 Organisers can invite employees and freelancers via the Staffing section (`/organiser/staffing`). Staff members are created with a unique invite token and an invite email is sent via Resend. The recipient clicks the link (`/staff-invite/:token`) to set their password and complete their profile (name, phone, address, next of kin). An Auth0 account is created for them during profile completion. Each staff member is assigned a role: **Market Manager** (access to market manager portal only) or **Organiser** (access to organiser portal). Organisers have three granular permission toggles: approve/reject documents, approve/reject waitlist, and create/cancel markets. The `staff_members` table stores all details including invite status, permissions, and `auth0_user_id`. Zod validation on PATCH endpoints prevents privilege escalation via API.
@@ -113,11 +130,12 @@ Market managers can submit optional feedback via a "Feedback" button on the trad
 Market managers can complete compliance checklists for each trader linked to a market. The checklist covers General checks, Food Hygiene/Safety, High-Risk Food Traders, Gas, Electrical Equipment, Fire Fighting, Low-Risk Food Traders, and Alcohol Traders. Each check item has Yes/No/N/A response options and a notes field. Forms can be saved as drafts and returned to later, or submitted. Submitted checks appear in the organiser Daily Summaries page under a collapsible "Trader Checks" section, where organisers can view each trader's completed form. Submitted traders show a green icon on the trader checks list page. Data is stored in the `trader_checks` table with check items as JSONB. Routes: `/market-manager/:marketId/trader-checks` (list), `/market-manager/:marketId/trader-checks/:traderId` (form).
 
 ### Route Structure
-- **Authentication**: `/`, `/login`
+- **Authentication**: `/`, `/login`, `/setup` (one-time first account creation)
 - **Trader Portal**: `/dashboard`, `/schedule`, `/documents`, `/messages`, `/profile`
 - **Organiser Admin**: `/organiser/*` (includes `/organiser/staffing`, `/organiser/daily-summaries`, `/organiser/scorecards`)
 - **Market Manager**: `/market-manager/:marketId/*` (includes `/trader-checks`, `/trader-checks/:traderId`)
 - **Staff Invite**: `/staff-invite/:token`
+- **Trader Invite**: `/trader-invite/:token`
 
 ## External Dependencies
 

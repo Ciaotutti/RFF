@@ -57,6 +57,10 @@ export const traders = pgTable("traders", {
   primaryTag: text("primary_tag"), // 'produce' | 'food' | 'crafts'
   subTags: text("sub_tags"), // JSON string of selected sub-category tags
   
+  auth0UserId: text("auth0_user_id"),
+  inviteToken: text("invite_token"),
+  inviteStatus: text("invite_status").notNull().default("not_invited"), // 'not_invited' | 'pending' | 'accepted'
+  
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -89,6 +93,9 @@ export const insertTraderSchema = createInsertSchema(traders).omit({
   qualityStandards: true,
   primaryTag: true,
   subTags: true,
+  auth0UserId: true,
+  inviteToken: true,
+  inviteStatus: true,
 });
 
 export type InsertTrader = z.infer<typeof insertTraderSchema>;

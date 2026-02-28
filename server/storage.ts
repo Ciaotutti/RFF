@@ -61,6 +61,8 @@ export interface IStorage {
   // Trader operations
   getAllTraders(): Promise<Trader[]>;
   getTraderById(id: string): Promise<Trader | undefined>;
+  getTraderByAuth0UserId(auth0UserId: string): Promise<Trader | undefined>;
+  getTraderByInviteToken(token: string): Promise<Trader | undefined>;
   createTrader(trader: InsertTrader): Promise<Trader>;
   updateTrader(id: string, trader: Partial<InsertTrader>): Promise<Trader | undefined>;
   deleteTrader(id: string): Promise<boolean>;
@@ -239,6 +241,7 @@ export interface IStorage {
   getAllStaffMembers(): Promise<StaffMember[]>;
   getStaffMemberById(id: string): Promise<StaffMember | undefined>;
   getStaffMemberByInviteToken(token: string): Promise<StaffMember | undefined>;
+  getStaffMemberByAuth0UserId(auth0UserId: string): Promise<StaffMember | undefined>;
   createStaffMember(staff: InsertStaffMember): Promise<StaffMember>;
   updateStaffMember(id: string, staff: Partial<InsertStaffMember>): Promise<StaffMember | undefined>;
   deleteStaffMember(id: string): Promise<boolean>;
@@ -298,6 +301,16 @@ export class DatabaseStorage implements IStorage {
 
   async getTraderById(id: string): Promise<Trader | undefined> {
     const [trader] = await db.select().from(traders).where(eq(traders.id, id));
+    return trader || undefined;
+  }
+
+  async getTraderByAuth0UserId(auth0UserId: string): Promise<Trader | undefined> {
+    const [trader] = await db.select().from(traders).where(eq(traders.auth0UserId, auth0UserId));
+    return trader || undefined;
+  }
+
+  async getTraderByInviteToken(token: string): Promise<Trader | undefined> {
+    const [trader] = await db.select().from(traders).where(eq(traders.inviteToken, token));
     return trader || undefined;
   }
 
@@ -1351,6 +1364,11 @@ export class DatabaseStorage implements IStorage {
 
   async getStaffMemberByInviteToken(token: string): Promise<StaffMember | undefined> {
     const [staff] = await db.select().from(staffMembers).where(eq(staffMembers.inviteToken, token));
+    return staff || undefined;
+  }
+
+  async getStaffMemberByAuth0UserId(auth0UserId: string): Promise<StaffMember | undefined> {
+    const [staff] = await db.select().from(staffMembers).where(eq(staffMembers.auth0UserId, auth0UserId));
     return staff || undefined;
   }
 

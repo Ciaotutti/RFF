@@ -1,7 +1,8 @@
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
-import type { Express, Request, Response } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { z } from "zod";
+import { storage } from "./storage";
 
 declare module "express-session" {
   interface SessionData {
@@ -11,6 +12,8 @@ declare module "express-session" {
       name: string;
       picture?: string;
       email_verified?: boolean;
+      role: "organiser" | "market_manager" | "trader";
+      entityId: string;
     };
   }
 }
@@ -82,18 +85,43 @@ export function setupAuth(app: Express) {
       }
 
       const userInfo = await userInfoResponse.json();
+      const auth0UserId = userInfo.sub;
+
+      const staffMember = await storage.getStaffMemberByAuth0UserId(auth0UserId);
+      const trader = await storage.getTraderByAuth0UserId(auth0UserId);
+
+      let role: "organiser" | "market_manager" | "trader";
+      let entityId: string;
+
+      if (staffMember) {
+        role = staffMember.role as "organiser" | "market_manager";
+        entityId = staffMember.id;
+      } else if (trader) {
+        role = "trader";
+        entityId = trader.id;
+      } else {
+        return res.status(403).json({ error: "No account found. Please contact your organiser for an invitation." });
+      }
 
       req.session.user = {
-        sub: userInfo.sub,
+        sub: auth0UserId,
         email: userInfo.email,
         name: userInfo.name || userInfo.email,
         picture: userInfo.picture,
         email_verified: userInfo.email_verified,
+        role,
+        entityId,
       };
+
+      let redirectTo = "/login";
+      if (role === "organiser") redirectTo = "/organiser/dashboard";
+      else if (role === "market_manager") redirectTo = "/market-manager";
+      else if (role === "trader") redirectTo = "/dashboard";
 
       res.json({
         isAuthenticated: true,
         user: req.session.user,
+        redirectTo,
       });
     } catch (error: any) {
       console.error("Login error:", error);
@@ -127,10 +155,40 @@ export function setupAuth(app: Express) {
   });
 }
 
-export function requiresAuth(req: Request, res: Response, next: Function) {
+export function requiresAuth(req: Request, res: Response, next: NextFunction) {
   if (req.session.user) {
     next();
   } else {
     res.status(401).json({ error: "Not authenticated" });
   }
+}
+
+export function requireOrganiser(req: Request, res: Response, next: NextFunction) {
+  if (!req.session.user) {
+    return res.status(401).json({ error: "Not authenticated" });
+  }
+  if (req.session.user.role !== "organiser") {
+    return res.status(403).json({ error: "Access denied. Organiser access required." });
+  }
+  next();
+}
+
+export function requireStaff(req: Request, res: Response, next: NextFunction) {
+  if (!req.session.user) {
+    return res.status(401).json({ error: "Not authenticated" });
+  }
+  if (req.session.user.role !== "organiser" && req.session.user.role !== "market_manager") {
+    return res.status(403).json({ error: "Access denied. Staff access required." });
+  }
+  next();
+}
+
+export function requireTrader(req: Request, res: Response, next: NextFunction) {
+  if (!req.session.user) {
+    return res.status(401).json({ error: "Not authenticated" });
+  }
+  if (req.session.user.role !== "trader") {
+    return res.status(403).json({ error: "Access denied. Trader access required." });
+  }
+  next();
 }

@@ -4,24 +4,24 @@ import { Label } from "@/components/ui/label";
 import { Link, useLocation } from "wouter";
 import { useState, useEffect } from "react";
 import { Loader2 } from "lucide-react";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 
 export default function Login() {
   const [, setLocation] = useLocation();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, role } = useAuth();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
-  const [role, setRole] = useState("trader");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
   useEffect(() => {
-    if (isAuthenticated) {
-      setLocation("/organiser/dashboard");
+    if (isAuthenticated && role) {
+      if (role === "organiser") setLocation("/organiser/dashboard");
+      else if (role === "market_manager") setLocation("/market-manager");
+      else if (role === "trader") setLocation("/dashboard");
     }
-  }, [isAuthenticated, setLocation]);
+  }, [isAuthenticated, role, setLocation]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,10 +46,8 @@ export default function Login() {
         return;
       }
 
-      if (role === "organiser") {
-        setLocation("/organiser/dashboard");
-      } else if (role === "manager") {
-        setLocation("/market-manager");
+      if (data.redirectTo) {
+        setLocation(data.redirectTo);
       } else {
         setLocation("/dashboard");
       }
@@ -96,82 +94,70 @@ export default function Login() {
             <p className="text-muted-foreground mt-2">Sign in to your account.</p>
           </div>
 
-          <Tabs defaultValue="trader" onValueChange={setRole} className="w-full">
-            <TabsList className="grid w-full grid-cols-3 mb-6">
-              <TabsTrigger value="trader" data-testid="tab-trader">Trader</TabsTrigger>
-              <TabsTrigger value="organiser" data-testid="tab-organiser">Organiser</TabsTrigger>
-              <TabsTrigger value="manager" data-testid="tab-manager">Market Manager</TabsTrigger>
-            </TabsList>
+          <form onSubmit={handleLogin} className="space-y-6">
+            <div className="space-y-2">
+              <Label htmlFor="email">Email Address</Label>
+              <Input 
+                id="email" 
+                type="email" 
+                placeholder="you@example.com"
+                className="h-11"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                data-testid="input-email"
+              />
+            </div>
             
-            <form onSubmit={handleLogin} className="space-y-6">
-              <div className="space-y-2">
-                <Label htmlFor="email">Email Address</Label>
-                <Input 
-                  id="email" 
-                  type="email" 
-                  placeholder={role === "trader" ? "you@yourbusiness.com" : "admin@realfoodfestival.co.uk"}
-                  className="h-11"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  data-testid="input-email"
-                />
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="password">Password</Label>
+                <a href="#" className="text-sm text-primary hover:underline font-medium">Forgot password?</a>
               </div>
-              
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="password">Password</Label>
-                  <a href="#" className="text-sm text-primary hover:underline font-medium">Forgot password?</a>
-                </div>
-                <Input 
-                  id="password" 
-                  type="password" 
-                  className="h-11"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  data-testid="input-password"
-                />
-              </div>
+              <Input 
+                id="password" 
+                type="password" 
+                className="h-11"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                data-testid="input-password"
+              />
+            </div>
 
-              <Button 
-                type="submit" 
-                className="w-full h-11 text-base shadow-md hover:shadow-lg transition-all" 
-                disabled={isLoading}
-                data-testid="button-login"
-              >
-                {isLoading ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Signing in...
-                  </>
-                ) : (role === "organiser" ? "Sign In to Admin Panel" : role === "manager" ? "Sign In to Market Manager" : "Sign In to Trader Portal")}
-              </Button>
-            </form>
-          </Tabs>
+            <Button 
+              type="submit" 
+              className="w-full h-11 text-base shadow-md hover:shadow-lg transition-all" 
+              disabled={isLoading}
+              data-testid="button-login"
+            >
+              {isLoading ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Signing in...
+                </>
+              ) : "Sign In"}
+            </Button>
+          </form>
 
-          {role === "trader" && (
-            <>
-              <div className="relative">
-                <div className="absolute inset-0 flex items-center">
-                  <span className="w-full border-t border-muted"></span>
-                </div>
-                <div className="relative flex justify-center text-xs uppercase">
-                  <span className="bg-background px-2 text-muted-foreground">New Trader?</span>
-                </div>
-              </div>
+          <div className="relative">
+            <div className="absolute inset-0 flex items-center">
+              <span className="w-full border-t border-muted"></span>
+            </div>
+            <div className="relative flex justify-center text-xs uppercase">
+              <span className="bg-background px-2 text-muted-foreground">New Trader?</span>
+            </div>
+          </div>
 
-              <Link href="/register">
-                <Button
-                  variant="outline"
-                  className="w-full h-11 border-primary/20 hover:bg-primary/5 text-primary"
-                  data-testid="button-register"
-                >
-                  Register Interest
-                </Button>
-              </Link>
-            </>
-          )}
+          <Link href="/register">
+            <Button
+              variant="outline"
+              className="w-full h-11 border-primary/20 hover:bg-primary/5 text-primary"
+              data-testid="button-register"
+            >
+              Register Interest
+            </Button>
+          </Link>
         </div>
       </div>
     </div>
