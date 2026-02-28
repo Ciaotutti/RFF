@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import Login from "@/pages/trader/Login";
+import Setup from "@/pages/Setup";
 import Register from "@/pages/trader/Register";
 import Dashboard from "@/pages/trader/Dashboard";
 import Profile from "@/pages/trader/Profile";
@@ -130,6 +131,9 @@ function Router() {
       <Route path="/organiser/scorecards" component={TraderScorecards} />
       <Route path="/organiser/scorecards/:id" component={TraderScorecardDetail} />
       <Route path="/organiser/my-profile">{() => <OrganiserStaffProfile />}</Route>
+
+      {/* Setup Route */}
+      <Route path="/setup" component={Setup} />
 
       {/* Staff Invite Route */}
       <Route path="/staff-invite/:token" component={StaffInvite} />

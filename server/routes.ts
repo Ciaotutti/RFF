@@ -142,6 +142,77 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  app.get("/api/auth/setup-available", async (_req, res) => {
+    try {
+      const staffList = await storage.getAllStaffMembers();
+      const hasAuth0User = staffList.some(s => s.auth0UserId);
+      res.json({ available: !hasAuth0User });
+    } catch (error) {
+      console.error("Error checking setup availability:", error);
+      res.json({ available: false });
+    }
+  });
+
+  app.post("/api/auth/setup", async (req, res) => {
+    try {
+      const staffList = await storage.getAllStaffMembers();
+      const hasAuth0User = staffList.some(s => s.auth0UserId);
+      if (hasAuth0User) {
+        return res.status(403).json({ error: "Setup has already been completed. Please sign in." });
+      }
+
+      const setupSchema = z.object({
+        name: z.string().min(1, "Name is required"),
+        email: z.string().email("Valid email is required"),
+        password: z.string().min(8, "Password must be at least 8 characters"),
+      });
+      const { name, email, password } = setupSchema.parse(req.body);
+
+      let auth0UserId: string | undefined;
+      try {
+        const auth0Result = await createAuth0User({ email, password, name });
+        auth0UserId = auth0Result.user_id;
+      } catch (auth0Error: any) {
+        console.error("Failed to create Auth0 user during setup:", auth0Error);
+        const message = auth0Error?.message || "Failed to create account";
+        if (message.includes("already exists")) {
+          return res.status(409).json({ error: "An account with this email already exists in Auth0." });
+        }
+        return res.status(500).json({ error: "Failed to create account. Please try again." });
+      }
+
+      const crypto = await import("crypto");
+      const inviteToken = crypto.randomBytes(32).toString("hex");
+
+      await storage.createStaffMember({
+        name,
+        email,
+        inviteToken,
+        role: "organiser",
+        canApproveDocuments: true,
+        canManageWaitlist: true,
+        canManageMarkets: true,
+        inviteStatus: "accepted",
+        profileCompleted: true,
+        auth0UserId,
+      });
+
+      req.session.user = {
+        sub: auth0UserId || email,
+        email,
+        name,
+      };
+
+      res.json({ success: true, user: req.session.user });
+    } catch (error: any) {
+      console.error("Setup error:", error);
+      if (error.name === "ZodError") {
+        return res.status(400).json({ error: "Please fill in all fields correctly." });
+      }
+      res.status(500).json({ error: "Setup failed" });
+    }
+  });
+
   // Activity log routes
   app.get("/api/activity-logs", async (req, res) => {
     try {
