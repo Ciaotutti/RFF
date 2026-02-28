@@ -15,6 +15,7 @@ import {
 } from "@shared/schema";
 import { parseDocument, isDocumentExpiringSoon, isDocumentExpired } from "./services/documentParser";
 import { sendStaffInviteEmail } from "./resend";
+import { createAuth0User } from "./auth0Management";
 import { z } from "zod";
 import { parseISO, isToday, isPast, isBefore, startOfDay } from "date-fns";
 
@@ -3490,14 +3491,39 @@ export async function registerRoutes(
         nextOfKinName: z.string().optional(),
         nextOfKinPhone: z.string().optional(),
         nextOfKinRelation: z.string().optional(),
+        password: z.string().min(8, "Password must be at least 8 characters"),
       });
       const profileData = profileSchema.parse(req.body);
       const staff = await storage.getStaffMemberByInviteToken(req.params.token);
       if (!staff) {
         return res.status(404).json({ error: "Invalid invite link" });
       }
+      if (staff.profileCompleted) {
+        return res.status(400).json({ error: "This invite has already been accepted" });
+      }
+
+      const { password, ...profileFields } = profileData;
+
+      let auth0UserId: string | undefined;
+      try {
+        const auth0Result = await createAuth0User({
+          email: staff.email,
+          password,
+          name: profileFields.name || staff.name,
+        });
+        auth0UserId = auth0Result.user_id;
+      } catch (auth0Error: any) {
+        console.error("Failed to create Auth0 user:", auth0Error);
+        const message = auth0Error?.message || "Failed to create account";
+        if (message.includes("already exists")) {
+          return res.status(409).json({ error: "An account with this email already exists. Please sign in instead." });
+        }
+        return res.status(500).json({ error: "Failed to create your account. Please try again." });
+      }
+
       const updated = await storage.updateStaffMember(staff.id, {
-        ...profileData,
+        ...profileFields,
+        auth0UserId,
         inviteStatus: "accepted",
         profileCompleted: true,
       });

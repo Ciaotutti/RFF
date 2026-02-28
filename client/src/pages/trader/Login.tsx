@@ -1,35 +1,31 @@
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
-import { Link, useLocation } from "wouter";
-import { useState } from "react";
-import { Loader2 } from "lucide-react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Link } from "wouter";
+import { Loader2, LogIn, UserPlus } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { useEffect } from "react";
+import { useLocation } from "wouter";
 
 export default function Login() {
+  const { isAuthenticated, isLoading, login } = useAuth();
   const [, setLocation] = useLocation();
-  const [isLoading, setIsLoading] = useState(false);
-  const [role, setRole] = useState("trader");
 
-  const handleLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsLoading(true);
-    // Simulate API call
-    setTimeout(() => {
-      if (role === "organiser") {
-        setLocation("/organiser/dashboard");
-      } else if (role === "manager") {
-        setLocation("/market-manager");
-      } else {
-        setLocation("/dashboard");
-      }
-    }, 1000);
-  };
+  useEffect(() => {
+    if (isAuthenticated) {
+      setLocation("/organiser/dashboard");
+    }
+  }, [isAuthenticated, setLocation]);
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen grid lg:grid-cols-2">
-      {/* Left: Branding */}
       <div className="hidden lg:flex flex-col justify-between bg-primary p-12 text-primary-foreground relative overflow-hidden">
         <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1488459716781-31db52582fe9?q=80&w=2070&auto=format&fit=crop')] bg-cover bg-center opacity-20 mix-blend-overlay"></div>
         <div className="absolute inset-0 bg-gradient-to-t from-primary via-transparent to-transparent"></div>
@@ -49,7 +45,6 @@ export default function Login() {
         </div>
       </div>
 
-      {/* Right: Login Form */}
       <div className="flex items-center justify-center p-8 bg-background">
         <div className="w-full max-w-md space-y-8 animate-in slide-in-from-right-10 duration-500">
           <div className="text-center lg:text-left">
@@ -58,76 +53,40 @@ export default function Login() {
               alt="Real Food Festival" 
               className="h-12 mb-6 mx-auto lg:mx-0 lg:hidden" 
             />
-            <h2 className="text-3xl font-serif font-bold text-foreground">Welcome Back</h2>
-            <p className="text-muted-foreground mt-2">Sign in to your account.</p>
+            <h2 className="text-3xl font-serif font-bold text-foreground">Welcome</h2>
+            <p className="text-muted-foreground mt-2">Sign in to access the Market Management Platform.</p>
           </div>
 
-          <Tabs defaultValue="trader" onValueChange={setRole} className="w-full">
-            <TabsList className="grid w-full grid-cols-3 mb-6">
-              <TabsTrigger value="trader">Trader</TabsTrigger>
-              <TabsTrigger value="organiser">Organiser</TabsTrigger>
-              <TabsTrigger value="manager">Market Manager</TabsTrigger>
-            </TabsList>
-            
-            <form onSubmit={handleLogin} className="space-y-6">
-              <div className="space-y-2">
-                <Label htmlFor="email">Email Address</Label>
-                <Input 
-                  id="email" 
-                  type="email" 
-                  placeholder={role === "trader" ? "you@yourbusiness.com" : "admin@realfoodfestival.co.uk"}
-                  className="h-11"
-                  required 
-                />
-              </div>
-              
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="password">Password</Label>
-                  <a href="#" className="text-sm text-primary hover:underline font-medium">Forgot password?</a>
-                </div>
-                <Input 
-                  id="password" 
-                  type="password" 
-                  className="h-11"
-                  required 
-                />
-              </div>
+          <div className="space-y-4">
+            <Button
+              data-testid="button-login"
+              onClick={login}
+              className="w-full h-12 text-base shadow-md hover:shadow-lg transition-all"
+            >
+              <LogIn className="mr-2 h-5 w-5" />
+              Sign In
+            </Button>
 
-              <Button 
-                type="submit" 
-                className="w-full h-11 text-base shadow-md hover:shadow-lg transition-all" 
-                disabled={isLoading}
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t border-muted"></span>
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-background px-2 text-muted-foreground">New Trader?</span>
+              </div>
+            </div>
+
+            <Link href="/register">
+              <Button
+                data-testid="button-register"
+                variant="outline"
+                className="w-full h-11 border-primary/20 hover:bg-primary/5 text-primary"
               >
-                {isLoading ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Signing in...
-                  </>
-                ) : (role === "organiser" ? "Sign In to Admin Panel" : role === "manager" ? "Sign In to Market Manager" : "Sign In to Trader Portal")}
+                <UserPlus className="mr-2 h-4 w-4" />
+                Register Interest
               </Button>
-            </form>
-          </Tabs>
-
-          {role === "trader" && (
-            <>
-              <div className="relative">
-                <div className="absolute inset-0 flex items-center">
-                  <span className="w-full border-t border-muted"></span>
-                </div>
-                <div className="relative flex justify-center text-xs uppercase">
-                  <span className="bg-background px-2 text-muted-foreground">New Trader?</span>
-                </div>
-              </div>
-
-              <Link href="/register">
-                <Button variant="outline" className="w-full h-11 border-primary/20 hover:bg-primary/5 text-primary">
-                  Register Interest
-                </Button>
-              </Link>
-              
-            </>
-          )}
+            </Link>
+          </div>
         </div>
       </div>
     </div>

@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { CheckCircle2, User, Phone, MapPin, Users, Shield } from "lucide-react";
+import { CheckCircle2, User, Phone, MapPin, Users, Shield, Lock, Eye, EyeOff } from "lucide-react";
 import type { StaffMember } from "@shared/schema";
 
 export default function StaffInvite() {
@@ -15,6 +15,8 @@ export default function StaffInvite() {
   const token = params?.token || "";
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
 
   const { data: staff, isLoading, error } = useQuery<StaffMember>({
     queryKey: ["/api/staff-invite", token],
@@ -33,39 +35,50 @@ export default function StaffInvite() {
     nextOfKinName: "",
     nextOfKinPhone: "",
     nextOfKinRelation: "",
+    password: "",
+    confirmPassword: "",
   });
 
   useEffect(() => {
     if (staff) {
-      setForm({
+      setForm((prev) => ({
+        ...prev,
         name: staff.name || "",
         phone: staff.phone || "",
         address: staff.address || "",
         nextOfKinName: staff.nextOfKinName || "",
         nextOfKinPhone: staff.nextOfKinPhone || "",
         nextOfKinRelation: staff.nextOfKinRelation || "",
-      });
+      }));
     }
   }, [staff]);
 
   const completeMutation = useMutation({
     mutationFn: async (data: typeof form) => {
+      const { confirmPassword, ...submitData } = data;
       const res = await fetch(`/api/staff-invite/${token}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
+        body: JSON.stringify(submitData),
       });
-      if (!res.ok) throw new Error("Failed to complete profile");
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || "Failed to complete profile");
+      }
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/staff-invite", token] });
-      toast({ title: "Profile completed", description: "Your details have been saved successfully." });
+      toast({ title: "Profile completed", description: "Your account has been created. You can now sign in." });
     },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to save your details. Please try again.", variant: "destructive" });
+    onError: (err: Error) => {
+      toast({ title: "Error", description: err.message || "Failed to save your details. Please try again.", variant: "destructive" });
     },
   });
+
+  const passwordsMatch = form.password === form.confirmPassword;
+  const passwordLongEnough = form.password.length >= 8;
+  const canSubmit = form.name && form.password && passwordsMatch && passwordLongEnough && !completeMutation.isPending;
 
   if (isLoading) {
     return (
@@ -100,7 +113,7 @@ export default function StaffInvite() {
               <CheckCircle2 className="h-8 w-8" />
             </div>
             <CardTitle>Profile Complete</CardTitle>
-            <CardDescription>Your profile has been set up successfully.</CardDescription>
+            <CardDescription>Your profile has been set up successfully. You can now sign in.</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
@@ -138,20 +151,11 @@ export default function StaffInvite() {
                 </div>
               )}
             </div>
-            {staff.role === "market_manager" && (
-              <div className="mt-6 text-center">
-                <a href="/market-manager">
-                  <Button data-testid="button-go-market-manager">Go to Market Manager Portal</Button>
-                </a>
-              </div>
-            )}
-            {staff.role === "organiser" && (
-              <div className="mt-6 text-center">
-                <a href="/organiser">
-                  <Button data-testid="button-go-organiser">Go to Organiser Portal</Button>
-                </a>
-              </div>
-            )}
+            <div className="mt-6 text-center">
+              <a href="/login">
+                <Button data-testid="button-go-login">Sign In</Button>
+              </a>
+            </div>
           </CardContent>
         </Card>
       </div>
@@ -164,17 +168,82 @@ export default function StaffInvite() {
         <CardHeader>
           <CardTitle>Complete Your Profile</CardTitle>
           <CardDescription>
-            You've been invited to join as a team member. Please fill in your details below.
+            You've been invited to join as a{" "}
+            <span className="font-medium">
+              {staff.role === "market_manager" ? "Market Manager" : "Organiser"}
+            </span>
+            . Set your password and fill in your details below.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              completeMutation.mutate(form);
+              if (canSubmit) {
+                completeMutation.mutate(form);
+              }
             }}
             className="space-y-4"
           >
+            <div className="border-b pb-4 mb-4">
+              <h4 className="font-medium text-sm mb-3 flex items-center gap-2">
+                <Lock className="h-4 w-4" />
+                Set Your Password
+              </h4>
+              <div className="space-y-3">
+                <div className="space-y-2">
+                  <Label htmlFor="invite-password">Password</Label>
+                  <div className="relative">
+                    <Input
+                      id="invite-password"
+                      type={showPassword ? "text" : "password"}
+                      value={form.password}
+                      onChange={(e) => setForm({ ...form, password: e.target.value })}
+                      placeholder="Minimum 8 characters"
+                      data-testid="input-invite-password"
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      onClick={() => setShowPassword(!showPassword)}
+                      data-testid="button-toggle-password"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  {form.password && !passwordLongEnough && (
+                    <p className="text-xs text-destructive">Password must be at least 8 characters</p>
+                  )}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="invite-confirm-password">Confirm Password</Label>
+                  <div className="relative">
+                    <Input
+                      id="invite-confirm-password"
+                      type={showConfirm ? "text" : "password"}
+                      value={form.confirmPassword}
+                      onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
+                      placeholder="Re-enter your password"
+                      data-testid="input-invite-confirm-password"
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      onClick={() => setShowConfirm(!showConfirm)}
+                      data-testid="button-toggle-confirm-password"
+                    >
+                      {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  {form.confirmPassword && !passwordsMatch && (
+                    <p className="text-xs text-destructive">Passwords do not match</p>
+                  )}
+                </div>
+              </div>
+            </div>
+
             <div className="space-y-2">
               <Label htmlFor="invite-name">Full Name</Label>
               <Input
@@ -245,10 +314,10 @@ export default function StaffInvite() {
             <Button
               type="submit"
               className="w-full mt-4"
-              disabled={!form.name || completeMutation.isPending}
+              disabled={!canSubmit}
               data-testid="button-complete-profile"
             >
-              {completeMutation.isPending ? "Saving..." : "Complete Profile"}
+              {completeMutation.isPending ? "Creating Account..." : "Create Account & Complete Profile"}
             </Button>
           </form>
         </CardContent>

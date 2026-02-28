@@ -1044,6 +1044,7 @@ export const staffMembers = pgTable("staff_members", {
   inviteToken: text("invite_token").notNull().unique(),
   inviteStatus: text("invite_status").notNull().default("pending"), // 'pending' | 'accepted'
   profileCompleted: boolean("profile_completed").notNull().default(false),
+  auth0UserId: text("auth0_user_id"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -1064,6 +1065,7 @@ export const insertStaffMemberSchema = createInsertSchema(staffMembers).omit({
   canManageMarkets: true,
   inviteStatus: true,
   profileCompleted: true,
+  auth0UserId: true,
 });
 
 export type InsertStaffMember = z.infer<typeof insertStaffMemberSchema>;
