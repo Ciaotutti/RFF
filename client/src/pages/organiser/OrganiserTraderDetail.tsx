@@ -1390,6 +1390,7 @@ export default function OrganiserTraderDetail() {
                                 {DOCUMENT_TYPE_LABELS[docType] || docType.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
                               </h4>
                                 {doc ? (
+                                  doc.status !== 'expired' && (
                                   <Badge 
                                     variant="outline" 
                                     className={
@@ -1405,6 +1406,7 @@ export default function OrganiserTraderDetail() {
                                     {doc.status === 'pending' && <AlertTriangle className="h-3 w-3 mr-1" />}
                                     {doc.status.charAt(0).toUpperCase() + doc.status.slice(1)}
                                   </Badge>
+                                  )
                                 ) : (
                                   <Badge variant="outline" className="bg-amber-50 text-amber-600 border-amber-200">
                                     Not Uploaded
@@ -1506,7 +1508,7 @@ export default function OrganiserTraderDetail() {
               <TabsContent value="scorecard" className="space-y-6 mt-6">
                 {scorecardSummary ? (
                   <>
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
                         <div className={`text-3xl font-bold ${getScorecardScoreColor(scorecardSummary.overallScore)}`} data-testid="text-scorecard-overall-score">
                           {scorecardSummary.overallScore > 0 ? scorecardSummary.overallScore.toFixed(1) : "-"}
@@ -1516,8 +1518,9 @@ export default function OrganiserTraderDetail() {
                           <p className="text-xs text-slate-500">out of 5.0</p>
                         </div>
                       </div>
-                      <div className="flex gap-2">
+                      <div className="flex gap-2 flex-wrap">
                         <Button
+                          size="sm"
                           className="bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700"
                           onClick={() => setShowScorecardFeedbackDialog(true)}
                           data-testid="button-scorecard-add-feedback"
@@ -1527,6 +1530,7 @@ export default function OrganiserTraderDetail() {
                         </Button>
                         <Button
                           variant="outline"
+                          size="sm"
                           onClick={() => setShowScorecardNoteDialog(true)}
                           data-testid="button-scorecard-add-note"
                         >
@@ -1537,21 +1541,21 @@ export default function OrganiserTraderDetail() {
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                      <Card className="border-0 shadow-lg shadow-slate-200/50">
+                      <Card className="border-0 shadow-lg shadow-slate-200/50 overflow-hidden">
                         <CardHeader className="pb-2">
                           <CardTitle className="text-sm font-medium flex items-center gap-2">
-                            <UserCheck className="h-4 w-4 text-blue-600" />
-                            Attendance
+                            <UserCheck className="h-4 w-4 text-blue-600 shrink-0" />
+                            <span className="truncate">Attendance</span>
                           </CardTitle>
                         </CardHeader>
                         <CardContent>
                           {scorecardSummary.attendance.total > 0 ? (
                             <div className="space-y-3">
-                              <div className="flex items-end gap-2">
-                                <p className={`text-3xl font-bold ${scorecardSummary.attendance.rate >= 80 ? "text-emerald-600" : scorecardSummary.attendance.rate >= 60 ? "text-amber-600" : "text-red-600"}`} data-testid="text-scorecard-attendance-rate">
+                              <div className="flex items-end gap-1 flex-wrap">
+                                <p className={`text-2xl sm:text-3xl font-bold ${scorecardSummary.attendance.rate >= 80 ? "text-emerald-600" : scorecardSummary.attendance.rate >= 60 ? "text-amber-600" : "text-red-600"}`} data-testid="text-scorecard-attendance-rate">
                                   {scorecardSummary.attendance.rate}%
                                 </p>
-                                <p className="text-sm text-slate-500 pb-1">attendance rate</p>
+                                <p className="text-xs sm:text-sm text-slate-500 pb-1">attendance rate</p>
                               </div>
                               <Progress value={scorecardSummary.attendance.rate} className="h-2" />
                               <div className="grid grid-cols-3 gap-2 text-center text-xs">
@@ -1575,21 +1579,21 @@ export default function OrganiserTraderDetail() {
                         </CardContent>
                       </Card>
 
-                      <Card className="border-0 shadow-lg shadow-slate-200/50">
+                      <Card className="border-0 shadow-lg shadow-slate-200/50 overflow-hidden">
                         <CardHeader className="pb-2">
                           <CardTitle className="text-sm font-medium flex items-center gap-2">
-                            <Shield className="h-4 w-4 text-violet-600" />
-                            Document Compliance
+                            <Shield className="h-4 w-4 text-violet-600 shrink-0" />
+                            <span className="truncate">Document Compliance</span>
                           </CardTitle>
                         </CardHeader>
                         <CardContent>
                           {scorecardSummary.compliance.total > 0 ? (
                             <div className="space-y-3">
-                              <div className="flex items-end gap-2">
-                                <p className={`text-3xl font-bold ${scorecardSummary.compliance.rate >= 80 ? "text-emerald-600" : scorecardSummary.compliance.rate >= 60 ? "text-amber-600" : "text-red-600"}`} data-testid="text-scorecard-compliance-rate">
+                              <div className="flex items-end gap-1 flex-wrap">
+                                <p className={`text-2xl sm:text-3xl font-bold ${scorecardSummary.compliance.rate >= 80 ? "text-emerald-600" : scorecardSummary.compliance.rate >= 60 ? "text-amber-600" : "text-red-600"}`} data-testid="text-scorecard-compliance-rate">
                                   {scorecardSummary.compliance.rate}%
                                 </p>
-                                <p className="text-sm text-slate-500 pb-1">approved</p>
+                                <p className="text-xs sm:text-sm text-slate-500 pb-1">approved</p>
                               </div>
                               <Progress value={scorecardSummary.compliance.rate} className="h-2" />
                               <div className="grid grid-cols-3 gap-2 text-center text-xs">
@@ -1613,11 +1617,11 @@ export default function OrganiserTraderDetail() {
                         </CardContent>
                       </Card>
 
-                      <Card className="border-0 shadow-lg shadow-slate-200/50">
+                      <Card className="border-0 shadow-lg shadow-slate-200/50 overflow-hidden">
                         <CardHeader className="pb-2">
                           <CardTitle className="text-sm font-medium flex items-center gap-2">
-                            <Star className="h-4 w-4 text-amber-500" />
-                            Feedback Ratings
+                            <Star className="h-4 w-4 text-amber-500 shrink-0" />
+                            <span className="truncate">Feedback Ratings</span>
                           </CardTitle>
                         </CardHeader>
                         <CardContent>
