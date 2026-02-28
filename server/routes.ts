@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { io } from "./index";
-import { requiresAuth, requireOrganiser, requireStaff, requireTrader } from "./auth";
+import { requiresAuth, requireOrganiser, requireStaff, requireTrader, verifyAuth0Credentials } from "./auth";
 import { 
   insertTraderSchema, insertEmployeeSchema, insertMarketEventSchema, insertMarketSchema, 
   insertTraderMarketInvitationSchema, insertMarketCategorySchema, insertTraderCategoryAccessSchema, 
@@ -18,6 +18,45 @@ import { parseDocument, isDocumentExpiringSoon, isDocumentExpired } from "./serv
 import { sendStaffInviteEmail, sendTraderInviteEmail } from "./resend";
 import { createAuth0User, getAuth0UserByEmail } from "./auth0Management";
 import { z } from "zod";
+import type { Request } from "express";
+
+const reauthAttempts = new Map<string, { count: number; lastAttempt: number }>();
+const REAUTH_MAX_ATTEMPTS = 5;
+const REAUTH_WINDOW_MS = 15 * 60 * 1000;
+
+function checkReauthRateLimit(req: Request): { allowed: boolean; retryAfterMs?: number } {
+  const key = req.session.user?.email || req.ip || "unknown";
+  const now = Date.now();
+  const record = reauthAttempts.get(key);
+
+  if (record && (now - record.lastAttempt) > REAUTH_WINDOW_MS) {
+    reauthAttempts.delete(key);
+  }
+
+  const current = reauthAttempts.get(key);
+  if (current && current.count >= REAUTH_MAX_ATTEMPTS) {
+    const retryAfterMs = REAUTH_WINDOW_MS - (now - current.lastAttempt);
+    return { allowed: false, retryAfterMs };
+  }
+
+  return { allowed: true };
+}
+
+function recordReauthFailure(req: Request) {
+  const key = req.session.user?.email || req.ip || "unknown";
+  const record = reauthAttempts.get(key);
+  if (record) {
+    record.count++;
+    record.lastAttempt = Date.now();
+  } else {
+    reauthAttempts.set(key, { count: 1, lastAttempt: Date.now() });
+  }
+}
+
+function clearReauthFailures(req: Request) {
+  const key = req.session.user?.email || req.ip || "unknown";
+  reauthAttempts.delete(key);
+}
 import { parseISO, isToday, isPast, isBefore, startOfDay } from "date-fns";
 
 function computeMarketStatus(market: { status: string; date: string; endDate?: string | null }): string {
@@ -723,33 +762,56 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/organiser/verify-password", async (req, res) => {
+  app.post("/api/organiser/verify-password", requireOrganiser, async (req, res) => {
     try {
+      const rateCheck = checkReauthRateLimit(req);
+      if (!rateCheck.allowed) {
+        const retryMinutes = Math.ceil((rateCheck.retryAfterMs || 0) / 60000);
+        return res.status(429).json({ error: `Too many failed attempts. Please try again in ${retryMinutes} minute(s).` });
+      }
+
       const { password } = req.body;
-      const organiserPassword = process.env.ORGANISER_PASSWORD;
-      if (!organiserPassword) {
-        return res.status(500).json({ error: "Server configuration error: ORGANISER_PASSWORD not set" });
+      const email = req.session.user!.email;
+
+      if (!password) {
+        return res.status(400).json({ error: "Password is required" });
       }
-      if (password !== organiserPassword) {
-        return res.status(403).json({ error: "Incorrect password" });
+
+      const result = await verifyAuth0Credentials(email, password);
+      if (!result.success) {
+        recordReauthFailure(req);
+        return res.status(403).json({ error: result.error || "Incorrect password" });
       }
+
+      clearReauthFailures(req);
       res.json({ verified: true });
     } catch (error) {
       res.status(500).json({ error: "Verification failed" });
     }
   });
 
-  app.post("/api/markets/:id/cancel", async (req, res) => {
+  app.post("/api/markets/:id/cancel", requireOrganiser, async (req, res) => {
     try {
-      const { password, reason, sendMessage, messageContent } = req.body;
+      const rateCheck = checkReauthRateLimit(req);
+      if (!rateCheck.allowed) {
+        const retryMinutes = Math.ceil((rateCheck.retryAfterMs || 0) / 60000);
+        return res.status(429).json({ error: `Too many failed attempts. Please try again in ${retryMinutes} minute(s).` });
+      }
 
-      const organiserPassword = process.env.ORGANISER_PASSWORD;
-      if (!organiserPassword) {
-        return res.status(500).json({ error: "Server configuration error: ORGANISER_PASSWORD not set" });
+      const { password, reason, sendMessage, messageContent } = req.body;
+      const email = req.session.user!.email;
+
+      if (!password) {
+        return res.status(400).json({ error: "Password is required" });
       }
-      if (password !== organiserPassword) {
-        return res.status(403).json({ error: "Incorrect password" });
+
+      const result = await verifyAuth0Credentials(email, password);
+      if (!result.success) {
+        recordReauthFailure(req);
+        return res.status(403).json({ error: result.error || "Incorrect password" });
       }
+
+      clearReauthFailures(req);
 
       const market = await storage.updateMarket(req.params.id, {
         status: "cancelled",

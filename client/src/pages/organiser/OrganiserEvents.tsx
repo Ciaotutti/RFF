@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import OrganiserLayout from "@/components/OrganiserLayout";
+import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -65,6 +66,7 @@ const getStatusBadge = (status: string) => {
 };
 
 export default function OrganiserEvents() {
+  const { user } = useAuth();
   const searchString = useSearch();
   const [, setLocation] = useLocation();
   const searchParams = new URLSearchParams(searchString);
@@ -369,8 +371,9 @@ export default function OrganiserEvents() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password: cancelPassword })
       });
-      if (response.status === 403) {
-        setCancelPasswordError("Incorrect password. Please try again.");
+      if (!response.ok) {
+        const data = await response.json();
+        setCancelPasswordError(data.error || "Incorrect password. Please try again.");
         setIsCancelling(false);
         return;
       }
@@ -881,13 +884,24 @@ export default function OrganiserEvents() {
                 <DialogHeader>
                   <DialogTitle className="flex items-center gap-2 text-destructive">
                     <Lock className="h-5 w-5" />
-                    Password Required
+                    Confirm Your Identity
                   </DialogTitle>
                   <DialogDescription>
-                    Enter your organiser password to cancel "{marketToCancel?.name}".
+                    Enter your password to confirm cancellation of "{marketToCancel?.name}".
                   </DialogDescription>
                 </DialogHeader>
                 <div className="space-y-4 py-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="cancelEmail">Email</Label>
+                    <Input
+                      id="cancelEmail"
+                      type="email"
+                      value={user?.email || ""}
+                      disabled
+                      className="bg-muted"
+                      data-testid="input-cancel-email"
+                    />
+                  </div>
                   <div className="space-y-2">
                     <Label htmlFor="cancelPassword">Password</Label>
                     <Input

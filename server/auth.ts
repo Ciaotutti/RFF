@@ -196,3 +196,33 @@ export function requireTrader(req: Request, res: Response, next: NextFunction) {
   }
   next();
 }
+
+export async function verifyAuth0Credentials(email: string, password: string): Promise<{ success: boolean; error?: string }> {
+  try {
+    const tokenResponse = await fetch(`https://${AUTH0_DOMAIN}/oauth/token`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        grant_type: "password",
+        username: email,
+        password,
+        client_id: AUTH0_CLIENT_ID,
+        client_secret: AUTH0_CLIENT_SECRET,
+        audience: `https://${AUTH0_DOMAIN}/api/v2/`,
+        scope: "openid profile email",
+      }),
+    });
+
+    if (!tokenResponse.ok) {
+      const error = await tokenResponse.json();
+      if (error.error === "invalid_grant") {
+        return { success: false, error: "Invalid password" };
+      }
+      return { success: false, error: "Verification failed" };
+    }
+
+    return { success: true };
+  } catch {
+    return { success: false, error: "Verification failed" };
+  }
+}
