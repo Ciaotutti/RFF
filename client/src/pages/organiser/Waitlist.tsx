@@ -404,26 +404,26 @@ export default function Waitlist() {
         <CardHeader className="border-b pb-4">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
             <div className="flex flex-col gap-4">
-              <TabsList className="w-full grid grid-cols-4 h-11 p-1 bg-primary rounded-lg">
-                <TabsTrigger value="pending" data-testid="tab-pending" className="rounded-md text-sm font-medium transition-all text-primary-foreground/70 data-[state=active]:bg-white data-[state=active]:shadow-sm data-[state=active]:text-foreground">
+              <TabsList className="w-full grid grid-cols-4 h-11 p-1 bg-muted/60 rounded-lg">
+                <TabsTrigger value="pending" data-testid="tab-pending" className="rounded-md text-sm font-medium transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm">
                   Pending
                   {stats.pending > 0 && (
                     <Badge className="ml-2 bg-blue-500 text-white text-xs px-1.5 py-0.5 min-w-[20px] flex items-center justify-center">{stats.pending}</Badge>
                   )}
                 </TabsTrigger>
-                <TabsTrigger value="saved" data-testid="tab-repository" className="rounded-md text-sm font-medium transition-all text-primary-foreground/70 data-[state=active]:bg-white data-[state=active]:shadow-sm data-[state=active]:text-foreground">
+                <TabsTrigger value="saved" data-testid="tab-repository" className="rounded-md text-sm font-medium transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm">
                   Trader Repository
                   {stats.saved > 0 && (
                     <Badge className="ml-2 bg-purple-500 text-white text-xs px-1.5 py-0.5 min-w-[20px] flex items-center justify-center">{stats.saved}</Badge>
                   )}
                 </TabsTrigger>
-                <TabsTrigger value="rejected" data-testid="tab-rejected" className="rounded-md text-sm font-medium transition-all text-primary-foreground/70 data-[state=active]:bg-white data-[state=active]:shadow-sm data-[state=active]:text-foreground">
+                <TabsTrigger value="rejected" data-testid="tab-rejected" className="rounded-md text-sm font-medium transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm">
                   Rejected
                   {stats.rejected > 0 && (
                     <Badge className="ml-2 bg-red-500 text-white text-xs px-1.5 py-0.5 min-w-[20px] flex items-center justify-center">{stats.rejected}</Badge>
                   )}
                 </TabsTrigger>
-                <TabsTrigger value="approved" data-testid="tab-approved" className="rounded-md text-sm font-medium transition-all text-primary-foreground/70 data-[state=active]:bg-white data-[state=active]:shadow-sm data-[state=active]:text-foreground">
+                <TabsTrigger value="approved" data-testid="tab-approved" className="rounded-md text-sm font-medium transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm">
                   Approved
                   {stats.approved > 0 && (
                     <Badge className="ml-2 bg-green-500 text-white text-xs px-1.5 py-0.5 min-w-[20px] flex items-center justify-center">{stats.approved}</Badge>
