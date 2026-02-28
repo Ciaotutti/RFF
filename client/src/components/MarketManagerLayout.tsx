@@ -41,7 +41,7 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
   const params = useParams<{ marketId: string }>();
   const marketId = params.marketId || "1";
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const { role, user } = useAuth();
+  const { role, user, logout } = useAuth();
 
   const { data: market, isLoading: marketLoading } = useQuery<Market>({
     queryKey: ["/api/markets", marketId],
@@ -167,16 +167,15 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
               <p className="text-xs opacity-70 truncate">{user?.email || ''}</p>
             </div>
           </div>
-          <Link href="/login">
-            <Button 
-              variant="ghost" 
-              className="w-full justify-start text-sidebar-foreground/70 hover:text-white hover:bg-sidebar-accent"
-              data-testid="button-logout"
-            >
-              <LogOut className="h-4 w-4 mr-2" />
-              Sign Out
-            </Button>
-          </Link>
+          <Button 
+            variant="ghost" 
+            className="w-full justify-start text-sidebar-foreground/70 hover:text-white hover:bg-sidebar-accent"
+            onClick={logout}
+            data-testid="button-logout"
+          >
+            <LogOut className="h-4 w-4 mr-2" />
+            Sign Out
+          </Button>
         </div>
       </aside>
 

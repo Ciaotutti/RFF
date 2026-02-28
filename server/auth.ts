@@ -25,6 +25,10 @@ const AUTH0_CLIENT_SECRET = process.env.AUTH0_CLIENT_SECRET!;
 export function setupAuth(app: Express) {
   const PgSession = connectPgSimple(session);
 
+  const isReplit = !!process.env.REPL_ID;
+
+  app.set("trust proxy", 1);
+
   app.use(
     session({
       store: new PgSession({
@@ -35,10 +39,10 @@ export function setupAuth(app: Express) {
       resave: false,
       saveUninitialized: false,
       cookie: {
-        secure: process.env.NODE_ENV === "production",
+        secure: true,
         httpOnly: true,
         maxAge: 7 * 24 * 60 * 60 * 1000,
-        sameSite: "lax",
+        sameSite: isReplit ? "none" as const : "lax" as const,
       },
     })
   );

@@ -36,7 +36,7 @@ interface LayoutProps {
 export default function OrganiserLayout({ children }: LayoutProps) {
   const [location] = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const { role, user } = useAuth();
+  const { role, user, logout } = useAuth();
 
   // Enable live sync for real-time updates
   useLiveSync({ isOrganiser: true });
@@ -152,15 +152,15 @@ export default function OrganiserLayout({ children }: LayoutProps) {
               <p className="text-xs opacity-70 truncate">{user?.email || ''}</p>
             </div>
           </div>
-          <Link href="/login">
-            <Button 
-              variant="ghost" 
-              className="w-full justify-start text-sidebar-foreground/70 hover:text-white hover:bg-sidebar-accent"
-            >
-              <LogOut className="h-4 w-4 mr-2" />
-              Sign Out
-            </Button>
-          </Link>
+          <Button 
+            variant="ghost" 
+            className="w-full justify-start text-sidebar-foreground/70 hover:text-white hover:bg-sidebar-accent"
+            onClick={logout}
+            data-testid="button-logout"
+          >
+            <LogOut className="h-4 w-4 mr-2" />
+            Sign Out
+          </Button>
         </div>
       </aside>
 
