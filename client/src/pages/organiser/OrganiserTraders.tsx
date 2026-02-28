@@ -232,40 +232,7 @@ export default function OrganiserTraders() {
   const hasActiveFilters = subTagFilter.length > 0 || categoryFilter.length > 0 || marketCategoryFilter.length > 0 || search.length > 0;
 
   const exportCSV = () => {
-    const escapeCSV = (val: string) => {
-      if (val.includes(',') || val.includes('"') || val.includes('\n')) {
-        return `"${val.replace(/"/g, '""')}"`;
-      }
-      return val;
-    };
-
-    const headers = ['Business Name', 'Contact Name(s)', 'Email(s)', 'Phone(s)', 'Category', 'Primary Tag', 'Status', 'Market Access', 'Markets Count'];
-    const rows = filteredTraders.map(t => {
-      const contacts = t.contactNames?.length ? t.contactNames.join('; ') : t.contactName;
-      const emails = t.emails?.length ? t.emails.join('; ') : t.email;
-      const phones = t.phones?.length ? t.phones.join('; ') : t.phone;
-      const categories = getTraderCategories(t.id).map(c => c.name).join('; ');
-      return [
-        escapeCSV(t.businessName),
-        escapeCSV(contacts),
-        escapeCSV(emails),
-        escapeCSV(phones),
-        escapeCSV(t.category),
-        escapeCSV(t.primaryTag || ''),
-        escapeCSV(t.status),
-        escapeCSV(categories || 'None'),
-        String(getMarketCount(t.id)),
-      ].join(',');
-    });
-
-    const csv = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
-    const blob = new Blob([csv], { type: 'application/vnd.ms-excel;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `trader-matrix-${new Date().toISOString().split('T')[0]}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    window.open('/api/traders/export/xlsx', '_blank');
   };
 
   return (

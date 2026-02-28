@@ -2973,6 +2973,50 @@ export async function registerRoutes(
   });
 
   // Export traders endpoint - returns all data needed for CSV export
+  app.get("/api/traders/export/xlsx", async (_req, res) => {
+    try {
+      const XLSX = await import("xlsx");
+      const [allTraders, allCategoryAccess, categories] = await Promise.all([
+        storage.getAllTraders(),
+        storage.getAllCategoryAccess(),
+        storage.getAllMarketCategories()
+      ]);
+
+      const categoryMap = new Map(categories.map(c => [c.id, c.name]));
+      const accessByTrader = new Map<string, string[]>();
+      for (const a of allCategoryAccess) {
+        if (!accessByTrader.has(a.traderId)) accessByTrader.set(a.traderId, []);
+        const name = categoryMap.get(a.categoryId);
+        if (name) accessByTrader.get(a.traderId)!.push(name);
+      }
+
+      const rows = allTraders.map(t => ({
+        'Business Name': t.businessName,
+        'Contact Name(s)': t.contactNames?.length ? t.contactNames.join('; ') : t.contactName,
+        'Email(s)': t.emails?.length ? t.emails.join('; ') : t.email,
+        'Phone(s)': t.phones?.length ? t.phones.join('; ') : t.phone,
+        'Category': t.category,
+        'Primary Tag': t.primaryTag || '',
+        'Status': t.status,
+        'Market Access': (accessByTrader.get(t.id) || []).join('; ') || 'None',
+        'Markets Count': (accessByTrader.get(t.id) || []).length,
+      }));
+
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet(rows);
+      XLSX.utils.book_append_sheet(wb, ws, 'Trader Matrix');
+      const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+
+      const date = new Date().toISOString().split('T')[0];
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader('Content-Disposition', `attachment; filename="trader-matrix-${date}.xlsx"`);
+      res.send(buf);
+    } catch (error) {
+      console.error("Error exporting trader matrix:", error);
+      res.status(500).json({ error: "Failed to export" });
+    }
+  });
+
   app.get("/api/traders/export/data", async (_req, res) => {
     try {
       const [traders, allDocuments, allCategoryAccess, allInvitations, marketCategories] = await Promise.all([
