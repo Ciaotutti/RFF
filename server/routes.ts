@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { io } from "./index";
 import { requiresAuth, requireOrganiser, requireStaff, requireTrader, verifyAuth0Credentials } from "./auth";
 import { 
-  insertTraderSchema, insertEmployeeSchema, insertMarketEventSchema, insertMarketSchema, 
+  insertTraderSchema, insertEmployeeSchema, insertMarketSchema, 
   insertTraderMarketInvitationSchema, insertMarketCategorySchema, insertTraderCategoryAccessSchema, 
   insertStallSchema, insertMessageTemplateSchema, insertMessageSchema, insertTraderApplicationSchema,
   insertTraderCheckInSchema, insertMarketIncidentSchema, insertSiteDiaryEntrySchema, 
@@ -69,21 +69,8 @@ function computeMarketStatus(market: { status: string; date: string; endDate?: s
   return 'upcoming';
 }
 
-function computeMarketEventStatus(event: { status: string; date: string }): string {
-  if (event.status === 'cancelled') return 'cancelled';
-  const today = startOfDay(new Date());
-  const eventDate = startOfDay(parseISO(event.date));
-  if (isToday(eventDate)) return 'live';
-  if (isBefore(eventDate, today)) return 'completed';
-  return 'scheduled';
-}
-
 function withAutoStatus<T extends { status: string; date: string; endDate?: string | null }>(market: T): T {
   return { ...market, status: computeMarketStatus(market) };
-}
-
-function withAutoEventStatus<T extends { status: string; date: string }>(event: T): T {
-  return { ...event, status: computeMarketEventStatus(event) };
 }
 
 async function hasExpiredDocuments(traderId: string): Promise<{ hasExpired: boolean; expiredDocs: string[] }> {
@@ -403,67 +390,6 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error deleting employee:", error);
       res.status(500).json({ error: "Failed to delete employee" });
-    }
-  });
-
-  // Market event routes
-  app.get("/api/market-events", async (req, res) => {
-    try {
-      const events = await storage.getAllMarketEvents();
-      res.json(events.map(withAutoEventStatus));
-    } catch (error) {
-      console.error("Error fetching market events:", error);
-      res.status(500).json({ error: "Failed to fetch market events" });
-    }
-  });
-
-  app.get("/api/market-events/:id", async (req, res) => {
-    try {
-      const event = await storage.getMarketEventById(req.params.id);
-      if (!event) {
-        return res.status(404).json({ error: "Market event not found" });
-      }
-      res.json(withAutoEventStatus(event));
-    } catch (error) {
-      console.error("Error fetching market event:", error);
-      res.status(500).json({ error: "Failed to fetch market event" });
-    }
-  });
-
-  app.post("/api/market-events", async (req, res) => {
-    try {
-      const validatedData = insertMarketEventSchema.parse(req.body);
-      const event = await storage.createMarketEvent(validatedData);
-      res.status(201).json(event);
-    } catch (error) {
-      console.error("Error creating market event:", error);
-      res.status(400).json({ error: "Invalid market event data" });
-    }
-  });
-
-  app.patch("/api/market-events/:id", async (req, res) => {
-    try {
-      const event = await storage.updateMarketEvent(req.params.id, req.body);
-      if (!event) {
-        return res.status(404).json({ error: "Market event not found" });
-      }
-      res.json(event);
-    } catch (error) {
-      console.error("Error updating market event:", error);
-      res.status(500).json({ error: "Failed to update market event" });
-    }
-  });
-
-  app.delete("/api/market-events/:id", async (req, res) => {
-    try {
-      const success = await storage.deleteMarketEvent(req.params.id);
-      if (!success) {
-        return res.status(404).json({ error: "Market event not found" });
-      }
-      res.status(204).send();
-    } catch (error) {
-      console.error("Error deleting market event:", error);
-      res.status(500).json({ error: "Failed to delete market event" });
     }
   });
 

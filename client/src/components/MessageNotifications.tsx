@@ -13,7 +13,8 @@ import {
   ChevronRight,
   ChevronLeft
 } from "lucide-react";
-import type { TraderMessage, Message, Trader } from "@shared/schema";
+import type { TraderMessage, Message } from "@shared/schema";
+import { useAuth } from "@/hooks/useAuth";
 
 interface TraderMessageWithDetails extends TraderMessage {
   message: Message;
@@ -22,6 +23,7 @@ interface TraderMessageWithDetails extends TraderMessage {
 export default function MessageNotifications() {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   const [alertIndex, setAlertIndex] = useState(0);
   const [alertDialogOpen, setAlertDialogOpen] = useState(false);
   const [notificationDialogOpen, setNotificationDialogOpen] = useState(false);
@@ -30,16 +32,7 @@ export default function MessageNotifications() {
     return stored ? new Set(JSON.parse(stored)) : new Set();
   });
 
-  const { data: traders = [] } = useQuery<Trader[]>({
-    queryKey: ["/api/traders"],
-    queryFn: async () => {
-      const res = await fetch("/api/traders");
-      if (!res.ok) return [];
-      return res.json();
-    },
-  });
-
-  const currentTraderId = traders.find(t => t.businessName === "The Artisan Baker")?.id || traders[0]?.id;
+  const currentTraderId = user?.entityId;
 
   const { data: unacknowledgedAlerts = [] } = useQuery<TraderMessageWithDetails[]>({
     queryKey: ["/api/trader-messages", currentTraderId, "alerts"],

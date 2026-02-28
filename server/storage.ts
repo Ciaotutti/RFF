@@ -1,6 +1,6 @@
 // From blueprint:javascript_database
 import { 
-  users, traders, employees, marketEvents, markets, traderMarketInvitations,
+  users, traders, employees, markets, traderMarketInvitations,
   marketCategories, traderCategoryAccess, stalls,
   messageTemplates, messages, traderMessages, traderApplications,
   traderCheckIns, marketIncidents, siteDiaryEntries, marketPhotos, marketChecklists, dailySummaries,
@@ -11,7 +11,6 @@ import {
   type User, type InsertUser,
   type Trader, type InsertTrader,
   type Employee, type InsertEmployee,
-  type MarketEvent, type InsertMarketEvent,
   type Market, type InsertMarket,
   type TraderMarketInvitation, type InsertTraderMarketInvitation,
   type MarketCategory, type InsertMarketCategory,
@@ -74,13 +73,6 @@ export interface IStorage {
   createEmployee(employee: InsertEmployee): Promise<Employee>;
   updateEmployee(id: string, employee: Partial<InsertEmployee>): Promise<Employee | undefined>;
   deleteEmployee(id: string): Promise<boolean>;
-  
-  // Market event operations (legacy)
-  getAllMarketEvents(): Promise<MarketEvent[]>;
-  getMarketEventById(id: string): Promise<MarketEvent | undefined>;
-  createMarketEvent(event: InsertMarketEvent): Promise<MarketEvent>;
-  updateMarketEvent(id: string, event: Partial<InsertMarketEvent>): Promise<MarketEvent | undefined>;
-  deleteMarketEvent(id: string): Promise<boolean>;
   
   // Market category operations
   getAllMarketCategories(): Promise<MarketCategory[]>;
@@ -378,35 +370,6 @@ export class DatabaseStorage implements IStorage {
 
   async deleteEmployee(id: string): Promise<boolean> {
     const result = await db.delete(employees).where(eq(employees.id, id)).returning();
-    return result.length > 0;
-  }
-
-  // Market event operations
-  async getAllMarketEvents(): Promise<MarketEvent[]> {
-    return await db.select().from(marketEvents).orderBy(marketEvents.date);
-  }
-
-  async getMarketEventById(id: string): Promise<MarketEvent | undefined> {
-    const [event] = await db.select().from(marketEvents).where(eq(marketEvents.id, id));
-    return event || undefined;
-  }
-
-  async createMarketEvent(event: InsertMarketEvent): Promise<MarketEvent> {
-    const [newEvent] = await db.insert(marketEvents).values(event).returning();
-    return newEvent;
-  }
-
-  async updateMarketEvent(id: string, event: Partial<InsertMarketEvent>): Promise<MarketEvent | undefined> {
-    const [updated] = await db
-      .update(marketEvents)
-      .set(event)
-      .where(eq(marketEvents.id, id))
-      .returning();
-    return updated || undefined;
-  }
-
-  async deleteMarketEvent(id: string): Promise<boolean> {
-    const result = await db.delete(marketEvents).where(eq(marketEvents.id, id)).returning();
     return result.length > 0;
   }
 

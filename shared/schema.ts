@@ -383,27 +383,6 @@ export type InsertTraderMarketInvitation = z.infer<typeof insertTraderMarketInvi
 export type UpdateInvitationDetails = z.infer<typeof updateInvitationDetailsSchema>;
 export type TraderMarketInvitation = typeof traderMarketInvitations.$inferSelect;
 
-// Market events table (legacy - keeping for backwards compatibility)
-export const marketEvents = pgTable("market_events", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  marketId: text("market_id").notNull(),
-  name: text("name").notNull(),
-  location: text("location").notNull(),
-  date: text("date").notNull(),
-  startTime: text("start_time").notNull(),
-  endTime: text("end_time").notNull(),
-  status: text("status").notNull().default("scheduled"), // 'scheduled' | 'live' | 'completed' | 'cancelled'
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-});
-
-export const insertMarketEventSchema = createInsertSchema(marketEvents).omit({
-  id: true,
-  createdAt: true,
-});
-
-export type InsertMarketEvent = z.infer<typeof insertMarketEventSchema>;
-export type MarketEvent = typeof marketEvents.$inferSelect;
-
 // Relations
 export const tradersRelations = relations(traders, ({ many }) => ({
   employees: many(employees),

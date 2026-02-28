@@ -443,13 +443,6 @@ export default function BulkMessaging() {
     }
   };
 
-  const sentToday = conversationThreads.filter(t => {
-    const threadDate = new Date(t.createdAt).toDateString();
-    return threadDate === new Date().toDateString();
-  }).length;
-
-  const scheduledCount = 0;
-
   return (
     <OrganiserLayout>
       <div className="flex items-center justify-between mb-6">

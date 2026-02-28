@@ -30,6 +30,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Inbox, ClipboardCheck } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
 
 interface Stall {
   id: string;
@@ -56,6 +57,7 @@ interface InvitationWithMarket extends TraderMarketInvitation {
 
 export default function Booking() {
   const { toast } = useToast();
+  const { user } = useAuth();
   const [markets, setMarkets] = useState<Market[]>([]);
   const [allMarkets, setAllMarkets] = useState<Market[]>([]);
   const [invitations, setInvitations] = useState<InvitationWithMarket[]>([]);
@@ -68,7 +70,6 @@ export default function Booking() {
   const [interestDialogOpen, setInterestDialogOpen] = useState(false);
   const [interestMessage, setInterestMessage] = useState('');
   const [marketForInterest, setMarketForInterest] = useState<Market | null>(null);
-  const [traderId, setTraderId] = useState<string | null>(null);
   const [respondingToId, setRespondingToId] = useState<string | null>(null);
   const [submittingInterest, setSubmittingInterest] = useState(false);
   const [detailsDialogOpen, setDetailsDialogOpen] = useState(false);
@@ -80,27 +81,7 @@ export default function Booking() {
   const [submittingDetails, setSubmittingDetails] = useState(false);
   const [detailsActionTaken, setDetailsActionTaken] = useState(false);
 
-  useEffect(() => {
-    const fetchDemoTrader = async () => {
-      try {
-        const res = await fetch('/api/traders');
-        if (res.ok) {
-          const traders = await res.json();
-          if (traders.length > 0) {
-            setTraderId(traders[0].id);
-          } else {
-            setIsLoading(false);
-          }
-        } else {
-          setIsLoading(false);
-        }
-      } catch (error) {
-        console.error("Error fetching demo trader:", error);
-        setIsLoading(false);
-      }
-    };
-    fetchDemoTrader();
-  }, []);
+  const traderId = user?.entityId || null;
 
   useEffect(() => {
     if (traderId) {
@@ -108,8 +89,10 @@ export default function Booking() {
       fetchInvitations();
       fetchAllMarkets();
       fetchInterestRequests();
+    } else if (user) {
+      setIsLoading(false);
     }
-  }, [traderId]);
+  }, [traderId, user]);
 
   const fetchMarkets = async () => {
     if (!traderId) return;

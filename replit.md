@@ -42,9 +42,6 @@ The application uses Socket.io for real-time updates, broadcasting events like `
 ### Category-Based Market Access
 A category-based permission model allows traders to access markets associated with specific venue brands (e.g., "Canopy Market"). Organisers grant access at the brand level, and traders can then view and request spots at events under those categories.
 
-### Daily Summary Feature
-Market managers can submit end-of-day reports including trader check-ins, market incidents, site diary entries, photos, and checklist completion. This data is compiled into a daily summary for organiser review.
-
 ### Organiser Notifications
 A real-time notification system alerts organisers to messages, new applications, document updates, and system alerts from traders, stored in `organiser_notifications` and displayed in the UI.
 
@@ -110,9 +107,6 @@ Traders see only markets relevant to them on the Schedule page — markets where
 
 ### Trader Tagging System
 When organisers approve or save traders to the repository from the waitlist, a tagging dialog appears. Organisers select a primary tag (Produce, Food, or Crafts) and then multi-select sub-category tags specific to that primary tag. Tag constants are defined in `shared/tagConstants.ts`. Tags are stored as `primaryTag` (text) and `subTags` (JSON string) on both the `traders` and `trader_applications` tables. When approving from the repository tab, existing tags are pre-populated in the dialog.
-
-### Daily Summary Feature
-Market managers can submit end-of-day reports including trader check-ins, market incidents, site diary entries, photos, and checklist completion. This data is compiled into a daily summary for organiser review.
 
 ### Organiser Daily Summaries View
 Organisers can view all submitted daily summaries via `/organiser/daily-summaries`. Summaries are grouped by market name and show attendance breakdown (on time / late / no show), opening/closing checklist status, incident counts, highlights, issues, and manager notes. Data is fetched via `GET /api/daily-summaries` which joins `daily_summaries` with `markets` to include market name and date.

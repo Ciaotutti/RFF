@@ -18,30 +18,18 @@ import { Badge } from "@/components/ui/badge";
 import MessageNotifications from "@/components/MessageNotifications";
 import TraderNotifications from "@/components/TraderNotifications";
 import { useLiveSync } from "@/hooks/useLiveSync";
+import { useAuth } from "@/hooks/useAuth";
 
 interface LayoutProps {
   children: React.ReactNode;
 }
 
-interface Trader {
-  id: string;
-  businessName: string;
-}
-
 export default function Layout({ children }: LayoutProps) {
   const [location] = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { user } = useAuth();
 
-  const { data: traders = [] } = useQuery<Trader[]>({
-    queryKey: ["/api/traders"],
-    queryFn: async () => {
-      const res = await fetch("/api/traders");
-      if (!res.ok) return [];
-      return res.json();
-    },
-  });
-
-  const currentTraderId = traders.find(t => t.businessName === "The Artisan Baker")?.id || traders[0]?.id;
+  const currentTraderId = user?.entityId;
 
   // Enable live sync for real-time updates
   useLiveSync({ traderId: currentTraderId });
@@ -127,11 +115,11 @@ export default function Layout({ children }: LayoutProps) {
           <div className="p-4 border-t border-sidebar-border">
             <div className="flex items-center gap-3 px-3 py-3 rounded-md bg-sidebar-accent/50 mb-3">
               <div className="h-8 w-8 rounded-full bg-sidebar-primary/20 flex items-center justify-center text-sidebar-primary font-bold">
-                AB
+                {user?.name ? user.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() : '?'}
               </div>
               <div className="overflow-hidden">
-                <p className="text-sm font-medium truncate">The Artisan Baker</p>
-                <p className="text-xs opacity-70 truncate">john@artisanbaker.com</p>
+                <p className="text-sm font-medium truncate" data-testid="text-user-name">{user?.name || 'Trader'}</p>
+                <p className="text-xs opacity-70 truncate" data-testid="text-user-email">{user?.email || ''}</p>
               </div>
             </div>
             <Link href="/">
