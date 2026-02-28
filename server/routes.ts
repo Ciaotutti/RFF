@@ -726,7 +726,10 @@ export async function registerRoutes(
   app.post("/api/organiser/verify-password", async (req, res) => {
     try {
       const { password } = req.body;
-      const organiserPassword = process.env.ORGANISER_PASSWORD || "admin123";
+      const organiserPassword = process.env.ORGANISER_PASSWORD;
+      if (!organiserPassword) {
+        return res.status(500).json({ error: "Server configuration error: ORGANISER_PASSWORD not set" });
+      }
       if (password !== organiserPassword) {
         return res.status(403).json({ error: "Incorrect password" });
       }
@@ -740,7 +743,10 @@ export async function registerRoutes(
     try {
       const { password, reason, sendMessage, messageContent } = req.body;
 
-      const organiserPassword = process.env.ORGANISER_PASSWORD || "admin123";
+      const organiserPassword = process.env.ORGANISER_PASSWORD;
+      if (!organiserPassword) {
+        return res.status(500).json({ error: "Server configuration error: ORGANISER_PASSWORD not set" });
+      }
       if (password !== organiserPassword) {
         return res.status(403).json({ error: "Incorrect password" });
       }

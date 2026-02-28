@@ -47,6 +47,5 @@ integrations = ["javascript_database:1.0.0", "javascript_openai_ai_integrations:
 [userenv]
 
 [userenv.shared]
-ORGANISER_PASSWORD = "admin123"
 AUTH0_DOMAIN = "dev-x23ckalke3ehoq25.us.auth0.com"
 AUTH0_CLIENT_ID = "3qLUhuKo6Sv9F5uOtLZD5pIKymAU3aal"
