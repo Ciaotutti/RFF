@@ -43,7 +43,7 @@ export function useAuth(): AuthState {
     if (!res.ok) {
       return { success: false, error: data.error || "Login failed" };
     }
-    queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
+    await queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
     return { success: true, redirectTo: data.redirectTo };
   };
 

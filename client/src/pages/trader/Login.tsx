@@ -9,7 +9,7 @@ import { useAuth } from "@/hooks/useAuth";
 
 export default function Login() {
   const [, setLocation] = useLocation();
-  const { isAuthenticated, role } = useAuth();
+  const { isAuthenticated, role, login } = useAuth();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const [email, setEmail] = useState("");
@@ -28,26 +28,20 @@ export default function Login() {
     setIsLoading(true);
 
     try {
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
+      const result = await login(email, password);
 
-      const data = await res.json();
-
-      if (!res.ok) {
+      if (!result.success) {
         toast({
           title: "Login Failed",
-          description: data.error || "Invalid email or password",
+          description: result.error || "Invalid email or password",
           variant: "destructive",
         });
         setIsLoading(false);
         return;
       }
 
-      if (data.redirectTo) {
-        setLocation(data.redirectTo);
+      if (result.redirectTo) {
+        setLocation(result.redirectTo);
       } else {
         setLocation("/dashboard");
       }
