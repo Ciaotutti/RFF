@@ -9,7 +9,7 @@ import { Link, useLocation } from "wouter";
 import { useState } from "react";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 
 interface ApplicationFormData {
@@ -104,13 +104,19 @@ export default function Register() {
     submitMutation.mutate(formData);
   };
 
-  const markets = [
-    { id: "market-kx", label: "Real Food Market, King's Cross" },
-    { id: "market-euston", label: "Real Food Market, Euston Station" },
-    { id: "market-canopy", label: "Canopy Market, N1C" },
-    { id: "market-elephant", label: "Elephant Park Market" },
-    { id: "market-chelsea", label: "Duke of York Square Food Market" },
-  ];
+  const { data: availableMarkets = [] } = useQuery<{ id: string; name: string; location: string }[]>({
+    queryKey: ["/api/markets"],
+    queryFn: async () => {
+      const res = await fetch("/api/markets");
+      if (!res.ok) return [];
+      return res.json();
+    },
+  });
+
+  const markets = availableMarkets.map(m => ({
+    id: String(m.id),
+    label: `${m.name}${m.location ? `, ${m.location}` : ""}`,
+  }));
 
   const qualityOptions = [
     { id: "q-organic", label: "Organic or Biodynamic" },

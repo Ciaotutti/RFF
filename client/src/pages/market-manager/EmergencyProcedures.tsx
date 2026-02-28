@@ -42,20 +42,20 @@ export default function EmergencyProcedures() {
 
   const emergencyContacts: EmergencyContact[] = [
     { name: "Emergency Services", role: "Police/Fire/Ambulance", phone: "999", available: true },
-    { name: "Jamie Donovan", role: "Market Manager (On-site)", phone: "07700 900123", available: true },
-    { name: "Sarah Mitchell", role: "Deputy Manager", phone: "07700 900456", available: true },
-    { name: "Market Control", role: "Operations Centre", phone: "020 7946 0958", available: true },
-    { name: "Camden Council", role: "Emergency Line", phone: "020 7974 4444", available: true },
-    { name: "Site Security", role: "24/7 Security", phone: "07700 900789", available: true },
+    { name: "Market Manager", role: "Market Manager (On-site)", phone: "—", available: false },
+    { name: "Deputy Manager", role: "Deputy Manager", phone: "—", available: false },
+    { name: "Market Control", role: "Operations Centre", phone: "—", available: false },
+    { name: "Local Council", role: "Emergency Line", phone: "—", available: false },
+    { name: "Site Security", role: "24/7 Security", phone: "—", available: false },
   ];
 
   const keyLocations = [
-    { name: "First Aid Station", location: "Near Main Entrance, beside Information Point", icon: Heart },
-    { name: "Fire Assembly Point", location: "Car Park A - North Corner", icon: Users },
-    { name: "Fire Extinguishers", location: "Every row junction (6 total)", icon: Flame },
+    { name: "First Aid Station", location: "See site map for location", icon: Heart },
+    { name: "Fire Assembly Point", location: "See site map for location", icon: Users },
+    { name: "Fire Extinguishers", location: "Located at row junctions", icon: Flame },
     { name: "Defibrillator (AED)", location: "First Aid Station & Security Office", icon: Zap },
-    { name: "Emergency Exit A", location: "North side - Camden High Street", icon: Navigation },
-    { name: "Emergency Exit B", location: "South side - Chalk Farm Road", icon: Navigation },
+    { name: "Emergency Exit A", location: "See site map for location", icon: Navigation },
+    { name: "Emergency Exit B", location: "See site map for location", icon: Navigation },
   ];
 
   const procedures: EmergencyProcedure[] = [
@@ -69,7 +69,7 @@ export default function EmergencyProcedures() {
         "Call 999 and report the fire location",
         "Use the PA system or megaphone to announce evacuation",
         "Direct everyone to the nearest emergency exit",
-        "Account for all traders at the assembly point (Car Park A)",
+        "Account for all traders at the designated assembly point",
         "Do NOT re-enter the market until given all-clear by fire services",
         "Contact Market Control to report incident",
       ],
@@ -99,7 +99,7 @@ export default function EmergencyProcedures() {
         "Use PA/megaphone: 'Please evacuate immediately via the nearest exit'",
         "Station staff at each exit to guide people out",
         "Check all rows and toilets are clear",
-        "Direct everyone to assembly point (Car Park A)",
+        "Direct everyone to the designated assembly point",
         "Take trader attendance using check-in list",
         "Report all clear to Emergency Services",
         "Do not allow re-entry until authorised",

@@ -277,7 +277,7 @@ export default function MarketManagerDashboard() {
               <CardContent className="p-6">
                 <Users className="h-8 w-8 opacity-90 mb-3" />
                 <p className="font-semibold">Check In Trader</p>
-                <p className="text-sm opacity-80 mt-1">8 traders remaining</p>
+                <p className="text-sm opacity-80 mt-1">{stats.totalTraders - stats.tradersCheckedIn} traders remaining</p>
               </CardContent>
             </Card>
           </Link>

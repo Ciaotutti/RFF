@@ -74,11 +74,13 @@ export default function OrganiserDashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [calendarView, setCalendarView] = useState<'week' | 'month'>('week');
   const [currentDate, setCurrentDate] = useState(new Date());
-  const organiserId = 'organiser-1';
+  const organiserId = user?.entityId || '';
 
   useEffect(() => {
-    fetchData();
-  }, []);
+    if (organiserId) {
+      fetchData();
+    }
+  }, [organiserId]);
 
   const fetchData = async () => {
     try {

@@ -214,10 +214,6 @@ export default function MarketSelect() {
                             <div className="flex items-center justify-between">
                               <div className="flex gap-6">
                                 <div>
-                                  <p className="text-2xl font-bold text-primary">0</p>
-                                  <p className="text-xs text-muted-foreground">Checked In</p>
-                                </div>
-                                <div>
                                   <p className="text-2xl font-bold text-amber-600">{market.capacity}</p>
                                   <p className="text-xs text-muted-foreground">Capacity</p>
                                 </div>

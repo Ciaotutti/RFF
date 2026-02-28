@@ -7,6 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useState, useEffect } from "react";
+import { useAuth } from "@/hooks/useAuth";
 import { 
   AlertTriangle, 
   CheckCircle2, 
@@ -50,6 +51,7 @@ const DOCUMENT_TYPE_LABELS: Record<string, string> = {
 };
 
 export default function Dashboard() {
+  const { user } = useAuth();
   const [markets, setMarkets] = useState<Market[]>([]);
   const [allMarkets, setAllMarkets] = useState<Market[]>([]);
   const [documents, setDocuments] = useState<ComplianceDocument[]>([]);
@@ -60,28 +62,12 @@ export default function Dashboard() {
   const [showOnlyMyMarkets, setShowOnlyMyMarkets] = useState(false);
 
   useEffect(() => {
-    // TODO: Replace with actual authenticated user ID when auth is implemented
-    // For demo purposes, fetch the first trader from the database
-    const fetchDemoTrader = async () => {
-      try {
-        const res = await fetch('/api/traders');
-        if (res.ok) {
-          const traders = await res.json();
-          if (traders.length > 0) {
-            setTraderId(traders[0].id);
-          } else {
-            setIsLoading(false);
-          }
-        } else {
-          setIsLoading(false);
-        }
-      } catch (error) {
-        console.error("Error fetching demo trader:", error);
-        setIsLoading(false);
-      }
-    };
-    fetchDemoTrader();
-  }, []);
+    if (user?.entityId) {
+      setTraderId(user.entityId);
+    } else if (!user) {
+      setIsLoading(false);
+    }
+  }, [user]);
 
   useEffect(() => {
     if (traderId) {
