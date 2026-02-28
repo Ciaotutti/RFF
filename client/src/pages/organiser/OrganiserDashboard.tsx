@@ -322,11 +322,6 @@ export default function OrganiserDashboard() {
           <Link href="/organiser/traders" className="block">
             <Card className="shadow-sm border hover:shadow-md hover:border-primary/30 transition-all cursor-pointer" data-testid="card-total-traders">
               <CardContent className="p-5">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center">
-                    <Users className="h-4 w-4 text-primary" />
-                  </div>
-                </div>
                 <div className="text-2xl font-bold text-foreground" data-testid="text-total-traders-count">{totalTraders}</div>
                 <p className="text-xs text-muted-foreground mt-0.5">Total Traders</p>
               </CardContent>
@@ -336,14 +331,6 @@ export default function OrganiserDashboard() {
           <Link href="/organiser/approvals" className="block">
             <Card className="shadow-sm border hover:shadow-md hover:border-secondary/40 transition-all cursor-pointer" data-testid="card-pending-approvals">
               <CardContent className="p-5">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="h-9 w-9 rounded-lg bg-secondary/15 flex items-center justify-center">
-                    <FileCheck className="h-4 w-4 text-secondary" />
-                  </div>
-                  {documentStats.pending > 0 && (
-                    <span className="h-5 min-w-5 px-1.5 rounded-full bg-secondary text-white text-[10px] font-bold flex items-center justify-center">{documentStats.pending}</span>
-                  )}
-                </div>
                 <div className="text-2xl font-bold text-foreground" data-testid="text-pending-count">{documentStats.pending}</div>
                 <p className="text-xs text-muted-foreground mt-0.5">Pending Approvals</p>
               </CardContent>
@@ -353,11 +340,6 @@ export default function OrganiserDashboard() {
           <Link href="/organiser/events" className="block">
             <Card className="shadow-sm border hover:shadow-md hover:border-primary/30 transition-all cursor-pointer" data-testid="card-upcoming-events">
               <CardContent className="p-5">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center">
-                    <Calendar className="h-4 w-4 text-primary" />
-                  </div>
-                </div>
                 <div className="text-2xl font-bold text-foreground" data-testid="text-events-count">{upcomingEvents}</div>
                 <p className="text-xs text-muted-foreground mt-0.5 truncate">
                   {markets.length > 0 ? `Next: ${markets[0].name}` : 'No events scheduled'}
@@ -369,14 +351,6 @@ export default function OrganiserDashboard() {
           <Link href="/organiser/approvals" className="block">
             <Card className={`shadow-sm border hover:shadow-md transition-all cursor-pointer ${documentStats.expired > 0 ? 'border-destructive/30 hover:border-destructive/50' : 'hover:border-primary/30'}`} data-testid="card-compliance-alerts">
               <CardContent className="p-5">
-                <div className="flex items-center justify-between mb-3">
-                  <div className={`h-9 w-9 rounded-lg flex items-center justify-center ${documentStats.expired > 0 ? 'bg-destructive/10' : 'bg-primary/10'}`}>
-                    <AlertCircle className={`h-4 w-4 ${documentStats.expired > 0 ? 'text-destructive' : 'text-primary'}`} />
-                  </div>
-                  {documentStats.expired > 0 && (
-                    <span className="h-5 min-w-5 px-1.5 rounded-full bg-destructive text-white text-[10px] font-bold flex items-center justify-center">{documentStats.expired}</span>
-                  )}
-                </div>
                 <div className={`text-2xl font-bold ${documentStats.expired > 0 ? 'text-destructive' : 'text-foreground'}`} data-testid="text-expired-count">{documentStats.expired}</div>
                 <p className="text-xs text-muted-foreground mt-0.5">Compliance Alerts</p>
               </CardContent>
