@@ -1096,7 +1096,7 @@ export async function registerRoutes(
   });
 
   // Accept interest request - creates an invitation automatically
-  app.post("/api/interest-requests/:id/accept", async (req, res) => {
+  app.post("/api/interest-requests/:id/accept", requireOrganiser, async (req, res) => {
     try {
       const request = await storage.getInterestRequestById(req.params.id);
       if (!request) {
@@ -1177,7 +1177,7 @@ export async function registerRoutes(
   });
 
   // Reject interest request
-  app.post("/api/interest-requests/:id/reject", async (req, res) => {
+  app.post("/api/interest-requests/:id/reject", requireOrganiser, async (req, res) => {
     try {
       const request = await storage.getInterestRequestById(req.params.id);
       if (!request) {
@@ -1894,7 +1894,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/trader-applications/:id/approve", async (req, res) => {
+  app.post("/api/trader-applications/:id/approve", requireOrganiser, async (req, res) => {
     try {
       const application = await storage.getTraderApplicationById(req.params.id);
       if (!application) {
