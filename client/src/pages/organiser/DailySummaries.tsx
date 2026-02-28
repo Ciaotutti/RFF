@@ -8,11 +8,11 @@ import { jsPDF } from "jspdf";
 import {
   Loader2, FileText, CheckCircle2, XCircle, AlertTriangle, Clock,
   ChevronDown, ChevronRight, Download, Eye, EyeOff, Calendar, Users,
-  Camera, BookOpen, ShieldAlert
+  Camera, BookOpen, ShieldAlert, ClipboardList
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
-import type { MarketIncident, SiteDiaryEntry, MarketPhoto, MarketChecklist, Trader, TraderCheckIn } from "@shared/schema";
+import type { MarketIncident, SiteDiaryEntry, MarketPhoto, MarketChecklist, Trader, TraderCheckIn, TraderCheck } from "@shared/schema";
 
 interface DailySummaryWithMarket {
   id: string;
@@ -365,10 +365,169 @@ function ExpandedSummaryView({ summary, fullData, isLoadingData }: { summary: Da
         </div>
       )}
 
+      <TraderChecksSection marketId={summary.marketId} />
+
       <div className="flex items-center gap-2 text-xs text-muted-foreground pt-2 border-t">
         <Clock className="h-3.5 w-3.5" />
         Submitted {format(new Date(summary.submittedAt), "d MMM yyyy, HH:mm")}
       </div>
+    </div>
+  );
+}
+
+interface CheckItemData {
+  checkId: string;
+  category: string;
+  label: string;
+  response: "yes" | "no" | "na" | null;
+  notes: string;
+}
+
+function TraderChecksSection({ marketId }: { marketId: string }) {
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [selectedTraderId, setSelectedTraderId] = useState<string | null>(null);
+
+  const { data: traderChecks = [], isLoading } = useQuery<TraderCheck[]>({
+    queryKey: [`/api/markets/${marketId}/trader-checks`],
+    queryFn: async () => {
+      const res = await fetch(`/api/markets/${marketId}/trader-checks`);
+      if (!res.ok) throw new Error("Failed to fetch");
+      return res.json();
+    },
+    enabled: isExpanded,
+  });
+
+  const { data: traders = [] } = useQuery<Trader[]>({
+    queryKey: ["/api/traders"],
+    queryFn: async () => {
+      const res = await fetch("/api/traders");
+      if (!res.ok) throw new Error("Failed to fetch traders");
+      return res.json();
+    },
+    enabled: isExpanded,
+  });
+
+  const submittedChecks = traderChecks.filter(c => c.status === "submitted");
+
+  const selectedCheck = selectedTraderId
+    ? submittedChecks.find(c => c.traderId === selectedTraderId)
+    : null;
+  const selectedTrader = selectedTraderId
+    ? traders.find(t => t.id === selectedTraderId)
+    : null;
+
+  const checkItems: CheckItemData[] = selectedCheck
+    ? (selectedCheck.checkItems as CheckItemData[]) || []
+    : [];
+
+  const categories = [...new Set(checkItems.map(i => i.category))];
+
+  return (
+    <div className="space-y-3">
+      <button
+        className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors w-full"
+        onClick={() => setIsExpanded(!isExpanded)}
+        data-testid="button-toggle-trader-checks"
+      >
+        {isExpanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+        <ClipboardList className="h-3.5 w-3.5" />
+        Trader Checks ({isExpanded ? submittedChecks.length : "..."})
+      </button>
+
+      {isExpanded && (
+        <div className="space-y-3">
+          {isLoading ? (
+            <div className="flex items-center gap-2 text-sm text-muted-foreground py-2">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Loading trader checks...
+            </div>
+          ) : submittedChecks.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No trader checks submitted for this market day.</p>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex flex-wrap gap-2">
+                {submittedChecks.map((check) => {
+                  const trader = traders.find(t => t.id === check.traderId);
+                  const isSelected = selectedTraderId === check.traderId;
+                  return (
+                    <Button
+                      key={check.id}
+                      variant={isSelected ? "default" : "outline"}
+                      size="sm"
+                      className="text-xs gap-1.5"
+                      onClick={() => setSelectedTraderId(isSelected ? null : check.traderId)}
+                      data-testid={`button-trader-check-${check.traderId}`}
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                      {trader?.businessName || "Unknown Trader"}
+                    </Button>
+                  );
+                })}
+              </div>
+
+              {selectedCheck && selectedTrader && (
+                <div className="rounded-lg border p-4 space-y-4" data-testid={`panel-trader-check-${selectedTraderId}`}>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="font-medium text-sm">{selectedTrader.businessName}</p>
+                      <p className="text-xs text-muted-foreground">{selectedTrader.contactName} · {selectedTrader.category}</p>
+                    </div>
+                    <div className="text-right">
+                      <Badge className="bg-emerald-100 text-emerald-700 text-xs">Submitted</Badge>
+                      {selectedCheck.submittedAt && (
+                        <p className="text-[10px] text-muted-foreground mt-1">
+                          {format(new Date(selectedCheck.submittedAt), "d MMM yyyy, HH:mm")}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {categories.map((category) => {
+                    const items = checkItems.filter(i => i.category === category);
+                    return (
+                      <div key={category} className="space-y-2">
+                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{category}</p>
+                        <div className="space-y-1.5">
+                          {items.map((item, idx) => (
+                            <div key={item.checkId} className="flex items-start gap-2 text-xs" data-testid={`check-result-${item.checkId}`}>
+                              <div className="shrink-0 mt-0.5">
+                                {item.response === "yes" ? (
+                                  <CheckCircle2 className="h-3.5 w-3.5 text-green-500" />
+                                ) : item.response === "no" ? (
+                                  <XCircle className="h-3.5 w-3.5 text-red-500" />
+                                ) : item.response === "na" ? (
+                                  <span className="inline-block w-3.5 h-3.5 rounded-full bg-slate-200 text-center text-[8px] leading-[14px] font-bold text-slate-500">—</span>
+                                ) : (
+                                  <span className="inline-block w-3.5 h-3.5 rounded-full border border-slate-300" />
+                                )}
+                              </div>
+                              <div className="flex-1">
+                                <span>{item.label}</span>
+                                {item.notes && (
+                                  <p className="text-muted-foreground italic mt-0.5">Note: {item.notes}</p>
+                                )}
+                              </div>
+                              <Badge variant="outline" className={cn(
+                                "text-[10px] shrink-0",
+                                item.response === "yes" ? "bg-green-50 text-green-700 border-green-200" :
+                                item.response === "no" ? "bg-red-50 text-red-700 border-red-200" :
+                                item.response === "na" ? "bg-slate-50 text-slate-500 border-slate-200" :
+                                "bg-muted text-muted-foreground"
+                              )}>
+                                {item.response === "yes" ? "Yes" : item.response === "no" ? "No" : item.response === "na" ? "N/A" : "—"}
+                              </Badge>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

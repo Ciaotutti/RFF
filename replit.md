@@ -97,11 +97,14 @@ A comprehensive scorecard system that provides at-a-glance trader performance me
 
 Market managers can submit optional feedback via a "Feedback" button on the trader check-in page. Organisers can submit feedback and add typed notes (General, Positive, Warning, Complaint) from the scorecard detail view. An overall score (out of 5) is computed by averaging all available category scores. Data is stored in `scorecard_feedback` and `scorecard_notes` tables. Scorecard list view at `/organiser/scorecards` with drill-down detail at `/organiser/scorecards/:traderId`.
 
+### Trader Checks System
+Market managers can complete compliance checklists for each trader linked to a market. The checklist covers General checks, Food Hygiene/Safety, High-Risk Food Traders, Gas, Electrical Equipment, Fire Fighting, Low-Risk Food Traders, and Alcohol Traders. Each check item has Yes/No/N/A response options and a notes field. Forms can be saved as drafts and returned to later, or submitted. Submitted checks appear in the organiser Daily Summaries page under a collapsible "Trader Checks" section, where organisers can view each trader's completed form. Submitted traders show a green icon on the trader checks list page. Data is stored in the `trader_checks` table with check items as JSONB. Routes: `/market-manager/:marketId/trader-checks` (list), `/market-manager/:marketId/trader-checks/:traderId` (form).
+
 ### Route Structure
 - **Authentication**: `/`, `/login`
 - **Trader Portal**: `/dashboard`, `/schedule`, `/documents`, `/messages`, `/profile`
 - **Organiser Admin**: `/organiser/*` (includes `/organiser/staffing`, `/organiser/daily-summaries`, `/organiser/scorecards`)
-- **Market Manager**: `/market-manager/:marketId/*`
+- **Market Manager**: `/market-manager/:marketId/*` (includes `/trader-checks`, `/trader-checks/:traderId`)
 - **Staff Invite**: `/staff-invite/:token`
 
 ## External Dependencies

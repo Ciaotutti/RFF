@@ -2,6 +2,7 @@ import { Link, useLocation, useParams } from "wouter";
 import { cn } from "@/lib/utils";
 import { 
   ClipboardCheck, 
+  ClipboardList,
   ClipboardX, 
   Users, 
   Camera, 
@@ -62,6 +63,7 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
     { icon: MessageSquare, label: "Quick Comms", href: `${basePath}/comms` },
     { icon: FileText, label: "Daily Summary", href: `${basePath}/summary` },
     { icon: Shield, label: "Emergency", href: `${basePath}/emergency` },
+    { icon: ClipboardList, label: "Trader Checks", href: `${basePath}/trader-checks` },
     { icon: User, label: "Trader Profiles", href: `${basePath}/profiles` },
     { icon: UserCircle, label: "My Profile", href: `${basePath}/my-profile` },
   ];

@@ -49,6 +49,8 @@ import QuickComms from "@/pages/market-manager/QuickComms";
 import DailySummary from "@/pages/market-manager/DailySummary";
 import EmergencyProcedures from "@/pages/market-manager/EmergencyProcedures";
 import TraderProfiles from "@/pages/market-manager/TraderProfiles";
+import TraderChecks from "@/pages/market-manager/TraderChecks";
+import TraderCheckForm from "@/pages/market-manager/TraderCheckForm";
 import { useQuery } from "@tanstack/react-query";
 import type { StaffMember } from "@shared/schema";
 
@@ -145,6 +147,8 @@ function Router() {
       <Route path="/market-manager/:marketId/comms" component={QuickComms} />
       <Route path="/market-manager/:marketId/summary" component={DailySummary} />
       <Route path="/market-manager/:marketId/emergency" component={EmergencyProcedures} />
+      <Route path="/market-manager/:marketId/trader-checks" component={TraderChecks} />
+      <Route path="/market-manager/:marketId/trader-checks/:traderId" component={TraderCheckForm} />
       <Route path="/market-manager/:marketId/profiles" component={TraderProfiles} />
       <Route path="/market-manager/:marketId/my-profile">{(params: { marketId: string }) => <MarketManagerStaffProfile marketId={params.marketId} />}</Route>
 

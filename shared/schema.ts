@@ -1,5 +1,5 @@
 import { sql, relations } from "drizzle-orm";
-import { pgTable, text, varchar, boolean, timestamp, integer } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, boolean, timestamp, integer, jsonb, date } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -1146,6 +1146,36 @@ export const scorecardNotesRelations = relations(scorecardNotes, ({ one }) => ({
   trader: one(traders, {
     fields: [scorecardNotes.traderId],
     references: [traders.id],
+  }),
+}));
+
+// Trader checks (market manager compliance checklist)
+export const traderChecks = pgTable("trader_checks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  marketId: varchar("market_id").notNull().references(() => markets.id, { onDelete: "cascade" }),
+  traderId: varchar("trader_id").notNull().references(() => traders.id, { onDelete: "cascade" }),
+  checkDate: date("check_date").notNull(),
+  status: text("status").notNull().default("draft"), // 'draft' | 'submitted'
+  checkItems: jsonb("check_items").notNull().default(sql`'[]'::jsonb`),
+  submittedAt: timestamp("submitted_at"),
+  submittedBy: text("submitted_by"),
+});
+
+export const insertTraderCheckSchema = createInsertSchema(traderChecks).omit({
+  id: true,
+});
+
+export type InsertTraderCheck = z.infer<typeof insertTraderCheckSchema>;
+export type TraderCheck = typeof traderChecks.$inferSelect;
+
+export const traderChecksRelations = relations(traderChecks, ({ one }) => ({
+  trader: one(traders, {
+    fields: [traderChecks.traderId],
+    references: [traders.id],
+  }),
+  market: one(markets, {
+    fields: [traderChecks.marketId],
+    references: [markets.id],
   }),
 }));
 

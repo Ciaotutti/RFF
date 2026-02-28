@@ -7,7 +7,7 @@ import {
   organiserNotifications, traderNotifications, complianceDocuments, traderInterestRequests,
   traderStaff, staffInductions, marketBroadcasts, traderNotes,
   marketDocuments,
-  scorecardFeedback, scorecardNotes,
+  scorecardFeedback, scorecardNotes, traderChecks,
   type User, type InsertUser,
   type Trader, type InsertTrader,
   type Employee, type InsertEmployee,
@@ -38,6 +38,7 @@ import {
   type MarketDocument, type InsertMarketDocument,
   type ScorecardFeedback, type InsertScorecardFeedback,
   type ScorecardNote, type InsertScorecardNote,
+  type TraderCheck, type InsertTraderCheck,
   applicationMessages,
   type ApplicationMessage, type InsertApplicationMessage,
   conversationThreads, conversationMessages,
@@ -266,6 +267,11 @@ export interface IStorage {
   getScorecardNotesByTraderId(traderId: string): Promise<ScorecardNote[]>;
   createScorecardNote(note: InsertScorecardNote): Promise<ScorecardNote>;
   deleteScorecardNote(id: string): Promise<boolean>;
+
+  // Trader checks operations
+  getTraderChecksByMarketId(marketId: string): Promise<TraderCheck[]>;
+  getTraderCheck(marketId: string, traderId: string, checkDate: string): Promise<TraderCheck | undefined>;
+  upsertTraderCheck(data: InsertTraderCheck): Promise<TraderCheck>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1439,6 +1445,38 @@ export class DatabaseStorage implements IStorage {
   async deleteScorecardNote(id: string): Promise<boolean> {
     const result = await db.delete(scorecardNotes).where(eq(scorecardNotes.id, id)).returning();
     return result.length > 0;
+  }
+
+  async getTraderChecksByMarketId(marketId: string): Promise<TraderCheck[]> {
+    return await db.select().from(traderChecks).where(eq(traderChecks.marketId, marketId)).orderBy(desc(traderChecks.submittedAt));
+  }
+
+  async getTraderCheck(marketId: string, traderId: string, checkDate: string): Promise<TraderCheck | undefined> {
+    const [check] = await db.select().from(traderChecks)
+      .where(and(
+        eq(traderChecks.marketId, marketId),
+        eq(traderChecks.traderId, traderId),
+        eq(traderChecks.checkDate, checkDate)
+      ));
+    return check || undefined;
+  }
+
+  async upsertTraderCheck(data: InsertTraderCheck): Promise<TraderCheck> {
+    const existing = await this.getTraderCheck(data.marketId, data.traderId, data.checkDate);
+    if (existing) {
+      const [updated] = await db.update(traderChecks)
+        .set({
+          checkItems: data.checkItems,
+          status: data.status,
+          submittedAt: data.submittedAt,
+          submittedBy: data.submittedBy,
+        })
+        .where(eq(traderChecks.id, existing.id))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(traderChecks).values(data).returning();
+    return created;
   }
 }
 

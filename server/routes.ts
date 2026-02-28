@@ -3676,5 +3676,67 @@ export async function registerRoutes(
     }
   });
 
+  // ===== Trader Checks Routes =====
+  app.get("/api/markets/:marketId/trader-checks", async (req, res) => {
+    try {
+      const checks = await storage.getTraderChecksByMarketId(req.params.marketId);
+      const dateFilter = req.query.date as string | undefined;
+      const filtered = dateFilter ? checks.filter(c => c.checkDate === dateFilter) : checks;
+      res.json(filtered);
+    } catch (error) {
+      console.error("Error fetching trader checks:", error);
+      res.status(500).json({ error: "Failed to fetch trader checks" });
+    }
+  });
+
+  app.get("/api/markets/:marketId/trader-checks/:traderId", async (req, res) => {
+    try {
+      const today = new Date().toISOString().split("T")[0];
+      const dateParam = (req.query.date as string) || today;
+      const check = await storage.getTraderCheck(req.params.marketId, req.params.traderId, dateParam);
+      res.json(check || null);
+    } catch (error) {
+      console.error("Error fetching trader check:", error);
+      res.status(500).json({ error: "Failed to fetch trader check" });
+    }
+  });
+
+  const traderCheckBodySchema = z.object({
+    checkItems: z.array(z.object({
+      checkId: z.string(),
+      category: z.string(),
+      label: z.string(),
+      response: z.enum(["yes", "no", "na"]).nullable(),
+      notes: z.string(),
+    })),
+    status: z.enum(["draft", "submitted"]),
+    submittedBy: z.string().optional(),
+  });
+
+  app.post("/api/markets/:marketId/trader-checks/:traderId", async (req, res) => {
+    try {
+      const parsed = traderCheckBodySchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
+      }
+      const { checkItems, status, submittedBy } = parsed.data;
+      const today = new Date().toISOString().split("T")[0];
+      const data = {
+        marketId: req.params.marketId,
+        traderId: req.params.traderId,
+        checkDate: today,
+        checkItems,
+        status,
+        submittedAt: status === "submitted" ? new Date() : null,
+        submittedBy: submittedBy || null,
+      };
+      const result = await storage.upsertTraderCheck(data);
+      res.json(result);
+    } catch (error) {
+      console.error("Error saving trader check:", error);
+      res.status(500).json({ error: "Failed to save trader check" });
+    }
+  });
+
   return httpServer;
 }
