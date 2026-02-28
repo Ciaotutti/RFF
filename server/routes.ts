@@ -699,6 +699,30 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/markets/:marketId/emergency-info", async (req, res) => {
+    try {
+      const market = await storage.getMarketById(req.params.marketId);
+      if (!market) {
+        return res.status(404).json({ error: "Market not found" });
+      }
+      if (!market.categoryId) {
+        return res.json({ emergencyContacts: null, keyLocations: null, quickReference: null });
+      }
+      const category = await storage.getMarketCategoryById(market.categoryId);
+      if (!category) {
+        return res.json({ emergencyContacts: null, keyLocations: null, quickReference: null });
+      }
+      res.json({
+        emergencyContacts: category.emergencyContacts || null,
+        keyLocations: category.keyLocations || null,
+        quickReference: category.quickReference || null,
+      });
+    } catch (error) {
+      console.error("Error fetching emergency info:", error);
+      res.status(500).json({ error: "Failed to fetch emergency info" });
+    }
+  });
+
   app.post("/api/organiser/verify-password", async (req, res) => {
     try {
       const { password } = req.body;

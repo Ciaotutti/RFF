@@ -16,17 +16,19 @@ import {
   ExternalLink,
   Navigation,
   Clock,
-  CheckCircle2
+  CheckCircle2,
+  Loader2
 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { useQuery } from "@tanstack/react-query";
+import { useParams } from "wouter";
 
 interface EmergencyContact {
   name: string;
   role: string;
   phone: string;
-  available: boolean;
 }
 
 interface EmergencyProcedure {
@@ -37,26 +39,64 @@ interface EmergencyProcedure {
   steps: string[];
 }
 
+const LOCATION_ICONS: Record<string, React.ElementType> = {
+  "First Aid Station": Heart,
+  "Fire Assembly Point": Users,
+  "Fire Extinguishers": Flame,
+  "Defibrillator (AED)": Zap,
+  "Emergency Exit A": Navigation,
+  "Emergency Exit B": Navigation,
+};
+
+const DEFAULT_CONTACTS: EmergencyContact[] = [
+  { name: "Emergency Services", role: "Police/Fire/Ambulance", phone: "999" },
+  { name: "Market Manager", role: "Market Manager (On-site)", phone: "—" },
+  { name: "Deputy Manager", role: "Deputy Manager", phone: "—" },
+  { name: "Market Control", role: "Operations Centre", phone: "—" },
+  { name: "Local Council", role: "Emergency Line", phone: "—" },
+  { name: "Site Security", role: "24/7 Security", phone: "—" },
+];
+
+const DEFAULT_LOCATIONS = [
+  { name: "First Aid Station", location: "See site map for location" },
+  { name: "Fire Assembly Point", location: "See site map for location" },
+  { name: "Fire Extinguishers", location: "Located at row junctions" },
+  { name: "Defibrillator (AED)", location: "First Aid Station & Security Office" },
+  { name: "Emergency Exit A", location: "See site map for location" },
+  { name: "Emergency Exit B", location: "See site map for location" },
+];
+
 export default function EmergencyProcedures() {
   const [expandedProcedure, setExpandedProcedure] = useState<string | null>(null);
+  const params = useParams<{ marketId: string }>();
+  const marketId = params.marketId;
 
-  const emergencyContacts: EmergencyContact[] = [
-    { name: "Emergency Services", role: "Police/Fire/Ambulance", phone: "999", available: true },
-    { name: "Market Manager", role: "Market Manager (On-site)", phone: "—", available: false },
-    { name: "Deputy Manager", role: "Deputy Manager", phone: "—", available: false },
-    { name: "Market Control", role: "Operations Centre", phone: "—", available: false },
-    { name: "Local Council", role: "Emergency Line", phone: "—", available: false },
-    { name: "Site Security", role: "24/7 Security", phone: "—", available: false },
-  ];
+  const { data: emergencyInfo, isLoading: isLoadingEmergency } = useQuery<{
+    emergencyContacts: EmergencyContact[] | null;
+    keyLocations: { name: string; location: string }[] | null;
+    quickReference: { assemblyPoint: string; evacuationSignal: string; allClearSignal: string } | null;
+  }>({
+    queryKey: ["/api/markets", marketId, "emergency-info"],
+    queryFn: async () => {
+      const res = await fetch(`/api/markets/${marketId}/emergency-info`);
+      if (!res.ok) throw new Error("Failed to fetch emergency info");
+      return res.json();
+    },
+    enabled: !!marketId,
+  });
 
-  const keyLocations = [
-    { name: "First Aid Station", location: "See site map for location", icon: Heart },
-    { name: "Fire Assembly Point", location: "See site map for location", icon: Users },
-    { name: "Fire Extinguishers", location: "Located at row junctions", icon: Flame },
-    { name: "Defibrillator (AED)", location: "First Aid Station & Security Office", icon: Zap },
-    { name: "Emergency Exit A", location: "See site map for location", icon: Navigation },
-    { name: "Emergency Exit B", location: "See site map for location", icon: Navigation },
-  ];
+  const emergencyContacts: EmergencyContact[] = emergencyInfo?.emergencyContacts || DEFAULT_CONTACTS;
+  const keyLocationsData = emergencyInfo?.keyLocations || DEFAULT_LOCATIONS;
+  const quickRef = emergencyInfo?.quickReference || {
+    assemblyPoint: "Car Park A - North Corner",
+    evacuationSignal: "3 long blasts on air horn",
+    allClearSignal: "1 long blast on air horn",
+  };
+
+  const keyLocations = keyLocationsData.map(loc => ({
+    ...loc,
+    icon: LOCATION_ICONS[loc.name] || MapPin,
+  }));
 
   const procedures: EmergencyProcedure[] = [
     {
@@ -176,6 +216,7 @@ export default function EmergencyProcedures() {
                 <CardTitle className="flex items-center gap-2 text-red-700">
                   <AlertTriangle className="h-5 w-5" />
                   Emergency Contacts
+                  {isLoadingEmergency && <Loader2 className="h-4 w-4 animate-spin" />}
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -203,7 +244,7 @@ export default function EmergencyProcedures() {
                       </div>
                       <div className="text-right">
                         <p className="font-bold text-lg">{contact.phone}</p>
-                        {contact.available && (
+                        {contact.phone && contact.phone !== "—" && contact.phone !== "" && (
                           <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 text-xs">
                             Available
                           </Badge>
@@ -314,15 +355,15 @@ export default function EmergencyProcedures() {
               <CardContent className="space-y-3">
                 <div className="p-3 rounded-lg bg-red-50 border border-red-200">
                   <p className="font-medium text-red-700 text-sm">Assembly Point</p>
-                  <p className="text-xs text-red-600">Car Park A - North Corner</p>
+                  <p className="text-xs text-red-600">{quickRef.assemblyPoint || "Not configured"}</p>
                 </div>
                 <div className="p-3 rounded-lg bg-blue-50 border border-blue-200">
                   <p className="font-medium text-blue-700 text-sm">Evacuation Signal</p>
-                  <p className="text-xs text-blue-600">3 long blasts on air horn</p>
+                  <p className="text-xs text-blue-600">{quickRef.evacuationSignal || "Not configured"}</p>
                 </div>
                 <div className="p-3 rounded-lg bg-green-50 border border-green-200">
                   <p className="font-medium text-green-700 text-sm">All Clear Signal</p>
-                  <p className="text-xs text-green-600">1 long blast on air horn</p>
+                  <p className="text-xs text-green-600">{quickRef.allClearSignal || "Not configured"}</p>
                 </div>
               </CardContent>
             </Card>

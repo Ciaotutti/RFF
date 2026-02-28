@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Plus, MapPin, Loader2, Pencil, Lock, Unlock, X, Check, Store, ChevronRight, Upload, FileText, Trash2, ExternalLink } from "lucide-react";
+import { Plus, MapPin, Loader2, Pencil, Lock, Unlock, X, Check, Store, ChevronRight, Upload, FileText, Trash2, ExternalLink, AlertTriangle, Phone, ChevronDown } from "lucide-react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import {
@@ -153,12 +154,177 @@ function DocumentUploadButton({
   );
 }
 
+const DEFAULT_EMERGENCY_CONTACTS = [
+  { name: "Emergency Services", role: "Police/Fire/Ambulance", phone: "999" },
+  { name: "", role: "Market Manager (On-site)", phone: "" },
+  { name: "", role: "Deputy Manager", phone: "" },
+  { name: "", role: "Operations Centre", phone: "" },
+  { name: "", role: "Local Council Emergency Line", phone: "" },
+  { name: "", role: "24/7 Site Security", phone: "" },
+];
+
+const DEFAULT_KEY_LOCATIONS = [
+  { name: "First Aid Station", location: "" },
+  { name: "Fire Assembly Point", location: "" },
+  { name: "Fire Extinguishers", location: "" },
+  { name: "Defibrillator (AED)", location: "" },
+  { name: "Emergency Exit A", location: "" },
+  { name: "Emergency Exit B", location: "" },
+];
+
+const DEFAULT_QUICK_REFERENCE = {
+  assemblyPoint: "",
+  evacuationSignal: "3 long blasts on air horn",
+  allClearSignal: "1 long blast on air horn",
+};
+
+function EmergencyContactsSection({
+  emergencyContacts,
+  keyLocations,
+  quickReference,
+  onChangeContacts,
+  onChangeLocations,
+  onChangeQuickRef,
+  defaultOpen = false,
+}: {
+  emergencyContacts: { name: string; role: string; phone: string }[];
+  keyLocations: { name: string; location: string }[];
+  quickReference: { assemblyPoint: string; evacuationSignal: string; allClearSignal: string };
+  onChangeContacts: (contacts: { name: string; role: string; phone: string }[]) => void;
+  onChangeLocations: (locations: { name: string; location: string }[]) => void;
+  onChangeQuickRef: (ref: { assemblyPoint: string; evacuationSignal: string; allClearSignal: string }) => void;
+  defaultOpen?: boolean;
+}) {
+  const [isOpen, setIsOpen] = useState(defaultOpen);
+
+  const updateContact = (index: number, field: string, value: string) => {
+    const updated = [...emergencyContacts];
+    updated[index] = { ...updated[index], [field]: value };
+    onChangeContacts(updated);
+  };
+
+  const updateLocation = (index: number, field: string, value: string) => {
+    const updated = [...keyLocations];
+    updated[index] = { ...updated[index], [field]: value };
+    onChangeLocations(updated);
+  };
+
+  return (
+    <Collapsible open={isOpen} onOpenChange={setIsOpen}>
+      <CollapsibleTrigger asChild>
+        <Button type="button" variant="outline" className="w-full justify-between" data-testid="button-toggle-emergency">
+          <span className="flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 text-amber-500" />
+            Emergency Contact Information
+          </span>
+          <ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="space-y-4 pt-4">
+        <div className="space-y-3">
+          <Label className="text-sm font-medium flex items-center gap-2">
+            <Phone className="h-3.5 w-3.5" /> Emergency Contacts
+          </Label>
+          {emergencyContacts.map((contact, i) => (
+            <div key={i} className="grid grid-cols-3 gap-2">
+              <Input
+                placeholder="Name"
+                value={contact.name}
+                onChange={(e) => updateContact(i, "name", e.target.value)}
+                className="text-sm"
+                data-testid={`input-emergency-contact-name-${i}`}
+              />
+              <Input
+                placeholder="Role"
+                value={contact.role}
+                onChange={(e) => updateContact(i, "role", e.target.value)}
+                className="text-sm"
+                data-testid={`input-emergency-contact-role-${i}`}
+              />
+              <Input
+                placeholder="Phone"
+                value={contact.phone}
+                onChange={(e) => updateContact(i, "phone", e.target.value)}
+                className="text-sm"
+                data-testid={`input-emergency-contact-phone-${i}`}
+              />
+            </div>
+          ))}
+        </div>
+
+        <div className="space-y-3">
+          <Label className="text-sm font-medium flex items-center gap-2">
+            <MapPin className="h-3.5 w-3.5" /> Key Locations
+          </Label>
+          {keyLocations.map((loc, i) => (
+            <div key={i} className="grid grid-cols-2 gap-2">
+              <Input
+                placeholder="Name"
+                value={loc.name}
+                onChange={(e) => updateLocation(i, "name", e.target.value)}
+                className="text-sm"
+                data-testid={`input-key-location-name-${i}`}
+              />
+              <Input
+                placeholder="Location details"
+                value={loc.location}
+                onChange={(e) => updateLocation(i, "location", e.target.value)}
+                className="text-sm"
+                data-testid={`input-key-location-value-${i}`}
+              />
+            </div>
+          ))}
+        </div>
+
+        <div className="space-y-3">
+          <Label className="text-sm font-medium">Quick Reference</Label>
+          <div className="space-y-2">
+            <div>
+              <Label className="text-xs text-muted-foreground">Assembly Point</Label>
+              <Input
+                placeholder="e.g. Car Park A - North Corner"
+                value={quickReference.assemblyPoint}
+                onChange={(e) => onChangeQuickRef({ ...quickReference, assemblyPoint: e.target.value })}
+                className="text-sm mt-1"
+                data-testid="input-quick-ref-assembly"
+              />
+            </div>
+            <div>
+              <Label className="text-xs text-muted-foreground">Evacuation Signal</Label>
+              <Input
+                placeholder="e.g. 3 long blasts on air horn"
+                value={quickReference.evacuationSignal}
+                onChange={(e) => onChangeQuickRef({ ...quickReference, evacuationSignal: e.target.value })}
+                className="text-sm mt-1"
+                data-testid="input-quick-ref-evacuation"
+              />
+            </div>
+            <div>
+              <Label className="text-xs text-muted-foreground">All-Clear Signal</Label>
+              <Input
+                placeholder="e.g. 1 long blast on air horn"
+                value={quickReference.allClearSignal}
+                onChange={(e) => onChangeQuickRef({ ...quickReference, allClearSignal: e.target.value })}
+                className="text-sm mt-1"
+                data-testid="input-quick-ref-allclear"
+              />
+            </div>
+          </div>
+        </div>
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}
+
 export default function Markets() {
   const [, setLocation] = useLocation();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [togglingLockId, setTogglingLockId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<MarketCategory>>({});
+  const [createEmergencyContacts, setCreateEmergencyContacts] = useState(DEFAULT_EMERGENCY_CONTACTS.map(c => ({ ...c })));
+  const [createKeyLocations, setCreateKeyLocations] = useState(DEFAULT_KEY_LOCATIONS.map(l => ({ ...l })));
+  const [createQuickReference, setCreateQuickReference] = useState({ ...DEFAULT_QUICK_REFERENCE });
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -184,6 +350,9 @@ export default function Markets() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/market-categories"] });
       setIsCreateOpen(false);
+      setCreateEmergencyContacts(DEFAULT_EMERGENCY_CONTACTS.map(c => ({ ...c })));
+      setCreateKeyLocations(DEFAULT_KEY_LOCATIONS.map(l => ({ ...l })));
+      setCreateQuickReference({ ...DEFAULT_QUICK_REFERENCE });
       toast({ title: "Market Created", description: "New market has been added successfully." });
     },
     onError: () => {
@@ -248,6 +417,9 @@ export default function Markets() {
       location: formData.get("location") as string,
       description: formData.get("description") as string,
       siteContacts: formData.get("siteContacts") as string,
+      emergencyContacts: createEmergencyContacts,
+      keyLocations: createKeyLocations,
+      quickReference: createQuickReference,
     });
   };
 
@@ -258,6 +430,9 @@ export default function Markets() {
       location: market.location || "",
       description: market.description || "",
       siteContacts: market.siteContacts || "",
+      emergencyContacts: market.emergencyContacts || DEFAULT_EMERGENCY_CONTACTS.map(c => ({ ...c })),
+      keyLocations: market.keyLocations || DEFAULT_KEY_LOCATIONS.map(l => ({ ...l })),
+      quickReference: market.quickReference || { ...DEFAULT_QUICK_REFERENCE },
     });
   };
 
@@ -288,7 +463,7 @@ export default function Markets() {
                 <Plus className="mr-2 h-4 w-4" /> Add Market
               </Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>Add New Market</DialogTitle>
                 <DialogDescription>
@@ -335,6 +510,14 @@ export default function Markets() {
                     data-testid="input-market-contacts"
                   />
                 </div>
+                <EmergencyContactsSection
+                  emergencyContacts={createEmergencyContacts}
+                  keyLocations={createKeyLocations}
+                  quickReference={createQuickReference}
+                  onChangeContacts={setCreateEmergencyContacts}
+                  onChangeLocations={setCreateKeyLocations}
+                  onChangeQuickRef={setCreateQuickReference}
+                />
                 <DialogFooter>
                   <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)}>
                     Cancel
@@ -467,6 +650,15 @@ export default function Markets() {
                           data-testid="input-edit-contacts"
                         />
                       </div>
+                      <EmergencyContactsSection
+                        emergencyContacts={(editForm.emergencyContacts as any) || DEFAULT_EMERGENCY_CONTACTS}
+                        keyLocations={(editForm.keyLocations as any) || DEFAULT_KEY_LOCATIONS}
+                        quickReference={(editForm.quickReference as any) || DEFAULT_QUICK_REFERENCE}
+                        onChangeContacts={(contacts) => setEditForm({ ...editForm, emergencyContacts: contacts })}
+                        onChangeLocations={(locations) => setEditForm({ ...editForm, keyLocations: locations })}
+                        onChangeQuickRef={(ref) => setEditForm({ ...editForm, quickReference: ref })}
+                        defaultOpen
+                      />
                       <div className="border-t pt-3 space-y-2">
                         <p className="text-xs font-medium text-muted-foreground">Market Documents</p>
                         <DocumentUploadButton

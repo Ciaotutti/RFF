@@ -223,6 +223,9 @@ export const marketCategories = pgTable("market_categories", {
   marketManualFileName: text("market_manual_file_name"),
   codeOfConductUrl: text("code_of_conduct_url"),
   codeOfConductFileName: text("code_of_conduct_file_name"),
+  emergencyContacts: jsonb("emergency_contacts").$type<{ name: string; role: string; phone: string }[]>(),
+  keyLocations: jsonb("key_locations").$type<{ name: string; location: string }[]>(),
+  quickReference: jsonb("quick_reference").$type<{ assemblyPoint: string; evacuationSignal: string; allClearSignal: string }>(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
