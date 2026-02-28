@@ -113,27 +113,21 @@ export default function OrganiserEvents() {
         const data = await response.json();
         setMarkets(data);
         
-        const summaryPromises = data.map(async (market: Market) => {
-          try {
-            const summaryRes = await fetch(`/api/markets/${market.id}/daily-summary`);
-            if (summaryRes.ok) {
-              const summary = await summaryRes.json();
-              return { marketId: market.id, summary };
-            }
-          } catch {
-            return null;
+        try {
+          const summaryRes = await fetch('/api/daily-summaries');
+          if (summaryRes.ok) {
+            const allSummaries: DailySummary[] = await summaryRes.json();
+            const summaryMap: Record<string, DailySummary> = {};
+            allSummaries.forEach((summary) => {
+              if (summary.marketId) {
+                summaryMap[summary.marketId] = summary;
+              }
+            });
+            setDailySummaries(summaryMap);
           }
-          return null;
-        });
-        
-        const summaryResults = await Promise.all(summaryPromises);
-        const summaryMap: Record<string, DailySummary> = {};
-        summaryResults.forEach((result) => {
-          if (result?.summary) {
-            summaryMap[result.marketId] = result.summary;
-          }
-        });
-        setDailySummaries(summaryMap);
+        } catch (summaryError) {
+          console.error("Error fetching daily summaries:", summaryError);
+        }
       }
     } catch (error) {
       console.error("Error fetching markets:", error);

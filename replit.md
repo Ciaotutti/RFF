@@ -12,7 +12,7 @@ Preferred communication style: Simple, everyday language.
 
 ### Frontend
 - **Framework**: React 18 with TypeScript
-- **Routing**: Wouter
+- **Routing**: Wouter with React.lazy code splitting for all page components
 - **State Management**: TanStack React Query for server state
 - **UI Components**: shadcn/ui built on Radix UI
 - **Styling**: Tailwind CSS v4 with CSS variables
