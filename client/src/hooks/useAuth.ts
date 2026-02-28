@@ -1,22 +1,24 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 interface AuthUser {
   sub: string;
   email: string;
   name: string;
-  picture: string;
-  email_verified: boolean;
+  picture?: string;
+  email_verified?: boolean;
 }
 
 interface AuthState {
   isAuthenticated: boolean;
   user: AuthUser | null;
   isLoading: boolean;
-  login: () => void;
-  logout: () => void;
+  login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  logout: () => Promise<void>;
 }
 
 export function useAuth(): AuthState {
+  const queryClient = useQueryClient();
+
   const { data, isLoading } = useQuery<{ isAuthenticated: boolean; user: AuthUser | null }>({
     queryKey: ["/api/auth/me"],
     queryFn: async () => {
@@ -28,15 +30,31 @@ export function useAuth(): AuthState {
     retry: false,
   });
 
+  const login = async (email: string, password: string) => {
+    const res = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      return { success: false, error: data.error || "Login failed" };
+    }
+    queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
+    return { success: true };
+  };
+
+  const logout = async () => {
+    await fetch("/api/auth/logout", { method: "POST" });
+    queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
+    window.location.href = "/login";
+  };
+
   return {
     isAuthenticated: data?.isAuthenticated || false,
     user: data?.user || null,
     isLoading,
-    login: () => {
-      window.location.href = "/api/auth/login";
-    },
-    logout: () => {
-      window.location.href = "/api/auth/logout";
-    },
+    login,
+    logout,
   };
 }
