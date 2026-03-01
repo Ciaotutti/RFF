@@ -62,20 +62,35 @@ declare module "http" {
 
 app.use(
   express.json({
+    limit: "1mb",
     verify: (req, _res, buf) => {
       req.rawBody = buf;
     },
   }),
 );
 
-app.use(express.urlencoded({ extended: false }));
+app.use(express.urlencoded({ extended: false, limit: "1mb" }));
 
 setupAuth(app);
+
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('X-XSS-Protection', '1; mode=block');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
 
 const uploadsDir = path.join(process.cwd(), 'uploads');
 app.get('/uploads/:filename', requiresAuth, async (req, res) => {
   try {
     const filename = path.basename(req.params.filename);
+    
+    const SAFE_FILENAME_REGEX = /^[a-zA-Z0-9._-]+$/;
+    if (!SAFE_FILENAME_REGEX.test(filename) || filename.includes('..')) {
+      return res.status(400).json({ error: "Invalid filename" });
+    }
+    
     const filePath = path.join(uploadsDir, filename);
 
     if (!fs.existsSync(filePath)) {
@@ -166,6 +181,9 @@ import { startDocumentExpiryScheduler } from "./services/documentExpiryScheduler
 
 (async () => {
   await registerRoutes(httpServer, app);
+
+  const { zodErrorHandler } = await import("./validation");
+  app.use(zodErrorHandler);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;

@@ -65,7 +65,27 @@ export const traders = pgTable("traders", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
-export const insertTraderSchema = createInsertSchema(traders).omit({
+export const insertTraderSchema = createInsertSchema(traders, {
+  businessName: z.string().min(1).max(200),
+  contactName: z.string().min(1).max(200),
+  email: z.string().email().max(254),
+  phone: z.string().max(30),
+  description: z.string().max(5000).optional(),
+  logoUrl: z.string().max(2048).optional(),
+  websiteUrl: z.string().max(2048).optional(),
+  instagram: z.string().max(200).optional(),
+  facebook: z.string().max(200).optional(),
+  foodSpecialization: z.string().max(200).optional(),
+  stallSize: z.string().max(50).optional(),
+  powerRequirements: z.string().max(50).optional(),
+  vehicleDimensions: z.string().max(200).optional(),
+  experience: z.string().max(5000).optional(),
+  tradingDates: z.string().max(200).optional(),
+  notes: z.string().max(5000).optional(),
+  primaryTag: z.string().max(100).optional(),
+  subTags: z.string().max(2000).optional(),
+  category: z.string().min(1).max(200),
+}).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
@@ -183,7 +203,24 @@ export const complianceDocuments = pgTable("compliance_documents", {
   index("compliance_documents_trader_id_idx").on(table.traderId),
 ]);
 
-export const insertComplianceDocumentSchema = createInsertSchema(complianceDocuments).omit({
+export const insertComplianceDocumentSchema = createInsertSchema(complianceDocuments, {
+  traderId: z.string().max(100),
+  documentType: z.string().max(100),
+  fileName: z.string().max(500),
+  fileUrl: z.string().max(2048),
+  expiryDate: z.string().max(50).optional(),
+  reviewNotes: z.string().max(5000).optional(),
+  coverageAmount: z.string().max(200).optional(),
+  insurerName: z.string().max(200).optional(),
+  policyNumber: z.string().max(200).optional(),
+  insuredPartyName: z.string().max(200).optional(),
+  certificateNumber: z.string().max(200).optional(),
+  issuingAuthority: z.string().max(200).optional(),
+  hygieneRating: z.string().max(50).optional(),
+  engineerName: z.string().max(200).optional(),
+  issueDate: z.string().max(50).optional(),
+  extractedBusinessName: z.string().max(200).optional(),
+}).omit({
   id: true,
   uploadedAt: true,
   reviewedAt: true,
@@ -205,7 +242,10 @@ export const employees = pgTable("employees", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
-export const insertEmployeeSchema = createInsertSchema(employees).omit({
+export const insertEmployeeSchema = createInsertSchema(employees, {
+  name: z.string().min(1).max(200),
+  inductions: z.string().max(10000),
+}).omit({
   id: true,
   createdAt: true,
 });
@@ -232,7 +272,16 @@ export const marketCategories = pgTable("market_categories", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
-export const insertMarketCategorySchema = createInsertSchema(marketCategories).omit({
+export const insertMarketCategorySchema = createInsertSchema(marketCategories, {
+  name: z.string().min(1).max(200),
+  description: z.string().max(5000).optional(),
+  location: z.string().max(500).optional(),
+  siteContacts: z.string().max(5000).optional(),
+  marketManualUrl: z.string().max(2048).optional(),
+  marketManualFileName: z.string().max(500).optional(),
+  codeOfConductUrl: z.string().max(2048).optional(),
+  codeOfConductFileName: z.string().max(500).optional(),
+}).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
@@ -260,7 +309,13 @@ export const stalls = pgTable("stalls", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
-export const insertStallSchema = createInsertSchema(stalls).omit({
+export const insertStallSchema = createInsertSchema(stalls, {
+  number: z.string().min(1).max(50),
+  size: z.string().max(50),
+  status: z.string().max(50),
+  traderName: z.string().max(200).optional(),
+  category: z.string().max(200).optional(),
+}).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
@@ -295,7 +350,22 @@ export const markets = pgTable("markets", {
   index("markets_category_id_idx").on(table.categoryId),
 ]);
 
-export const insertMarketSchema = createInsertSchema(markets).omit({
+export const insertMarketSchema = createInsertSchema(markets, {
+  name: z.string().min(1).max(200),
+  location: z.string().min(1).max(500),
+  date: z.string().max(50),
+  endDate: z.string().max(50).optional(),
+  startTime: z.string().max(20),
+  endTime: z.string().max(20),
+  capacity: z.string().max(20),
+  cancellationReason: z.string().max(2000).optional(),
+  wasteFacilities: z.string().max(1000).optional(),
+  waterFacilities: z.string().max(1000).optional(),
+  loadingBays: z.string().max(1000).optional(),
+  keyContactDetails: z.string().max(2000).optional(),
+  wifiName: z.string().max(200).optional(),
+  wifiPassword: z.string().max(200).optional(),
+}).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
@@ -330,7 +400,11 @@ export const marketDocuments = pgTable("market_documents", {
   uploadedAt: timestamp("uploaded_at").notNull().defaultNow(),
 });
 
-export const insertMarketDocumentSchema = createInsertSchema(marketDocuments).omit({
+export const insertMarketDocumentSchema = createInsertSchema(marketDocuments, {
+  documentType: z.string().max(100),
+  fileName: z.string().max(500),
+  fileUrl: z.string().max(2048),
+}).omit({
   id: true,
   uploadedAt: true,
 });
@@ -349,7 +423,10 @@ export const traderCategoryAccess = pgTable("trader_category_access", {
   index("category_access_category_id_idx").on(table.categoryId),
 ]);
 
-export const insertTraderCategoryAccessSchema = createInsertSchema(traderCategoryAccess).omit({
+export const insertTraderCategoryAccessSchema = createInsertSchema(traderCategoryAccess, {
+  traderId: z.string().max(100),
+  categoryId: z.string().max(100),
+}).omit({
   id: true,
   grantedAt: true,
 });
@@ -376,17 +453,22 @@ export const traderMarketInvitations = pgTable("trader_market_invitations", {
   index("invitations_market_id_idx").on(table.marketId),
 ]);
 
-export const insertTraderMarketInvitationSchema = createInsertSchema(traderMarketInvitations).omit({
+export const insertTraderMarketInvitationSchema = createInsertSchema(traderMarketInvitations, {
+  stallNumber: z.string().max(50).optional(),
+  productsToSell: z.string().max(2000).optional(),
+  arrivalTime: z.string().max(50).optional(),
+  specialRequests: z.string().max(2000).optional(),
+}).omit({
   id: true,
   invitedAt: true,
   respondedAt: true,
 });
 
 export const updateInvitationDetailsSchema = z.object({
-  productsToSell: z.string().optional(),
-  arrivalTime: z.string().optional(),
-  staffCount: z.number().int().min(1).optional(),
-  specialRequests: z.string().optional(),
+  productsToSell: z.string().max(2000).optional(),
+  arrivalTime: z.string().max(50).optional(),
+  staffCount: z.number().int().min(1).max(999).optional(),
+  specialRequests: z.string().max(2000).optional(),
 });
 
 export type InsertTraderMarketInvitation = z.infer<typeof insertTraderMarketInvitationSchema>;
@@ -482,7 +564,12 @@ export const messageTemplates = pgTable("message_templates", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
-export const insertMessageTemplateSchema = createInsertSchema(messageTemplates).omit({
+export const insertMessageTemplateSchema = createInsertSchema(messageTemplates, {
+  name: z.string().min(1).max(200),
+  subject: z.string().min(1).max(500),
+  content: z.string().min(1).max(10000),
+  category: z.string().max(100),
+}).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
@@ -504,7 +591,11 @@ export const messages = pgTable("messages", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
-export const insertMessageSchema = createInsertSchema(messages).omit({
+export const insertMessageSchema = createInsertSchema(messages, {
+  subject: z.string().min(1).max(500),
+  content: z.string().min(1).max(10000),
+  category: z.string().max(100),
+}).omit({
   id: true,
   createdAt: true,
 });
@@ -588,7 +679,24 @@ export const traderApplications = pgTable("trader_applications", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
-export const insertTraderApplicationSchema = createInsertSchema(traderApplications).omit({
+export const insertTraderApplicationSchema = createInsertSchema(traderApplications, {
+  companyName: z.string().min(1).max(200),
+  proposedOffer: z.string().min(1).max(5000),
+  website: z.string().max(2048),
+  socialMedia: z.string().max(500),
+  uniqueDescription: z.string().min(1).max(5000),
+  experience: z.string().max(5000).optional(),
+  contactName: z.string().min(1).max(200),
+  phone: z.string().max(30),
+  email: z.string().email().max(254),
+  powerRequirements: z.string().max(50).optional(),
+  gasUsage: z.string().max(10).optional(),
+  stallPreference: z.string().max(50).optional(),
+  vehicleDimensions: z.string().max(200).optional(),
+  tradingDates: z.string().max(200).optional(),
+  primaryTag: z.string().max(100).optional(),
+  subTags: z.string().max(2000).optional(),
+}).omit({
   id: true,
   status: true,
   createdAt: true,
@@ -621,7 +729,13 @@ export const applicationMessages = pgTable("application_messages", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
-export const insertApplicationMessageSchema = createInsertSchema(applicationMessages).omit({
+export const insertApplicationMessageSchema = createInsertSchema(applicationMessages, {
+  contactName: z.string().min(1).max(200),
+  email: z.string().email().max(254),
+  subject: z.string().min(1).max(500),
+  content: z.string().min(1).max(10000),
+  messageType: z.string().max(100),
+}).omit({
   id: true,
   createdAt: true,
 });
@@ -640,7 +754,11 @@ export const traderCheckIns = pgTable("trader_check_ins", {
   notes: text("notes"),
 });
 
-export const insertTraderCheckInSchema = createInsertSchema(traderCheckIns).omit({
+export const insertTraderCheckInSchema = createInsertSchema(traderCheckIns, {
+  stallNumber: z.string().max(50).optional(),
+  status: z.string().max(50),
+  notes: z.string().max(5000).optional(),
+}).omit({
   id: true,
 });
 
@@ -661,7 +779,13 @@ export const marketIncidents = pgTable("market_incidents", {
   resolvedAt: timestamp("resolved_at"),
 });
 
-export const insertMarketIncidentSchema = createInsertSchema(marketIncidents).omit({
+export const insertMarketIncidentSchema = createInsertSchema(marketIncidents, {
+  type: z.string().max(100),
+  severity: z.string().max(50),
+  description: z.string().min(1).max(10000),
+  location: z.string().max(500).optional(),
+  actionsTaken: z.string().max(5000).optional(),
+}).omit({
   id: true,
   reportedAt: true,
   resolvedAt: true,
@@ -681,7 +805,12 @@ export const siteDiaryEntries = pgTable("site_diary_entries", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
-export const insertSiteDiaryEntrySchema = createInsertSchema(siteDiaryEntries).omit({
+export const insertSiteDiaryEntrySchema = createInsertSchema(siteDiaryEntries, {
+  category: z.string().max(100),
+  priority: z.string().max(50),
+  content: z.string().min(1).max(10000),
+  author: z.string().max(200).optional(),
+}).omit({
   id: true,
   createdAt: true,
 });
@@ -699,7 +828,11 @@ export const marketPhotos = pgTable("market_photos", {
   takenAt: timestamp("taken_at").notNull().defaultNow(),
 });
 
-export const insertMarketPhotoSchema = createInsertSchema(marketPhotos).omit({
+export const insertMarketPhotoSchema = createInsertSchema(marketPhotos, {
+  category: z.string().max(100),
+  caption: z.string().max(1000).optional(),
+  url: z.string().max(2048),
+}).omit({
   id: true,
   takenAt: true,
 });
@@ -717,7 +850,11 @@ export const marketChecklists = pgTable("market_checklists", {
   completedBy: text("completed_by"),
 });
 
-export const insertMarketChecklistSchema = createInsertSchema(marketChecklists).omit({
+export const insertMarketChecklistSchema = createInsertSchema(marketChecklists, {
+  type: z.string().max(50),
+  items: z.string().max(50000),
+  completedBy: z.string().max(200).optional(),
+}).omit({
   id: true,
 });
 
@@ -759,7 +896,16 @@ export const dailySummaries = pgTable("daily_summaries", {
   submittedAt: timestamp("submitted_at").notNull().defaultNow(),
 });
 
-export const insertDailySummarySchema = createInsertSchema(dailySummaries).omit({
+export const insertDailySummarySchema = createInsertSchema(dailySummaries, {
+  openingTime: z.string().max(20).optional(),
+  closingTime: z.string().max(20).optional(),
+  weatherConditions: z.string().max(200).optional(),
+  temperature: z.string().max(50).optional(),
+  highlights: z.string().max(10000).optional(),
+  issues: z.string().max(10000).optional(),
+  managerNotes: z.string().max(10000).optional(),
+  submittedBy: z.string().max(200).optional(),
+}).omit({
   id: true,
   submittedAt: true,
 });
@@ -781,7 +927,12 @@ export const organiserNotifications = pgTable("organiser_notifications", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
-export const insertOrganiserNotificationSchema = createInsertSchema(organiserNotifications).omit({
+export const insertOrganiserNotificationSchema = createInsertSchema(organiserNotifications, {
+  type: z.string().max(100),
+  title: z.string().min(1).max(500),
+  content: z.string().min(1).max(5000),
+  traderName: z.string().max(200).optional(),
+}).omit({
   id: true,
   createdAt: true,
 });
@@ -811,7 +962,11 @@ export const traderNotifications = pgTable("trader_notifications", {
   index("trader_notifications_trader_id_idx").on(table.traderId),
 ]);
 
-export const insertTraderNotificationSchema = createInsertSchema(traderNotifications).omit({
+export const insertTraderNotificationSchema = createInsertSchema(traderNotifications, {
+  type: z.string().max(100),
+  title: z.string().min(1).max(500),
+  content: z.string().min(1).max(5000),
+}).omit({
   id: true,
   createdAt: true,
 });
@@ -842,7 +997,12 @@ export const traderInterestRequests = pgTable("trader_interest_requests", {
   index("interest_requests_market_id_idx").on(table.marketId),
 ]);
 
-export const insertTraderInterestRequestSchema = createInsertSchema(traderInterestRequests).omit({
+export const insertTraderInterestRequestSchema = createInsertSchema(traderInterestRequests, {
+  traderMessage: z.string().max(2000).optional(),
+  organiserResponse: z.string().max(2000).optional(),
+  assignedStallNumber: z.string().max(50).optional(),
+  status: z.string().max(50),
+}).omit({
   id: true,
   createdAt: true,
   respondedAt: true,
@@ -874,7 +1034,12 @@ export const traderStaff = pgTable("trader_staff", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
-export const insertTraderStaffSchema = createInsertSchema(traderStaff).omit({
+export const insertTraderStaffSchema = createInsertSchema(traderStaff, {
+  name: z.string().min(1).max(200),
+  email: z.string().email().max(254).optional(),
+  phone: z.string().max(30).optional(),
+  role: z.string().max(100).optional(),
+}).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
@@ -894,7 +1059,9 @@ export const staffInductions = pgTable("staff_inductions", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
-export const insertStaffInductionSchema = createInsertSchema(staffInductions).omit({
+export const insertStaffInductionSchema = createInsertSchema(staffInductions, {
+  status: z.string().max(50),
+}).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
@@ -937,7 +1104,13 @@ export const marketBroadcasts = pgTable("market_broadcasts", {
   sentAt: timestamp("sent_at").notNull().defaultNow(),
 });
 
-export const insertMarketBroadcastSchema = createInsertSchema(marketBroadcasts).omit({
+export const insertMarketBroadcastSchema = createInsertSchema(marketBroadcasts, {
+  message: z.string().min(1).max(5000),
+  recipientGroup: z.string().max(100),
+  channel: z.string().max(50),
+  urgency: z.string().max(50),
+  status: z.string().max(50),
+}).omit({
   id: true,
   sentAt: true,
 });
@@ -962,7 +1135,11 @@ export const traderNotes = pgTable("trader_notes", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
-export const insertTraderNoteSchema = createInsertSchema(traderNotes).omit({
+export const insertTraderNoteSchema = createInsertSchema(traderNotes, {
+  authorName: z.string().min(1).max(200),
+  authorRole: z.string().max(50),
+  content: z.string().min(1).max(5000),
+}).omit({
   id: true,
   createdAt: true,
 });
@@ -988,7 +1165,9 @@ export const conversationThreads = pgTable("conversation_threads", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
-export const insertConversationThreadSchema = createInsertSchema(conversationThreads).omit({
+export const insertConversationThreadSchema = createInsertSchema(conversationThreads, {
+  subject: z.string().min(1).max(500),
+}).omit({
   id: true,
   lastMessageAt: true,
   traderUnreadCount: true,
@@ -1008,7 +1187,10 @@ export const conversationMessages = pgTable("conversation_messages", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
-export const insertConversationMessageSchema = createInsertSchema(conversationMessages).omit({
+export const insertConversationMessageSchema = createInsertSchema(conversationMessages, {
+  senderType: z.string().max(50),
+  content: z.string().min(1).max(10000),
+}).omit({
   id: true,
   createdAt: true,
 });
@@ -1053,7 +1235,16 @@ export const staffMembers = pgTable("staff_members", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
-export const insertStaffMemberSchema = createInsertSchema(staffMembers).omit({
+export const insertStaffMemberSchema = createInsertSchema(staffMembers, {
+  name: z.string().min(1).max(200),
+  email: z.string().email().max(254),
+  phone: z.string().max(30).optional(),
+  address: z.string().max(500).optional(),
+  nextOfKinName: z.string().max(200).optional(),
+  nextOfKinPhone: z.string().max(30).optional(),
+  nextOfKinRelation: z.string().max(100).optional(),
+  role: z.string().max(50).optional(),
+}).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
@@ -1111,7 +1302,11 @@ export const scorecardFeedback = pgTable("scorecard_feedback", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
-export const insertScorecardFeedbackSchema = createInsertSchema(scorecardFeedback).omit({
+export const insertScorecardFeedbackSchema = createInsertSchema(scorecardFeedback, {
+  submittedBy: z.string().min(1).max(200),
+  submitterRole: z.string().max(50),
+  comment: z.string().max(5000).optional(),
+}).omit({
   id: true,
   createdAt: true,
 });
@@ -1129,7 +1324,11 @@ export const scorecardNotes = pgTable("scorecard_notes", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
-export const insertScorecardNoteSchema = createInsertSchema(scorecardNotes).omit({
+export const insertScorecardNoteSchema = createInsertSchema(scorecardNotes, {
+  authorName: z.string().min(1).max(200),
+  noteType: z.string().max(50),
+  content: z.string().min(1).max(5000),
+}).omit({
   id: true,
   createdAt: true,
 });
@@ -1167,7 +1366,10 @@ export const traderChecks = pgTable("trader_checks", {
   submittedBy: text("submitted_by"),
 });
 
-export const insertTraderCheckSchema = createInsertSchema(traderChecks).omit({
+export const insertTraderCheckSchema = createInsertSchema(traderChecks, {
+  status: z.string().max(50),
+  submittedBy: z.string().max(200).optional(),
+}).omit({
   id: true,
 });
 

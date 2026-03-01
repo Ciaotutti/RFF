@@ -12,13 +12,21 @@ import {
   insertComplianceDocumentSchema, DOCUMENT_TYPES, insertTraderInterestRequestSchema,
   updateInvitationDetailsSchema, insertTraderStaffSchema, insertStaffInductionSchema,
   DocumentType, insertStaffMemberSchema,
-  insertScorecardFeedbackSchema, insertScorecardNoteSchema
+  insertScorecardFeedbackSchema, insertScorecardNoteSchema,
+  insertTraderNoteSchema, insertOrganiserNotificationSchema,
+  insertTraderNotificationSchema, insertMarketBroadcastSchema
 } from "@shared/schema";
 import { parseDocument, isDocumentExpiringSoon, isDocumentExpired } from "./services/documentParser";
 import { sendStaffInviteEmail, sendTraderInviteEmail } from "./resend";
 import { createAuth0User, getAuth0UserByEmail } from "./auth0Management";
 import { z } from "zod";
 import type { Request } from "express";
+import {
+  sanitizeString, sanitizeObject, zodUUID, zodEmail, zodSafeString,
+  validateBody, validateParams, validateFilename, ALLOWED_MIME_TYPES,
+  zodErrorHandler, idParamsSchema, traderIdParamsSchema, marketIdParamsSchema,
+  threadIdParamsSchema, UUID_REGEX
+} from "./validation";
 
 const reauthAttempts = new Map<string, { count: number; lastAttempt: number }>();
 const REAUTH_MAX_ATTEMPTS = 5;
@@ -164,13 +172,15 @@ const upload = multer({
     fileSize: 10 * 1024 * 1024, // 10MB limit
   },
   fileFilter: (_req, file, cb) => {
-    const allowedTypes = ['.pdf', '.jpg', '.jpeg', '.png', '.doc', '.docx'];
+    const allowedExtensions = ['.pdf', '.jpg', '.jpeg', '.png', '.doc', '.docx'];
     const ext = path.extname(file.originalname).toLowerCase();
-    if (allowedTypes.includes(ext)) {
-      cb(null, true);
-    } else {
-      cb(new Error('Invalid file type. Only PDF, JPG, PNG, DOC, DOCX allowed.'));
+    if (!allowedExtensions.includes(ext)) {
+      return cb(new Error('Invalid file type. Only PDF, JPG, PNG, DOC, DOCX allowed.'));
     }
+    if (!ALLOWED_MIME_TYPES.includes(file.mimetype)) {
+      return cb(new Error('Invalid file MIME type. File content does not match expected type.'));
+    }
+    cb(null, true);
   }
 });
 
@@ -198,11 +208,14 @@ export async function registerRoutes(
       }
 
       const setupSchema = z.object({
-        name: z.string().min(1, "Name is required"),
-        email: z.string().email("Valid email is required"),
-        password: z.string().min(8, "Password must be at least 8 characters"),
+        name: z.string().min(1, "Name is required").max(200),
+        email: z.string().email("Valid email is required").max(254),
+        password: z.string().min(8, "Password must be at least 8 characters").max(128),
       });
-      const { name, email, password } = setupSchema.parse(req.body);
+      const parsed = setupSchema.parse(req.body);
+      const name = sanitizeString(parsed.name);
+      const email = parsed.email.toLowerCase().trim();
+      const password = parsed.password;
 
       const emailCheck = await storage.isEmailInUse(email);
       if (emailCheck.inUse) {
@@ -266,8 +279,11 @@ export async function registerRoutes(
   // Activity log routes
   app.get("/api/activity-logs", requireOrganiser, async (req, res) => {
     try {
-      const limit = parseInt(req.query.limit as string) || 50;
-      const offset = parseInt(req.query.offset as string) || 0;
+      const paginationSchema = z.object({
+        limit: z.coerce.number().int().min(1).max(200).default(50),
+        offset: z.coerce.number().int().min(0).default(0),
+      });
+      const { limit, offset } = paginationSchema.parse(req.query);
       const [logs, count] = await Promise.all([
         storage.getActivityLogs(limit, offset),
         storage.getActivityLogCount()
@@ -305,7 +321,7 @@ export async function registerRoutes(
 
   app.post("/api/traders", requireOrganiser, async (req, res) => {
     try {
-      const validatedData = insertTraderSchema.parse(req.body);
+      const validatedData = sanitizeObject(insertTraderSchema.parse(req.body));
 
       const emailCheck = await storage.isEmailInUse(validatedData.email);
       if (emailCheck.inUse) {
@@ -322,7 +338,7 @@ export async function registerRoutes(
 
   app.patch("/api/traders/:id", requiresAuth, enforceTraderScope("id"), async (req, res) => {
     try {
-      const validatedData = insertTraderSchema.partial().parse(req.body);
+      const validatedData = sanitizeObject(insertTraderSchema.partial().parse(req.body));
       const trader = await storage.updateTrader(req.params.id, validatedData);
       if (!trader) {
         return res.status(404).json({ error: "Trader not found" });
@@ -372,7 +388,7 @@ export async function registerRoutes(
   app.post("/api/employees", requiresAuth, async (req, res) => {
     try {
       if (isTraderRole(req) && req.body.traderId !== req.session.user!.entityId) return denyAccess(res);
-      const validatedData = insertEmployeeSchema.parse(req.body);
+      const validatedData = sanitizeObject(insertEmployeeSchema.parse(req.body));
       const employee = await storage.createEmployee(validatedData);
       res.status(201).json(employee);
     } catch (error) {
@@ -387,7 +403,7 @@ export async function registerRoutes(
         const existing = await storage.getEmployeeById(req.params.id);
         if (!existing || existing.traderId !== req.session.user!.entityId) return denyAccess(res);
       }
-      const validatedData = insertEmployeeSchema.partial().parse(req.body);
+      const validatedData = sanitizeObject(insertEmployeeSchema.partial().parse(req.body));
       if (isTraderRole(req)) {
         delete (validatedData as any).traderId;
       }
@@ -446,7 +462,7 @@ export async function registerRoutes(
 
   app.post("/api/market-categories", requireStaff, async (req, res) => {
     try {
-      const validatedData = insertMarketCategorySchema.parse(req.body);
+      const validatedData = sanitizeObject(insertMarketCategorySchema.parse(req.body));
       const category = await storage.createMarketCategory(validatedData);
       res.status(201).json(category);
     } catch (error) {
@@ -457,7 +473,7 @@ export async function registerRoutes(
 
   app.patch("/api/market-categories/:id", requireStaff, async (req, res) => {
     try {
-      const validatedData = insertMarketCategorySchema.partial().parse(req.body);
+      const validatedData = sanitizeObject(insertMarketCategorySchema.partial().parse(req.body));
       const category = await storage.updateMarketCategory(req.params.id, validatedData);
       if (!category) {
         return res.status(404).json({ error: "Market category not found" });
@@ -664,7 +680,7 @@ export async function registerRoutes(
 
   app.post("/api/markets", requireStaff, async (req, res) => {
     try {
-      const validatedData = insertMarketSchema.parse(req.body);
+      const validatedData = sanitizeObject(insertMarketSchema.parse(req.body));
       const market = await storage.createMarket(validatedData);
       await logActivity({
         actionType: 'market_created',
@@ -682,7 +698,7 @@ export async function registerRoutes(
 
   app.patch("/api/markets/:id", requireStaff, async (req, res) => {
     try {
-      const validatedData = insertMarketSchema.partial().parse(req.body);
+      const validatedData = sanitizeObject(insertMarketSchema.partial().parse(req.body));
       const market = await storage.updateMarket(req.params.id, validatedData);
       if (!market) {
         return res.status(404).json({ error: "Market not found" });
@@ -727,12 +743,9 @@ export async function registerRoutes(
         return res.status(429).json({ error: `Too many failed attempts. Please try again in ${retryMinutes} minute(s).` });
       }
 
-      const { password } = req.body;
+      const verifySchema = z.object({ password: z.string().min(1).max(128) });
+      const { password } = verifySchema.parse(req.body);
       const email = req.session.user!.email;
-
-      if (!password) {
-        return res.status(400).json({ error: "Password is required" });
-      }
 
       const result = await verifyAuth0Credentials(email, password);
       if (!result.success) {
@@ -755,12 +768,14 @@ export async function registerRoutes(
         return res.status(429).json({ error: `Too many failed attempts. Please try again in ${retryMinutes} minute(s).` });
       }
 
-      const { password, reason, sendMessage, messageContent } = req.body;
+      const cancelSchema = z.object({
+        password: z.string().min(1).max(128),
+        reason: z.string().max(2000).optional(),
+        sendMessage: z.boolean().optional(),
+        messageContent: z.string().max(5000).optional(),
+      });
+      const { password, reason, sendMessage, messageContent } = cancelSchema.parse(req.body);
       const email = req.session.user!.email;
-
-      if (!password) {
-        return res.status(400).json({ error: "Password is required" });
-      }
 
       const result = await verifyAuth0Credentials(email, password);
       if (!result.success) {
@@ -930,7 +945,7 @@ export async function registerRoutes(
 
   app.post("/api/invitations", requireStaff, async (req, res) => {
     try {
-      const validatedData = insertTraderMarketInvitationSchema.parse(req.body);
+      const validatedData = sanitizeObject(insertTraderMarketInvitationSchema.parse(req.body));
       
       const { hasExpired, expiredDocs } = await hasExpiredDocuments(validatedData.traderId);
       if (hasExpired) {
@@ -998,7 +1013,7 @@ export async function registerRoutes(
         const existing = await storage.getInvitationById(req.params.id);
         if (!existing || existing.traderId !== req.session.user!.entityId) return denyAccess(res);
       }
-      const validatedData = insertTraderMarketInvitationSchema.partial().parse(req.body);
+      const validatedData = sanitizeObject(insertTraderMarketInvitationSchema.partial().parse(req.body));
       if (isTraderRole(req)) {
         delete (validatedData as any).traderId;
         delete (validatedData as any).marketId;
@@ -1127,19 +1142,19 @@ export async function registerRoutes(
 
   app.post("/api/interest-requests", requiresAuth, async (req, res) => {
     try {
-      if (isTraderRole(req) && req.body.traderId !== req.session.user!.entityId) return denyAccess(res);
+      const validatedData = sanitizeObject(insertTraderInterestRequestSchema.parse(req.body));
+      if (isTraderRole(req) && validatedData.traderId !== req.session.user!.entityId) return denyAccess(res);
       // Check if trader already has a pending request for this market
-      const existing = await storage.getInterestRequestByTraderAndMarket(req.body.traderId, req.body.marketId);
+      const existing = await storage.getInterestRequestByTraderAndMarket(validatedData.traderId, validatedData.marketId);
       if (existing) {
         return res.status(400).json({ error: "You have already registered interest in this market" });
       }
       
-      const validatedData = insertTraderInterestRequestSchema.parse(req.body);
       const request = await storage.createInterestRequest(validatedData);
       
       const [trader, market] = await Promise.all([
-        storage.getTraderById(req.body.traderId),
-        storage.getMarketById(req.body.marketId)
+        storage.getTraderById(validatedData.traderId),
+        storage.getMarketById(validatedData.marketId)
       ]);
       if (trader && market) {
         await storage.createOrganiserNotification({
@@ -1165,7 +1180,7 @@ export async function registerRoutes(
         const existing = await storage.getInterestRequestById(req.params.id);
         if (!existing || existing.traderId !== req.session.user!.entityId) return denyAccess(res);
       }
-      const validatedData = insertTraderInterestRequestSchema.partial().parse(req.body);
+      const validatedData = sanitizeObject(insertTraderInterestRequestSchema.partial().parse(req.body));
       if (isTraderRole(req)) {
         delete (validatedData as any).traderId;
         delete (validatedData as any).marketId;
@@ -1197,13 +1212,16 @@ export async function registerRoutes(
         });
       }
       
-      const { stallNumber, message } = req.body;
+      const acceptSchema = z.object({
+        stallNumber: z.string().max(50).optional(),
+        message: z.string().max(5000).optional(),
+      });
+      const { stallNumber, message } = acceptSchema.parse(req.body);
       
-      // Update the interest request status
       const updatedRequest = await storage.updateInterestRequest(req.params.id, {
         status: 'accepted',
-        organiserResponse: message || 'Your interest has been accepted!',
-        assignedStallNumber: stallNumber
+        organiserResponse: message ? sanitizeString(message) : 'Your interest has been accepted!',
+        assignedStallNumber: stallNumber ? sanitizeString(stallNumber) : undefined
       });
       
       // Create an invitation for the trader
@@ -1273,12 +1291,12 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Interest request not found" });
       }
       
-      const { message } = req.body;
+      const rejectSchema = z.object({ message: z.string().max(5000).optional() });
+      const { message } = rejectSchema.parse(req.body);
       
-      // Update the interest request status
       const updatedRequest = await storage.updateInterestRequest(req.params.id, {
         status: 'rejected',
-        organiserResponse: message || 'Unfortunately, we cannot accommodate your request at this time.'
+        organiserResponse: message ? sanitizeString(message) : 'Unfortunately, we cannot accommodate your request at this time.'
       });
       
       // Notify the trader via message
@@ -1376,10 +1394,10 @@ export async function registerRoutes(
 
   app.post("/api/traders/:traderId/staff", requiresAuth, enforceTraderScope(), async (req, res) => {
     try {
-      const data = insertTraderStaffSchema.parse({
+      const data = sanitizeObject(insertTraderStaffSchema.parse({
         ...req.body,
         traderId: req.params.traderId
-      });
+      }));
       const staff = await storage.createStaff(data);
       res.status(201).json(staff);
     } catch (error) {
@@ -1394,7 +1412,7 @@ export async function registerRoutes(
         const existing = await storage.getStaffById(req.params.id);
         if (!existing || existing.traderId !== req.session.user!.entityId) return denyAccess(res);
       }
-      const validatedData = insertTraderStaffSchema.partial().parse(req.body);
+      const validatedData = sanitizeObject(insertTraderStaffSchema.partial().parse(req.body));
       if (isTraderRole(req)) {
         delete (validatedData as any).traderId;
       }
@@ -1454,11 +1472,11 @@ export async function registerRoutes(
 
   app.post("/api/inductions", requiresAuth, async (req, res) => {
     try {
+      const data = sanitizeObject(insertStaffInductionSchema.parse(req.body));
       if (isTraderRole(req)) {
-        const staffMember = await storage.getStaffById(req.body.staffId);
+        const staffMember = await storage.getStaffById(data.staffId);
         if (!staffMember || staffMember.traderId !== req.session.user!.entityId) return denyAccess(res);
       }
-      const data = insertStaffInductionSchema.parse(req.body);
       const induction = await storage.createInduction(data);
       res.status(201).json(induction);
     } catch (error) {
@@ -1475,7 +1493,7 @@ export async function registerRoutes(
         const staffMember = await storage.getStaffById(existing.staffId);
         if (!staffMember || staffMember.traderId !== req.session.user!.entityId) return denyAccess(res);
       }
-      const validatedData = insertStaffInductionSchema.partial().parse(req.body);
+      const validatedData = sanitizeObject(insertStaffInductionSchema.partial().parse(req.body));
       if (isTraderRole(req)) {
         delete (validatedData as any).staffId;
       }
@@ -1536,7 +1554,7 @@ export async function registerRoutes(
 
   app.post("/api/categories", requireStaff, async (req, res) => {
     try {
-      const validatedData = insertMarketCategorySchema.parse(req.body);
+      const validatedData = sanitizeObject(insertMarketCategorySchema.parse(req.body));
       const category = await storage.createMarketCategory(validatedData);
       res.status(201).json(category);
     } catch (error) {
@@ -1590,7 +1608,7 @@ export async function registerRoutes(
 
   app.post("/api/category-access", requireStaff, async (req, res) => {
     try {
-      const validatedData = insertTraderCategoryAccessSchema.parse(req.body);
+      const validatedData = sanitizeObject(insertTraderCategoryAccessSchema.parse(req.body));
       const access = await storage.createCategoryAccess(validatedData);
       res.status(201).json(access);
     } catch (error) {
@@ -1652,7 +1670,7 @@ export async function registerRoutes(
 
   app.post("/api/stalls", requireStaff, async (req, res) => {
     try {
-      const validatedData = insertStallSchema.parse(req.body);
+      const validatedData = sanitizeObject(insertStallSchema.parse(req.body));
       const stall = await storage.createStall(validatedData);
       res.status(201).json(stall);
     } catch (error) {
@@ -1664,7 +1682,7 @@ export async function registerRoutes(
   app.patch("/api/stalls/:id", requireStaff, async (req, res) => {
     try {
       const updateSchema = insertStallSchema.partial();
-      const validatedData = updateSchema.parse(req.body);
+      const validatedData = sanitizeObject(updateSchema.parse(req.body));
       const stall = await storage.updateStall(req.params.id, validatedData);
       if (!stall) {
         return res.status(404).json({ error: "Stall not found" });
@@ -1715,7 +1733,7 @@ export async function registerRoutes(
 
   app.post("/api/message-templates", requireStaff, async (req, res) => {
     try {
-      const validatedData = insertMessageTemplateSchema.parse(req.body);
+      const validatedData = sanitizeObject(insertMessageTemplateSchema.parse(req.body));
       const template = await storage.createMessageTemplate(validatedData);
       res.status(201).json(template);
     } catch (error) {
@@ -1726,7 +1744,7 @@ export async function registerRoutes(
 
   app.patch("/api/message-templates/:id", requireStaff, async (req, res) => {
     try {
-      const validatedData = insertMessageTemplateSchema.partial().parse(req.body);
+      const validatedData = sanitizeObject(insertMessageTemplateSchema.partial().parse(req.body));
       const template = await storage.updateMessageTemplate(req.params.id, validatedData);
       if (!template) {
         return res.status(404).json({ error: "Message template not found" });
@@ -1778,12 +1796,24 @@ export async function registerRoutes(
 
   app.post("/api/messages/send", requireStaff, async (req, res) => {
     try {
-      const { subject, content, category, traderIds, scheduledFor } = req.body;
+      const sendMessageSchema = z.object({
+        subject: z.string().min(1).max(500),
+        content: z.string().min(1).max(10000),
+        category: z.string().max(100).optional(),
+        traderIds: z.array(z.string().max(100)).min(1).max(1000),
+        scheduledFor: z.string().max(100).optional(),
+      });
+      const validated = sendMessageSchema.parse(req.body);
+      const subject = sanitizeString(validated.subject);
+      const content = sanitizeString(validated.content);
+      const category = validated.category || 'general';
+      const traderIds = validated.traderIds;
+      const scheduledFor = validated.scheduledFor;
       
       const messageData = {
         subject,
         content,
-        category: category || 'general',
+        category,
         recipientCount: traderIds.length,
         status: scheduledFor ? 'scheduled' : 'sent',
         scheduledFor: scheduledFor ? new Date(scheduledFor) : null,
@@ -1908,9 +1938,10 @@ export async function registerRoutes(
   // Trader application routes
   app.get("/api/trader-applications", requireOrganiser, async (req, res) => {
     try {
-      const { status } = req.query;
+      const querySchema = z.object({ status: z.string().max(50).optional() });
+      const { status } = querySchema.parse(req.query);
       let applications;
-      if (status && typeof status === 'string') {
+      if (status) {
         applications = await storage.getTraderApplicationsByStatus(status);
       } else {
         applications = await storage.getAllTraderApplications();
@@ -2005,7 +2036,7 @@ export async function registerRoutes(
 
   app.post("/api/trader-applications", async (req, res) => {
     try {
-      const validatedData = insertTraderApplicationSchema.parse(req.body);
+      const validatedData = sanitizeObject(insertTraderApplicationSchema.parse(req.body));
 
       const emailCheck = await storage.isEmailInUse(validatedData.email);
       if (emailCheck.inUse) {
@@ -2022,17 +2053,23 @@ export async function registerRoutes(
 
   app.patch("/api/trader-applications/:id/status", requireOrganiser, async (req, res) => {
     try {
-      const { status, automatedMessage, primaryTag, subTags } = req.body;
-      if (!status || !['pending', 'saved', 'approved', 'rejected'].includes(status)) {
-        return res.status(400).json({ error: "Invalid status" });
-      }
+      const statusUpdateSchema = z.object({
+        status: z.enum(['pending', 'saved', 'approved', 'rejected']),
+        automatedMessage: z.object({
+          subject: z.string().min(1).max(500),
+          content: z.string().min(1).max(10000),
+        }).optional(),
+        primaryTag: z.string().max(100).optional(),
+        subTags: z.union([z.string().max(2000), z.array(z.string().max(100))]).optional(),
+      });
+      const { status, automatedMessage, primaryTag, subTags } = statusUpdateSchema.parse(req.body);
       
       const existingApplication = await storage.getTraderApplicationById(req.params.id);
       if (!existingApplication) {
         return res.status(404).json({ error: "Application not found" });
       }
 
-      const tagData = primaryTag ? { primaryTag, subTags: typeof subTags === 'string' ? subTags : JSON.stringify(subTags) } : undefined;
+      const tagData = primaryTag ? { primaryTag: sanitizeString(primaryTag), subTags: typeof subTags === 'string' ? sanitizeString(subTags) : JSON.stringify(subTags?.map(t => sanitizeString(t))) } : undefined;
       const application = await storage.updateTraderApplicationStatus(req.params.id, status, tagData);
       if (!application) {
         return res.status(404).json({ error: "Application not found" });
@@ -2043,8 +2080,8 @@ export async function registerRoutes(
           applicationId: req.params.id,
           contactName: existingApplication.contactName,
           email: existingApplication.email,
-          subject: automatedMessage.subject,
-          content: automatedMessage.content,
+          subject: sanitizeString(automatedMessage.subject),
+          content: sanitizeString(automatedMessage.content),
           messageType: status === 'rejected' ? 'rejection' : 'repository',
           sentAt: new Date(),
         });
@@ -2064,7 +2101,11 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Application not found" });
       }
 
-      const { primaryTag, subTags } = req.body || {};
+      const approveSchema = z.object({
+        primaryTag: z.string().max(100).optional(),
+        subTags: z.union([z.string().max(2000), z.array(z.string().max(100))]).optional(),
+      });
+      const { primaryTag, subTags } = approveSchema.parse(req.body || {});
 
       const stallSizeMap: Record<string, string> = {
         'stall': 'medium',
@@ -2198,7 +2239,7 @@ export async function registerRoutes(
 
   app.patch("/api/check-ins/:id", requireStaff, async (req, res) => {
     try {
-      const validatedData = insertTraderCheckInSchema.partial().parse(req.body);
+      const validatedData = sanitizeObject(insertTraderCheckInSchema.partial().parse(req.body));
       const checkIn = await storage.updateCheckIn(req.params.id, validatedData);
       if (!checkIn) {
         return res.status(404).json({ error: "Check-in not found" });
@@ -2238,7 +2279,7 @@ export async function registerRoutes(
 
   app.patch("/api/incidents/:id", requireStaff, async (req, res) => {
     try {
-      const validatedData = insertMarketIncidentSchema.partial().parse(req.body);
+      const validatedData = sanitizeObject(insertMarketIncidentSchema.partial().parse(req.body));
       const incident = await storage.updateIncident(req.params.id, validatedData);
       if (!incident) {
         return res.status(404).json({ error: "Incident not found" });
@@ -2338,7 +2379,7 @@ export async function registerRoutes(
 
   app.patch("/api/checklists/:id", requireStaff, async (req, res) => {
     try {
-      const validatedData = insertMarketChecklistSchema.partial().parse(req.body);
+      const validatedData = sanitizeObject(insertMarketChecklistSchema.partial().parse(req.body));
       const checklist = await storage.updateChecklist(req.params.id, validatedData);
       if (!checklist) {
         return res.status(404).json({ error: "Checklist not found" });
@@ -2389,7 +2430,7 @@ export async function registerRoutes(
 
   app.patch("/api/daily-summaries/:id", requireStaff, async (req, res) => {
     try {
-      const validatedData = insertDailySummarySchema.partial().parse(req.body);
+      const validatedData = sanitizeObject(insertDailySummarySchema.partial().parse(req.body));
       const summary = await storage.updateDailySummary(req.params.id, validatedData);
       if (!summary) {
         return res.status(404).json({ error: "Daily summary not found" });
@@ -2515,7 +2556,8 @@ export async function registerRoutes(
 
   app.post("/api/organiser-notifications", requireStaff, async (req, res) => {
     try {
-      const notification = await storage.createOrganiserNotification(req.body);
+      const validatedData = sanitizeObject(insertOrganiserNotificationSchema.parse(req.body));
+      const notification = await storage.createOrganiserNotification(validatedData);
       io.to('staff').emit('notifications:updated', { type: 'organiser' });
       res.status(201).json(notification);
     } catch (error) {
@@ -2687,17 +2729,21 @@ export async function registerRoutes(
         return res.status(400).json({ error: "No file uploaded" });
       }
 
-      const { traderId, documentType, expiryDate } = req.body;
+      const uploadDocSchema = z.object({
+        traderId: z.string().min(1).max(100),
+        documentType: z.enum(DOCUMENT_TYPES as unknown as [string, ...string[]]),
+        expiryDate: z.string().max(50).optional(),
+      });
+      const parseResult = uploadDocSchema.safeParse(req.body);
+      if (!parseResult.success) {
+        try { fs.unlinkSync(req.file.path); } catch (e) { /* ignore */ }
+        return res.status(400).json({ error: "Invalid upload data", details: parseResult.error.issues.map(i => ({ field: i.path.join('.'), message: i.message })) });
+      }
+      const { traderId, documentType, expiryDate } = parseResult.data;
       
       if (isTraderRole(req) && traderId !== req.session.user!.entityId) {
         try { fs.unlinkSync(req.file.path); } catch (e) { /* ignore */ }
         return denyAccess(res);
-      }
-
-      if (!traderId || !documentType) {
-        // Delete uploaded file if validation fails
-        try { fs.unlinkSync(req.file.path); } catch (e) { /* ignore */ }
-        return res.status(400).json({ error: "traderId and documentType are required" });
       }
 
       // Verify trader exists
@@ -2799,7 +2845,7 @@ export async function registerRoutes(
 
   app.post("/api/documents", requiresAuth, async (req, res) => {
     try {
-      const validatedData = insertComplianceDocumentSchema.parse(req.body);
+      const validatedData = sanitizeObject(insertComplianceDocumentSchema.parse(req.body));
       
       if (isTraderRole(req) && validatedData.traderId !== req.session.user!.entityId) return denyAccess(res);
       
@@ -2862,7 +2908,7 @@ export async function registerRoutes(
         const existing = await storage.getDocumentById(req.params.id);
         if (!existing || existing.traderId !== req.session.user!.entityId) return denyAccess(res);
       }
-      const validatedData = insertComplianceDocumentSchema.partial().parse(req.body);
+      const validatedData = sanitizeObject(insertComplianceDocumentSchema.partial().parse(req.body));
       if (isTraderRole(req)) {
         delete (validatedData as any).traderId;
       }
@@ -2900,13 +2946,13 @@ export async function registerRoutes(
 
   app.post("/api/documents/:id/review", requireStaff, async (req, res) => {
     try {
-      const { status, reviewNotes } = req.body;
+      const reviewSchema = z.object({
+        status: z.enum(['approved', 'rejected']),
+        reviewNotes: z.string().max(5000).optional(),
+      });
+      const { status, reviewNotes: rawReviewNotes } = reviewSchema.parse(req.body);
+      const reviewNotes = rawReviewNotes ? sanitizeString(rawReviewNotes) : undefined;
       
-      if (!status || !['approved', 'rejected'].includes(status)) {
-        return res.status(400).json({ error: "Status must be 'approved' or 'rejected'" });
-      }
-      
-      // Require notes for rejection
       if (status === 'rejected' && (!reviewNotes || !reviewNotes.trim())) {
         return res.status(400).json({ error: "Review notes are required when rejecting a document" });
       }
@@ -3260,22 +3306,14 @@ export async function registerRoutes(
   app.post("/api/markets/:marketId/broadcasts", requireStaff, async (req, res) => {
     try {
       const { marketId } = req.params;
-      const { message, recipientGroup, channel, urgency } = req.body;
-      
-      // Validate required fields
-      if (!message || typeof message !== 'string' || !message.trim()) {
-        return res.status(400).json({ error: "Message is required" });
-      }
-      
-      const validChannels = ['all', 'sms', 'push', 'whatsapp'];
-      const validUrgency = ['normal', 'urgent', 'emergency'];
-      
-      if (channel && !validChannels.includes(channel)) {
-        return res.status(400).json({ error: "Invalid channel" });
-      }
-      if (urgency && !validUrgency.includes(urgency)) {
-        return res.status(400).json({ error: "Invalid urgency level" });
-      }
+      const broadcastSchema = z.object({
+        message: z.string().min(1, "Message is required").max(5000),
+        recipientGroup: z.string().max(100).optional(),
+        channel: z.enum(['all', 'sms', 'push', 'whatsapp']).optional(),
+        urgency: z.enum(['normal', 'urgent', 'emergency']).optional(),
+      });
+      const { message: rawMessage, recipientGroup, channel, urgency } = broadcastSchema.parse(req.body);
+      const message = sanitizeString(rawMessage);
       
       // Get confirmed traders - use market invitations with accepted status
       const invitations = await storage.getInvitationsByMarketId(marketId);
@@ -3326,18 +3364,17 @@ export async function registerRoutes(
 
   app.post("/api/traders/:id/notes", requireStaff, async (req, res) => {
     try {
-      const { authorName, authorRole, content } = req.body;
-      if (!content || !content.trim()) {
-        return res.status(400).json({ error: "Note content is required" });
-      }
-      if (!authorName || !authorName.trim()) {
-        return res.status(400).json({ error: "Author name is required" });
-      }
+      const noteSchema = z.object({
+        authorName: z.string().min(1, "Author name is required").max(200),
+        authorRole: z.string().max(50).optional(),
+        content: z.string().min(1, "Note content is required").max(5000),
+      });
+      const validated = noteSchema.parse(req.body);
       const note = await storage.createTraderNote({
         traderId: req.params.id,
-        authorName: authorName.trim(),
-        authorRole: authorRole || 'organiser',
-        content: content.trim(),
+        authorName: sanitizeString(validated.authorName),
+        authorRole: validated.authorRole || 'organiser',
+        content: sanitizeString(validated.content),
       });
       res.status(201).json(note);
     } catch (error) {
@@ -3384,18 +3421,20 @@ export async function registerRoutes(
 
   app.post("/api/conversations", requiresAuth, async (req, res) => {
     try {
-      const { traderId, subject, message } = req.body;
-      if (!traderId || !subject || !message) {
-        return res.status(400).json({ error: "traderId, subject, and message are required" });
-      }
+      const conversationSchema = z.object({
+        traderId: z.string().min(1).max(100),
+        subject: z.string().min(1).max(500),
+        message: z.string().min(1).max(10000),
+      });
+      const { traderId, subject, message } = conversationSchema.parse(req.body);
       if (isTraderRole(req) && traderId !== req.session.user!.entityId) return denyAccess(res);
       const senderType = isTraderRole(req) ? 'trader' : 'organiser';
 
-      const thread = await storage.createConversationThread({ traderId, subject });
+      const thread = await storage.createConversationThread({ traderId, subject: sanitizeString(subject) });
       const msg = await storage.createConversationMessage({
         threadId: thread.id,
         senderType,
-        content: message,
+        content: sanitizeString(message),
       });
       await storage.updateThreadLastMessage(thread.id);
 
@@ -3434,10 +3473,8 @@ export async function registerRoutes(
 
   app.post("/api/conversations/:threadId/messages", requiresAuth, async (req, res) => {
     try {
-      const { content } = req.body;
-      if (!content) {
-        return res.status(400).json({ error: "content is required" });
-      }
+      const replySchema = z.object({ content: z.string().min(1, "content is required").max(10000) });
+      const { content } = replySchema.parse(req.body);
 
       const thread = await storage.getConversationThread(req.params.threadId);
       if (!thread) {
@@ -3445,11 +3482,12 @@ export async function registerRoutes(
       }
       if (isTraderRole(req) && thread.traderId !== req.session.user!.entityId) return denyAccess(res);
       const senderType = isTraderRole(req) ? 'trader' : 'organiser';
+      const sanitizedContent = sanitizeString(content);
 
       const msg = await storage.createConversationMessage({
         threadId: thread.id,
         senderType,
-        content,
+        content: sanitizedContent,
       });
       await storage.updateThreadLastMessage(thread.id);
 
@@ -3459,7 +3497,7 @@ export async function registerRoutes(
         await storage.createOrganiserNotification({
           type: 'message',
           title: `Re: ${thread.subject}`,
-          content: content.length > 100 ? content.substring(0, 100) + '...' : content,
+          content: sanitizedContent.length > 100 ? sanitizedContent.substring(0, 100) + '...' : sanitizedContent,
           traderId: thread.traderId,
           traderName: trader?.businessName || 'Unknown Trader',
         });
@@ -3487,10 +3525,9 @@ export async function registerRoutes(
 
   app.patch("/api/conversations/:threadId/read", requiresAuth, async (req, res) => {
     try {
-      const side = isTraderRole(req) ? 'trader' : (req.body.side || 'organiser');
-      if (!['trader', 'organiser'].includes(side)) {
-        return res.status(400).json({ error: "side must be 'trader' or 'organiser'" });
-      }
+      const sideSchema = z.object({ side: z.enum(['trader', 'organiser']).optional() });
+      const parsed = sideSchema.parse(req.body);
+      const side = isTraderRole(req) ? 'trader' : (parsed.side || 'organiser');
       if (isTraderRole(req)) {
         const thread = await storage.getConversationThread(req.params.threadId);
         if (!thread || thread.traderId !== req.session.user!.entityId) return denyAccess(res);
@@ -3515,13 +3552,12 @@ export async function registerRoutes(
 
   app.post("/api/booking-summary/send", requireStaff, async (req, res) => {
     try {
-      const { traderIds, startDate, endDate } = req.body;
-      if (!traderIds || !Array.isArray(traderIds) || traderIds.length === 0) {
-        return res.status(400).json({ error: "traderIds array is required" });
-      }
-      if (!startDate || !endDate) {
-        return res.status(400).json({ error: "startDate and endDate are required (YYYY-MM-DD)" });
-      }
+      const bookingSummarySchema = z.object({
+        traderIds: z.array(z.string().max(100)).min(1, "traderIds array is required").max(1000),
+        startDate: z.string().max(20),
+        endDate: z.string().max(20),
+      });
+      const { traderIds, startDate, endDate } = bookingSummarySchema.parse(req.body);
       if (startDate > endDate) {
         return res.status(400).json({ error: "startDate must be before or equal to endDate" });
       }
@@ -3635,10 +3671,11 @@ export async function registerRoutes(
 
   app.get("/api/booking-summary/preview/:traderId", requiresAuth, enforceTraderScope(), async (req, res) => {
     try {
-      const { startDate, endDate } = req.query;
-      if (!startDate || !endDate) {
-        return res.status(400).json({ error: "startDate and endDate query params required" });
-      }
+      const dateQuerySchema = z.object({
+        startDate: z.string().max(20),
+        endDate: z.string().max(20),
+      });
+      const { startDate, endDate } = dateQuerySchema.parse(req.query);
 
       const trader = await storage.getTraderById(req.params.traderId);
       if (!trader) {
@@ -3721,14 +3758,24 @@ export async function registerRoutes(
 
   app.post("/api/staff-members", requireOrganiser, async (req, res) => {
     try {
-      const emailCheck = await storage.isEmailInUse(req.body.email);
+      const staffCreateSchema = z.object({
+        name: z.string().min(1).max(200),
+        email: z.string().email().max(254),
+        role: z.string().max(50).optional(),
+        canApproveDocuments: z.boolean().optional(),
+        canManageWaitlist: z.boolean().optional(),
+        canManageMarkets: z.boolean().optional(),
+      });
+      const staffInput = staffCreateSchema.parse(req.body);
+      
+      const emailCheck = await storage.isEmailInUse(staffInput.email);
       if (emailCheck.inUse) {
         return res.status(409).json({ error: `This email is already in use by an existing ${emailCheck.usedBy}.` });
       }
 
       const crypto = await import("crypto");
       const inviteToken = crypto.randomBytes(32).toString("hex");
-      const data = insertStaffMemberSchema.parse({ ...req.body, inviteToken });
+      const data = insertStaffMemberSchema.parse({ ...sanitizeObject(staffInput), inviteToken });
       const staff = await storage.createStaffMember(data);
 
       try {
@@ -3764,7 +3811,7 @@ export async function registerRoutes(
         canManageWaitlist: z.boolean().optional(),
         canManageMarkets: z.boolean().optional(),
       });
-      const data = updateSchema.parse(req.body);
+      const data = sanitizeObject(updateSchema.parse(req.body));
       const staff = await storage.updateStaffMember(req.params.id, data);
       if (!staff) {
         return res.status(404).json({ error: "Staff member not found" });
@@ -3802,7 +3849,7 @@ export async function registerRoutes(
         nextOfKinPhone: z.string().optional(),
         nextOfKinRelation: z.string().optional(),
       });
-      const profileData = profileSchema.parse(req.body);
+      const profileData = sanitizeObject(profileSchema.parse(req.body));
       if (req.session.user!.role === 'market_manager' && req.params.id !== req.session.user!.entityId) {
         return res.status(403).json({ error: "Access denied. You can only update your own profile." });
       }
@@ -3852,7 +3899,7 @@ export async function registerRoutes(
         nextOfKinRelation: z.string().optional(),
         password: z.string().min(8, "Password must be at least 8 characters"),
       });
-      const profileData = profileSchema.parse(req.body);
+      const profileData = sanitizeObject(profileSchema.parse(req.body));
       const staff = await storage.getStaffMemberByInviteToken(req.params.token);
       if (!staff) {
         return res.status(404).json({ error: "Invalid invite link" });
@@ -4042,7 +4089,7 @@ export async function registerRoutes(
   // Submit scorecard feedback (market manager or organiser)
   app.post("/api/scorecard-feedback", requireStaff, async (req, res) => {
     try {
-      const data = insertScorecardFeedbackSchema.parse(req.body);
+      const data = sanitizeObject(insertScorecardFeedbackSchema.parse(req.body));
       const feedback = await storage.createScorecardFeedback(data);
       res.status(201).json(feedback);
     } catch (error: any) {
@@ -4068,7 +4115,7 @@ export async function registerRoutes(
   // Create a scorecard note (organiser only)
   app.post("/api/scorecard-notes", requireOrganiser, async (req, res) => {
     try {
-      const data = insertScorecardNoteSchema.parse(req.body);
+      const data = sanitizeObject(insertScorecardNoteSchema.parse(req.body));
       const note = await storage.createScorecardNote(data);
       res.status(201).json(note);
     } catch (error: any) {
@@ -4164,7 +4211,7 @@ export async function registerRoutes(
   app.get("/api/markets/:marketId/trader-checks", requireStaff, async (req, res) => {
     try {
       const checks = await storage.getTraderChecksByMarketId(req.params.marketId);
-      const dateFilter = req.query.date as string | undefined;
+      const dateFilter = req.query.date ? z.string().max(20).parse(req.query.date) : undefined;
       const filtered = dateFilter ? checks.filter(c => c.checkDate === dateFilter) : checks;
       res.json(filtered);
     } catch (error) {
@@ -4176,7 +4223,7 @@ export async function registerRoutes(
   app.get("/api/markets/:marketId/trader-checks/:traderId", requireStaff, async (req, res) => {
     try {
       const today = new Date().toISOString().split("T")[0];
-      const dateParam = (req.query.date as string) || today;
+      const dateParam = req.query.date ? z.string().max(20).parse(req.query.date) : today;
       const check = await storage.getTraderCheck(req.params.marketId, req.params.traderId, dateParam);
       res.json(check || null);
     } catch (error) {
