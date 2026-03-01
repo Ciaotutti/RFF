@@ -40,7 +40,7 @@ export const sessionMiddleware = session({
   cookie: {
     secure: true,
     httpOnly: true,
-    maxAge: 7 * 24 * 60 * 60 * 1000,
+    maxAge: 12 * 60 * 60 * 1000,
     sameSite: isReplit ? "none" as const : "lax" as const,
   },
 });
@@ -145,7 +145,11 @@ export function setupAuth(app: Express) {
         console.error("Logout error:", err);
         return res.status(500).json({ error: "Logout failed" });
       }
-      res.clearCookie("connect.sid");
+      res.clearCookie("connect.sid", {
+        secure: true,
+        httpOnly: true,
+        sameSite: isReplit ? "none" as const : "lax" as const,
+      });
       res.json({ success: true });
     });
   });

@@ -79,7 +79,8 @@ Organisers can send consolidated booking summaries to traders as in-app messages
 ### Authentication & Role-Based Access
 - **Provider**: Auth0 (session-based Resource Owner Password Grant — no redirects, keeps branded login page)
 - **Session Storage**: PostgreSQL via `connect-pg-simple`
-- **Session Data**: Includes `role` ("organiser" | "market_manager" | "trader") and `entityId` (staff member or trader ID)
+- **Session Cookie**: `connect.sid` — `HttpOnly`, `Secure`, `SameSite=Lax` (or `None` on Replit), 12-hour expiration. Logout clears cookie with matching options.
+- **Session Data**: Includes `role` ("organiser" | "market_manager" | "trader") and `entityId` (staff member or trader ID). No passwords, API keys, or sensitive PII stored in session.
 - **Routes**: `/api/auth/login`, `/api/auth/logout`, `/api/auth/me`
 - **Frontend**: `useAuth` hook (`client/src/hooks/useAuth.ts`) provides `isAuthenticated`, `user`, `role`, `login()`, `logout()`
 - **Middleware** (`server/auth.ts`): `requiresAuth`, `requireOrganiser`, `requireStaff`, `requireTrader`
