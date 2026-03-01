@@ -158,10 +158,22 @@ export default function OrganiserEvents() {
     const formData = new FormData(form);
     
     const selectedCategory = marketCategories.find(c => c.id === selectedCategoryId);
-    if (!selectedCategory) {
+    const startDate = (formData.get('startDate') as string)?.trim();
+    const startTime = (formData.get('startTime') as string)?.trim();
+    const endTime = (formData.get('endTime') as string)?.trim();
+    const capacity = (formData.get('capacity') as string)?.trim();
+
+    const missingFields: string[] = [];
+    if (!selectedCategory) missingFields.push("Market");
+    if (!startDate) missingFields.push("Start Date");
+    if (!startTime) missingFields.push("Start Time");
+    if (!endTime) missingFields.push("End Time");
+    if (!capacity) missingFields.push("Capacity");
+
+    if (missingFields.length > 0) {
       toast({
-        title: "Error",
-        description: "Please select a market.",
+        title: "Missing Details",
+        description: `Please fill in the following: ${missingFields.join(", ")}.`,
         variant: "destructive"
       });
       setIsSubmitting(false);
@@ -169,7 +181,6 @@ export default function OrganiserEvents() {
     }
 
     try {
-      const startDate = formData.get('startDate') as string;
       const endDate = formData.get('endDate') as string;
       
       const response = await fetch('/api/markets', {
@@ -179,19 +190,19 @@ export default function OrganiserEvents() {
           organiserId: ORGANISER_ID,
           categoryId: selectedCategoryId,
           name: selectedCategory.name,
-          location: selectedCategory.location || '',
+          location: selectedCategory.location || selectedCategory.name,
           date: startDate,
-          endDate: endDate || null,
-          startTime: formData.get('startTime') || '09:00',
-          endTime: formData.get('endTime') || '17:00',
-          capacity: formData.get('capacity') || '50',
+          endDate: endDate || undefined,
+          startTime: startTime,
+          endTime: endTime,
+          capacity: capacity,
           status: 'upcoming',
-          wasteFacilities: formData.get('wasteFacilities') || null,
-          waterFacilities: formData.get('waterFacilities') || null,
-          loadingBays: formData.get('loadingBays') || null,
-          keyContactDetails: formData.get('keyContactDetails') || null,
-          wifiName: formData.get('wifiName') || null,
-          wifiPassword: formData.get('wifiPassword') || null,
+          wasteFacilities: formData.get('wasteFacilities') || undefined,
+          waterFacilities: formData.get('waterFacilities') || undefined,
+          loadingBays: formData.get('loadingBays') || undefined,
+          keyContactDetails: formData.get('keyContactDetails') || undefined,
+          wifiName: formData.get('wifiName') || undefined,
+          wifiPassword: formData.get('wifiPassword') || undefined,
         })
       });
 
@@ -210,7 +221,7 @@ export default function OrganiserEvents() {
     } catch (error) {
       toast({
         title: "Error",
-        description: "Failed to create event. Please try again.",
+        description: "Failed to create event. Please check all details are filled in and try again.",
         variant: "destructive"
       });
     } finally {
@@ -240,17 +251,17 @@ export default function OrganiserEvents() {
           name: marketToRepeat.name,
           location: marketToRepeat.location,
           date: repeatStartDate,
-          endDate: repeatEndDate || null,
+          endDate: repeatEndDate || undefined,
           startTime: marketToRepeat.startTime,
           endTime: marketToRepeat.endTime,
           capacity: marketToRepeat.capacity,
           status: 'upcoming',
-          wasteFacilities: marketToRepeat.wasteFacilities,
-          waterFacilities: marketToRepeat.waterFacilities,
-          loadingBays: marketToRepeat.loadingBays,
-          keyContactDetails: marketToRepeat.keyContactDetails,
-          wifiName: marketToRepeat.wifiName,
-          wifiPassword: marketToRepeat.wifiPassword,
+          wasteFacilities: marketToRepeat.wasteFacilities || undefined,
+          waterFacilities: marketToRepeat.waterFacilities || undefined,
+          loadingBays: marketToRepeat.loadingBays || undefined,
+          keyContactDetails: marketToRepeat.keyContactDetails || undefined,
+          wifiName: marketToRepeat.wifiName || undefined,
+          wifiPassword: marketToRepeat.wifiPassword || undefined,
         })
       });
 
