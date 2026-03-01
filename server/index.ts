@@ -85,6 +85,10 @@ declare module "http" {
   }
 }
 
+app.get("/health", (_req, res) => {
+  res.status(200).json({ status: "ok" });
+});
+
 const isProduction = process.env.NODE_ENV === "production";
 
 if (isProduction) {
@@ -125,10 +129,6 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   }
 
   next();
-});
-
-app.get("/health", (_req, res) => {
-  res.status(200).json({ status: "ok" });
 });
 
 app.use(
@@ -281,7 +281,7 @@ import { startDocumentExpiryScheduler } from "./services/documentExpiryScheduler
     },
     () => {
       log(`serving on port ${port}`);
-      startDocumentExpiryScheduler();
+      setTimeout(() => startDocumentExpiryScheduler(), 5000);
     },
   );
 })();
