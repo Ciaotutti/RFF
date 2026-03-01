@@ -60,6 +60,13 @@ The application uses Socket.io for real-time updates. WebSocket connections requ
   - `X-Powered-By` disabled
   - HTTP-to-HTTPS redirect via `x-forwarded-proto` header check (Replit terminates TLS at proxy)
   - In production, `server/static.ts` injects the CSP nonce into HTML `<script>` tags before serving
+- **Rate Limiting** (`server/rateLimit.ts`): Tiered rate limiting using `express-rate-limit` applied across all API endpoints:
+  - **General**: 100 requests/minute per IP on all `/api/*` routes (organisers whitelisted)
+  - **Authentication**: 5 attempts per 15 minutes per IP+email on login, setup, invite acceptance routes
+  - **File Uploads**: 5 uploads/minute per user on document/photo upload endpoints
+  - **Expensive Operations**: 10 requests/minute per user on AI parsing, exports, bulk messaging, duplicate detection
+  - **Re-authentication**: 5 attempts per 15 minutes per IP+email on password verification routes
+  - Returns 429 with `Retry-After` header and JSON error message. Violations logged with IP, user, role, and path.
 - **Accessibility**: All icon-only buttons have descriptive `aria-label` attributes.
 
 ### Category-Based Market Access

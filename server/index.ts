@@ -5,6 +5,7 @@ import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { setupAuth, requiresAuth, sessionMiddleware } from "./auth";
+import { generalLimiter } from "./rateLimit";
 import { createServer } from "http";
 import { Server as SocketIOServer } from "socket.io";
 import path from "path";
@@ -116,6 +117,8 @@ app.use(
 app.use(express.urlencoded({ extended: false, limit: "1mb" }));
 
 setupAuth(app);
+
+app.use("/api", generalLimiter);
 
 const uploadsDir = path.join(process.cwd(), 'uploads');
 app.get('/uploads/:filename', requiresAuth, async (req, res) => {

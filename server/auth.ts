@@ -3,6 +3,7 @@ import connectPgSimple from "connect-pg-simple";
 import type { Express, Request, Response, NextFunction } from "express";
 import { z } from "zod";
 import { storage } from "./storage";
+import { authLimiter } from "./rateLimit";
 
 declare module "express-session" {
   interface SessionData {
@@ -50,7 +51,7 @@ export function setupAuth(app: Express) {
 
   app.use(sessionMiddleware);
 
-  app.post("/api/auth/login", async (req: Request, res: Response) => {
+  app.post("/api/auth/login", authLimiter, async (req: Request, res: Response) => {
     try {
       const loginSchema = z.object({
         email: z.string().email(),

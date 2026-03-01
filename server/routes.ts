@@ -3,6 +3,7 @@ import type { Server } from "http";
 import { storage } from "./storage";
 import { io } from "./index";
 import { requiresAuth, requireOrganiser, requireStaff, enforceTraderScope, verifyAuth0Credentials } from "./auth";
+import { authLimiter, uploadLimiter, expensiveOpLimiter, reauthLimiter } from "./rateLimit";
 import { 
   insertTraderSchema, insertEmployeeSchema, insertMarketSchema, 
   insertTraderMarketInvitationSchema, insertMarketCategorySchema, insertTraderCategoryAccessSchema, 
@@ -32,44 +33,6 @@ const paginationSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(100),
   offset: z.coerce.number().int().min(0).default(0),
 });
-
-const reauthAttempts = new Map<string, { count: number; lastAttempt: number }>();
-const REAUTH_MAX_ATTEMPTS = 5;
-const REAUTH_WINDOW_MS = 15 * 60 * 1000;
-
-function checkReauthRateLimit(req: Request): { allowed: boolean; retryAfterMs?: number } {
-  const key = req.session.user?.email || req.ip || "unknown";
-  const now = Date.now();
-  const record = reauthAttempts.get(key);
-
-  if (record && (now - record.lastAttempt) > REAUTH_WINDOW_MS) {
-    reauthAttempts.delete(key);
-  }
-
-  const current = reauthAttempts.get(key);
-  if (current && current.count >= REAUTH_MAX_ATTEMPTS) {
-    const retryAfterMs = REAUTH_WINDOW_MS - (now - current.lastAttempt);
-    return { allowed: false, retryAfterMs };
-  }
-
-  return { allowed: true };
-}
-
-function recordReauthFailure(req: Request) {
-  const key = req.session.user?.email || req.ip || "unknown";
-  const record = reauthAttempts.get(key);
-  if (record) {
-    record.count++;
-    record.lastAttempt = Date.now();
-  } else {
-    reauthAttempts.set(key, { count: 1, lastAttempt: Date.now() });
-  }
-}
-
-function clearReauthFailures(req: Request) {
-  const key = req.session.user?.email || req.ip || "unknown";
-  reauthAttempts.delete(key);
-}
 import { parseISO, isToday, isBefore, startOfDay } from "date-fns";
 import type { Request, Response } from "express";
 
@@ -204,7 +167,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/auth/setup", async (req, res) => {
+  app.post("/api/auth/setup", authLimiter, async (req, res) => {
     try {
       const staffList = await storage.getAllStaffMembers();
       const hasAuth0User = staffList.some(s => s.auth0UserId);
@@ -505,7 +468,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/market-categories/:id/upload-document", requireStaff, upload.single('file'), async (req, res) => {
+  app.post("/api/market-categories/:id/upload-document", requireStaff, uploadLimiter, upload.single('file'), async (req, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ error: "No file uploaded" });
@@ -742,39 +705,25 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/organiser/verify-password", requireOrganiser, async (req, res) => {
+  app.post("/api/organiser/verify-password", requireOrganiser, reauthLimiter, async (req, res) => {
     try {
-      const rateCheck = checkReauthRateLimit(req);
-      if (!rateCheck.allowed) {
-        const retryMinutes = Math.ceil((rateCheck.retryAfterMs || 0) / 60000);
-        return res.status(429).json({ error: `Too many failed attempts. Please try again in ${retryMinutes} minute(s).` });
-      }
-
       const verifySchema = z.object({ password: z.string().min(1).max(128) });
       const { password } = verifySchema.parse(req.body);
       const email = req.session.user!.email;
 
       const result = await verifyAuth0Credentials(email, password);
       if (!result.success) {
-        recordReauthFailure(req);
         return res.status(403).json({ error: result.error || "Incorrect password" });
       }
 
-      clearReauthFailures(req);
       res.json({ verified: true });
     } catch (error) {
       res.status(500).json({ error: "Verification failed" });
     }
   });
 
-  app.post("/api/markets/:id/cancel", requireOrganiser, async (req, res) => {
+  app.post("/api/markets/:id/cancel", requireOrganiser, reauthLimiter, async (req, res) => {
     try {
-      const rateCheck = checkReauthRateLimit(req);
-      if (!rateCheck.allowed) {
-        const retryMinutes = Math.ceil((rateCheck.retryAfterMs || 0) / 60000);
-        return res.status(429).json({ error: `Too many failed attempts. Please try again in ${retryMinutes} minute(s).` });
-      }
-
       const cancelSchema = z.object({
         password: z.string().min(1).max(128),
         reason: z.string().max(2000).optional(),
@@ -786,11 +735,8 @@ export async function registerRoutes(
 
       const result = await verifyAuth0Credentials(email, password);
       if (!result.success) {
-        recordReauthFailure(req);
         return res.status(403).json({ error: result.error || "Incorrect password" });
       }
-
-      clearReauthFailures(req);
 
       const market = await storage.updateMarket(req.params.id, {
         status: "cancelled",
@@ -883,7 +829,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/markets/:marketId/documents", requireStaff, upload.single('file'), async (req, res) => {
+  app.post("/api/markets/:marketId/documents", requireStaff, uploadLimiter, upload.single('file'), async (req, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ error: "No file uploaded" });
@@ -1966,7 +1912,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/trader-applications/duplicates", requireOrganiser, async (_req, res) => {
+  app.get("/api/trader-applications/duplicates", requireOrganiser, expensiveOpLimiter, async (_req, res) => {
     try {
       const allApplications = await storage.getAllTraderApplications();
       const allTraders = await storage.getAllTraders();
@@ -2341,7 +2287,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/markets/:marketId/photos", requireStaff, async (req, res) => {
+  app.post("/api/markets/:marketId/photos", requireStaff, uploadLimiter, async (req, res) => {
     try {
       const validatedData = insertMarketPhotoSchema.parse({
         ...req.body,
@@ -2737,7 +2683,7 @@ export async function registerRoutes(
   });
 
   // File upload endpoint - handles actual file uploads with multer
-  app.post("/api/documents/upload", requiresAuth, upload.single('file'), async (req, res) => {
+  app.post("/api/documents/upload", requiresAuth, uploadLimiter, upload.single('file'), async (req, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ error: "No file uploaded" });
@@ -3022,7 +2968,7 @@ export async function registerRoutes(
   // AI Document Parsing Endpoints
   
   // Trigger AI parsing for a document
-  app.post("/api/documents/:id/parse", requiresAuth, async (req, res) => {
+  app.post("/api/documents/:id/parse", requiresAuth, expensiveOpLimiter, async (req, res) => {
     try {
       const document = await storage.getDocumentById(req.params.id);
       if (!document) {
@@ -3148,7 +3094,7 @@ export async function registerRoutes(
   });
 
   // Create expiry notifications for traders and organisers
-  app.post("/api/documents/send-expiry-alerts", requireStaff, async (_req, res) => {
+  app.post("/api/documents/send-expiry-alerts", requireStaff, expensiveOpLimiter, async (_req, res) => {
     try {
       const allDocuments = await storage.getAllComplianceDocuments();
       const expiringDocuments = allDocuments.filter((doc) => {
@@ -3196,7 +3142,7 @@ export async function registerRoutes(
   });
 
   // Export traders endpoint - returns all data needed for CSV export
-  app.get("/api/traders/export/xlsx", requireOrganiser, async (_req, res) => {
+  app.get("/api/traders/export/xlsx", requireOrganiser, expensiveOpLimiter, async (_req, res) => {
     try {
       const ExcelJS = await import("exceljs");
       const [allTraders, allCategoryAccess, categories] = await Promise.all([
@@ -3249,7 +3195,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/traders/export/data", requireOrganiser, async (_req, res) => {
+  app.get("/api/traders/export/data", requireOrganiser, expensiveOpLimiter, async (_req, res) => {
     try {
       const [traders, allDocuments, allCategoryAccess, allInvitations, marketCategories] = await Promise.all([
         storage.getAllTraders(),
@@ -3565,7 +3511,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/booking-summary/send", requireStaff, async (req, res) => {
+  app.post("/api/booking-summary/send", requireStaff, expensiveOpLimiter, async (req, res) => {
     try {
       const bookingSummarySchema = z.object({
         traderIds: z.array(z.string().max(100)).min(1, "traderIds array is required").max(1000),
@@ -3903,7 +3849,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/staff-invite/:token", async (req, res) => {
+  app.patch("/api/staff-invite/:token", authLimiter, async (req, res) => {
     try {
       const profileSchema = z.object({
         name: z.string().optional(),
@@ -3980,7 +3926,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/trader-invite/:token/accept", async (req, res) => {
+  app.post("/api/trader-invite/:token/accept", authLimiter, async (req, res) => {
     try {
       const acceptSchema = z.object({
         password: z.string().min(8, "Password must be at least 8 characters"),
