@@ -1,3 +1,6 @@
+import { validateEnv } from "./env";
+validateEnv();
+
 import { db } from "./db";
 import { traders } from "@shared/schema";
 

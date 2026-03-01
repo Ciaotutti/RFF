@@ -18,9 +18,9 @@ declare module "express-session" {
   }
 }
 
-const AUTH0_DOMAIN = process.env.AUTH0_DOMAIN!;
-const AUTH0_CLIENT_ID = process.env.AUTH0_CLIENT_ID!;
-const AUTH0_CLIENT_SECRET = process.env.AUTH0_CLIENT_SECRET!;
+const AUTH0_DOMAIN = process.env.AUTH0_DOMAIN as string;
+const AUTH0_CLIENT_ID = process.env.AUTH0_CLIENT_ID as string;
+const AUTH0_CLIENT_SECRET = process.env.AUTH0_CLIENT_SECRET as string;
 
 const PgSession = connectPgSimple(session);
 const isReplit = !!process.env.REPL_ID;
@@ -30,7 +30,7 @@ export const sessionStore = new PgSession({
   createTableIfMissing: true,
 });
 
-export const sessionSecret = AUTH0_CLIENT_SECRET || "dev-session-secret";
+export const sessionSecret = AUTH0_CLIENT_SECRET;
 
 export const sessionMiddleware = session({
   store: sessionStore,

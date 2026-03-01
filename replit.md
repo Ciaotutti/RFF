@@ -89,7 +89,8 @@ Organisers can send consolidated booking summaries to traders as in-app messages
 - **Login Flow**: Single login page (no role tabs); server determines role from Auth0 user ID lookup and returns `redirectTo`
 - **Auth0 Management API**: Used via `server/auth0Management.ts` to create users when staff/traders accept invitations
 - **Re-authentication**: High-impact actions (e.g., market cancellation) require organisers to re-enter their Auth0 password for identity confirmation, with rate limiting (5 attempts per 15 minutes)
-- **Configuration**: Auth0 domain, client ID stored as env vars; AUTH0_CLIENT_SECRET stored as Replit secret
+- **Configuration**: All Auth0 credentials (AUTH0_DOMAIN, AUTH0_CLIENT_ID, AUTH0_CLIENT_SECRET) stored as Replit secrets
+- **Environment Validation**: `server/env.ts` validates all required env vars (DATABASE_URL, AUTH0_DOMAIN, AUTH0_CLIENT_ID, AUTH0_CLIENT_SECRET) at startup with clear error messages
 
 ### Email (Resend)
 - **Integration**: Resend via Replit connector
