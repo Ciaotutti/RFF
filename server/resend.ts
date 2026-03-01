@@ -49,10 +49,10 @@ export async function sendStaffInviteEmail(params: {
 }) {
   const { client, fromEmail } = await getUncachableResendClient();
 
-  const baseUrl = process.env.REPLIT_DEV_DOMAIN
-    ? `https://${process.env.REPLIT_DEV_DOMAIN}`
-    : process.env.REPLIT_DEPLOYMENT_URL
+  const baseUrl = process.env.REPLIT_DEPLOYMENT_URL
     ? `https://${process.env.REPLIT_DEPLOYMENT_URL}`
+    : process.env.REPLIT_DEV_DOMAIN
+    ? `https://${process.env.REPLIT_DEV_DOMAIN}`
     : 'http://localhost:5000';
 
   const inviteUrl = `${baseUrl}/staff-invite/${params.inviteToken}`;
@@ -143,10 +143,10 @@ export async function sendTraderInviteEmail(params: {
 }) {
   const { client, fromEmail } = await getUncachableResendClient();
 
-  const baseUrl = process.env.REPLIT_DEV_DOMAIN
-    ? `https://${process.env.REPLIT_DEV_DOMAIN}`
-    : process.env.REPLIT_DEPLOYMENT_URL
+  const baseUrl = process.env.REPLIT_DEPLOYMENT_URL
     ? `https://${process.env.REPLIT_DEPLOYMENT_URL}`
+    : process.env.REPLIT_DEV_DOMAIN
+    ? `https://${process.env.REPLIT_DEV_DOMAIN}`
     : 'http://localhost:5000';
 
   const inviteUrl = `${baseUrl}/trader-invite/${params.inviteToken}`;
