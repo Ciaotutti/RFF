@@ -2163,6 +2163,33 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/traders/:traderId/resend-invite", requireOrganiser, validateParams(traderIdParamsSchema), async (req, res) => {
+    try {
+      const trader = await storage.getTraderById(req.params.traderId);
+      if (!trader) {
+        return res.status(404).json({ error: "Trader not found" });
+      }
+      if (!trader.inviteToken) {
+        return res.status(400).json({ error: "No invite token found for this trader" });
+      }
+      if (trader.inviteStatus === "accepted") {
+        return res.status(400).json({ error: "This trader has already accepted their invite" });
+      }
+
+      await sendTraderInviteEmail({
+        to: trader.email,
+        traderName: trader.contactName,
+        businessName: trader.businessName,
+        inviteToken: trader.inviteToken,
+      });
+
+      res.json({ message: "Invite email resent successfully" });
+    } catch (error) {
+      console.error("Error resending trader invite:", error);
+      res.status(500).json({ error: "Failed to resend invite email" });
+    }
+  });
+
   app.delete("/api/trader-applications/:id", requireOrganiser, validateParams(idParamsSchema), async (req, res) => {
     try {
       const success = await storage.deleteTraderApplication(req.params.id);

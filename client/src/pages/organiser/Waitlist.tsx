@@ -193,6 +193,16 @@ export default function Waitlist() {
     }
   });
 
+  const resendInviteMutation = useMutation({
+    mutationFn: async (traderId: string) => {
+      const res = await apiRequest('POST', `/api/traders/${traderId}/resend-invite`);
+      return res.json();
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to resend invite email.", variant: "destructive" });
+    }
+  });
+
   const sendApprovalMessageMutation = useMutation({
     mutationFn: async ({ traderId, subject, content }: { traderId: string; subject: string; content: string }) => {
       const res = await apiRequest('POST', '/api/conversations', {
@@ -902,6 +912,8 @@ export default function Waitlist() {
                     if (selectedApplication) {
                       setApprovedApplication(selectedApplication);
                       setInviteEmail(selectedApplication.email);
+                      const matchedTrader = duplicateMap[selectedApplication.id]?.matchedTraders?.[0];
+                      setApprovedTraderId(matchedTrader?.id || null);
                       setDetailsDialogOpen(false);
                       setInviteDialogOpen(true);
                     }
@@ -1023,12 +1035,15 @@ export default function Waitlist() {
             </Button>
             <Button 
               onClick={() => {
-                if (approvedTraderId && customApprovalMessage.trim() && approvedApplication) {
-                  sendApprovalMessageMutation.mutate({
-                    traderId: approvedTraderId,
-                    subject: `Welcome to Real Food Markets, ${approvedApplication.contactName}!`,
-                    content: customApprovalMessage,
-                  });
+                if (approvedTraderId) {
+                  resendInviteMutation.mutate(approvedTraderId);
+                  if (customApprovalMessage.trim() && approvedApplication) {
+                    sendApprovalMessageMutation.mutate({
+                      traderId: approvedTraderId,
+                      subject: `Welcome to Real Food Markets, ${approvedApplication.contactName}!`,
+                      content: customApprovalMessage,
+                    });
+                  }
                 }
                 setInviteDialogOpen(false);
                 setApprovedApplication(null);
