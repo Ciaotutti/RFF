@@ -33,7 +33,12 @@ The application uses Socket.io for real-time updates. WebSocket connections requ
 - **ORM**: Drizzle ORM
 - **Schema**: Defined in `shared/schema.ts`
 - **Migrations**: Drizzle Kit
-- **Indexes**: Foreign key indexes on `compliance_documents(trader_id)`, `trader_market_invitations(trader_id, market_id)`, `trader_category_access(trader_id, category_id)`, `trader_interest_requests(trader_id, market_id)`, `trader_notifications(trader_id)`, `markets(category_id)`
+- **Connection Pooling**: `server/db.ts` configured with max 20 connections, 30s idle timeout, 5s connection timeout
+- **Indexes**: ~46 indexes across all tables covering foreign keys, WHERE clause columns, and JOIN conditions. Every FK column and frequently filtered column is indexed.
+- **Query Caching**: `server/cache.ts` provides in-memory TTL cache for expensive queries (market categories 300s, notification counts 30s, document stats 60s, activity log count 60s). Cache is invalidated on relevant mutations.
+- **Pagination**: All list endpoints support `?limit=N&offset=N` query params, capped at 100 items max per page. Internal callers (exports, duplicate checks) can bypass pagination by omitting params.
+- **N+1 Prevention**: Multi-step queries (getCategoriesForTrader, getMarketsForTrader, getAcceptedMarketsForTrader, getRelevantMarketsForTrader, getInductionsByTraderId) use JOINs instead of sequential queries. getDocumentStats uses single COUNT with FILTER. upsertTraderCheck uses ON CONFLICT DO UPDATE.
+- **Column Selection**: List endpoints (getAllTradersForList, getAllTraderApplicationsForList) select only essential columns to reduce payload size.
 
 ### Key Design Patterns
 - **Shared Types**: Centralized schema definitions for client and server.

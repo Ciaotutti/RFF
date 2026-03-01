@@ -46,10 +46,12 @@ import {
   staffMembers,
   type StaffMember, type InsertStaffMember,
   activityLogs,
-  type ActivityLog, type InsertActivityLog
+  type ActivityLog, type InsertActivityLog,
+  type TraderListItem, type TraderApplicationListItem
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, ilike, sql, inArray, and, desc } from "drizzle-orm";
+import { cache, CACHE_KEYS, CACHE_TTL } from "./cache";
 
 export interface IStorage {
   // User operations
@@ -58,7 +60,8 @@ export interface IStorage {
   createUser(user: InsertUser): Promise<User>;
   
   // Trader operations
-  getAllTraders(): Promise<Trader[]>;
+  getAllTraders(limit?: number, offset?: number): Promise<Trader[]>;
+  getAllTradersForList(limit?: number, offset?: number): Promise<TraderListItem[]>;
   getTraderById(id: string): Promise<Trader | undefined>;
   getTraderByEmail(email: string): Promise<Trader | undefined>;
   getTraderByAuth0UserId(auth0UserId: string): Promise<Trader | undefined>;
@@ -81,7 +84,7 @@ export interface IStorage {
   createMarketCategory(category: InsertMarketCategory): Promise<MarketCategory>;
   
   // Market operations (individual event dates)
-  getAllMarkets(): Promise<Market[]>;
+  getAllMarkets(limit?: number, offset?: number): Promise<Market[]>;
   getMarketById(id: string): Promise<Market | undefined>;
   getMarketsByOrganiserId(organiserId: string): Promise<Market[]>;
   getMarketsByCategoryId(categoryId: string): Promise<Market[]>;
@@ -125,7 +128,7 @@ export interface IStorage {
   deleteMessageTemplate(id: string): Promise<boolean>;
   
   // Message operations
-  getAllMessages(): Promise<Message[]>;
+  getAllMessages(limit?: number, offset?: number): Promise<Message[]>;
   getMessageById(id: string): Promise<Message | undefined>;
   createMessage(message: InsertMessage): Promise<Message>;
   updateMessage(id: string, message: Partial<InsertMessage>): Promise<Message | undefined>;
@@ -143,7 +146,8 @@ export interface IStorage {
   getUnreadCount(traderId: string): Promise<number>;
   
   // Trader application operations
-  getAllTraderApplications(): Promise<TraderApplication[]>;
+  getAllTraderApplications(limit?: number, offset?: number): Promise<TraderApplication[]>;
+  getAllTraderApplicationsForList(limit?: number, offset?: number): Promise<TraderApplicationListItem[]>;
   getTraderApplicationsByStatus(status: string): Promise<TraderApplication[]>;
   getTraderApplicationById(id: string): Promise<TraderApplication | undefined>;
   createTraderApplication(application: InsertTraderApplication): Promise<TraderApplication>;
@@ -158,7 +162,7 @@ export interface IStorage {
   updateCheckIn(id: string, checkIn: Partial<InsertTraderCheckIn>): Promise<TraderCheckIn | undefined>;
   
   // Organiser notification operations
-  getAllOrganiserNotifications(): Promise<OrganiserNotification[]>;
+  getAllOrganiserNotifications(limit?: number, offset?: number): Promise<OrganiserNotification[]>;
   getUnreadOrganiserNotifications(): Promise<OrganiserNotification[]>;
   getOrganiserNotificationCount(): Promise<number>;
   getOrganiserUnreadMessageCount(): Promise<number>;
@@ -186,10 +190,10 @@ export interface IStorage {
   getAllExpiredDocuments(): Promise<(ComplianceDocument & { trader: Trader })[]>;
   getDocumentStats(): Promise<{ pending: number; expired: number; approved: number }>;
   reviewDocument(id: string, status: string, reviewNotes?: string): Promise<ComplianceDocument | undefined>;
-  getAllComplianceDocuments(): Promise<ComplianceDocument[]>;
+  getAllComplianceDocuments(limit?: number, offset?: number): Promise<ComplianceDocument[]>;
   
   // Trader interest request operations
-  getAllInterestRequests(): Promise<TraderInterestRequest[]>;
+  getAllInterestRequests(limit?: number, offset?: number): Promise<TraderInterestRequest[]>;
   getInterestRequestsByTraderId(traderId: string): Promise<TraderInterestRequest[]>;
   getInterestRequestsByMarketId(marketId: string): Promise<TraderInterestRequest[]>;
   getInterestRequestById(id: string): Promise<TraderInterestRequest | undefined>;
@@ -224,7 +228,7 @@ export interface IStorage {
 
   // Conversation operations
   getConversationThreadsByTrader(traderId: string): Promise<(ConversationThread & { traderName: string })[]>;
-  getAllConversationThreads(): Promise<(ConversationThread & { traderName: string })[]>;
+  getAllConversationThreads(limit?: number, offset?: number): Promise<(ConversationThread & { traderName: string })[]>;
   getConversationThread(id: string): Promise<ConversationThread | undefined>;
   createConversationThread(thread: InsertConversationThread): Promise<ConversationThread>;
   getConversationMessages(threadId: string): Promise<ConversationMessage[]>;
@@ -260,13 +264,13 @@ export interface IStorage {
   getActivityLogCount(): Promise<number>;
 
   // All check-ins (for scorecard overview)
-  getAllCheckIns(): Promise<TraderCheckIn[]>;
+  getAllCheckIns(limit?: number, offset?: number): Promise<TraderCheckIn[]>;
 
   // Scorecard feedback operations
   getScorecardFeedbackByTraderId(traderId: string): Promise<ScorecardFeedback[]>;
   getScorecardFeedbackByMarketId(marketId: string): Promise<ScorecardFeedback[]>;
   createScorecardFeedback(feedback: InsertScorecardFeedback): Promise<ScorecardFeedback>;
-  getAllScorecardFeedback(): Promise<ScorecardFeedback[]>;
+  getAllScorecardFeedback(limit?: number, offset?: number): Promise<ScorecardFeedback[]>;
 
   // Scorecard notes operations
   getScorecardNotesByTraderId(traderId: string): Promise<ScorecardNote[]>;
@@ -297,8 +301,26 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Trader operations
-  async getAllTraders(): Promise<Trader[]> {
-    return await db.select().from(traders).orderBy(traders.businessName);
+  async getAllTraders(limit?: number, offset?: number): Promise<Trader[]> {
+    let query = db.select().from(traders).orderBy(traders.businessName);
+    if (limit !== undefined) query = query.limit(limit) as any;
+    if (offset !== undefined) query = query.offset(offset) as any;
+    return await query;
+  }
+
+  async getAllTradersForList(limit?: number, offset?: number): Promise<TraderListItem[]> {
+    let query = db.select({
+      id: traders.id,
+      businessName: traders.businessName,
+      contactName: traders.contactName,
+      email: traders.email,
+      status: traders.status,
+      category: traders.category,
+      primaryTag: traders.primaryTag,
+    }).from(traders).orderBy(traders.businessName);
+    if (limit !== undefined) query = query.limit(limit) as any;
+    if (offset !== undefined) query = query.offset(offset) as any;
+    return await query;
   }
 
   async getTraderById(id: string): Promise<Trader | undefined> {
@@ -385,7 +407,11 @@ export class DatabaseStorage implements IStorage {
 
   // Market category operations
   async getAllMarketCategories(): Promise<MarketCategory[]> {
-    return await db.select().from(marketCategories).orderBy(marketCategories.name);
+    const cached = cache.get<MarketCategory[]>(CACHE_KEYS.ALL_MARKET_CATEGORIES);
+    if (cached) return cached;
+    const result = await db.select().from(marketCategories).orderBy(marketCategories.name);
+    cache.set(CACHE_KEYS.ALL_MARKET_CATEGORIES, result, CACHE_TTL.ALL_MARKET_CATEGORIES);
+    return result;
   }
 
   async getMarketCategoryById(id: string): Promise<MarketCategory | undefined> {
@@ -395,6 +421,7 @@ export class DatabaseStorage implements IStorage {
 
   async createMarketCategory(category: InsertMarketCategory): Promise<MarketCategory> {
     const [newCategory] = await db.insert(marketCategories).values(category).returning();
+    cache.invalidate(CACHE_KEYS.ALL_MARKET_CATEGORIES);
     return newCategory;
   }
 
@@ -404,17 +431,22 @@ export class DatabaseStorage implements IStorage {
       .set({ ...category, updatedAt: new Date() })
       .where(eq(marketCategories.id, id))
       .returning();
+    cache.invalidate(CACHE_KEYS.ALL_MARKET_CATEGORIES);
     return updated || undefined;
   }
 
   async deleteMarketCategory(id: string): Promise<boolean> {
     const result = await db.delete(marketCategories).where(eq(marketCategories.id, id)).returning();
+    cache.invalidate(CACHE_KEYS.ALL_MARKET_CATEGORIES);
     return result.length > 0;
   }
 
   // Market operations (individual event dates)
-  async getAllMarkets(): Promise<Market[]> {
-    return await db.select().from(markets).orderBy(markets.date);
+  async getAllMarkets(limit?: number, offset?: number): Promise<Market[]> {
+    let query = db.select().from(markets).orderBy(markets.date);
+    if (limit !== undefined) query = query.limit(limit) as any;
+    if (offset !== undefined) query = query.offset(offset) as any;
+    return await query;
   }
 
   async getMarketById(id: string): Promise<Market | undefined> {
@@ -478,47 +510,106 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getCategoriesForTrader(traderId: string): Promise<MarketCategory[]> {
-    const access = await this.getCategoryAccessByTraderId(traderId);
-    if (access.length === 0) {
-      return [];
-    }
-    const categoryIds = access.map(a => a.categoryId);
-    return await db.select().from(marketCategories).where(inArray(marketCategories.id, categoryIds)).orderBy(marketCategories.name);
+    const results = await db.select({
+      id: marketCategories.id,
+      name: marketCategories.name,
+      description: marketCategories.description,
+      location: marketCategories.location,
+      siteContacts: marketCategories.siteContacts,
+      locked: marketCategories.locked,
+      marketManualUrl: marketCategories.marketManualUrl,
+      marketManualFileName: marketCategories.marketManualFileName,
+      codeOfConductUrl: marketCategories.codeOfConductUrl,
+      codeOfConductFileName: marketCategories.codeOfConductFileName,
+      emergencyContacts: marketCategories.emergencyContacts,
+      keyLocations: marketCategories.keyLocations,
+      quickReference: marketCategories.quickReference,
+      createdAt: marketCategories.createdAt,
+      updatedAt: marketCategories.updatedAt,
+    })
+      .from(traderCategoryAccess)
+      .innerJoin(marketCategories, eq(traderCategoryAccess.categoryId, marketCategories.id))
+      .where(eq(traderCategoryAccess.traderId, traderId))
+      .orderBy(marketCategories.name);
+    return results;
   }
 
   async getMarketsForTrader(traderId: string): Promise<Market[]> {
-    const categories = await this.getCategoriesForTrader(traderId);
-    if (categories.length === 0) {
-      return [];
-    }
-    const categoryIds = categories.map(c => c.id);
-    return await db.select().from(markets).where(inArray(markets.categoryId, categoryIds)).orderBy(markets.date);
+    const results = await db.selectDistinctOn([markets.id], {
+      id: markets.id,
+      organiserId: markets.organiserId,
+      categoryId: markets.categoryId,
+      name: markets.name,
+      location: markets.location,
+      date: markets.date,
+      endDate: markets.endDate,
+      startTime: markets.startTime,
+      endTime: markets.endTime,
+      capacity: markets.capacity,
+      status: markets.status,
+      cancellationReason: markets.cancellationReason,
+      wasteFacilities: markets.wasteFacilities,
+      waterFacilities: markets.waterFacilities,
+      loadingBays: markets.loadingBays,
+      keyContactDetails: markets.keyContactDetails,
+      wifiName: markets.wifiName,
+      wifiPassword: markets.wifiPassword,
+      createdAt: markets.createdAt,
+      updatedAt: markets.updatedAt,
+    })
+      .from(traderCategoryAccess)
+      .innerJoin(marketCategories, eq(traderCategoryAccess.categoryId, marketCategories.id))
+      .innerJoin(markets, eq(markets.categoryId, marketCategories.id))
+      .where(eq(traderCategoryAccess.traderId, traderId))
+      .orderBy(markets.id, markets.date);
+    return results;
   }
 
   async getAcceptedMarketsForTrader(traderId: string): Promise<Market[]> {
-    const invitations = await this.getInvitationsByTraderId(traderId);
-    const acceptedInvitations = invitations.filter(inv => inv.status === 'accepted');
-    if (acceptedInvitations.length === 0) {
-      return [];
-    }
-    const marketIds = acceptedInvitations.map(inv => inv.marketId);
-    return await db.select().from(markets).where(inArray(markets.id, marketIds)).orderBy(markets.date);
+    return await db.select({
+      id: markets.id,
+      organiserId: markets.organiserId,
+      categoryId: markets.categoryId,
+      name: markets.name,
+      location: markets.location,
+      date: markets.date,
+      endDate: markets.endDate,
+      startTime: markets.startTime,
+      endTime: markets.endTime,
+      capacity: markets.capacity,
+      status: markets.status,
+      cancellationReason: markets.cancellationReason,
+      wasteFacilities: markets.wasteFacilities,
+      waterFacilities: markets.waterFacilities,
+      loadingBays: markets.loadingBays,
+      keyContactDetails: markets.keyContactDetails,
+      wifiName: markets.wifiName,
+      wifiPassword: markets.wifiPassword,
+      createdAt: markets.createdAt,
+      updatedAt: markets.updatedAt,
+    })
+      .from(traderMarketInvitations)
+      .innerJoin(markets, eq(traderMarketInvitations.marketId, markets.id))
+      .where(and(
+        eq(traderMarketInvitations.traderId, traderId),
+        eq(traderMarketInvitations.status, 'accepted')
+      ))
+      .orderBy(markets.date);
   }
 
   async getRelevantMarketsForTrader(traderId: string): Promise<{ market: Market; invitationStatus: string }[]> {
-    const invitations = await this.getInvitationsByTraderId(traderId);
-    if (invitations.length === 0) {
-      return [];
-    }
-    const marketIds = invitations.map(inv => inv.marketId);
-    const relevantMarkets = await db.select().from(markets).where(inArray(markets.id, marketIds)).orderBy(markets.date);
-    return relevantMarkets.map(market => {
-      const invitation = invitations.find(inv => inv.marketId === market.id);
-      return {
-        market,
-        invitationStatus: invitation?.status || 'pending',
-      };
-    });
+    const results = await db.select({
+      market: markets,
+      invitationStatus: traderMarketInvitations.status,
+    })
+      .from(traderMarketInvitations)
+      .innerJoin(markets, eq(traderMarketInvitations.marketId, markets.id))
+      .where(eq(traderMarketInvitations.traderId, traderId))
+      .orderBy(markets.date);
+    return results.map(r => ({
+      market: r.market,
+      invitationStatus: r.invitationStatus || 'pending',
+    }));
   }
 
   // Trader market invitation operations (for specific event bookings)
@@ -624,8 +715,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Message operations
-  async getAllMessages(): Promise<Message[]> {
-    return await db.select().from(messages).orderBy(desc(messages.sentAt));
+  async getAllMessages(limit?: number, offset?: number): Promise<Message[]> {
+    let query = db.select().from(messages).orderBy(desc(messages.sentAt));
+    if (limit !== undefined) query = query.limit(limit) as any;
+    if (offset !== undefined) query = query.offset(offset) as any;
+    return await query;
   }
 
   async getMessageById(id: string): Promise<Message | undefined> {
@@ -746,8 +840,24 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Trader application operations
-  async getAllTraderApplications(): Promise<TraderApplication[]> {
-    return await db.select().from(traderApplications).orderBy(desc(traderApplications.createdAt));
+  async getAllTraderApplications(limit?: number, offset?: number): Promise<TraderApplication[]> {
+    let query = db.select().from(traderApplications).orderBy(desc(traderApplications.createdAt));
+    if (limit !== undefined) query = query.limit(limit) as any;
+    if (offset !== undefined) query = query.offset(offset) as any;
+    return await query;
+  }
+
+  async getAllTraderApplicationsForList(limit?: number, offset?: number): Promise<TraderApplicationListItem[]> {
+    let query = db.select({
+      id: traderApplications.id,
+      companyName: traderApplications.companyName,
+      email: traderApplications.email,
+      status: traderApplications.status,
+      createdAt: traderApplications.createdAt,
+    }).from(traderApplications).orderBy(desc(traderApplications.createdAt));
+    if (limit !== undefined) query = query.limit(limit) as any;
+    if (offset !== undefined) query = query.offset(offset) as any;
+    return await query;
   }
 
   async getTraderApplicationsByStatus(status: string): Promise<TraderApplication[]> {
@@ -897,8 +1007,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Organiser notification operations
-  async getAllOrganiserNotifications(): Promise<OrganiserNotification[]> {
-    return await db.select().from(organiserNotifications).orderBy(desc(organiserNotifications.createdAt));
+  async getAllOrganiserNotifications(limit?: number, offset?: number): Promise<OrganiserNotification[]> {
+    let query = db.select().from(organiserNotifications).orderBy(desc(organiserNotifications.createdAt));
+    if (limit !== undefined) query = query.limit(limit) as any;
+    if (offset !== undefined) query = query.offset(offset) as any;
+    return await query;
   }
 
   async getUnreadOrganiserNotifications(): Promise<OrganiserNotification[]> {
@@ -908,21 +1021,31 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getOrganiserNotificationCount(): Promise<number> {
+    const cached = cache.get<number>(CACHE_KEYS.ORGANISER_NOTIFICATION_COUNT);
+    if (cached !== undefined) return cached;
     const result = await db.select({ count: sql<number>`count(*)` })
       .from(organiserNotifications)
       .where(eq(organiserNotifications.isRead, false));
-    return Number(result[0]?.count || 0);
+    const count = Number(result[0]?.count || 0);
+    cache.set(CACHE_KEYS.ORGANISER_NOTIFICATION_COUNT, count, CACHE_TTL.ORGANISER_NOTIFICATION_COUNT);
+    return count;
   }
 
   async getOrganiserUnreadMessageCount(): Promise<number> {
+    const cached = cache.get<number>(CACHE_KEYS.ORGANISER_UNREAD_MESSAGE_COUNT);
+    if (cached !== undefined) return cached;
     const result = await db.select({ count: sql<number>`count(*)` })
       .from(organiserNotifications)
       .where(and(eq(organiserNotifications.isRead, false), eq(organiserNotifications.type, 'message')));
-    return Number(result[0]?.count || 0);
+    const count = Number(result[0]?.count || 0);
+    cache.set(CACHE_KEYS.ORGANISER_UNREAD_MESSAGE_COUNT, count, CACHE_TTL.ORGANISER_UNREAD_MESSAGE_COUNT);
+    return count;
   }
 
   async createOrganiserNotification(notification: InsertOrganiserNotification): Promise<OrganiserNotification> {
     const [created] = await db.insert(organiserNotifications).values(notification).returning();
+    cache.invalidate(CACHE_KEYS.ORGANISER_NOTIFICATION_COUNT);
+    cache.invalidate(CACHE_KEYS.ORGANISER_UNREAD_MESSAGE_COUNT);
     return created;
   }
 
@@ -931,6 +1054,8 @@ export class DatabaseStorage implements IStorage {
       .set({ isRead: true, readAt: new Date() })
       .where(eq(organiserNotifications.id, id))
       .returning();
+    cache.invalidate(CACHE_KEYS.ORGANISER_NOTIFICATION_COUNT);
+    cache.invalidate(CACHE_KEYS.ORGANISER_UNREAD_MESSAGE_COUNT);
     return updated || undefined;
   }
 
@@ -938,6 +1063,8 @@ export class DatabaseStorage implements IStorage {
     await db.update(organiserNotifications)
       .set({ isRead: true, readAt: new Date() })
       .where(eq(organiserNotifications.isRead, false));
+    cache.invalidate(CACHE_KEYS.ORGANISER_NOTIFICATION_COUNT);
+    cache.invalidate(CACHE_KEYS.ORGANISER_UNREAD_MESSAGE_COUNT);
   }
 
   // Trader notification operations
@@ -1016,6 +1143,7 @@ export class DatabaseStorage implements IStorage {
 
   async createDocument(document: InsertComplianceDocument): Promise<ComplianceDocument> {
     const [created] = await db.insert(complianceDocuments).values(document).returning();
+    cache.invalidate(CACHE_KEYS.DOCUMENT_STATS);
     return created;
   }
 
@@ -1024,16 +1152,21 @@ export class DatabaseStorage implements IStorage {
       .set(document)
       .where(eq(complianceDocuments.id, id))
       .returning();
+    cache.invalidate(CACHE_KEYS.DOCUMENT_STATS);
     return updated || undefined;
   }
 
   async deleteDocument(id: string): Promise<boolean> {
     const result = await db.delete(complianceDocuments).where(eq(complianceDocuments.id, id)).returning();
+    cache.invalidate(CACHE_KEYS.DOCUMENT_STATS);
     return result.length > 0;
   }
 
-  async getAllComplianceDocuments(): Promise<ComplianceDocument[]> {
-    return await db.select().from(complianceDocuments);
+  async getAllComplianceDocuments(limit?: number, offset?: number): Promise<ComplianceDocument[]> {
+    let query = db.select().from(complianceDocuments);
+    if (limit !== undefined) query = query.limit(limit) as any;
+    if (offset !== undefined) query = query.offset(offset) as any;
+    return await query;
   }
 
   async getAllPendingDocuments(): Promise<(ComplianceDocument & { trader: Trader })[]> {
@@ -1064,25 +1197,24 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getDocumentStats(): Promise<{ pending: number; expired: number; approved: number }> {
+    const cached = cache.get<{ pending: number; expired: number; approved: number }>(CACHE_KEYS.DOCUMENT_STATS);
+    if (cached) return cached;
+
     const now = new Date().toISOString().split('T')[0];
     
-    const [pendingResult] = await db.select({ count: sql<number>`count(*)::int` })
-      .from(complianceDocuments)
-      .where(eq(complianceDocuments.status, 'pending'));
+    const [result] = await db.select({
+      pending: sql<number>`count(*) FILTER (WHERE ${complianceDocuments.status} = 'pending')::int`,
+      expired: sql<number>`count(*) FILTER (WHERE ${complianceDocuments.expiryDate} IS NOT NULL AND ${complianceDocuments.expiryDate} < ${now})::int`,
+      approved: sql<number>`count(*) FILTER (WHERE ${complianceDocuments.status} = 'approved')::int`,
+    }).from(complianceDocuments);
     
-    const [expiredResult] = await db.select({ count: sql<number>`count(*)::int` })
-      .from(complianceDocuments)
-      .where(sql`${complianceDocuments.expiryDate} IS NOT NULL AND ${complianceDocuments.expiryDate} < ${now}`);
-    
-    const [approvedResult] = await db.select({ count: sql<number>`count(*)::int` })
-      .from(complianceDocuments)
-      .where(eq(complianceDocuments.status, 'approved'));
-    
-    return {
-      pending: pendingResult?.count || 0,
-      expired: expiredResult?.count || 0,
-      approved: approvedResult?.count || 0
+    const stats = {
+      pending: result?.pending || 0,
+      expired: result?.expired || 0,
+      approved: result?.approved || 0
     };
+    cache.set(CACHE_KEYS.DOCUMENT_STATS, stats, CACHE_TTL.DOCUMENT_STATS);
+    return stats;
   }
 
   async reviewDocument(id: string, status: string, reviewNotes?: string): Promise<ComplianceDocument | undefined> {
@@ -1094,13 +1226,17 @@ export class DatabaseStorage implements IStorage {
       })
       .where(eq(complianceDocuments.id, id))
       .returning();
+    cache.invalidate(CACHE_KEYS.DOCUMENT_STATS);
     return updated || undefined;
   }
 
   // Trader interest request operations
-  async getAllInterestRequests(): Promise<TraderInterestRequest[]> {
-    return await db.select().from(traderInterestRequests)
+  async getAllInterestRequests(limit?: number, offset?: number): Promise<TraderInterestRequest[]> {
+    let query = db.select().from(traderInterestRequests)
       .orderBy(desc(traderInterestRequests.createdAt));
+    if (limit !== undefined) query = query.limit(limit) as any;
+    if (offset !== undefined) query = query.offset(offset) as any;
+    return await query;
   }
 
   async getInterestRequestsByTraderId(traderId: string): Promise<TraderInterestRequest[]> {
@@ -1194,12 +1330,18 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getInductionsByTraderId(traderId: string): Promise<StaffInduction[]> {
-    const staffMembers = await this.getStaffByTraderId(traderId);
-    if (staffMembers.length === 0) return [];
-    
-    const staffIds = staffMembers.map(s => s.id);
-    return await db.select().from(staffInductions)
-      .where(inArray(staffInductions.staffId, staffIds));
+    return await db.select({
+      id: staffInductions.id,
+      staffId: staffInductions.staffId,
+      categoryId: staffInductions.categoryId,
+      status: staffInductions.status,
+      completedAt: staffInductions.completedAt,
+      createdAt: staffInductions.createdAt,
+      updatedAt: staffInductions.updatedAt,
+    })
+      .from(staffInductions)
+      .innerJoin(traderStaff, eq(staffInductions.staffId, traderStaff.id))
+      .where(eq(traderStaff.traderId, traderId));
   }
 
   async createInduction(induction: InsertStaffInduction): Promise<StaffInduction> {
@@ -1271,8 +1413,8 @@ export class DatabaseStorage implements IStorage {
     return results;
   }
 
-  async getAllConversationThreads(): Promise<(ConversationThread & { traderName: string })[]> {
-    const results = await db.select({
+  async getAllConversationThreads(limit?: number, offset?: number): Promise<(ConversationThread & { traderName: string })[]> {
+    let query = db.select({
       id: conversationThreads.id,
       traderId: conversationThreads.traderId,
       subject: conversationThreads.subject,
@@ -1284,7 +1426,9 @@ export class DatabaseStorage implements IStorage {
     }).from(conversationThreads)
       .innerJoin(traders, eq(conversationThreads.traderId, traders.id))
       .orderBy(desc(conversationThreads.lastMessageAt));
-    return results;
+    if (limit !== undefined) query = query.limit(limit) as any;
+    if (offset !== undefined) query = query.offset(offset) as any;
+    return await query;
   }
 
   async getConversationThread(id: string): Promise<ConversationThread | undefined> {
@@ -1413,6 +1557,7 @@ export class DatabaseStorage implements IStorage {
   // Activity log operations
   async createActivityLog(log: InsertActivityLog): Promise<ActivityLog> {
     const [created] = await db.insert(activityLogs).values(log).returning();
+    cache.invalidate(CACHE_KEYS.ACTIVITY_LOG_COUNT);
     return created;
   }
 
@@ -1421,8 +1566,12 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getActivityLogCount(): Promise<number> {
+    const cached = cache.get<number>(CACHE_KEYS.ACTIVITY_LOG_COUNT);
+    if (cached !== undefined) return cached;
     const [result] = await db.select({ count: sql<number>`count(*)` }).from(activityLogs);
-    return Number(result.count);
+    const count = Number(result.count);
+    cache.set(CACHE_KEYS.ACTIVITY_LOG_COUNT, count, CACHE_TTL.ACTIVITY_LOG_COUNT);
+    return count;
   }
 
   // Market document operations
@@ -1447,8 +1596,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   // All check-ins
-  async getAllCheckIns(): Promise<TraderCheckIn[]> {
-    return await db.select().from(traderCheckIns);
+  async getAllCheckIns(limit?: number, offset?: number): Promise<TraderCheckIn[]> {
+    let query = db.select().from(traderCheckIns);
+    if (limit !== undefined) query = query.limit(limit) as any;
+    if (offset !== undefined) query = query.offset(offset) as any;
+    return await query;
   }
 
   // Scorecard feedback operations
@@ -1465,8 +1617,11 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
-  async getAllScorecardFeedback(): Promise<ScorecardFeedback[]> {
-    return await db.select().from(scorecardFeedback).orderBy(desc(scorecardFeedback.createdAt));
+  async getAllScorecardFeedback(limit?: number, offset?: number): Promise<ScorecardFeedback[]> {
+    let query = db.select().from(scorecardFeedback).orderBy(desc(scorecardFeedback.createdAt));
+    if (limit !== undefined) query = query.limit(limit) as any;
+    if (offset !== undefined) query = query.offset(offset) as any;
+    return await query;
   }
 
   // Scorecard notes operations
@@ -1499,21 +1654,19 @@ export class DatabaseStorage implements IStorage {
   }
 
   async upsertTraderCheck(data: InsertTraderCheck): Promise<TraderCheck> {
-    const existing = await this.getTraderCheck(data.marketId, data.traderId, data.checkDate);
-    if (existing) {
-      const [updated] = await db.update(traderChecks)
-        .set({
+    const [result] = await db.insert(traderChecks)
+      .values(data)
+      .onConflictDoUpdate({
+        target: [traderChecks.marketId, traderChecks.traderId, traderChecks.checkDate],
+        set: {
           checkItems: data.checkItems,
           status: data.status,
           submittedAt: data.submittedAt,
           submittedBy: data.submittedBy,
-        })
-        .where(eq(traderChecks.id, existing.id))
-        .returning();
-      return updated;
-    }
-    const [created] = await db.insert(traderChecks).values(data).returning();
-    return created;
+        },
+      })
+      .returning();
+    return result;
   }
 }
 

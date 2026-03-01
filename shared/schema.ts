@@ -1,5 +1,5 @@
 import { sql, relations } from "drizzle-orm";
-import { pgTable, text, varchar, boolean, timestamp, integer, jsonb, date, index } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, boolean, timestamp, integer, jsonb, date, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -63,7 +63,12 @@ export const traders = pgTable("traders", {
   
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
-});
+}, (table) => [
+  index("traders_auth0_user_id_idx").on(table.auth0UserId),
+  index("traders_invite_token_idx").on(table.inviteToken),
+  index("traders_status_idx").on(table.status),
+  index("traders_email_idx").on(table.email),
+]);
 
 export const insertTraderSchema = createInsertSchema(traders, {
   businessName: z.string().min(1).max(200),
@@ -120,6 +125,7 @@ export const insertTraderSchema = createInsertSchema(traders, {
 
 export type InsertTrader = z.infer<typeof insertTraderSchema>;
 export type Trader = typeof traders.$inferSelect;
+export type TraderListItem = Pick<Trader, 'id' | 'businessName' | 'contactName' | 'email' | 'status' | 'category' | 'primaryTag'>;
 
 // Official compliance document types
 export const DOCUMENT_TYPES = [
@@ -307,7 +313,10 @@ export const stalls = pgTable("stalls", {
   category: text("category"), // food category like 'Hot Food', 'Bakery'
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
-});
+}, (table) => [
+  index("stalls_trader_id_idx").on(table.traderId),
+  index("stalls_category_id_idx").on(table.categoryId),
+]);
 
 export const insertStallSchema = createInsertSchema(stalls, {
   number: z.string().min(1).max(50),
@@ -348,6 +357,8 @@ export const markets = pgTable("markets", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 }, (table) => [
   index("markets_category_id_idx").on(table.categoryId),
+  index("markets_organiser_id_idx").on(table.organiserId),
+  index("markets_status_idx").on(table.status),
 ]);
 
 export const insertMarketSchema = createInsertSchema(markets, {
@@ -398,7 +409,9 @@ export const marketDocuments = pgTable("market_documents", {
   fileName: text("file_name").notNull(),
   fileUrl: text("file_url").notNull(),
   uploadedAt: timestamp("uploaded_at").notNull().defaultNow(),
-});
+}, (table) => [
+  index("market_documents_market_id_idx").on(table.marketId),
+]);
 
 export const insertMarketDocumentSchema = createInsertSchema(marketDocuments, {
   documentType: z.string().max(100),
@@ -613,7 +626,10 @@ export const traderMessages = pgTable("trader_messages", {
   readAt: timestamp("read_at"),
   acknowledgedAt: timestamp("acknowledged_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+}, (table) => [
+  index("trader_messages_trader_id_idx").on(table.traderId),
+  index("trader_messages_message_id_idx").on(table.messageId),
+]);
 
 export const insertTraderMessageSchema = createInsertSchema(traderMessages).omit({
   id: true,
@@ -677,7 +693,10 @@ export const traderApplications = pgTable("trader_applications", {
   // Metadata
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
-});
+}, (table) => [
+  index("trader_applications_status_idx").on(table.status),
+  index("trader_applications_email_idx").on(table.email),
+]);
 
 export const insertTraderApplicationSchema = createInsertSchema(traderApplications, {
   companyName: z.string().min(1).max(200),
@@ -716,6 +735,7 @@ export const insertTraderApplicationSchema = createInsertSchema(traderApplicatio
 
 export type InsertTraderApplication = z.infer<typeof insertTraderApplicationSchema>;
 export type TraderApplication = typeof traderApplications.$inferSelect;
+export type TraderApplicationListItem = Pick<TraderApplication, 'id' | 'companyName' | 'email' | 'status' | 'createdAt'>;
 
 export const applicationMessages = pgTable("application_messages", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -727,7 +747,9 @@ export const applicationMessages = pgTable("application_messages", {
   messageType: text("message_type").notNull().default("general"),
   sentAt: timestamp("sent_at").notNull().defaultNow(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+}, (table) => [
+  index("application_messages_application_id_idx").on(table.applicationId),
+]);
 
 export const insertApplicationMessageSchema = createInsertSchema(applicationMessages, {
   contactName: z.string().min(1).max(200),
@@ -752,7 +774,10 @@ export const traderCheckIns = pgTable("trader_check_ins", {
   checkedInAt: timestamp("checked_in_at"),
   status: text("status").notNull().default("expected"), // 'expected' | 'checked-in' | 'no-show' | 'late'
   notes: text("notes"),
-});
+}, (table) => [
+  index("trader_check_ins_market_id_idx").on(table.marketId),
+  index("trader_check_ins_trader_id_idx").on(table.traderId),
+]);
 
 export const insertTraderCheckInSchema = createInsertSchema(traderCheckIns, {
   stallNumber: z.string().max(50).optional(),
@@ -777,7 +802,9 @@ export const marketIncidents = pgTable("market_incidents", {
   resolved: boolean("resolved").notNull().default(false),
   reportedAt: timestamp("reported_at").notNull().defaultNow(),
   resolvedAt: timestamp("resolved_at"),
-});
+}, (table) => [
+  index("market_incidents_market_id_idx").on(table.marketId),
+]);
 
 export const insertMarketIncidentSchema = createInsertSchema(marketIncidents, {
   type: z.string().max(100),
@@ -803,7 +830,9 @@ export const siteDiaryEntries = pgTable("site_diary_entries", {
   content: text("content").notNull(),
   author: text("author"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+}, (table) => [
+  index("site_diary_entries_market_id_idx").on(table.marketId),
+]);
 
 export const insertSiteDiaryEntrySchema = createInsertSchema(siteDiaryEntries, {
   category: z.string().max(100),
@@ -826,7 +855,9 @@ export const marketPhotos = pgTable("market_photos", {
   caption: text("caption"),
   url: text("url").notNull(),
   takenAt: timestamp("taken_at").notNull().defaultNow(),
-});
+}, (table) => [
+  index("market_photos_market_id_idx").on(table.marketId),
+]);
 
 export const insertMarketPhotoSchema = createInsertSchema(marketPhotos, {
   category: z.string().max(100),
@@ -848,7 +879,9 @@ export const marketChecklists = pgTable("market_checklists", {
   items: text("items").notNull().default("[]"), // JSON array of checklist items with status
   completedAt: timestamp("completed_at"),
   completedBy: text("completed_by"),
-});
+}, (table) => [
+  index("market_checklists_market_id_idx").on(table.marketId),
+]);
 
 export const insertMarketChecklistSchema = createInsertSchema(marketChecklists, {
   type: z.string().max(50),
@@ -894,7 +927,9 @@ export const dailySummaries = pgTable("daily_summaries", {
   // Metadata
   submittedBy: text("submitted_by"),
   submittedAt: timestamp("submitted_at").notNull().defaultNow(),
-});
+}, (table) => [
+  index("daily_summaries_market_id_idx").on(table.marketId),
+]);
 
 export const insertDailySummarySchema = createInsertSchema(dailySummaries, {
   openingTime: z.string().max(20).optional(),
@@ -925,7 +960,9 @@ export const organiserNotifications = pgTable("organiser_notifications", {
   isRead: boolean("is_read").notNull().default(false),
   readAt: timestamp("read_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+}, (table) => [
+  index("organiser_notifications_is_read_idx").on(table.isRead),
+]);
 
 export const insertOrganiserNotificationSchema = createInsertSchema(organiserNotifications, {
   type: z.string().max(100),
@@ -995,6 +1032,7 @@ export const traderInterestRequests = pgTable("trader_interest_requests", {
 }, (table) => [
   index("interest_requests_trader_id_idx").on(table.traderId),
   index("interest_requests_market_id_idx").on(table.marketId),
+  index("interest_requests_status_idx").on(table.status),
 ]);
 
 export const insertTraderInterestRequestSchema = createInsertSchema(traderInterestRequests, {
@@ -1032,7 +1070,9 @@ export const traderStaff = pgTable("trader_staff", {
   role: text("role"), // e.g., 'Manager', 'Server', 'Cook'
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
-});
+}, (table) => [
+  index("trader_staff_trader_id_idx").on(table.traderId),
+]);
 
 export const insertTraderStaffSchema = createInsertSchema(traderStaff, {
   name: z.string().min(1).max(200),
@@ -1057,7 +1097,10 @@ export const staffInductions = pgTable("staff_inductions", {
   completedAt: timestamp("completed_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
-});
+}, (table) => [
+  index("staff_inductions_staff_id_idx").on(table.staffId),
+  index("staff_inductions_category_id_idx").on(table.categoryId),
+]);
 
 export const insertStaffInductionSchema = createInsertSchema(staffInductions, {
   status: z.string().max(50),
@@ -1102,7 +1145,9 @@ export const marketBroadcasts = pgTable("market_broadcasts", {
   urgency: text("urgency").notNull().default("normal"), // 'normal' | 'urgent' | 'emergency'
   status: text("status").notNull().default("sent"), // 'sent' | 'delivered' | 'failed'
   sentAt: timestamp("sent_at").notNull().defaultNow(),
-});
+}, (table) => [
+  index("market_broadcasts_market_id_idx").on(table.marketId),
+]);
 
 export const insertMarketBroadcastSchema = createInsertSchema(marketBroadcasts, {
   message: z.string().min(1).max(5000),
@@ -1133,7 +1178,9 @@ export const traderNotes = pgTable("trader_notes", {
   authorRole: text("author_role").notNull().default("organiser"), // 'organiser' | 'market_manager'
   content: text("content").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+}, (table) => [
+  index("trader_notes_trader_id_idx").on(table.traderId),
+]);
 
 export const insertTraderNoteSchema = createInsertSchema(traderNotes, {
   authorName: z.string().min(1).max(200),
@@ -1163,7 +1210,9 @@ export const conversationThreads = pgTable("conversation_threads", {
   traderUnreadCount: integer("trader_unread_count").notNull().default(0),
   organiserUnreadCount: integer("organiser_unread_count").notNull().default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+}, (table) => [
+  index("conversation_threads_trader_id_idx").on(table.traderId),
+]);
 
 export const insertConversationThreadSchema = createInsertSchema(conversationThreads, {
   subject: z.string().min(1).max(500),
@@ -1185,7 +1234,9 @@ export const conversationMessages = pgTable("conversation_messages", {
   senderType: text("sender_type").notNull(), // 'trader' | 'organiser'
   content: text("content").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+}, (table) => [
+  index("conversation_messages_thread_id_idx").on(table.threadId),
+]);
 
 export const insertConversationMessageSchema = createInsertSchema(conversationMessages, {
   senderType: z.string().max(50),
@@ -1233,7 +1284,11 @@ export const staffMembers = pgTable("staff_members", {
   auth0UserId: text("auth0_user_id"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
-});
+}, (table) => [
+  index("staff_members_email_idx").on(table.email),
+  index("staff_members_auth0_user_id_idx").on(table.auth0UserId),
+  index("staff_members_invite_token_idx").on(table.inviteToken),
+]);
 
 export const insertStaffMemberSchema = createInsertSchema(staffMembers, {
   name: z.string().min(1).max(200),
@@ -1278,7 +1333,9 @@ export const activityLogs = pgTable("activity_logs", {
   targetName: text("target_name"),
   metadata: text("metadata"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+}, (table) => [
+  index("activity_logs_created_at_idx").on(table.createdAt),
+]);
 
 export const insertActivityLogSchema = createInsertSchema(activityLogs).omit({
   id: true,
@@ -1300,7 +1357,10 @@ export const scorecardFeedback = pgTable("scorecard_feedback", {
   rulesRating: integer("rules_rating"), // 1-5
   comment: text("comment"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+}, (table) => [
+  index("scorecard_feedback_trader_id_idx").on(table.traderId),
+  index("scorecard_feedback_market_id_idx").on(table.marketId),
+]);
 
 export const insertScorecardFeedbackSchema = createInsertSchema(scorecardFeedback, {
   submittedBy: z.string().min(1).max(200),
@@ -1322,7 +1382,9 @@ export const scorecardNotes = pgTable("scorecard_notes", {
   noteType: text("note_type").notNull().default("general"), // 'general' | 'positive' | 'warning' | 'complaint'
   content: text("content").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+}, (table) => [
+  index("scorecard_notes_trader_id_idx").on(table.traderId),
+]);
 
 export const insertScorecardNoteSchema = createInsertSchema(scorecardNotes, {
   authorName: z.string().min(1).max(200),
@@ -1364,7 +1426,11 @@ export const traderChecks = pgTable("trader_checks", {
   checkItems: jsonb("check_items").notNull().default(sql`'[]'::jsonb`),
   submittedAt: timestamp("submitted_at"),
   submittedBy: text("submitted_by"),
-});
+}, (table) => [
+  index("trader_checks_market_id_idx").on(table.marketId),
+  index("trader_checks_trader_id_idx").on(table.traderId),
+  uniqueIndex("trader_checks_market_trader_date_idx").on(table.marketId, table.traderId, table.checkDate),
+]);
 
 export const insertTraderCheckSchema = createInsertSchema(traderChecks, {
   status: z.string().max(50),

@@ -28,6 +28,11 @@ import {
   threadIdParamsSchema, UUID_REGEX
 } from "./validation";
 
+const paginationSchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(100),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
 const reauthAttempts = new Map<string, { count: number; lastAttempt: number }>();
 const REAUTH_MAX_ATTEMPTS = 5;
 const REAUTH_WINDOW_MS = 15 * 60 * 1000;
@@ -296,9 +301,10 @@ export async function registerRoutes(
   });
 
   // Trader routes
-  app.get("/api/traders", requireStaff, async (_req, res) => {
+  app.get("/api/traders", requireStaff, async (req, res) => {
     try {
-      const traders = await storage.getAllTraders();
+      const { limit, offset } = paginationSchema.parse(req.query);
+      const traders = await storage.getAllTradersForList(limit, offset);
       res.json(traders);
     } catch (error) {
       console.error("Error fetching traders:", error);
@@ -569,9 +575,10 @@ export async function registerRoutes(
   });
 
   // Markets routes (new unified system)
-  app.get("/api/markets", requiresAuth, async (_req, res) => {
+  app.get("/api/markets", requiresAuth, async (req, res) => {
     try {
-      const allMarkets = await storage.getAllMarkets();
+      const { limit, offset } = paginationSchema.parse(req.query);
+      const allMarkets = await storage.getAllMarkets(limit, offset);
       res.json(allMarkets.map(withAutoStatus));
     } catch (error) {
       console.error("Error fetching markets:", error);
@@ -1106,9 +1113,10 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/interest-requests/all", requireStaff, async (_req, res) => {
+  app.get("/api/interest-requests/all", requireStaff, async (req, res) => {
     try {
-      const requests = await storage.getAllInterestRequests();
+      const { limit, offset } = paginationSchema.parse(req.query);
+      const requests = await storage.getAllInterestRequests(limit, offset);
       res.json(requests);
     } catch (error) {
       console.error("Error fetching all interest requests:", error);
@@ -1771,9 +1779,10 @@ export async function registerRoutes(
   });
 
   // Message routes
-  app.get("/api/messages", requireStaff, async (_req, res) => {
+  app.get("/api/messages", requireStaff, async (req, res) => {
     try {
-      const allMessages = await storage.getAllMessages();
+      const { limit, offset } = paginationSchema.parse(req.query);
+      const allMessages = await storage.getAllMessages(limit, offset);
       res.json(allMessages);
     } catch (error) {
       console.error("Error fetching messages:", error);
@@ -1938,13 +1947,17 @@ export async function registerRoutes(
   // Trader application routes
   app.get("/api/trader-applications", requireOrganiser, async (req, res) => {
     try {
-      const querySchema = z.object({ status: z.string().max(50).optional() });
-      const { status } = querySchema.parse(req.query);
+      const querySchema = z.object({
+        status: z.string().max(50).optional(),
+        limit: z.coerce.number().int().min(1).max(100).default(100),
+        offset: z.coerce.number().int().min(0).default(0),
+      });
+      const { status, limit, offset } = querySchema.parse(req.query);
       let applications;
       if (status) {
         applications = await storage.getTraderApplicationsByStatus(status);
       } else {
-        applications = await storage.getAllTraderApplications();
+        applications = await storage.getAllTraderApplicationsForList(limit, offset);
       }
       res.json(applications);
     } catch (error) {
@@ -2514,9 +2527,10 @@ export async function registerRoutes(
   });
 
   // Organiser notifications API
-  app.get("/api/organiser-notifications", requireStaff, async (_req, res) => {
+  app.get("/api/organiser-notifications", requireStaff, async (req, res) => {
     try {
-      const notifications = await storage.getAllOrganiserNotifications();
+      const { limit, offset } = paginationSchema.parse(req.query);
+      const notifications = await storage.getAllOrganiserNotifications(limit, offset);
       res.json(notifications);
     } catch (error) {
       console.error("Error fetching organiser notifications:", error);
@@ -3397,7 +3411,8 @@ export async function registerRoutes(
 
   app.get("/api/conversations/organiser", requireStaff, async (req, res) => {
     try {
-      const threads = await storage.getAllConversationThreads();
+      const { limit, offset } = paginationSchema.parse(req.query);
+      const threads = await storage.getAllConversationThreads(limit, offset);
       res.json(threads);
     } catch (error) {
       console.error("Error fetching organiser conversations:", error);
@@ -4030,9 +4045,10 @@ export async function registerRoutes(
   });
 
   // Get all check-ins (for scorecard overview)
-  app.get("/api/check-ins/all", requireStaff, async (_req, res) => {
+  app.get("/api/check-ins/all", requireStaff, async (req, res) => {
     try {
-      const checkIns = await storage.getAllCheckIns();
+      const { limit, offset } = paginationSchema.parse(req.query);
+      const checkIns = await storage.getAllCheckIns(limit, offset);
       res.json(checkIns);
     } catch (error) {
       console.error("Error fetching all check-ins:", error);
@@ -4041,9 +4057,10 @@ export async function registerRoutes(
   });
 
   // Get all compliance documents (for scorecard overview)
-  app.get("/api/compliance-documents", requireStaff, async (_req, res) => {
+  app.get("/api/compliance-documents", requireStaff, async (req, res) => {
     try {
-      const docs = await storage.getAllComplianceDocuments();
+      const { limit, offset } = paginationSchema.parse(req.query);
+      const docs = await storage.getAllComplianceDocuments(limit, offset);
       res.json(docs);
     } catch (error) {
       console.error("Error fetching all compliance documents:", error);
@@ -4054,9 +4071,10 @@ export async function registerRoutes(
   // ===== Scorecard API Routes =====
 
   // Get all scorecard feedback (for organiser overview)
-  app.get("/api/scorecard-feedback", requireStaff, async (_req, res) => {
+  app.get("/api/scorecard-feedback", requireStaff, async (req, res) => {
     try {
-      const feedback = await storage.getAllScorecardFeedback();
+      const { limit, offset } = paginationSchema.parse(req.query);
+      const feedback = await storage.getAllScorecardFeedback(limit, offset);
       res.json(feedback);
     } catch (error) {
       console.error("Error fetching scorecard feedback:", error);
