@@ -4264,7 +4264,12 @@ export async function registerRoutes(
   const shiftSignInBodySchema = z.object({
     personName: z.string().min(1).max(200),
     role: z.string().min(1).max(100),
+    signInTime: z.string().min(1).max(10),
     signedInBy: z.string().min(1).max(200),
+  });
+
+  const shiftSignOutBodySchema = z.object({
+    signOutTime: z.string().min(1).max(10),
   });
 
   const signInIdParamsSchema = z.object({
@@ -4278,6 +4283,7 @@ export async function registerRoutes(
         marketId: req.params.marketId,
         personName: req.body.personName,
         role: req.body.role,
+        signInTime: req.body.signInTime,
         signedInBy: req.body.signedInBy,
       });
       res.status(201).json(signIn);
@@ -4287,9 +4293,9 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/markets/:marketId/shift-sign-ins/:signInId/sign-out", requireStaff, validateParams(signInIdParamsSchema), async (req, res) => {
+  app.patch("/api/markets/:marketId/shift-sign-ins/:signInId/sign-out", requireStaff, validateParams(signInIdParamsSchema), validateBody(shiftSignOutBodySchema), async (req, res) => {
     try {
-      const result = await storage.updateShiftSignOut(req.params.signInId);
+      const result = await storage.updateShiftSignOut(req.params.signInId, req.body.signOutTime);
       if (!result) {
         return res.status(404).json({ error: "Shift sign-in not found" });
       }

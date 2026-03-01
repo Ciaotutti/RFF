@@ -34,6 +34,11 @@ const ROLE_OPTIONS = [
   "Other",
 ];
 
+function getCurrentTime() {
+  const now = new Date();
+  return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+}
+
 export default function ShiftSignInOutPage() {
   const { marketId } = useParams<{ marketId: string }>();
   const queryClient = useQueryClient();
@@ -44,24 +49,29 @@ export default function ShiftSignInOutPage() {
   const [newPersonName, setNewPersonName] = useState("");
   const [newPersonRole, setNewPersonRole] = useState("");
   const [customRole, setCustomRole] = useState("");
+  const [newPersonSignInTime, setNewPersonSignInTime] = useState(getCurrentTime());
+
+  const [selfSignInTime, setSelfSignInTime] = useState(getCurrentTime());
+  const [signOutTimes, setSignOutTimes] = useState<Record<string, string>>({});
 
   const { data: signIns = [], isLoading } = useQuery<ShiftSignIn[]>({
     queryKey: [`/api/markets/${marketId}/shift-sign-ins`],
     enabled: !!marketId,
   });
 
-  const currentlySignedIn = signIns.filter((s) => !s.signedOutAt);
-  const signedOut = signIns.filter((s) => s.signedOutAt);
+  const currentlySignedIn = signIns.filter((s) => !s.signOutTime);
+  const signedOut = signIns.filter((s) => s.signOutTime);
 
   const isCurrentUserSignedIn = currentlySignedIn.some(
     (s) => s.personName === user?.name && s.role === "Market Manager"
   );
 
   const signInMutation = useMutation({
-    mutationFn: async (data: { personName: string; role: string }) => {
+    mutationFn: async (data: { personName: string; role: string; signInTime: string }) => {
       const res = await apiRequest("POST", `/api/markets/${marketId}/shift-sign-ins`, {
         personName: data.personName,
         role: data.role,
+        signInTime: data.signInTime,
         signedInBy: user?.name || "Unknown",
       });
       return res.json();
@@ -76,8 +86,10 @@ export default function ShiftSignInOutPage() {
   });
 
   const signOutMutation = useMutation({
-    mutationFn: async (signInId: string) => {
-      const res = await apiRequest("PATCH", `/api/markets/${marketId}/shift-sign-ins/${signInId}/sign-out`);
+    mutationFn: async (data: { signInId: string; signOutTime: string }) => {
+      const res = await apiRequest("PATCH", `/api/markets/${marketId}/shift-sign-ins/${data.signInId}/sign-out`, {
+        signOutTime: data.signOutTime,
+      });
       return res.json();
     },
     onSuccess: () => {
@@ -91,7 +103,11 @@ export default function ShiftSignInOutPage() {
 
   const handleSelfSignIn = () => {
     if (!user?.name) return;
-    signInMutation.mutate({ personName: user.name, role: "Market Manager" });
+    if (!selfSignInTime) {
+      toast({ title: "Please enter a sign-in time", variant: "destructive" });
+      return;
+    }
+    signInMutation.mutate({ personName: user.name, role: "Market Manager", signInTime: selfSignInTime });
   };
 
   const handleSelfSignOut = () => {
@@ -99,7 +115,12 @@ export default function ShiftSignInOutPage() {
       (s) => s.personName === user?.name && s.role === "Market Manager"
     );
     if (myEntry) {
-      signOutMutation.mutate(myEntry.id);
+      const outTime = signOutTimes[myEntry.id] || getCurrentTime();
+      if (!outTime) {
+        toast({ title: "Please enter a sign-out time", variant: "destructive" });
+        return;
+      }
+      signOutMutation.mutate({ signInId: myEntry.id, signOutTime: outTime });
     }
   };
 
@@ -109,25 +130,36 @@ export default function ShiftSignInOutPage() {
       toast({ title: "Please enter both a name and role", variant: "destructive" });
       return;
     }
+    if (!newPersonSignInTime) {
+      toast({ title: "Please enter a sign-in time", variant: "destructive" });
+      return;
+    }
     signInMutation.mutate(
-      { personName: newPersonName.trim(), role: role.trim() },
+      { personName: newPersonName.trim(), role: role.trim(), signInTime: newPersonSignInTime },
       {
         onSuccess: () => {
           setNewPersonName("");
           setNewPersonRole("");
           setCustomRole("");
+          setNewPersonSignInTime(getCurrentTime());
           setShowAddForm(false);
         },
       }
     );
   };
 
-  const formatTime = (dateStr: string | null) => {
-    if (!dateStr) return "—";
-    return new Date(dateStr).toLocaleTimeString("en-GB", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+  const handleSignOut = (entryId: string) => {
+    const outTime = signOutTimes[entryId] || getCurrentTime();
+    if (!outTime) {
+      toast({ title: "Please enter a sign-out time", variant: "destructive" });
+      return;
+    }
+    signOutMutation.mutate({ signInId: entryId, signOutTime: outTime });
+  };
+
+  const getSignOutTime = (entryId: string) => {
+    if (signOutTimes[entryId] !== undefined) return signOutTimes[entryId];
+    return getCurrentTime();
   };
 
   const getRoleIcon = (role: string) => {
@@ -163,40 +195,75 @@ export default function ShiftSignInOutPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="font-medium" data-testid="text-current-user">{user?.name || "Unknown"}</p>
-                <p className="text-sm text-muted-foreground">Market Manager</p>
+            {isCurrentUserSignedIn ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="font-medium" data-testid="text-current-user">{user?.name || "Unknown"}</p>
+                    <p className="text-sm text-muted-foreground">Market Manager — Signed in at {currentlySignedIn.find(s => s.personName === user?.name && s.role === "Market Manager")?.signInTime}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2">
+                    <label className="text-sm font-medium text-muted-foreground whitespace-nowrap">Sign-out time:</label>
+                    <Input
+                      type="time"
+                      className="w-32"
+                      value={getSignOutTime(currentlySignedIn.find(s => s.personName === user?.name && s.role === "Market Manager")?.id || "")}
+                      onChange={(e) => {
+                        const id = currentlySignedIn.find(s => s.personName === user?.name && s.role === "Market Manager")?.id;
+                        if (id) setSignOutTimes({ ...signOutTimes, [id]: e.target.value });
+                      }}
+                      data-testid="input-self-sign-out-time"
+                    />
+                  </div>
+                  <Button
+                    variant="destructive"
+                    onClick={handleSelfSignOut}
+                    disabled={signOutMutation.isPending}
+                    data-testid="button-self-sign-out"
+                  >
+                    {signOutMutation.isPending ? (
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <LogOut className="h-4 w-4 mr-2" />
+                    )}
+                    Sign Out
+                  </Button>
+                </div>
               </div>
-              {isCurrentUserSignedIn ? (
-                <Button
-                  variant="destructive"
-                  onClick={handleSelfSignOut}
-                  disabled={signOutMutation.isPending}
-                  data-testid="button-self-sign-out"
-                >
-                  {signOutMutation.isPending ? (
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  ) : (
-                    <LogOut className="h-4 w-4 mr-2" />
-                  )}
-                  Sign Out
-                </Button>
-              ) : (
-                <Button
-                  onClick={handleSelfSignIn}
-                  disabled={signInMutation.isPending}
-                  data-testid="button-self-sign-in"
-                >
-                  {signInMutation.isPending ? (
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  ) : (
-                    <LogIn className="h-4 w-4 mr-2" />
-                  )}
-                  Sign In
-                </Button>
-              )}
-            </div>
+            ) : (
+              <div className="space-y-3">
+                <div>
+                  <p className="font-medium" data-testid="text-current-user">{user?.name || "Unknown"}</p>
+                  <p className="text-sm text-muted-foreground">Market Manager</p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2">
+                    <label className="text-sm font-medium text-muted-foreground whitespace-nowrap">Sign-in time:</label>
+                    <Input
+                      type="time"
+                      className="w-32"
+                      value={selfSignInTime}
+                      onChange={(e) => setSelfSignInTime(e.target.value)}
+                      data-testid="input-self-sign-in-time"
+                    />
+                  </div>
+                  <Button
+                    onClick={handleSelfSignIn}
+                    disabled={signInMutation.isPending}
+                    data-testid="button-self-sign-in"
+                  >
+                    {signInMutation.isPending ? (
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <LogIn className="h-4 w-4 mr-2" />
+                    )}
+                    Sign In
+                  </Button>
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -208,7 +275,10 @@ export default function ShiftSignInOutPage() {
             </CardTitle>
             <Button
               size="sm"
-              onClick={() => setShowAddForm(!showAddForm)}
+              onClick={() => {
+                setShowAddForm(!showAddForm);
+                setNewPersonSignInTime(getCurrentTime());
+              }}
               data-testid="button-add-person"
             >
               <UserPlus className="h-4 w-4 mr-2" />
@@ -219,7 +289,7 @@ export default function ShiftSignInOutPage() {
             {showAddForm && (
               <div className="border rounded-lg p-4 bg-muted/30 space-y-3" data-testid="form-add-person">
                 <h4 className="font-medium text-sm">Add Person to Shift</h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <Input
                     placeholder="Person's name"
                     value={newPersonName}
@@ -238,6 +308,15 @@ export default function ShiftSignInOutPage() {
                       ))}
                     </SelectContent>
                   </Select>
+                  <div className="flex items-center gap-2">
+                    <label className="text-sm font-medium text-muted-foreground whitespace-nowrap">Time:</label>
+                    <Input
+                      type="time"
+                      value={newPersonSignInTime}
+                      onChange={(e) => setNewPersonSignInTime(e.target.value)}
+                      data-testid="input-person-sign-in-time"
+                    />
+                  </div>
                 </div>
                 {newPersonRole === "Other" && (
                   <Input
@@ -304,22 +383,31 @@ export default function ShiftSignInOutPage() {
                             </Badge>
                             <span className="text-xs text-muted-foreground flex items-center gap-1">
                               <Clock className="h-3 w-3" />
-                              In: {formatTime(entry.signedInAt as unknown as string)}
+                              In: {entry.signInTime}
                             </span>
                           </div>
                         </div>
                       </div>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="text-red-600 hover:text-red-700 hover:bg-red-50"
-                        onClick={() => signOutMutation.mutate(entry.id)}
-                        disabled={signOutMutation.isPending}
-                        data-testid={`button-sign-out-${entry.id}`}
-                      >
-                        <LogOut className="h-4 w-4 mr-1" />
-                        Sign Out
-                      </Button>
+                      <div className="flex items-center gap-2">
+                        <Input
+                          type="time"
+                          className="w-28 h-8 text-sm"
+                          value={getSignOutTime(entry.id)}
+                          onChange={(e) => setSignOutTimes({ ...signOutTimes, [entry.id]: e.target.value })}
+                          data-testid={`input-sign-out-time-${entry.id}`}
+                        />
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                          onClick={() => handleSignOut(entry.id)}
+                          disabled={signOutMutation.isPending}
+                          data-testid={`button-sign-out-${entry.id}`}
+                        >
+                          <LogOut className="h-4 w-4 mr-1" />
+                          Sign Out
+                        </Button>
+                      </div>
                     </div>
                   );
                 })}
@@ -333,7 +421,7 @@ export default function ShiftSignInOutPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <XCircle className="h-5 w-5 text-muted-foreground" />
-                Signed Out Today ({signedOut.length})
+                Signed Out ({signedOut.length})
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -358,7 +446,7 @@ export default function ShiftSignInOutPage() {
                             </Badge>
                             <span className="text-xs text-muted-foreground flex items-center gap-1">
                               <Clock className="h-3 w-3" />
-                              {formatTime(entry.signedInAt as unknown as string)} — {formatTime(entry.signedOutAt as unknown as string)}
+                              {entry.signInTime} — {entry.signOutTime}
                             </span>
                           </div>
                         </div>

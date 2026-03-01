@@ -460,14 +460,8 @@ export default function DailySummaryPage() {
         doc.setFontSize(9);
         doc.text(entry.personName.substring(0, 25), margin + 4, y);
         doc.text(entry.role.substring(0, 20), margin + 60, y);
-        const inTime = entry.signedInAt
-          ? new Date(entry.signedInAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-          : "-";
-        doc.text(inTime, margin + 110, y);
-        const outTime = entry.signedOutAt
-          ? new Date(entry.signedOutAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-          : "-";
-        doc.text(outTime, margin + 140, y);
+        doc.text(entry.signInTime || "-", margin + 110, y);
+        doc.text(entry.signOutTime || "-", margin + 140, y);
         y += 7;
       });
       y += 8;
@@ -912,21 +906,13 @@ export default function DailySummaryPage() {
                         <tr key={entry.id} className="border-b last:border-0" data-testid={`summary-shift-${entry.id}`}>
                           <td className="py-2 pr-4 font-medium">{entry.personName}</td>
                           <td className="py-2 pr-4">{entry.role}</td>
-                          <td className="py-2 pr-4">
-                            {entry.signedInAt
-                              ? new Date(entry.signedInAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
-                              : "—"}
-                          </td>
-                          <td className="py-2 pr-4">
-                            {entry.signedOutAt
-                              ? new Date(entry.signedOutAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
-                              : "—"}
-                          </td>
+                          <td className="py-2 pr-4">{entry.signInTime || "—"}</td>
+                          <td className="py-2 pr-4">{entry.signOutTime || "—"}</td>
                           <td className="py-2">
-                            <Badge variant={entry.signedOutAt ? "outline" : "default"} className={cn(
-                              entry.signedOutAt ? "text-muted-foreground" : "bg-green-600"
+                            <Badge variant={entry.signOutTime ? "outline" : "default"} className={cn(
+                              entry.signOutTime ? "text-muted-foreground" : "bg-green-600"
                             )}>
-                              {entry.signedOutAt ? "Completed" : "On Shift"}
+                              {entry.signOutTime ? "Completed" : "On Shift"}
                             </Badge>
                           </td>
                         </tr>

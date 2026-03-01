@@ -1459,9 +1459,10 @@ export const shiftSignIns = pgTable("shift_sign_ins", {
   marketId: varchar("market_id").notNull().references(() => markets.id, { onDelete: "cascade" }),
   personName: text("person_name").notNull(),
   role: text("role").notNull(),
-  signedInAt: timestamp("signed_in_at").notNull().defaultNow(),
-  signedOutAt: timestamp("signed_out_at"),
+  signInTime: text("sign_in_time").notNull(),
+  signOutTime: text("sign_out_time"),
   signedInBy: text("signed_in_by").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (table) => [
   index("shift_sign_ins_market_id_idx").on(table.marketId),
 ]);
@@ -1469,11 +1470,12 @@ export const shiftSignIns = pgTable("shift_sign_ins", {
 export const insertShiftSignInSchema = createInsertSchema(shiftSignIns, {
   personName: z.string().min(1).max(200),
   role: z.string().min(1).max(100),
+  signInTime: z.string().min(1).max(10),
   signedInBy: z.string().max(200),
 }).omit({
   id: true,
-  signedInAt: true,
-  signedOutAt: true,
+  signOutTime: true,
+  createdAt: true,
 });
 
 export type InsertShiftSignIn = z.infer<typeof insertShiftSignInSchema>;
