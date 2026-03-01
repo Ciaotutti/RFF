@@ -27,7 +27,7 @@ interface LayoutProps {
 export default function Layout({ children }: LayoutProps) {
   const [location] = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
 
   const currentTraderId = user?.entityId;
 
@@ -123,15 +123,14 @@ export default function Layout({ children }: LayoutProps) {
                 <p className="text-sm opacity-70 truncate" data-testid="text-user-email">{user?.email || ''}</p>
               </div>
             </div>
-            <Link href="/">
-              <Button 
-                variant="ghost" 
-                className="w-full justify-start text-sidebar-foreground/70 hover:text-white hover:bg-sidebar-accent"
-              >
-                <LogOut className="h-4 w-4 mr-2" />
-                Sign Out
-              </Button>
-            </Link>
+            <Button 
+              variant="ghost" 
+              className="w-full justify-start text-sidebar-foreground/70 hover:text-white hover:bg-sidebar-accent"
+              onClick={() => logout()}
+            >
+              <LogOut className="h-4 w-4 mr-2" />
+              Sign Out
+            </Button>
           </div>
         </div>
       </aside>
