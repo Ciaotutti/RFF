@@ -388,6 +388,9 @@ export async function registerRoutes(
         if (!existing || existing.traderId !== req.session.user!.entityId) return denyAccess(res);
       }
       const validatedData = insertEmployeeSchema.partial().parse(req.body);
+      if (isTraderRole(req)) {
+        delete (validatedData as any).traderId;
+      }
       const employee = await storage.updateEmployee(req.params.id, validatedData);
       if (!employee) {
         return res.status(404).json({ error: "Employee not found" });
@@ -996,6 +999,10 @@ export async function registerRoutes(
         if (!existing || existing.traderId !== req.session.user!.entityId) return denyAccess(res);
       }
       const validatedData = insertTraderMarketInvitationSchema.partial().parse(req.body);
+      if (isTraderRole(req)) {
+        delete (validatedData as any).traderId;
+        delete (validatedData as any).marketId;
+      }
       const invitation = await storage.updateInvitation(req.params.id, validatedData);
       if (!invitation) {
         return res.status(404).json({ error: "Invitation not found" });
@@ -1159,6 +1166,10 @@ export async function registerRoutes(
         if (!existing || existing.traderId !== req.session.user!.entityId) return denyAccess(res);
       }
       const validatedData = insertTraderInterestRequestSchema.partial().parse(req.body);
+      if (isTraderRole(req)) {
+        delete (validatedData as any).traderId;
+        delete (validatedData as any).marketId;
+      }
       const request = await storage.updateInterestRequest(req.params.id, validatedData);
       if (!request) {
         return res.status(404).json({ error: "Interest request not found" });
@@ -1384,6 +1395,9 @@ export async function registerRoutes(
         if (!existing || existing.traderId !== req.session.user!.entityId) return denyAccess(res);
       }
       const validatedData = insertTraderStaffSchema.partial().parse(req.body);
+      if (isTraderRole(req)) {
+        delete (validatedData as any).traderId;
+      }
       const staff = await storage.updateStaff(req.params.id, validatedData);
       if (!staff) {
         return res.status(404).json({ error: "Staff member not found" });
@@ -1457,12 +1471,14 @@ export async function registerRoutes(
     try {
       if (isTraderRole(req)) {
         const existing = await storage.getInductionById(req.params.id);
-        if (existing) {
-          const staffMember = await storage.getStaffById(existing.staffId);
-          if (!staffMember || staffMember.traderId !== req.session.user!.entityId) return denyAccess(res);
-        }
+        if (!existing) return res.status(404).json({ error: "Induction not found" });
+        const staffMember = await storage.getStaffById(existing.staffId);
+        if (!staffMember || staffMember.traderId !== req.session.user!.entityId) return denyAccess(res);
       }
       const validatedData = insertStaffInductionSchema.partial().parse(req.body);
+      if (isTraderRole(req)) {
+        delete (validatedData as any).staffId;
+      }
       const induction = await storage.updateInduction(req.params.id, validatedData);
       if (!induction) {
         return res.status(404).json({ error: "Induction not found" });
@@ -1479,10 +1495,9 @@ export async function registerRoutes(
     try {
       if (isTraderRole(req)) {
         const existing = await storage.getInductionById(req.params.id);
-        if (existing) {
-          const staffMember = await storage.getStaffById(existing.staffId);
-          if (!staffMember || staffMember.traderId !== req.session.user!.entityId) return denyAccess(res);
-        }
+        if (!existing) return res.status(404).json({ error: "Induction not found" });
+        const staffMember = await storage.getStaffById(existing.staffId);
+        if (!staffMember || staffMember.traderId !== req.session.user!.entityId) return denyAccess(res);
       }
       const deleted = await storage.deleteInduction(req.params.id);
       if (!deleted) {
@@ -2835,6 +2850,9 @@ export async function registerRoutes(
         if (!existing || existing.traderId !== req.session.user!.entityId) return denyAccess(res);
       }
       const validatedData = insertComplianceDocumentSchema.partial().parse(req.body);
+      if (isTraderRole(req)) {
+        delete (validatedData as any).traderId;
+      }
       const document = await storage.updateDocument(req.params.id, validatedData);
       if (!document) {
         return res.status(404).json({ error: "Document not found" });
@@ -3459,8 +3477,8 @@ export async function registerRoutes(
 
   app.patch("/api/conversations/:threadId/read", requiresAuth, async (req, res) => {
     try {
-      const { side } = req.body;
-      if (!side || !['trader', 'organiser'].includes(side)) {
+      const side = isTraderRole(req) ? 'trader' : (req.body.side || 'organiser');
+      if (!['trader', 'organiser'].includes(side)) {
         return res.status(400).json({ error: "side must be 'trader' or 'organiser'" });
       }
       if (isTraderRole(req)) {

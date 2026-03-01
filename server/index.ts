@@ -1,15 +1,15 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
-import { setupAuth } from "./auth";
+import { setupAuth, requiresAuth } from "./auth";
 import { createServer } from "http";
 import { Server as SocketIOServer } from "socket.io";
 import path from "path";
+import fs from "fs";
+import { storage } from "./storage";
 
 const app = express();
 
-// Serve uploaded files statically
-app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 const httpServer = createServer(app);
 
 // Set up Socket.io for real-time updates
@@ -45,6 +45,59 @@ app.use(
 app.use(express.urlencoded({ extended: false }));
 
 setupAuth(app);
+
+const uploadsDir = path.join(process.cwd(), 'uploads');
+app.get('/uploads/:filename', requiresAuth, async (req, res) => {
+  try {
+    const filename = path.basename(req.params.filename);
+    const filePath = path.join(uploadsDir, filename);
+
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ error: "File not found" });
+    }
+
+    const userRole = req.session.user?.role;
+    if (userRole === 'trader') {
+      const traderId = req.session.user!.entityId;
+      const fileUrl = `/uploads/${filename}`;
+      const traderDocs = await storage.getDocumentsByTraderId(traderId);
+      const ownsFile = traderDocs.some(doc => doc.fileUrl === fileUrl);
+
+      if (!ownsFile) {
+        const acceptedMarkets = await storage.getAcceptedMarketsForTrader(traderId);
+        let isMarketOrCategoryFile = false;
+
+        for (const market of acceptedMarkets) {
+          const marketDocs = await storage.getMarketDocuments(market.id);
+          if (marketDocs.some(doc => doc.fileUrl === fileUrl)) {
+            isMarketOrCategoryFile = true;
+            break;
+          }
+        }
+
+        if (!isMarketOrCategoryFile) {
+          const categoryAccess = await storage.getCategoryAccessByTraderId(traderId);
+          for (const access of categoryAccess) {
+            const cat = await storage.getMarketCategoryById(access.categoryId);
+            if (cat && (cat.marketManualUrl === fileUrl || cat.codeOfConductUrl === fileUrl)) {
+              isMarketOrCategoryFile = true;
+              break;
+            }
+          }
+        }
+
+        if (!isMarketOrCategoryFile) {
+          return res.status(403).json({ error: "Access denied" });
+        }
+      }
+    }
+
+    res.sendFile(filePath);
+  } catch (error) {
+    console.error("Error serving uploaded file:", error);
+    res.status(500).json({ error: "Failed to serve file" });
+  }
+});
 
 export function log(message: string, source = "express") {
   const formattedTime = new Date().toLocaleTimeString("en-US", {
