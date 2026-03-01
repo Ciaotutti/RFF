@@ -58,6 +58,7 @@ import EmergencyProcedures from "@/pages/market-manager/EmergencyProcedures";
 import TraderProfiles from "@/pages/market-manager/TraderProfiles";
 import TraderChecks from "@/pages/market-manager/TraderChecks";
 import TraderCheckForm from "@/pages/market-manager/TraderCheckForm";
+import ShiftSignInOut from "@/pages/market-manager/ShiftSignInOut";
 
 function LoadingFallback() {
   return (
@@ -155,6 +156,7 @@ function Router() {
       <Route path="/market-manager/:marketId/incidents">{(params) => <ProtectedRoute path="/market-manager/:marketId/incidents" component={IncidentReporting} {...params} />}</Route>
       <Route path="/market-manager/:marketId/stall-map">{(params) => <ProtectedRoute path="/market-manager/:marketId/stall-map" component={MMStallMap} {...params} />}</Route>
       <Route path="/market-manager/:marketId/comms">{(params) => <ProtectedRoute path="/market-manager/:marketId/comms" component={QuickComms} {...params} />}</Route>
+      <Route path="/market-manager/:marketId/shift">{(params) => <ProtectedRoute path="/market-manager/:marketId/shift" component={ShiftSignInOut} {...params} />}</Route>
       <Route path="/market-manager/:marketId/summary">{(params) => <ProtectedRoute path="/market-manager/:marketId/summary" component={DailySummary} {...params} />}</Route>
       <Route path="/market-manager/:marketId/emergency">{(params) => <ProtectedRoute path="/market-manager/:marketId/emergency" component={EmergencyProcedures} {...params} />}</Route>
       <Route path="/market-manager/:marketId/trader-checks">{(params) => <ProtectedRoute path="/market-manager/:marketId/trader-checks" component={TraderChecks} {...params} />}</Route>

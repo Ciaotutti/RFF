@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { apiRequest } from "@/lib/queryClient";
-import type { Market, MarketCategory, TraderCheckIn, MarketIncident, SiteDiaryEntry, MarketPhoto, MarketChecklist, DailySummary, Trader } from "@shared/schema";
+import type { Market, MarketCategory, TraderCheckIn, MarketIncident, SiteDiaryEntry, MarketPhoto, MarketChecklist, DailySummary, Trader, ShiftSignIn } from "@shared/schema";
 
 interface CheckInWithTrader extends TraderCheckIn {
   trader: Trader | null;
@@ -51,6 +51,7 @@ interface SummaryData {
   photos: MarketPhoto[];
   checklists: MarketChecklist[];
   existingSummary: DailySummary | null;
+  shiftSignIns: ShiftSignIn[];
 }
 
 export default function DailySummaryPage() {
@@ -176,7 +177,7 @@ export default function DailySummaryPage() {
     );
   }
 
-  const { market, category, checkIns, attendanceList = [], incidents, diaryEntries, photos, checklists, existingSummary } = summaryData;
+  const { market, category, checkIns, attendanceList = [], incidents, diaryEntries, photos, checklists, existingSummary, shiftSignIns = [] } = summaryData;
 
   const attendance = attendanceList.length > 0 ? attendanceList : checkIns.map(c => ({
     traderId: c.traderId,
@@ -416,6 +417,61 @@ export default function DailySummaryPage() {
       drawInfoRow("Weather:", `${temperature}${temperature && weatherConditions ? ", " : ""}${weatherConditions}`);
     }
     y += 8;
+
+    if (shiftSignIns.length > 0) {
+      checkPageBreak(30);
+      drawSectionHeader("STAFF & SECURITY SIGN IN/OUT");
+
+      doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+      doc.rect(margin, y - 2, contentWidth, 8, "F");
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(9);
+      doc.setFont("helvetica", "bold");
+      doc.text("Name", margin + 4, y + 4);
+      doc.text("Role", margin + 60, y + 4);
+      doc.text("Signed In", margin + 110, y + 4);
+      doc.text("Signed Out", margin + 140, y + 4);
+      y += 12;
+
+      doc.setTextColor(0, 0, 0);
+      doc.setFont("helvetica", "normal");
+
+      shiftSignIns.forEach((entry, index) => {
+        if (checkPageBreak(8)) {
+          doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+          doc.rect(margin, y - 2, contentWidth, 8, "F");
+          doc.setTextColor(255, 255, 255);
+          doc.setFontSize(9);
+          doc.setFont("helvetica", "bold");
+          doc.text("Name", margin + 4, y + 4);
+          doc.text("Role", margin + 60, y + 4);
+          doc.text("Signed In", margin + 110, y + 4);
+          doc.text("Signed Out", margin + 140, y + 4);
+          y += 12;
+          doc.setTextColor(0, 0, 0);
+          doc.setFont("helvetica", "normal");
+        }
+
+        if (index % 2 === 0) {
+          doc.setFillColor(248, 250, 252);
+          doc.rect(margin, y - 4, contentWidth, 7, "F");
+        }
+
+        doc.setFontSize(9);
+        doc.text(entry.personName.substring(0, 25), margin + 4, y);
+        doc.text(entry.role.substring(0, 20), margin + 60, y);
+        const inTime = entry.signedInAt
+          ? new Date(entry.signedInAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+          : "-";
+        doc.text(inTime, margin + 110, y);
+        const outTime = entry.signedOutAt
+          ? new Date(entry.signedOutAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+          : "-";
+        doc.text(outTime, margin + 140, y);
+        y += 7;
+      });
+      y += 8;
+    }
 
     if (diaryEntries.length > 0) {
       checkPageBreak(30);
@@ -830,6 +886,53 @@ export default function DailySummaryPage() {
                       </div>
                     </div>
                   ))}
+                </div>
+              </div>
+            )}
+
+            {shiftSignIns.length > 0 && (
+              <div className="space-y-4" data-testid="section-shift-sign-ins">
+                <h3 className="font-semibold flex items-center gap-2">
+                  <Users className="h-5 w-5 text-primary" />
+                  Staff & Security Sign In/Out
+                </h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b">
+                        <th className="text-left py-2 pr-4 font-medium">Name</th>
+                        <th className="text-left py-2 pr-4 font-medium">Role</th>
+                        <th className="text-left py-2 pr-4 font-medium">Signed In</th>
+                        <th className="text-left py-2 pr-4 font-medium">Signed Out</th>
+                        <th className="text-left py-2 font-medium">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {shiftSignIns.map((entry) => (
+                        <tr key={entry.id} className="border-b last:border-0" data-testid={`summary-shift-${entry.id}`}>
+                          <td className="py-2 pr-4 font-medium">{entry.personName}</td>
+                          <td className="py-2 pr-4">{entry.role}</td>
+                          <td className="py-2 pr-4">
+                            {entry.signedInAt
+                              ? new Date(entry.signedInAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
+                              : "—"}
+                          </td>
+                          <td className="py-2 pr-4">
+                            {entry.signedOutAt
+                              ? new Date(entry.signedOutAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
+                              : "—"}
+                          </td>
+                          <td className="py-2">
+                            <Badge variant={entry.signedOutAt ? "outline" : "default"} className={cn(
+                              entry.signedOutAt ? "text-muted-foreground" : "bg-green-600"
+                            )}>
+                              {entry.signedOutAt ? "Completed" : "On Shift"}
+                            </Badge>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             )}

@@ -160,6 +160,10 @@ A comprehensive scorecard system that provides at-a-glance trader performance me
 Market managers can submit optional feedback via a "Feedback" button on the trader check-in page. Organisers can submit feedback and add typed notes (General, Positive, Warning, Complaint) from the scorecard detail view. An overall score (out of 5) is computed by averaging all available category scores. Data is stored in `scorecard_feedback` and `scorecard_notes` tables. Scorecard list view at `/organiser/scorecards` with drill-down detail at `/organiser/scorecards/:traderId`.
 
 ### Trader Checks System
+### Shift Sign In/Out
+Market managers can manually sign themselves in and out to start/end their shift. They can also add other personnel (security guards, first aiders, cleaners, etc.) by entering a name and selecting a role. The Shift Sign In/Out page (`/market-manager/:marketId/shift`) shows who is currently on shift and a history of completed shifts. All shift sign-in/out records are included in the Daily Summary page and exported in the PDF report. Data is stored in the `shift_sign_ins` table with fields for person name, role, sign-in/out timestamps, and who recorded the entry. API routes: GET/POST `/api/markets/:marketId/shift-sign-ins`, PATCH `/api/markets/:marketId/shift-sign-ins/:signInId/sign-out`.
+
+### Trader Compliance Checks
 Market managers can complete compliance checklists for each trader linked to a market. The checklist covers General checks, Food Hygiene/Safety, High-Risk Food Traders, Gas, Electrical Equipment, Fire Fighting, Low-Risk Food Traders, and Alcohol Traders. Each check item has Yes/No/N/A response options and a notes field. Forms can be saved as drafts and returned to later, or submitted. Submitted checks appear in the organiser Daily Summaries page under a collapsible "Trader Checks" section, where organisers can view each trader's completed form. Submitted traders show a green icon on the trader checks list page. Data is stored in the `trader_checks` table with check items as JSONB. Routes: `/market-manager/:marketId/trader-checks` (list), `/market-manager/:marketId/trader-checks/:traderId` (form).
 
 ### Email Uniqueness
@@ -169,7 +173,7 @@ Unique email constraints are enforced at both the database level (unique indexes
 - **Authentication**: `/`, `/login`, `/setup` (one-time first account creation)
 - **Trader Portal**: `/dashboard`, `/schedule`, `/documents`, `/messages`, `/profile`
 - **Organiser Admin**: `/organiser/*` (includes `/organiser/staffing`, `/organiser/daily-summaries`, `/organiser/scorecards`)
-- **Market Manager**: `/market-manager/:marketId/*` (includes `/trader-checks`, `/trader-checks/:traderId`)
+- **Market Manager**: `/market-manager/:marketId/*` (includes `/shift`, `/trader-checks`, `/trader-checks/:traderId`)
 - **Staff Invite**: `/staff-invite/:token`
 - **Trader Invite**: `/trader-invite/:token`
 

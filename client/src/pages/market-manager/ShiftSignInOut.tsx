@@ -1,0 +1,379 @@
+import { useState } from "react";
+import { useParams } from "wouter";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import MarketManagerLayout from "@/components/MarketManagerLayout";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
+import { apiRequest } from "@/lib/queryClient";
+import {
+  LogIn,
+  LogOut,
+  UserPlus,
+  Clock,
+  Shield,
+  User,
+  Loader2,
+  CheckCircle2,
+  XCircle,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import type { ShiftSignIn } from "@shared/schema";
+
+const ROLE_OPTIONS = [
+  "Market Manager",
+  "Security Guard",
+  "Site Supervisor",
+  "Event Coordinator",
+  "First Aider",
+  "Cleaner",
+  "Other",
+];
+
+export default function ShiftSignInOutPage() {
+  const { marketId } = useParams<{ marketId: string }>();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const { user } = useAuth();
+
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [newPersonName, setNewPersonName] = useState("");
+  const [newPersonRole, setNewPersonRole] = useState("");
+  const [customRole, setCustomRole] = useState("");
+
+  const { data: signIns = [], isLoading } = useQuery<ShiftSignIn[]>({
+    queryKey: [`/api/markets/${marketId}/shift-sign-ins`],
+    enabled: !!marketId,
+  });
+
+  const currentlySignedIn = signIns.filter((s) => !s.signedOutAt);
+  const signedOut = signIns.filter((s) => s.signedOutAt);
+
+  const isCurrentUserSignedIn = currentlySignedIn.some(
+    (s) => s.personName === user?.name && s.role === "Market Manager"
+  );
+
+  const signInMutation = useMutation({
+    mutationFn: async (data: { personName: string; role: string }) => {
+      const res = await apiRequest("POST", `/api/markets/${marketId}/shift-sign-ins`, {
+        personName: data.personName,
+        role: data.role,
+        signedInBy: user?.name || "Unknown",
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/shift-sign-ins`] });
+      toast({ title: "Signed in successfully" });
+    },
+    onError: () => {
+      toast({ title: "Failed to sign in", variant: "destructive" });
+    },
+  });
+
+  const signOutMutation = useMutation({
+    mutationFn: async (signInId: string) => {
+      const res = await apiRequest("PATCH", `/api/markets/${marketId}/shift-sign-ins/${signInId}/sign-out`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/shift-sign-ins`] });
+      toast({ title: "Signed out successfully" });
+    },
+    onError: () => {
+      toast({ title: "Failed to sign out", variant: "destructive" });
+    },
+  });
+
+  const handleSelfSignIn = () => {
+    if (!user?.name) return;
+    signInMutation.mutate({ personName: user.name, role: "Market Manager" });
+  };
+
+  const handleSelfSignOut = () => {
+    const myEntry = currentlySignedIn.find(
+      (s) => s.personName === user?.name && s.role === "Market Manager"
+    );
+    if (myEntry) {
+      signOutMutation.mutate(myEntry.id);
+    }
+  };
+
+  const handleAddPerson = () => {
+    const role = newPersonRole === "Other" ? customRole : newPersonRole;
+    if (!newPersonName.trim() || !role.trim()) {
+      toast({ title: "Please enter both a name and role", variant: "destructive" });
+      return;
+    }
+    signInMutation.mutate(
+      { personName: newPersonName.trim(), role: role.trim() },
+      {
+        onSuccess: () => {
+          setNewPersonName("");
+          setNewPersonRole("");
+          setCustomRole("");
+          setShowAddForm(false);
+        },
+      }
+    );
+  };
+
+  const formatTime = (dateStr: string | null) => {
+    if (!dateStr) return "—";
+    return new Date(dateStr).toLocaleTimeString("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  };
+
+  const getRoleIcon = (role: string) => {
+    if (role.toLowerCase().includes("security")) return Shield;
+    return User;
+  };
+
+  if (isLoading) {
+    return (
+      <MarketManagerLayout>
+        <div className="flex items-center justify-center py-20">
+          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        </div>
+      </MarketManagerLayout>
+    );
+  }
+
+  return (
+    <MarketManagerLayout>
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-bold" data-testid="text-page-title">Shift Sign In/Out</h1>
+          <p className="text-muted-foreground mt-1">
+            Manage who is on shift for this market day
+          </p>
+        </div>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <User className="h-5 w-5" />
+              Your Shift
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="font-medium" data-testid="text-current-user">{user?.name || "Unknown"}</p>
+                <p className="text-sm text-muted-foreground">Market Manager</p>
+              </div>
+              {isCurrentUserSignedIn ? (
+                <Button
+                  variant="destructive"
+                  onClick={handleSelfSignOut}
+                  disabled={signOutMutation.isPending}
+                  data-testid="button-self-sign-out"
+                >
+                  {signOutMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  ) : (
+                    <LogOut className="h-4 w-4 mr-2" />
+                  )}
+                  Sign Out
+                </Button>
+              ) : (
+                <Button
+                  onClick={handleSelfSignIn}
+                  disabled={signInMutation.isPending}
+                  data-testid="button-self-sign-in"
+                >
+                  {signInMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  ) : (
+                    <LogIn className="h-4 w-4 mr-2" />
+                  )}
+                  Sign In
+                </Button>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle className="flex items-center gap-2">
+              <CheckCircle2 className="h-5 w-5 text-green-600" />
+              Currently On Shift ({currentlySignedIn.length})
+            </CardTitle>
+            <Button
+              size="sm"
+              onClick={() => setShowAddForm(!showAddForm)}
+              data-testid="button-add-person"
+            >
+              <UserPlus className="h-4 w-4 mr-2" />
+              Add Person
+            </Button>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {showAddForm && (
+              <div className="border rounded-lg p-4 bg-muted/30 space-y-3" data-testid="form-add-person">
+                <h4 className="font-medium text-sm">Add Person to Shift</h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <Input
+                    placeholder="Person's name"
+                    value={newPersonName}
+                    onChange={(e) => setNewPersonName(e.target.value)}
+                    data-testid="input-person-name"
+                  />
+                  <Select value={newPersonRole} onValueChange={setNewPersonRole}>
+                    <SelectTrigger data-testid="select-person-role">
+                      <SelectValue placeholder="Select role" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ROLE_OPTIONS.map((role) => (
+                        <SelectItem key={role} value={role}>
+                          {role}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                {newPersonRole === "Other" && (
+                  <Input
+                    placeholder="Enter custom role"
+                    value={customRole}
+                    onChange={(e) => setCustomRole(e.target.value)}
+                    data-testid="input-custom-role"
+                  />
+                )}
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    onClick={handleAddPerson}
+                    disabled={signInMutation.isPending}
+                    data-testid="button-confirm-add"
+                  >
+                    {signInMutation.isPending ? (
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <LogIn className="h-4 w-4 mr-2" />
+                    )}
+                    Sign In
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setShowAddForm(false);
+                      setNewPersonName("");
+                      setNewPersonRole("");
+                      setCustomRole("");
+                    }}
+                    data-testid="button-cancel-add"
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {currentlySignedIn.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-4">
+                No one is currently signed in
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {currentlySignedIn.map((entry) => {
+                  const RoleIcon = getRoleIcon(entry.role);
+                  return (
+                    <div
+                      key={entry.id}
+                      className="flex items-center justify-between p-3 rounded-lg border bg-green-50 dark:bg-green-950/20"
+                      data-testid={`shift-entry-${entry.id}`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="h-9 w-9 rounded-full bg-green-100 dark:bg-green-900 flex items-center justify-center">
+                          <RoleIcon className="h-4 w-4 text-green-700 dark:text-green-300" />
+                        </div>
+                        <div>
+                          <p className="font-medium text-sm" data-testid={`text-name-${entry.id}`}>{entry.personName}</p>
+                          <div className="flex items-center gap-2">
+                            <Badge variant="secondary" className="text-xs">
+                              {entry.role}
+                            </Badge>
+                            <span className="text-xs text-muted-foreground flex items-center gap-1">
+                              <Clock className="h-3 w-3" />
+                              In: {formatTime(entry.signedInAt as unknown as string)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                        onClick={() => signOutMutation.mutate(entry.id)}
+                        disabled={signOutMutation.isPending}
+                        data-testid={`button-sign-out-${entry.id}`}
+                      >
+                        <LogOut className="h-4 w-4 mr-1" />
+                        Sign Out
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {signedOut.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <XCircle className="h-5 w-5 text-muted-foreground" />
+                Signed Out Today ({signedOut.length})
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                {signedOut.map((entry) => {
+                  const RoleIcon = getRoleIcon(entry.role);
+                  return (
+                    <div
+                      key={entry.id}
+                      className="flex items-center justify-between p-3 rounded-lg border bg-muted/30"
+                      data-testid={`shift-history-${entry.id}`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="h-9 w-9 rounded-full bg-muted flex items-center justify-center">
+                          <RoleIcon className="h-4 w-4 text-muted-foreground" />
+                        </div>
+                        <div>
+                          <p className="font-medium text-sm">{entry.personName}</p>
+                          <div className="flex items-center gap-2">
+                            <Badge variant="outline" className="text-xs">
+                              {entry.role}
+                            </Badge>
+                            <span className="text-xs text-muted-foreground flex items-center gap-1">
+                              <Clock className="h-3 w-3" />
+                              {formatTime(entry.signedInAt as unknown as string)} — {formatTime(entry.signedOutAt as unknown as string)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                      <Badge variant="outline" className="text-muted-foreground">
+                        Completed
+                      </Badge>
+                    </div>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+      </div>
+    </MarketManagerLayout>
+  );
+}

@@ -8,6 +8,7 @@ import {
   traderStaff, staffInductions, marketBroadcasts, traderNotes,
   marketDocuments,
   scorecardFeedback, scorecardNotes, traderChecks,
+  shiftSignIns,
   type User, type InsertUser,
   type Trader, type InsertTrader,
   type Employee, type InsertEmployee,
@@ -38,6 +39,7 @@ import {
   type ScorecardFeedback, type InsertScorecardFeedback,
   type ScorecardNote, type InsertScorecardNote,
   type TraderCheck, type InsertTraderCheck,
+  type ShiftSignIn, type InsertShiftSignIn,
   applicationMessages,
   type ApplicationMessage, type InsertApplicationMessage,
   conversationThreads, conversationMessages,
@@ -281,6 +283,10 @@ export interface IStorage {
   getTraderChecksByMarketId(marketId: string): Promise<TraderCheck[]>;
   getTraderCheck(marketId: string, traderId: string, checkDate: string): Promise<TraderCheck | undefined>;
   upsertTraderCheck(data: InsertTraderCheck): Promise<TraderCheck>;
+
+  getShiftSignInsByMarketId(marketId: string): Promise<ShiftSignIn[]>;
+  createShiftSignIn(data: InsertShiftSignIn): Promise<ShiftSignIn>;
+  updateShiftSignOut(id: string): Promise<ShiftSignIn | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1667,6 +1673,23 @@ export class DatabaseStorage implements IStorage {
       })
       .returning();
     return result;
+  }
+
+  async getShiftSignInsByMarketId(marketId: string): Promise<ShiftSignIn[]> {
+    return await db.select().from(shiftSignIns).where(eq(shiftSignIns.marketId, marketId)).orderBy(desc(shiftSignIns.signedInAt));
+  }
+
+  async createShiftSignIn(data: InsertShiftSignIn): Promise<ShiftSignIn> {
+    const [result] = await db.insert(shiftSignIns).values(data).returning();
+    return result;
+  }
+
+  async updateShiftSignOut(id: string): Promise<ShiftSignIn | undefined> {
+    const [result] = await db.update(shiftSignIns)
+      .set({ signedOutAt: new Date() })
+      .where(eq(shiftSignIns.id, id))
+      .returning();
+    return result || undefined;
   }
 }
 

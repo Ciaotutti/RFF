@@ -2422,14 +2422,15 @@ export async function registerRoutes(
   app.get("/api/markets/:marketId/summary-data", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
     try {
       const marketId = req.params.marketId;
-      const [market, checkIns, incidents, diaryEntries, photos, checklists, existingSummary] = await Promise.all([
+      const [market, checkIns, incidents, diaryEntries, photos, checklists, existingSummary, shiftSignIns] = await Promise.all([
         storage.getMarketById(marketId),
         storage.getCheckInsByMarketId(marketId),
         storage.getIncidentsByMarketId(marketId),
         storage.getDiaryEntriesByMarketId(marketId),
         storage.getPhotosByMarketId(marketId),
         storage.getChecklistsByMarketId(marketId),
-        storage.getDailySummaryByMarketId(marketId)
+        storage.getDailySummaryByMarketId(marketId),
+        storage.getShiftSignInsByMarketId(marketId)
       ]);
       
       if (!market) {
@@ -2480,7 +2481,8 @@ export async function registerRoutes(
         diaryEntries,
         photos,
         checklists,
-        existingSummary
+        existingSummary,
+        shiftSignIns
       });
     } catch (error) {
       console.error("Error fetching summary data:", error);
@@ -4246,6 +4248,55 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error saving trader check:", error);
       res.status(500).json({ error: "Failed to save trader check" });
+    }
+  });
+
+  app.get("/api/markets/:marketId/shift-sign-ins", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
+    try {
+      const signIns = await storage.getShiftSignInsByMarketId(req.params.marketId);
+      res.json(signIns);
+    } catch (error) {
+      console.error("Error fetching shift sign-ins:", error);
+      res.status(500).json({ error: "Failed to fetch shift sign-ins" });
+    }
+  });
+
+  const shiftSignInBodySchema = z.object({
+    personName: z.string().min(1).max(200),
+    role: z.string().min(1).max(100),
+    signedInBy: z.string().min(1).max(200),
+  });
+
+  const signInIdParamsSchema = z.object({
+    marketId: z.string().regex(UUID_REGEX),
+    signInId: z.string().regex(UUID_REGEX),
+  });
+
+  app.post("/api/markets/:marketId/shift-sign-ins", requireStaff, validateParams(marketIdParamsSchema), validateBody(shiftSignInBodySchema), async (req, res) => {
+    try {
+      const signIn = await storage.createShiftSignIn({
+        marketId: req.params.marketId,
+        personName: req.body.personName,
+        role: req.body.role,
+        signedInBy: req.body.signedInBy,
+      });
+      res.status(201).json(signIn);
+    } catch (error) {
+      console.error("Error creating shift sign-in:", error);
+      res.status(500).json({ error: "Failed to create shift sign-in" });
+    }
+  });
+
+  app.patch("/api/markets/:marketId/shift-sign-ins/:signInId/sign-out", requireStaff, validateParams(signInIdParamsSchema), async (req, res) => {
+    try {
+      const result = await storage.updateShiftSignOut(req.params.signInId);
+      if (!result) {
+        return res.status(404).json({ error: "Shift sign-in not found" });
+      }
+      res.json(result);
+    } catch (error) {
+      console.error("Error signing out:", error);
+      res.status(500).json({ error: "Failed to sign out" });
     }
   });
 

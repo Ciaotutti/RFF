@@ -1453,5 +1453,38 @@ export const traderChecksRelations = relations(traderChecks, ({ one }) => ({
   }),
 }));
 
+// Shift sign-ins (market manager & security staff sign-in/out tracking)
+export const shiftSignIns = pgTable("shift_sign_ins", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  marketId: varchar("market_id").notNull().references(() => markets.id, { onDelete: "cascade" }),
+  personName: text("person_name").notNull(),
+  role: text("role").notNull(),
+  signedInAt: timestamp("signed_in_at").notNull().defaultNow(),
+  signedOutAt: timestamp("signed_out_at"),
+  signedInBy: text("signed_in_by").notNull(),
+}, (table) => [
+  index("shift_sign_ins_market_id_idx").on(table.marketId),
+]);
+
+export const insertShiftSignInSchema = createInsertSchema(shiftSignIns, {
+  personName: z.string().min(1).max(200),
+  role: z.string().min(1).max(100),
+  signedInBy: z.string().max(200),
+}).omit({
+  id: true,
+  signedInAt: true,
+  signedOutAt: true,
+});
+
+export type InsertShiftSignIn = z.infer<typeof insertShiftSignInSchema>;
+export type ShiftSignIn = typeof shiftSignIns.$inferSelect;
+
+export const shiftSignInsRelations = relations(shiftSignIns, ({ one }) => ({
+  market: one(markets, {
+    fields: [shiftSignIns.marketId],
+    references: [markets.id],
+  }),
+}));
+
 // Re-export chat models for AI integration
 export * from "./models/chat";

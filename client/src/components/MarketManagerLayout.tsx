@@ -4,6 +4,7 @@ import {
   ClipboardCheck, 
   ClipboardList,
   ClipboardX, 
+  UserCheck,
   Users, 
   Camera, 
   BookOpen, 
@@ -56,6 +57,7 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
   
   const navItems = [
     { icon: LayoutDashboard, label: "Dashboard", href: basePath },
+    { icon: UserCheck, label: "Shift Sign In/Out", href: `${basePath}/shift` },
     { icon: ClipboardCheck, label: "Opening Checks", href: `${basePath}/opening` },
     { icon: ClipboardX, label: "Closing Checks", href: `${basePath}/closing` },
     { icon: Users, label: "Trader Check-In", href: `${basePath}/traders` },
