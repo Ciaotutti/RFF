@@ -1676,7 +1676,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getShiftSignInsByMarketId(marketId: string): Promise<ShiftSignIn[]> {
-    return await db.select().from(shiftSignIns).where(eq(shiftSignIns.marketId, marketId)).orderBy(desc(shiftSignIns.signedInAt));
+    return await db.select().from(shiftSignIns).where(eq(shiftSignIns.marketId, marketId)).orderBy(desc(shiftSignIns.createdAt));
   }
 
   async createShiftSignIn(data: InsertShiftSignIn): Promise<ShiftSignIn> {
