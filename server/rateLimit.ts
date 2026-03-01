@@ -99,6 +99,15 @@ export const expensiveOpLimiter = rateLimit({
   handler: rateLimitHandler("expensive"),
 });
 
+export const inviteTokenLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req: Request) => getClientIp(req),
+  handler: rateLimitHandler("invite-token"),
+});
+
 export const reauthLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 5,

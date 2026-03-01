@@ -20,7 +20,29 @@ const httpServer = createServer(app);
 
 export const io = new SocketIOServer(httpServer, {
   cors: {
-    origin: "*",
+    origin: function (origin, callback) {
+      if (!origin) {
+        return callback(null, true);
+      }
+      const allowedOrigins = process.env.ALLOWED_ORIGINS
+        ? process.env.ALLOWED_ORIGINS.split(",").map(o => o.trim())
+        : [];
+      const replitSlug = process.env.REPL_SLUG;
+      const replitOwner = process.env.REPL_OWNER;
+      if (replitSlug && replitOwner) {
+        allowedOrigins.push(`https://${replitSlug}.${replitOwner}.repl.co`);
+        allowedOrigins.push(`https://${replitSlug}-00-${replitOwner}.replit.dev`);
+      }
+      if (process.env.NODE_ENV !== "production") {
+        allowedOrigins.push("http://localhost:5000");
+        allowedOrigins.push("http://0.0.0.0:5000");
+      }
+      if (allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error("Not allowed by CORS"));
+      }
+    },
     methods: ["GET", "POST"],
     credentials: true,
   }

@@ -103,6 +103,16 @@ export const idParamsSchema = z.object({ id: zodUUID });
 export const traderIdParamsSchema = z.object({ traderId: zodUUID });
 export const marketIdParamsSchema = z.object({ marketId: zodUUID });
 export const threadIdParamsSchema = z.object({ threadId: zodUUID });
+export const categoryIdParamsSchema = z.object({ categoryId: zodUUID });
+export const staffIdParamsSchema = z.object({ staffId: zodUUID });
+export const organiserIdParamsSchema = z.object({ organiserId: zodUUID });
+export const traderIdAndMarketIdParamsSchema = z.object({ traderId: zodUUID, marketId: zodUUID });
+export const traderIdAndCategoryIdParamsSchema = z.object({ traderId: zodUUID, categoryId: zodUUID });
+export const marketIdAndDocIdParamsSchema = z.object({ marketId: zodUUID, docId: zodUUID });
+export const marketIdAndTraderIdParamsSchema = z.object({ marketId: zodUUID, traderId: zodUUID });
+export const idAndDocumentTypeParamsSchema = z.object({ id: zodUUID, documentType: z.string().max(50) });
+export const marketIdAndTypeParamsSchema = z.object({ marketId: zodUUID, type: z.string().max(50) });
+export const tokenParamsSchema = z.object({ token: z.string().regex(/^[a-f0-9]{64}$/i, "Invalid token format") });
 
 export const SAFE_FILENAME_REGEX = /^[a-zA-Z0-9._-]+$/;
 
