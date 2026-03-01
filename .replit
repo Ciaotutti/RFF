@@ -7,10 +7,10 @@ channel = "stable-24_05"
 packages = ["graphicsmagick", "ghostscript"]
 
 [deployment]
-deploymentTarget = "autoscale"
+deploymentTarget = "vm"
 build = ["npm", "run", "build"]
 publicDir = "dist/public"
-run = ["node", "./dist/index.cjs"]
+run = ["npm", "run", "start"]
 
 [[ports]]
 localPort = 5000
