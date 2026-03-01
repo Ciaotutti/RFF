@@ -15,6 +15,7 @@ export function useLiveSync(options: LiveSyncOptions = {}) {
   useEffect(() => {
     const socket = io({
       transports: ["websocket", "polling"],
+      withCredentials: true,
     });
     
     socketRef.current = socket;

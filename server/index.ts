@@ -1,7 +1,7 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
-import { setupAuth, requiresAuth } from "./auth";
+import { setupAuth, requiresAuth, sessionMiddleware } from "./auth";
 import { createServer } from "http";
 import { Server as SocketIOServer } from "socket.io";
 import path from "path";
@@ -12,16 +12,39 @@ const app = express();
 
 const httpServer = createServer(app);
 
-// Set up Socket.io for real-time updates
 export const io = new SocketIOServer(httpServer, {
   cors: {
     origin: "*",
-    methods: ["GET", "POST"]
+    methods: ["GET", "POST"],
+    credentials: true,
   }
 });
 
+io.use((socket, next) => {
+  const req = socket.request as any;
+  const res = { end: () => {} } as any;
+  sessionMiddleware(req, res, () => {
+    if (req.session?.user) {
+      socket.data.user = req.session.user;
+      next();
+    } else {
+      next(new Error("Unauthorized"));
+    }
+  });
+});
+
 io.on("connection", (socket) => {
-  log(`Client connected: ${socket.id}`, "socket.io");
+  const user = socket.data.user;
+  const role = user.role;
+  const entityId = user.entityId;
+
+  if (role === 'trader') {
+    socket.join(`trader_${entityId}`);
+  } else {
+    socket.join('staff');
+  }
+
+  log(`Client connected: ${socket.id} (${role}, ${entityId})`, "socket.io");
   
   socket.on("disconnect", () => {
     log(`Client disconnected: ${socket.id}`, "socket.io");

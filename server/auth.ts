@@ -22,30 +22,33 @@ const AUTH0_DOMAIN = process.env.AUTH0_DOMAIN!;
 const AUTH0_CLIENT_ID = process.env.AUTH0_CLIENT_ID!;
 const AUTH0_CLIENT_SECRET = process.env.AUTH0_CLIENT_SECRET!;
 
+const PgSession = connectPgSimple(session);
+const isReplit = !!process.env.REPL_ID;
+
+export const sessionStore = new PgSession({
+  conString: process.env.DATABASE_URL,
+  createTableIfMissing: true,
+});
+
+export const sessionSecret = AUTH0_CLIENT_SECRET || "dev-session-secret";
+
+export const sessionMiddleware = session({
+  store: sessionStore,
+  secret: sessionSecret,
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    secure: true,
+    httpOnly: true,
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+    sameSite: isReplit ? "none" as const : "lax" as const,
+  },
+});
+
 export function setupAuth(app: Express) {
-  const PgSession = connectPgSimple(session);
-
-  const isReplit = !!process.env.REPL_ID;
-
   app.set("trust proxy", 1);
 
-  app.use(
-    session({
-      store: new PgSession({
-        conString: process.env.DATABASE_URL,
-        createTableIfMissing: true,
-      }),
-      secret: AUTH0_CLIENT_SECRET || "dev-session-secret",
-      resave: false,
-      saveUninitialized: false,
-      cookie: {
-        secure: true,
-        httpOnly: true,
-        maxAge: 7 * 24 * 60 * 60 * 1000,
-        sameSite: isReplit ? "none" as const : "lax" as const,
-      },
-    })
-  );
+  app.use(sessionMiddleware);
 
   app.post("/api/auth/login", async (req: Request, res: Response) => {
     try {

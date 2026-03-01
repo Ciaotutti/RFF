@@ -65,8 +65,8 @@ export async function checkDocumentExpiry(): Promise<void> {
           relatedId: doc.id,
         });
 
-        io.emit('notifications:updated', { type: 'trader', traderId: doc.traderId });
-        io.emit('notifications:updated', { type: 'organiser' });
+        io.to(`trader_${doc.traderId}`).emit('notifications:updated', { type: 'trader', traderId: doc.traderId });
+        io.to('staff').emit('notifications:updated', { type: 'organiser' });
         alertsSent++;
       } else if (daysLeft <= 7 && daysLeft > 0 && !doc.alert7DaySent) {
         await storage.updateDocument(doc.id, {
@@ -91,8 +91,8 @@ export async function checkDocumentExpiry(): Promise<void> {
           relatedId: doc.id,
         });
 
-        io.emit('notifications:updated', { type: 'trader', traderId: doc.traderId });
-        io.emit('notifications:updated', { type: 'organiser' });
+        io.to(`trader_${doc.traderId}`).emit('notifications:updated', { type: 'trader', traderId: doc.traderId });
+        io.to('staff').emit('notifications:updated', { type: 'organiser' });
         alertsSent++;
       } else if (daysLeft <= 30 && daysLeft > 7 && !doc.alert30DaySent) {
         await storage.updateDocument(doc.id, {
@@ -117,8 +117,8 @@ export async function checkDocumentExpiry(): Promise<void> {
           relatedId: doc.id,
         });
 
-        io.emit('notifications:updated', { type: 'trader', traderId: doc.traderId });
-        io.emit('notifications:updated', { type: 'organiser' });
+        io.to(`trader_${doc.traderId}`).emit('notifications:updated', { type: 'trader', traderId: doc.traderId });
+        io.to('staff').emit('notifications:updated', { type: 'organiser' });
         alertsSent++;
       }
     }

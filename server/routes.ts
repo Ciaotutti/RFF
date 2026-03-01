@@ -824,8 +824,8 @@ export async function registerRoutes(
               isRead: false,
             });
 
-            io.emit("message:created", { traderId, messageId: message.id });
-            io.emit("notifications:updated", { type: "trader", traderId });
+            io.to(`trader_${traderId}`).emit("message:created", { traderId, messageId: message.id });
+            io.to(`trader_${traderId}`).emit("notifications:updated", { type: "trader", traderId });
           }
         }
       }
@@ -972,7 +972,7 @@ export async function registerRoutes(
         });
         
         // Broadcast for live sync
-        io.emit('notifications:updated', { type: 'trader', traderId: invitation.traderId });
+        io.to(`trader_${invitation.traderId}`).emit('notifications:updated', { type: 'trader', traderId: invitation.traderId });
       }
       
       const trader = await storage.getTraderById(invitation.traderId);
@@ -1242,8 +1242,8 @@ export async function registerRoutes(
         });
         
         // Broadcast for live sync
-        io.emit('interest-request:updated', { traderId: request.traderId, requestId: request.id, status: 'accepted' });
-        io.emit('notifications:updated', { type: 'trader', traderId: request.traderId });
+        io.to(`trader_${request.traderId}`).to('staff').emit('interest-request:updated', { traderId: request.traderId, requestId: request.id, status: 'accepted' });
+        io.to(`trader_${request.traderId}`).emit('notifications:updated', { type: 'trader', traderId: request.traderId });
       }
       
       const [trader, marketForLog] = await Promise.all([
@@ -1309,8 +1309,8 @@ export async function registerRoutes(
         });
         
         // Broadcast for live sync
-        io.emit('interest-request:updated', { traderId: request.traderId, requestId: request.id, status: 'rejected' });
-        io.emit('notifications:updated', { type: 'trader', traderId: request.traderId });
+        io.to(`trader_${request.traderId}`).to('staff').emit('interest-request:updated', { traderId: request.traderId, requestId: request.id, status: 'rejected' });
+        io.to(`trader_${request.traderId}`).emit('notifications:updated', { type: 'trader', traderId: request.traderId });
       }
       
       const [trader, marketForLog] = await Promise.all([
@@ -1798,8 +1798,8 @@ export async function registerRoutes(
         });
         
         // Broadcast for live sync
-        io.emit('message:created', { traderId, messageId: message.id });
-        io.emit('notifications:updated', { type: 'trader', traderId });
+        io.to(`trader_${traderId}`).emit('message:created', { traderId, messageId: message.id });
+        io.to(`trader_${traderId}`).emit('notifications:updated', { type: 'trader', traderId });
       }
       
       await logActivity({
@@ -2503,7 +2503,7 @@ export async function registerRoutes(
   app.post("/api/organiser-notifications", requireStaff, async (req, res) => {
     try {
       const notification = await storage.createOrganiserNotification(req.body);
-      io.emit('notifications:updated', { type: 'organiser' });
+      io.to('staff').emit('notifications:updated', { type: 'organiser' });
       res.status(201).json(notification);
     } catch (error) {
       console.error("Error creating notification:", error);
@@ -2732,8 +2732,8 @@ export async function registerRoutes(
         });
 
         // Broadcast document update for live sync
-        io.emit('document:updated', { traderId, documentId: existing.id });
-        io.emit('notifications:updated', { type: 'organiser' });
+        io.to(`trader_${traderId}`).to('staff').emit('document:updated', { traderId, documentId: existing.id });
+        io.to('staff').emit('notifications:updated', { type: 'organiser' });
 
         return res.json(updated);
       }
@@ -2757,8 +2757,8 @@ export async function registerRoutes(
       });
 
       // Broadcast document create for live sync
-      io.emit('document:created', { traderId, documentId: document.id });
-      io.emit('notifications:updated', { type: 'organiser' });
+      io.to(`trader_${traderId}`).to('staff').emit('document:created', { traderId, documentId: document.id });
+      io.to('staff').emit('notifications:updated', { type: 'organiser' });
 
       const docLabel = documentType.replace(/_/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase());
       await logActivity({
@@ -2927,8 +2927,8 @@ export async function registerRoutes(
       });
       
       // Broadcast for live sync
-      io.emit('document:reviewed', { traderId: document.traderId, documentId: document.id, status });
-      io.emit('notifications:updated', { type: 'trader', traderId: document.traderId });
+      io.to(`trader_${document.traderId}`).to('staff').emit('document:reviewed', { traderId: document.traderId, documentId: document.id, status });
+      io.to(`trader_${document.traderId}`).emit('notifications:updated', { type: 'trader', traderId: document.traderId });
       
       const traderForLog = await storage.getTraderById(document.traderId);
       await logActivity({
@@ -3021,8 +3021,8 @@ export async function registerRoutes(
       });
 
       // Broadcast for live sync
-      io.emit('document:updated', { traderId: document.traderId, documentId: req.params.id });
-      io.emit('notifications:updated', { type: 'organiser' });
+      io.to(`trader_${document.traderId}`).to('staff').emit('document:updated', { traderId: document.traderId, documentId: req.params.id });
+      io.to('staff').emit('notifications:updated', { type: 'organiser' });
 
       res.json(updatedDoc);
     } catch (error) {
@@ -3281,7 +3281,6 @@ export async function registerRoutes(
         status: 'sent'
       });
       
-      // Create notifications for each confirmed trader
       for (const invitation of confirmedInvitations) {
         await storage.createTraderNotification({
           traderId: invitation.traderId,
@@ -3291,10 +3290,8 @@ export async function registerRoutes(
           relatedId: marketId,
           isRead: false
         });
+        io.to(`trader_${invitation.traderId}`).emit('notifications:updated', { type: 'trader', traderId: invitation.traderId });
       }
-      
-      // Emit socket event for real-time updates
-      io.emit('notifications:updated');
       
       res.status(201).json(broadcast);
     } catch (error) {
@@ -3399,8 +3396,8 @@ export async function registerRoutes(
           traderId,
           traderName: trader?.businessName || 'Unknown Trader',
         });
-        io.emit('notifications:updated', { type: 'organiser' });
-        io.emit('conversation:updated', { threadId: thread.id, traderId });
+        io.to('staff').emit('notifications:updated', { type: 'organiser' });
+        io.to('staff').emit('conversation:updated', { threadId: thread.id, traderId });
       } else {
         await storage.incrementThreadUnread(thread.id, 'trader');
         await storage.createTraderNotification({
@@ -3411,8 +3408,8 @@ export async function registerRoutes(
           relatedId: thread.id,
           isRead: false,
         });
-        io.emit('notifications:updated', { type: 'trader', traderId });
-        io.emit('conversation:updated', { threadId: thread.id, traderId });
+        io.to(`trader_${traderId}`).emit('notifications:updated', { type: 'trader', traderId });
+        io.to(`trader_${traderId}`).emit('conversation:updated', { threadId: thread.id, traderId });
       }
 
       res.status(201).json({ thread, message: msg });
@@ -3453,7 +3450,7 @@ export async function registerRoutes(
           traderId: thread.traderId,
           traderName: trader?.businessName || 'Unknown Trader',
         });
-        io.emit('notifications:updated', { type: 'organiser' });
+        io.to('staff').emit('notifications:updated', { type: 'organiser' });
       } else {
         await storage.incrementThreadUnread(thread.id, 'trader');
         await storage.createTraderNotification({
@@ -3464,10 +3461,10 @@ export async function registerRoutes(
           relatedId: thread.id,
           isRead: false,
         });
-        io.emit('notifications:updated', { type: 'trader', traderId: thread.traderId });
+        io.to(`trader_${thread.traderId}`).emit('notifications:updated', { type: 'trader', traderId: thread.traderId });
       }
 
-      io.emit('conversation:updated', { threadId: thread.id, traderId: thread.traderId });
+      io.to(`trader_${thread.traderId}`).to('staff').emit('conversation:updated', { threadId: thread.id, traderId: thread.traderId });
       res.status(201).json(msg);
     } catch (error) {
       console.error("Error sending message:", error);
@@ -3604,8 +3601,8 @@ export async function registerRoutes(
             isRead: false,
           });
 
-          io.emit('notifications:updated', { type: 'trader', traderId });
-          io.emit('conversation:updated', { threadId: thread.id, traderId });
+          io.to(`trader_${traderId}`).emit('notifications:updated', { type: 'trader', traderId });
+          io.to(`trader_${traderId}`).to('staff').emit('conversation:updated', { threadId: thread.id, traderId });
 
           results.push({ traderId, success: true, bookingCount: bookings.length });
         } catch (err) {
@@ -3817,7 +3814,14 @@ export async function registerRoutes(
       if (!staff) {
         return res.status(404).json({ error: "Invalid invite link" });
       }
-      res.json(staff);
+      res.json({
+        id: staff.id,
+        name: staff.name,
+        email: staff.email,
+        role: staff.role,
+        inviteStatus: staff.inviteStatus,
+        profileCompleted: staff.profileCompleted,
+      });
     } catch (error) {
       console.error("Error fetching staff invite:", error);
       res.status(500).json({ error: "Failed to fetch staff invite" });
@@ -3885,7 +3889,16 @@ export async function registerRoutes(
       if (!trader) {
         return res.status(404).json({ error: "Invalid invite link" });
       }
-      res.json(trader);
+      res.json({
+        id: trader.id,
+        businessName: trader.businessName,
+        contactName: trader.contactName,
+        email: trader.email,
+        phone: trader.phone,
+        category: trader.category,
+        primaryTag: trader.primaryTag,
+        inviteStatus: trader.inviteStatus,
+      });
     } catch (error) {
       console.error("Error fetching trader invite:", error);
       res.status(500).json({ error: "Failed to fetch trader invite" });
