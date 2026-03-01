@@ -7,7 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Link, useLocation } from "wouter";
 import { useState } from "react";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -34,6 +34,7 @@ interface ApplicationFormData {
 export default function Register() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  const [submitted, setSubmitted] = useState(false);
   
   const [formData, setFormData] = useState<ApplicationFormData>({
     selectedMarkets: [],
@@ -64,7 +65,7 @@ export default function Register() {
         title: "Application Submitted",
         description: "Thank you for your interest. We will review your application and get back to you.",
       });
-      setLocation("/login");
+      setSubmitted(true);
     },
     onError: (error: Error) => {
       let description = "There was an error submitting your application. Please try again.";
@@ -125,6 +126,31 @@ export default function Register() {
     { id: "q-fish", label: "Sustainable/MSC Fish" },
     { id: "q-fairtrade", label: "Fair Trade Certified" },
   ];
+
+  if (submitted) {
+    return (
+      <div className="min-h-screen bg-muted/20 py-12 px-4 sm:px-6 lg:px-8 flex justify-center items-start">
+        <Card className="w-full max-w-xl mt-16 animate-in slide-in-from-bottom-4 duration-500">
+          <CardHeader className="text-center pb-2">
+            <div className="flex justify-center mb-4">
+              <CheckCircle2 className="h-16 w-16 text-green-600" />
+            </div>
+            <CardTitle className="text-3xl font-serif" data-testid="text-application-submitted">Application Submitted</CardTitle>
+            <CardDescription className="text-base mt-2">
+              Thank you for your interest in trading at Real Food Festivals. Your application has been received and our team will review it shortly. We will be in touch with you via email once a decision has been made.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex justify-center pt-4">
+            <Link href="/login">
+              <Button variant="outline" size="lg" className="font-serif" data-testid="button-back-to-login">
+                <ArrowLeft className="h-4 w-4 mr-2" /> Back to Login
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-muted/20 py-12 px-4 sm:px-6 lg:px-8 flex justify-center">
