@@ -103,11 +103,11 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
         <div className="px-4 py-3 border-b border-sidebar-border">
           <Link href="/market-manager">
             <div className="px-3 py-2 rounded-md bg-sidebar-accent/50 hover:bg-sidebar-accent transition-colors cursor-pointer">
-              <p className="text-xs text-sidebar-foreground/60 uppercase tracking-wide">Current Market</p>
+              <p className="text-sm text-sidebar-foreground/60 uppercase tracking-wide">Current Market</p>
               <p className="text-sm font-medium text-sidebar-foreground mt-0.5">
                 {marketLoading ? "Loading..." : (market?.name || "Unknown Market")}
               </p>
-              <p className="text-xs text-sidebar-foreground/70 underline mt-1">Switch Market →</p>
+              <p className="text-sm text-sidebar-foreground/70 underline mt-1">Switch Market →</p>
             </div>
           </Link>
         </div>
@@ -121,7 +121,7 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
                 key={item.href} 
                 href={item.href} 
                 className={cn(
-                  "flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-all duration-200",
+                  "flex items-center gap-3 px-3 py-3 rounded-md text-sm font-medium transition-all duration-200",
                   isActive 
                     ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm" 
                     : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-white"
@@ -145,7 +145,7 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
               <ArrowRightLeft className="h-4 w-4 text-secondary" />
               <div>
                 <p className="text-sm font-medium text-sidebar-foreground">Organiser Portal</p>
-                <p className="text-xs text-sidebar-foreground/60">Switch portal</p>
+                <p className="text-sm text-sidebar-foreground/60">Switch portal</p>
               </div>
             </div>
           </Link>
@@ -158,7 +158,7 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
             </div>
             <div className="overflow-hidden">
               <p className="text-sm font-medium truncate">{user?.name || 'Not signed in'}</p>
-              <p className="text-xs opacity-70 truncate">{user?.email || ''}</p>
+              <p className="text-sm opacity-70 truncate">{user?.email || ''}</p>
             </div>
           </div>
           <Button 
@@ -201,7 +201,7 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
           </div>
         </header>
 
-        <div className="flex-1 overflow-auto p-4 md:p-8">
+        <div className="flex-1 overflow-auto p-4 md:p-8 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <div className="max-w-7xl mx-auto animate-in fade-in duration-500">
             {children}
           </div>

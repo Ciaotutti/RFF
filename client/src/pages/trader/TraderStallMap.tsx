@@ -6,6 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { 
@@ -39,8 +41,28 @@ interface DisplayStall {
   height: number;
 }
 
+function StallTooltipWrapper({ children, content, isMobile }: { children: React.ReactNode; content: React.ReactNode; isMobile: boolean }) {
+  if (isMobile) {
+    return (
+      <Popover>
+        <PopoverTrigger asChild>{children}</PopoverTrigger>
+        <PopoverContent className="w-auto p-3" side="top">
+          {content}
+        </PopoverContent>
+      </Popover>
+    );
+  }
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent>{content}</TooltipContent>
+    </Tooltip>
+  );
+}
+
 export default function TraderStallMap() {
   const { marketId } = useParams<{ marketId: string }>();
+  const isMobile = useIsMobile();
   const [zoom, setZoom] = useState(1);
   const [selectedStall, setSelectedStall] = useState<DisplayStall | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -252,8 +274,13 @@ export default function TraderStallMap() {
                             {displayStalls.filter(s => ['1', '2', '3', '4'].includes(s.number))
                               .sort((a, b) => parseInt(a.number) - parseInt(b.number))
                               .map((stall) => (
-                              <Tooltip key={stall.id}>
-                                <TooltipTrigger asChild>
+                              <StallTooltipWrapper key={stall.id} isMobile={isMobile} content={
+                                <>
+                                  <p className="font-semibold">Stall {stall.number} - {stall.size}</p>
+                                  {stall.traderName && <p>{stall.traderName}</p>}
+                                  <p className="text-xs capitalize">{stall.status}</p>
+                                </>
+                              }>
                                   <button
                                     onClick={() => handleStallClick(stall)}
                                     className={cn(
@@ -273,13 +300,7 @@ export default function TraderStallMap() {
                                       {stall.amenities.includes('water') && <Droplets className="h-3 w-3" />}
                                     </div>
                                   </button>
-                                </TooltipTrigger>
-                                <TooltipContent>
-                                  <p className="font-semibold">Stall {stall.number} - {stall.size}</p>
-                                  {stall.traderName && <p>{stall.traderName}</p>}
-                                  <p className="text-xs capitalize">{stall.status}</p>
-                                </TooltipContent>
-                              </Tooltip>
+                              </StallTooltipWrapper>
                             ))}
                           </div>
                           
@@ -291,8 +312,13 @@ export default function TraderStallMap() {
                             {displayStalls.filter(s => ['5', '6'].includes(s.number))
                               .sort((a, b) => parseInt(a.number) - parseInt(b.number))
                               .map((stall) => (
-                              <Tooltip key={stall.id}>
-                                <TooltipTrigger asChild>
+                              <StallTooltipWrapper key={stall.id} isMobile={isMobile} content={
+                                <>
+                                  <p className="font-semibold">Stall {stall.number} - {stall.size}</p>
+                                  {stall.traderName && <p>{stall.traderName}</p>}
+                                  <p className="text-xs capitalize">{stall.status}</p>
+                                </>
+                              }>
                                   <button
                                     onClick={() => handleStallClick(stall)}
                                     className={cn(
@@ -312,13 +338,7 @@ export default function TraderStallMap() {
                                       {stall.amenities.includes('water') && <Droplets className="h-3 w-3" />}
                                     </div>
                                   </button>
-                                </TooltipTrigger>
-                                <TooltipContent>
-                                  <p className="font-semibold">Stall {stall.number} - {stall.size}</p>
-                                  {stall.traderName && <p>{stall.traderName}</p>}
-                                  <p className="text-xs capitalize">{stall.status}</p>
-                                </TooltipContent>
-                              </Tooltip>
+                              </StallTooltipWrapper>
                             ))}
                           </div>
                         </div>
@@ -326,8 +346,13 @@ export default function TraderStallMap() {
                         {displayStalls.filter(s => !['1', '2', '3', '4', '5', '6'].includes(s.number)).length > 0 && (
                           <div className="absolute top-[320px] left-1/2 -translate-x-1/2 flex flex-wrap gap-2 justify-center max-w-[400px]">
                             {displayStalls.filter(s => !['1', '2', '3', '4', '5', '6'].includes(s.number)).map((stall) => (
-                              <Tooltip key={stall.id}>
-                                <TooltipTrigger asChild>
+                              <StallTooltipWrapper key={stall.id} isMobile={isMobile} content={
+                                <>
+                                  <p className="font-semibold">Stall {stall.number} - {stall.size}</p>
+                                  {stall.traderName && <p>{stall.traderName}</p>}
+                                  <p className="text-xs capitalize">{stall.status}</p>
+                                </>
+                              }>
                                   <button
                                     onClick={() => handleStallClick(stall)}
                                     className={cn(
@@ -343,13 +368,7 @@ export default function TraderStallMap() {
                                       </span>
                                     )}
                                   </button>
-                                </TooltipTrigger>
-                                <TooltipContent>
-                                  <p className="font-semibold">Stall {stall.number} - {stall.size}</p>
-                                  {stall.traderName && <p>{stall.traderName}</p>}
-                                  <p className="text-xs capitalize">{stall.status}</p>
-                                </TooltipContent>
-                              </Tooltip>
+                              </StallTooltipWrapper>
                             ))}
                           </div>
                         )}
@@ -365,8 +384,13 @@ export default function TraderStallMap() {
                         
                         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(6, minmax(80px, 1fr))' }}>
                           {displayStalls.map((stall) => (
-                            <Tooltip key={stall.id}>
-                              <TooltipTrigger asChild>
+                            <StallTooltipWrapper key={stall.id} isMobile={isMobile} content={
+                              <>
+                                <p className="font-semibold">Stall {stall.number} - {stall.size}</p>
+                                {stall.traderName && <p>{stall.traderName}</p>}
+                                <p className="text-xs capitalize">{stall.status}</p>
+                              </>
+                            }>
                                 <button
                                   onClick={() => handleStallClick(stall)}
                                   className={cn(
@@ -394,13 +418,7 @@ export default function TraderStallMap() {
                                     )}
                                   </div>
                                 </button>
-                              </TooltipTrigger>
-                              <TooltipContent>
-                                <p className="font-semibold">Stall {stall.number} - {stall.size}</p>
-                                {stall.traderName && <p>{stall.traderName}</p>}
-                                <p className="text-xs capitalize">{stall.status}</p>
-                              </TooltipContent>
-                            </Tooltip>
+                            </StallTooltipWrapper>
                           ))}
                         </div>
                       </div>

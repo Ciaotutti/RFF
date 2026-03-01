@@ -278,7 +278,7 @@ export default function SitePhotos() {
             </CardContent>
           </Card>
         ) : viewMode === "grid" ? (
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredPhotos.map((photo) => (
               <Card 
                 key={photo.id} 
@@ -291,7 +291,7 @@ export default function SitePhotos() {
                     alt={photo.caption}
                     className="w-full h-full object-cover"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                     <div className="absolute bottom-0 left-0 right-0 p-4">
                       <div className="flex justify-between items-end">
                         <div>
@@ -301,13 +301,13 @@ export default function SitePhotos() {
                           <p className="text-white font-medium">{photo.caption}</p>
                         </div>
                         <div className="flex gap-1">
-                          <Button size="icon" variant="ghost" aria-label="Download photo" className="text-white hover:bg-white/20">
+                          <Button size="icon" variant="ghost" aria-label="Download photo" className="text-white hover:bg-white/20 min-h-[44px] min-w-[44px]">
                             <Download className="h-4 w-4" />
                           </Button>
                           <Button 
                             size="icon" 
                             variant="ghost" 
-                            className="text-white hover:bg-red-500"
+                            className="text-white hover:bg-red-500 min-h-[44px] min-w-[44px]"
                             onClick={() => handleDelete(photo.id)}
                           >
                             <Trash2 className="h-4 w-4" />

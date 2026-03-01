@@ -70,6 +70,7 @@ The application uses Socket.io for real-time updates. WebSocket connections requ
   - Returns 429 with `Retry-After` header and JSON error message. Violations logged with IP, user, role, and path.
 - **Socket.IO CORS**: WebSocket CORS restricted to allowed origins via `ALLOWED_ORIGINS` env var (comma-separated), Replit deployment domains (auto-derived), and localhost in development. Wildcard origin (`*`) is no longer permitted.
 - **Accessibility**: All icon-only buttons have descriptive `aria-label` attributes.
+- **Mobile Optimization**: Touch-friendly UI with 44px minimum tap targets on buttons/inputs/icon buttons, mobile-first bottom-sheet dialogs, safe-area inset support for notched devices, always-visible action buttons on photo cards (no hover dependency), tap-to-open popovers replacing hover tooltips on stall maps, sidebar auto-close on navigation for all portals, and optimized image loading for mobile bandwidth.
 
 ### Category-Based Market Access
 A category-based permission model allows traders to access markets associated with specific venue brands (e.g., "Canopy Market"). Organisers grant access at the brand level, and traders can then view and request spots at events under those categories.

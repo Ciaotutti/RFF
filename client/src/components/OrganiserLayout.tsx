@@ -113,12 +113,13 @@ export default function OrganiserLayout({ children }: LayoutProps) {
                 key={item.href} 
                 href={item.href} 
                 className={cn(
-                  "flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-all duration-200",
+                  "flex items-center gap-3 px-3 py-3 rounded-md text-sm font-medium transition-all duration-200",
                   isActive 
                     ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm" 
                     : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-white"
                 )}
                 data-testid={`nav-${item.label.toLowerCase().replace(/\s+/g, '-')}`}
+                onClick={() => setSidebarOpen(false)}
               >
                   <item.icon className="h-5 w-5" />
                   {item.label}
@@ -136,7 +137,7 @@ export default function OrganiserLayout({ children }: LayoutProps) {
               <ArrowRightLeft className="h-4 w-4 text-secondary" />
               <div>
                 <p className="text-sm font-medium text-sidebar-foreground">Market Manager</p>
-                <p className="text-xs text-sidebar-foreground/60">Switch portal</p>
+                <p className="text-sm text-sidebar-foreground/60">Switch portal</p>
               </div>
             </div>
           </Link>
@@ -149,7 +150,7 @@ export default function OrganiserLayout({ children }: LayoutProps) {
             </div>
             <div className="overflow-hidden">
               <p className="text-sm font-medium truncate">{user?.name || 'Not signed in'}</p>
-              <p className="text-xs opacity-70 truncate">{user?.email || ''}</p>
+              <p className="text-sm opacity-70 truncate">{user?.email || ''}</p>
             </div>
           </div>
           <Button 
@@ -185,7 +186,7 @@ export default function OrganiserLayout({ children }: LayoutProps) {
           </div>
         </header>
 
-        <div className="flex-1 overflow-auto p-4 md:p-8">
+        <div className="flex-1 overflow-auto p-4 md:p-8 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <div className="max-w-7xl mx-auto animate-in fade-in duration-500">
             {children}
           </div>
