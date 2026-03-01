@@ -1617,6 +1617,16 @@ export async function registerRoutes(
     try {
       res.set('Cache-Control', 'no-store');
       const stallsList = await storage.getStallsByCategoryId(req.params.categoryId);
+      if (isTraderRole(req)) {
+        const myId = req.session.user!.entityId;
+        const sanitized = stallsList.map(stall => {
+          if (stall.traderId && stall.traderId !== myId) {
+            return { ...stall, traderId: null, traderName: null };
+          }
+          return stall;
+        });
+        return res.json(sanitized);
+      }
       res.json(stallsList);
     } catch (error) {
       console.error("Error fetching stalls:", error);
@@ -1629,6 +1639,9 @@ export async function registerRoutes(
       const stall = await storage.getStallById(req.params.id);
       if (!stall) {
         return res.status(404).json({ error: "Stall not found" });
+      }
+      if (isTraderRole(req) && stall.traderId && stall.traderId !== req.session.user!.entityId) {
+        return res.json({ ...stall, traderId: null, traderName: null });
       }
       res.json(stall);
     } catch (error) {
