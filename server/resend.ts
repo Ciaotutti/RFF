@@ -1,6 +1,17 @@
 // Integration: Resend (connection:conn_resend_01KJJ7CRMY97J14MWR0SFH324N)
 import { Resend } from 'resend';
 
+function getBaseUrl(): string {
+  if (process.env.REPLIT_DEPLOYMENT === '1' && process.env.REPLIT_DOMAINS) {
+    const domain = process.env.REPLIT_DOMAINS.split(',')[0].trim();
+    if (domain) return `https://${domain}`;
+  }
+  if (process.env.REPLIT_DEV_DOMAIN) {
+    return `https://${process.env.REPLIT_DEV_DOMAIN}`;
+  }
+  return 'http://localhost:5000';
+}
+
 let connectionSettings: any;
 
 async function getCredentials() {
@@ -49,11 +60,7 @@ export async function sendStaffInviteEmail(params: {
 }) {
   const { client, fromEmail } = await getUncachableResendClient();
 
-  const baseUrl = process.env.REPLIT_DEPLOYMENT_URL
-    ? `https://${process.env.REPLIT_DEPLOYMENT_URL}`
-    : process.env.REPLIT_DEV_DOMAIN
-    ? `https://${process.env.REPLIT_DEV_DOMAIN}`
-    : 'http://localhost:5000';
+  const baseUrl = getBaseUrl();
 
   const inviteUrl = `${baseUrl}/staff-invite/${params.inviteToken}`;
   const roleLabel = params.role === 'organiser' ? 'Organiser' : 'Market Manager';
@@ -143,11 +150,7 @@ export async function sendTraderInviteEmail(params: {
 }) {
   const { client, fromEmail } = await getUncachableResendClient();
 
-  const baseUrl = process.env.REPLIT_DEPLOYMENT_URL
-    ? `https://${process.env.REPLIT_DEPLOYMENT_URL}`
-    : process.env.REPLIT_DEV_DOMAIN
-    ? `https://${process.env.REPLIT_DEV_DOMAIN}`
-    : 'http://localhost:5000';
+  const baseUrl = getBaseUrl();
 
   const inviteUrl = `${baseUrl}/trader-invite/${params.inviteToken}`;
 
