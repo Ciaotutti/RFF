@@ -104,7 +104,6 @@ async function hasExpiredDocuments(traderId: string): Promise<{ hasExpired: bool
 }
 
 const documentConfirmSchema = z.object({
-  traderId: z.string().min(1, "traderId is required"),
   expiryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "expiryDate must be in YYYY-MM-DD format").optional().nullable(),
   issueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "issueDate must be in YYYY-MM-DD format").optional().nullable(),
   extractedBusinessName: z.string().optional().nullable(),
@@ -118,9 +117,6 @@ const documentConfirmSchema = z.object({
   engineerName: z.string().optional().nullable(),
 });
 
-const documentParseRequestSchema = z.object({
-  traderId: z.string().min(1, "traderId is required"),
-});
 import type { InsertActivityLog } from "@shared/schema";
 
 async function logActivity(data: Omit<InsertActivityLog, 'actorType'> & { actorType?: string }) {
@@ -2937,23 +2933,12 @@ export async function registerRoutes(
   // Trigger AI parsing for a document
   app.post("/api/documents/:id/parse", requiresAuth, async (req, res) => {
     try {
-      const parseResult = documentParseRequestSchema.safeParse(req.body);
-      if (!parseResult.success) {
-        return res.status(400).json({ error: "Invalid request", details: parseResult.error.format() });
-      }
-      
-      const { traderId } = parseResult.data;
-      
       const document = await storage.getDocumentById(req.params.id);
       if (!document) {
         return res.status(404).json({ error: "Document not found" });
       }
 
       if (isTraderRole(req) && document.traderId !== req.session.user!.entityId) return denyAccess(res);
-
-      if (document.traderId !== traderId) {
-        return res.status(403).json({ error: "You are not authorized to parse this document" });
-      }
 
       // Update status to processing
       await storage.updateDocument(req.params.id, {
@@ -2995,7 +2980,7 @@ export async function registerRoutes(
         });
       }
 
-      const { traderId, ...extractedData } = validationResult.data;
+      const extractedData = validationResult.data;
 
       const document = await storage.getDocumentById(req.params.id);
       if (!document) {
@@ -3003,10 +2988,6 @@ export async function registerRoutes(
       }
 
       if (isTraderRole(req) && document.traderId !== req.session.user!.entityId) return denyAccess(res);
-
-      if (document.traderId !== traderId) {
-        return res.status(403).json({ error: "You are not authorized to confirm this document" });
-      }
 
       const alertResetFields = extractedData.expiryDate !== undefined ? {
         alert30DaySent: false,
@@ -3022,7 +3003,7 @@ export async function registerRoutes(
       });
 
       // Broadcast for live sync
-      io.emit('document:updated', { traderId, documentId: req.params.id });
+      io.emit('document:updated', { traderId: document.traderId, documentId: req.params.id });
       io.emit('notifications:updated', { type: 'organiser' });
 
       res.json(updatedDoc);
@@ -3375,11 +3356,12 @@ export async function registerRoutes(
 
   app.post("/api/conversations", requiresAuth, async (req, res) => {
     try {
-      const { traderId, subject, message, senderType } = req.body;
-      if (!traderId || !subject || !message || !senderType) {
-        return res.status(400).json({ error: "traderId, subject, message, and senderType are required" });
+      const { traderId, subject, message } = req.body;
+      if (!traderId || !subject || !message) {
+        return res.status(400).json({ error: "traderId, subject, and message are required" });
       }
       if (isTraderRole(req) && traderId !== req.session.user!.entityId) return denyAccess(res);
+      const senderType = isTraderRole(req) ? 'trader' : 'organiser';
 
       const thread = await storage.createConversationThread({ traderId, subject });
       const msg = await storage.createConversationMessage({
@@ -3424,9 +3406,9 @@ export async function registerRoutes(
 
   app.post("/api/conversations/:threadId/messages", requiresAuth, async (req, res) => {
     try {
-      const { senderType, content } = req.body;
-      if (!senderType || !content) {
-        return res.status(400).json({ error: "senderType and content are required" });
+      const { content } = req.body;
+      if (!content) {
+        return res.status(400).json({ error: "content is required" });
       }
 
       const thread = await storage.getConversationThread(req.params.threadId);
@@ -3434,6 +3416,7 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Thread not found" });
       }
       if (isTraderRole(req) && thread.traderId !== req.session.user!.entityId) return denyAccess(res);
+      const senderType = isTraderRole(req) ? 'trader' : 'organiser';
 
       const msg = await storage.createConversationMessage({
         threadId: thread.id,
@@ -3741,7 +3724,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/staff-members/:id", requireStaff, async (req, res) => {
+  app.patch("/api/staff-members/:id", requireOrganiser, async (req, res) => {
     try {
       const updateSchema = z.object({
         name: z.string().optional(),
@@ -3792,6 +3775,9 @@ export async function registerRoutes(
         nextOfKinRelation: z.string().optional(),
       });
       const profileData = profileSchema.parse(req.body);
+      if (req.session.user!.role === 'market_manager' && req.params.id !== req.session.user!.entityId) {
+        return res.status(403).json({ error: "Access denied. You can only update your own profile." });
+      }
       const staff = await storage.getStaffMemberById(req.params.id);
       if (!staff) {
         return res.status(404).json({ error: "Staff member not found" });
