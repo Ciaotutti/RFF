@@ -9,9 +9,11 @@ import { createServer } from "http";
 import { Server as SocketIOServer } from "socket.io";
 import path from "path";
 import fs from "fs";
+import crypto from "crypto";
 import { storage } from "./storage";
 
 const app = express();
+app.disable('x-powered-by');
 
 const httpServer = createServer(app);
 
@@ -60,6 +62,48 @@ declare module "http" {
   }
 }
 
+const isProduction = process.env.NODE_ENV === "production";
+
+if (isProduction) {
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+    if (proto === 'http' && !req.headers.upgrade) {
+      return res.redirect(301, `https://${req.headers.host}${req.url}`);
+    }
+    next();
+  });
+}
+
+app.use((req: Request, res: Response, next: NextFunction) => {
+  const nonce = crypto.randomBytes(16).toString('base64');
+  res.locals.cspNonce = nonce;
+
+  const scriptSrc = isProduction
+    ? `'self' 'nonce-${nonce}'`
+    : `'self' 'unsafe-inline' 'unsafe-eval'`;
+  const styleSrc = isProduction
+    ? `'self' https://fonts.googleapis.com`
+    : `'self' 'unsafe-inline' https://fonts.googleapis.com`;
+  const connectSrc = isProduction
+    ? `'self' wss:`
+    : `'self' wss: ws:`;
+
+  res.setHeader('Content-Security-Policy',
+    `default-src 'self'; script-src ${scriptSrc}; style-src ${styleSrc}; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src ${connectSrc}; object-src 'none'; base-uri 'self'; frame-ancestors 'self'`
+  );
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
+
+  const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+  if (forwardedProto === 'https' || req.secure) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+
+  next();
+});
+
 app.use(
   express.json({
     limit: "1mb",
@@ -72,16 +116,6 @@ app.use(
 app.use(express.urlencoded({ extended: false, limit: "1mb" }));
 
 setupAuth(app);
-
-const securityHeaders = (_req: Request, res: Response, next: NextFunction) => {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-  res.setHeader('X-XSS-Protection', '1; mode=block');
-  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  next();
-};
-app.use('/api', securityHeaders);
-app.use('/uploads', securityHeaders);
 
 const uploadsDir = path.join(process.cwd(), 'uploads');
 app.get('/uploads/:filename', requiresAuth, async (req, res) => {
