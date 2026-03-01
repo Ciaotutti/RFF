@@ -65,7 +65,7 @@ export default function MarketSelect() {
 
   const fetchAllMarkets = async () => {
     try {
-      const response = await fetch('/api/markets');
+      const response = await fetch('/api/markets', { credentials: "include" });
       if (response.ok) {
         const data = await response.json();
         setMarkets(data);
@@ -80,7 +80,7 @@ export default function MarketSelect() {
 
   const fetchCategories = async () => {
     try {
-      const response = await fetch('/api/market-categories');
+      const response = await fetch('/api/market-categories', { credentials: "include" });
       if (response.ok) {
         const data = await response.json();
         setCategories(data);
