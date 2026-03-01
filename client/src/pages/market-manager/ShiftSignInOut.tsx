@@ -20,6 +20,7 @@ import {
   Loader2,
   CheckCircle2,
   XCircle,
+  Timer,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ShiftSignIn } from "@shared/schema";
@@ -37,6 +38,34 @@ const ROLE_OPTIONS = [
 function getCurrentTime() {
   const now = new Date();
   return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+}
+
+function calculateHoursWorked(signInTime: string, signOutTime: string | null): string | null {
+  if (!signOutTime) return null;
+  const [inH, inM] = signInTime.split(":").map(Number);
+  const [outH, outM] = signOutTime.split(":").map(Number);
+  let inMinutes = inH * 60 + inM;
+  let outMinutes = outH * 60 + outM;
+  if (outMinutes < inMinutes) {
+    outMinutes += 24 * 60;
+  }
+  const diffMinutes = outMinutes - inMinutes;
+  const hours = Math.floor(diffMinutes / 60);
+  const mins = diffMinutes % 60;
+  if (hours === 0) return `${mins}m`;
+  if (mins === 0) return `${hours}h`;
+  return `${hours}h ${mins}m`;
+}
+
+function formatTimestamp(dateStr: string | Date | null): string {
+  if (!dateStr) return "";
+  const d = new Date(dateStr);
+  return d.toLocaleString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 export default function ShiftSignInOutPage() {
@@ -65,6 +94,20 @@ export default function ShiftSignInOutPage() {
   const isCurrentUserSignedIn = currentlySignedIn.some(
     (s) => s.personName === user?.name && s.role === "Market Manager"
   );
+
+  const totalHoursAll = signedOut.reduce((acc, entry) => {
+    if (!entry.signOutTime) return acc;
+    const [inH, inM] = entry.signInTime.split(":").map(Number);
+    const [outH, outM] = entry.signOutTime.split(":").map(Number);
+    let inMinutes = inH * 60 + inM;
+    let outMinutes = outH * 60 + outM;
+    if (outMinutes < inMinutes) outMinutes += 24 * 60;
+    return acc + (outMinutes - inMinutes);
+  }, 0);
+
+  const totalHoursStr = totalHoursAll > 0
+    ? `${Math.floor(totalHoursAll / 60)}h ${totalHoursAll % 60}m`
+    : "0h";
 
   const signInMutation = useMutation({
     mutationFn: async (data: { personName: string; role: string; signInTime: string }) => {
@@ -377,13 +420,16 @@ export default function ShiftSignInOutPage() {
                         </div>
                         <div>
                           <p className="font-medium text-sm" data-testid={`text-name-${entry.id}`}>{entry.personName}</p>
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
                             <Badge variant="secondary" className="text-xs">
                               {entry.role}
                             </Badge>
                             <span className="text-xs text-muted-foreground flex items-center gap-1">
                               <Clock className="h-3 w-3" />
                               In: {entry.signInTime}
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                              Recorded: {formatTimestamp(entry.createdAt)}
                             </span>
                           </div>
                         </div>
@@ -419,15 +465,22 @@ export default function ShiftSignInOutPage() {
         {signedOut.length > 0 && (
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <XCircle className="h-5 w-5 text-muted-foreground" />
-                Signed Out ({signedOut.length})
-              </CardTitle>
+              <div className="flex items-center justify-between w-full">
+                <CardTitle className="flex items-center gap-2">
+                  <XCircle className="h-5 w-5 text-muted-foreground" />
+                  Completed Shifts ({signedOut.length})
+                </CardTitle>
+                <div className="flex items-center gap-2 bg-primary/10 px-3 py-1.5 rounded-lg">
+                  <Timer className="h-4 w-4 text-primary" />
+                  <span className="text-sm font-semibold text-primary" data-testid="text-total-hours">Total: {totalHoursStr}</span>
+                </div>
+              </div>
             </CardHeader>
             <CardContent>
               <div className="space-y-2">
                 {signedOut.map((entry) => {
                   const RoleIcon = getRoleIcon(entry.role);
+                  const hoursWorked = calculateHoursWorked(entry.signInTime, entry.signOutTime);
                   return (
                     <div
                       key={entry.id}
@@ -440,7 +493,7 @@ export default function ShiftSignInOutPage() {
                         </div>
                         <div>
                           <p className="font-medium text-sm">{entry.personName}</p>
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
                             <Badge variant="outline" className="text-xs">
                               {entry.role}
                             </Badge>
@@ -448,12 +501,23 @@ export default function ShiftSignInOutPage() {
                               <Clock className="h-3 w-3" />
                               {entry.signInTime} — {entry.signOutTime}
                             </span>
+                            <span className="text-xs text-muted-foreground">
+                              Recorded: {formatTimestamp(entry.createdAt)}
+                            </span>
                           </div>
                         </div>
                       </div>
-                      <Badge variant="outline" className="text-muted-foreground">
-                        Completed
-                      </Badge>
+                      <div className="flex items-center gap-2">
+                        {hoursWorked && (
+                          <Badge className="bg-blue-100 text-blue-700 hover:bg-blue-100 border-0">
+                            <Timer className="h-3 w-3 mr-1" />
+                            {hoursWorked}
+                          </Badge>
+                        )}
+                        <Badge variant="outline" className="text-muted-foreground">
+                          Completed
+                        </Badge>
+                      </div>
                     </div>
                   );
                 })}
