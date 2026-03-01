@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useLocation, useRoute } from "wouter";
 import { useState, useEffect } from "react";
+import { useAuth } from "@/hooks/useAuth";
 import { 
   ArrowLeft, 
   Loader2, 
@@ -53,6 +54,7 @@ interface Invitation {
 
 export default function MarketDetails() {
   const { toast } = useToast();
+  const { user } = useAuth();
   const [match, params] = useRoute("/market/:id");
   const [, setLocation] = useLocation();
   const [isLoading, setIsLoading] = useState(true);
@@ -64,17 +66,16 @@ export default function MarketDetails() {
   const marketId = params?.id;
 
   useEffect(() => {
-    if (marketId) {
+    if (marketId && user) {
       fetchAllData();
     }
-  }, [marketId]);
+  }, [marketId, user]);
 
   const fetchAllData = async () => {
     try {
-      const [marketRes, docsRes, traderRes] = await Promise.all([
+      const [marketRes, docsRes] = await Promise.all([
         fetch(`/api/markets/${marketId}`),
         fetch(`/api/markets/${marketId}/documents`),
-        fetch('/api/traders'),
       ]);
 
       let marketData: MarketWithCategory | null = null;
@@ -93,17 +94,14 @@ export default function MarketDetails() {
         setMarketDocs(traderVisible);
       }
 
-      if (traderRes.ok) {
-        const traders = await traderRes.json();
-        if (traders.length > 0) {
-          const invRes = await fetch(`/api/invitations/trader/${traders[0].id}`);
-          if (invRes.ok) {
-            const invitations: Invitation[] = await invRes.json();
-            const thisInvitation = invitations.find(inv => inv.marketId === marketId);
-            if (thisInvitation?.stallNumber) {
-              assignedStallNumber = thisInvitation.stallNumber;
-              setStallNumber(assignedStallNumber);
-            }
+      if (user?.entityId && user?.role === 'trader') {
+        const invRes = await fetch(`/api/invitations/trader/${user.entityId}`);
+        if (invRes.ok) {
+          const invitations: Invitation[] = await invRes.json();
+          const thisInvitation = invitations.find(inv => inv.marketId === marketId);
+          if (thisInvitation?.stallNumber) {
+            assignedStallNumber = thisInvitation.stallNumber;
+            setStallNumber(assignedStallNumber);
           }
         }
       }

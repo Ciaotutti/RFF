@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { FileText, Upload, CheckCircle2, AlertTriangle, XCircle, Clock, Trash2, Loader2, Eye, Download, Plus, Sparkles } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -268,24 +269,14 @@ export default function Documents() {
     setReviewDialogOpen(true);
   };
 
+  const { user } = useAuth();
+
   useEffect(() => {
-    const fetchDemoTrader = async () => {
-      try {
-        const res = await fetch('/api/traders');
-        if (res.ok) {
-          const traders = await res.json();
-          if (traders.length > 0) {
-            setTraderId(traders[0].id);
-          }
-        }
-      } catch (error) {
-        console.error("Error fetching trader:", error);
-      } finally {
-        setTraderLoading(false);
-      }
-    };
-    fetchDemoTrader();
-  }, []);
+    if (user?.entityId && user?.role === 'trader') {
+      setTraderId(user.entityId);
+    }
+    setTraderLoading(false);
+  }, [user]);
 
   const { data: documents = [], isLoading } = useQuery<ComplianceDocument[]>({
     queryKey: ['/api/documents/trader', traderId],

@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { useState, useEffect } from "react";
 import { Plus, Trash2, Loader2, Save, User, Mail, Phone, Globe, Instagram, Facebook, Utensils, Zap, Droplets, Flame, Truck, ChevronLeft, ChevronRight, Calendar } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import type { Trader, Market } from "@shared/schema";
 
 interface Contact {
@@ -87,15 +88,19 @@ export default function Profile() {
   const [showOnlyMyMarkets, setShowOnlyMyMarkets] = useState(false);
   
   const { toast } = useToast();
+  const { user } = useAuth();
 
   useEffect(() => {
     const fetchTrader = async () => {
+      if (!user?.entityId || user?.role !== 'trader') {
+        setIsLoading(false);
+        return;
+      }
       try {
-        const res = await fetch('/api/traders');
+        const res = await fetch(`/api/traders/${user.entityId}`);
         if (res.ok) {
-          const traders = await res.json();
-          if (traders.length > 0) {
-            const t = traders[0];
+          const t = await res.json();
+          if (t) {
             setTrader(t);
             setBusinessName(t.businessName || "");
             setDescription(t.description || "");
@@ -137,7 +142,7 @@ export default function Profile() {
       }
     };
     fetchTrader();
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     const fetchMarkets = async () => {
