@@ -349,7 +349,12 @@ export default function OrganiserDashboard() {
               <CardContent className="p-5">
                 <div className="text-2xl font-bold text-chart-3" data-testid="text-events-count">{upcomingEvents}</div>
                 <p className="text-xs text-muted-foreground mt-0.5 truncate">
-                  {markets.length > 0 ? `Next: ${markets[0].name}` : 'No events scheduled'}
+                  {(() => {
+                    const nextMarket = markets
+                      .filter(m => m.status === 'upcoming')
+                      .sort((a, b) => a.date.localeCompare(b.date))[0];
+                    return nextMarket ? `Next: ${nextMarket.name}` : 'No upcoming events';
+                  })()}
                 </p>
               </CardContent>
             </Card>
