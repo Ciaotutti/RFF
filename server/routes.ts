@@ -4161,7 +4161,7 @@ export async function registerRoutes(
       const onTime = checkIns.filter(c => c.status === "checked-in").length;
       const late = checkIns.filter(c => c.status === "late").length;
       const noShow = checkIns.filter(c => c.status === "no-show").length;
-      const attendanceRate = totalCheckIns > 0 ? ((onTime + late) / totalCheckIns) * 100 : 0;
+      const attendanceRate = totalCheckIns > 0 ? ((onTime + late * 0.5) / totalCheckIns) * 100 : 0;
       const punctualityRate = totalCheckIns > 0 ? (onTime / totalCheckIns) * 100 : 0;
 
       // Get compliance documents

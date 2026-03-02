@@ -124,7 +124,7 @@ export default function TraderScorecards() {
         const onTime = traderCheckIns.filter(c => c.status === "checked-in").length;
         const late = traderCheckIns.filter(c => c.status === "late").length;
         const noShow = traderCheckIns.filter(c => c.status === "no-show").length;
-        const attendanceRate = totalCheckIns > 0 ? ((onTime + late) / totalCheckIns) * 100 : 0;
+        const attendanceRate = totalCheckIns > 0 ? ((onTime + late * 0.5) / totalCheckIns) * 100 : 0;
 
         const totalDocs = traderDocs.length;
         const approvedDocs = traderDocs.filter(d => d.status === "approved").length;
