@@ -2,6 +2,7 @@ import { validateEnv } from "./env";
 validateEnv();
 
 import { db } from "./db";
+import { randomUUID } from "crypto";
 import {
   traders,
   marketCategories,
@@ -14,14 +15,20 @@ import {
   traderNotes,
   activityLogs,
 } from "@shared/schema";
+import { sql, eq } from "drizzle-orm";
 
 async function seed() {
   console.log("Seeding database with demo data...\n");
 
   try {
-    const cat1Id = "cat-euston-market";
-    const cat2Id = "cat-kings-cross-food";
-    const cat3Id = "cat-camden-sunday";
+    console.log("0. Cleaning up old demo data...");
+    await db.delete(traders).where(sql`business_name IN ('The Rolling Dough', 'Green Goddess Juices', 'Smoke & Flame BBQ')`);
+    await db.delete(marketCategories).where(sql`name IN ('Euston Market', 'Kings Cross Food Hall', 'Camden Sunday Market')`);
+    await db.delete(markets).where(sql`organiser_id = 'system'`);
+
+    const cat1Id = randomUUID();
+    const cat2Id = randomUUID();
+    const cat3Id = randomUUID();
 
     console.log("1. Creating market categories...");
     await db.insert(marketCategories).values([
@@ -87,14 +94,14 @@ async function seed() {
       },
     ]).onConflictDoNothing();
 
-    const mkt1Id = "mkt-euston-jan25";
-    const mkt2Id = "mkt-euston-feb08";
-    const mkt3Id = "mkt-euston-feb22";
-    const mkt4Id = "mkt-kx-jan18";
-    const mkt5Id = "mkt-kx-feb15";
-    const mkt6Id = "mkt-camden-feb02";
-    const mkt7Id = "mkt-camden-mar08";
-    const mkt8Id = "mkt-euston-mar14";
+    const mkt1Id = randomUUID();
+    const mkt2Id = randomUUID();
+    const mkt3Id = randomUUID();
+    const mkt4Id = randomUUID();
+    const mkt5Id = randomUUID();
+    const mkt6Id = randomUUID();
+    const mkt7Id = randomUUID();
+    const mkt8Id = randomUUID();
 
     console.log("2. Creating markets...");
     await db.insert(markets).values([
@@ -220,9 +227,9 @@ async function seed() {
       },
     ]).onConflictDoNothing();
 
-    const trader1Id = "trader-rolling-dough";
-    const trader2Id = "trader-green-goddess";
-    const trader3Id = "trader-smoke-flame";
+    const trader1Id = randomUUID();
+    const trader2Id = randomUUID();
+    const trader3Id = randomUUID();
 
     console.log("3. Creating traders...");
     await db.insert(traders).values([
