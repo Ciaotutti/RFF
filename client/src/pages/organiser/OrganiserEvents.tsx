@@ -29,7 +29,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import type { Market, MarketCategory, DailySummary } from "@shared/schema";
 
-const ORGANISER_ID = "organiser-1";
+const DEFAULT_ORGANISER_ID = "00000000-0000-0000-0000-000000000001";
 
 const getEffectiveStatus = (market: { status: string }): string => {
   return market.status;
@@ -108,7 +108,7 @@ export default function OrganiserEvents() {
 
   const fetchMarkets = async () => {
     try {
-      const response = await fetch(`/api/markets/organiser/${ORGANISER_ID}`);
+      const response = await fetch(`/api/markets`);
       if (response.ok) {
         const data = await response.json();
         setMarkets(data);
@@ -187,7 +187,7 @@ export default function OrganiserEvents() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          organiserId: ORGANISER_ID,
+          organiserId: DEFAULT_ORGANISER_ID,
           categoryId: selectedCategoryId,
           name: selectedCategory.name,
           location: selectedCategory.location || selectedCategory.name,

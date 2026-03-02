@@ -107,7 +107,7 @@ async function seed() {
     await db.insert(markets).values([
       {
         id: mkt1Id,
-        organiserId: "organiser-1",
+        organiserId: "00000000-0000-0000-0000-000000000001",
         categoryId: cat1Id,
         name: "Euston Market - 25th Jan",
         location: "Euston Road, London NW1 2DU",
@@ -122,7 +122,7 @@ async function seed() {
       },
       {
         id: mkt2Id,
-        organiserId: "organiser-1",
+        organiserId: "00000000-0000-0000-0000-000000000001",
         categoryId: cat1Id,
         name: "Euston Market - 8th Feb",
         location: "Euston Road, London NW1 2DU",
@@ -137,7 +137,7 @@ async function seed() {
       },
       {
         id: mkt3Id,
-        organiserId: "organiser-1",
+        organiserId: "00000000-0000-0000-0000-000000000001",
         categoryId: cat1Id,
         name: "Euston Market - 22nd Feb",
         location: "Euston Road, London NW1 2DU",
@@ -152,7 +152,7 @@ async function seed() {
       },
       {
         id: mkt4Id,
-        organiserId: "organiser-1",
+        organiserId: "00000000-0000-0000-0000-000000000001",
         categoryId: cat2Id,
         name: "Kings Cross Food Hall - 18th Jan",
         location: "Granary Square, Kings Cross, London N1C 4AA",
@@ -167,7 +167,7 @@ async function seed() {
       },
       {
         id: mkt5Id,
-        organiserId: "organiser-1",
+        organiserId: "00000000-0000-0000-0000-000000000001",
         categoryId: cat2Id,
         name: "Kings Cross Food Hall - 15th Feb",
         location: "Granary Square, Kings Cross, London N1C 4AA",
@@ -182,7 +182,7 @@ async function seed() {
       },
       {
         id: mkt6Id,
-        organiserId: "organiser-1",
+        organiserId: "00000000-0000-0000-0000-000000000001",
         categoryId: cat3Id,
         name: "Camden Sunday Market - 2nd Feb",
         location: "Camden Lock Place, London NW1 8AF",
@@ -197,7 +197,7 @@ async function seed() {
       },
       {
         id: mkt7Id,
-        organiserId: "organiser-1",
+        organiserId: "00000000-0000-0000-0000-000000000001",
         categoryId: cat3Id,
         name: "Camden Sunday Market - 8th Mar",
         location: "Camden Lock Place, London NW1 8AF",
@@ -212,7 +212,7 @@ async function seed() {
       },
       {
         id: mkt8Id,
-        organiserId: "organiser-1",
+        organiserId: "00000000-0000-0000-0000-000000000001",
         categoryId: cat1Id,
         name: "Euston Market - 14th Mar",
         location: "Euston Road, London NW1 2DU",
