@@ -1,17 +1,30 @@
 import { useState, useMemo, useEffect } from "react";
 import MarketManagerLayout from "@/components/MarketManagerLayout";
 import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { Search, CheckCircle2, Circle, Loader2, AlertTriangle, AlertCircle, ClipboardList } from "lucide-react";
+import {
+  Search,
+  CheckCircle2,
+  Circle,
+  Loader2,
+  AlertTriangle,
+  AlertCircle,
+  ClipboardList,
+  Clock,
+  UserCheck,
+  XCircle,
+} from "lucide-react";
 import { useParams, useLocation, useSearch } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { TraderCheckIn as TraderCheckInType, Trader, TraderCheck, TraderMarketInvitation, Market } from "@shared/schema";
 import { format, parseISO, eachDayOfInterval, isSameDay } from "date-fns";
 import { IssuesView } from "./IssuesDashboard";
+import { useToast } from "@/hooks/use-toast";
 
 interface TraderListItem {
   traderId: string;
@@ -35,6 +48,8 @@ export default function TraderChecks() {
   const { marketId } = useParams<{ marketId: string }>();
   const [, navigate] = useLocation();
   const searchString = useSearch();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
   const urlParams = new URLSearchParams(searchString);
   const initialView = urlParams.get("view") === "issues" ? "issues" : "checklist";
 
@@ -113,6 +128,33 @@ export default function TraderChecks() {
       return res.json();
     },
   });
+
+  const updateCheckInMutation = useMutation({
+    mutationFn: async ({ checkInId, status, notes }: { checkInId: string; status: string; notes?: string }) => {
+      const res = await fetch(`/api/check-ins/${checkInId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          status,
+          checkedInAt: status === "checked-in" || status === "late" ? new Date().toISOString() : null,
+          notes,
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to update check-in");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/check-ins`] });
+    },
+  });
+
+  const checkInMap = useMemo(() => {
+    const map = new Map<string, TraderCheckInType>();
+    for (const ci of checkIns) {
+      map.set(ci.traderId, ci);
+    }
+    return map;
+  }, [checkIns]);
 
   const issueSummaryMap = useMemo(() => {
     const map = new Map<string, IssueSummary>();
@@ -203,6 +245,61 @@ export default function TraderChecks() {
   }, [traderList, searchQuery, showIssuesOnly, issueSummaryMap]);
 
   const submittedCount = filtered.filter(t => submittedTraderIds.has(t.traderId)).length;
+
+  const handleSignIn = (traderId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const ci = checkInMap.get(traderId);
+    if (!ci) return;
+    updateCheckInMutation.mutate({ checkInId: ci.id, status: "checked-in" });
+    const trader = traderList.find(t => t.traderId === traderId);
+    toast({ title: "Signed In", description: `${trader?.name} is now checked in` });
+  };
+
+  const handleLate = (traderId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const ci = checkInMap.get(traderId);
+    if (!ci) return;
+    updateCheckInMutation.mutate({ checkInId: ci.id, status: "late", notes: "Late arrival" });
+    const trader = traderList.find(t => t.traderId === traderId);
+    toast({ title: "Marked Late", description: `${trader?.name} checked in late` });
+  };
+
+  const handleNoShow = (traderId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const ci = checkInMap.get(traderId);
+    if (!ci) return;
+    updateCheckInMutation.mutate({ checkInId: ci.id, status: "no-show" });
+    const trader = traderList.find(t => t.traderId === traderId);
+    toast({ title: "No Show", description: `${trader?.name} marked as no show`, variant: "destructive" });
+  };
+
+  const getAttendanceBadge = (status: string | undefined) => {
+    switch (status) {
+      case "checked-in":
+        return (
+          <Badge className="bg-emerald-100 text-emerald-700 text-xs gap-1" data-testid="badge-checked-in">
+            <CheckCircle2 className="h-3 w-3" />
+            Signed In
+          </Badge>
+        );
+      case "late":
+        return (
+          <Badge className="bg-amber-100 text-amber-700 text-xs gap-1" data-testid="badge-late">
+            <Clock className="h-3 w-3" />
+            Late
+          </Badge>
+        );
+      case "no-show":
+        return (
+          <Badge className="bg-red-100 text-red-700 text-xs gap-1" data-testid="badge-no-show">
+            <XCircle className="h-3 w-3" />
+            No Show
+          </Badge>
+        );
+      default:
+        return null;
+    }
+  };
 
   if (loadingInvitations) {
     return (
@@ -324,6 +421,11 @@ export default function TraderChecks() {
                   const issues = issueSummaryMap.get(trader.traderId);
                   const hasOpenIssues = issues && issues.open > 0;
                   const hasEscalatedIssues = issues && issues.escalated > 0;
+                  const checkIn = checkInMap.get(trader.traderId);
+                  const attendanceStatus = checkIn?.status as string | undefined;
+                  const isExpected = attendanceStatus === "expected" || !attendanceStatus;
+                  const isNoShow = attendanceStatus === "no-show";
+
                   return (
                     <Card
                       key={trader.traderId}
@@ -347,9 +449,12 @@ export default function TraderChecks() {
                           </AvatarFallback>
                         </Avatar>
                         <div className="flex-1 min-w-0">
-                          <p className="font-medium truncate" data-testid={`text-business-${trader.traderId}`}>
-                            {trader.business}
-                          </p>
+                          <div className="flex items-center gap-2">
+                            <p className="font-medium truncate" data-testid={`text-business-${trader.traderId}`}>
+                              {trader.business}
+                            </p>
+                            {getAttendanceBadge(attendanceStatus)}
+                          </div>
                           <p className="text-sm text-muted-foreground truncate">
                             {trader.name} · Stall {trader.stall}
                           </p>
@@ -367,9 +472,6 @@ export default function TraderChecks() {
                               {issues.escalated} escalated
                             </Badge>
                           )}
-                          <Badge variant="secondary" className="text-xs">
-                            {trader.category}
-                          </Badge>
                           {isSubmitted && (
                             <Badge className="bg-emerald-100 text-emerald-700 text-xs">
                               Submitted
@@ -379,6 +481,46 @@ export default function TraderChecks() {
                             <Badge className="bg-amber-100 text-amber-700 text-xs">
                               Draft
                             </Badge>
+                          )}
+
+                          {checkIn && (isExpected || isNoShow) && (
+                            <div className="flex items-center gap-1 ml-1">
+                              <Button
+                                size="sm"
+                                variant="default"
+                                className="h-7 px-2 text-xs bg-emerald-600 hover:bg-emerald-700"
+                                onClick={(e) => handleSignIn(trader.traderId, e)}
+                                disabled={updateCheckInMutation.isPending}
+                                data-testid={`button-signin-${trader.traderId}`}
+                              >
+                                <UserCheck className="h-3 w-3 mr-1" />
+                                Sign In
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 px-2 text-xs border-amber-300 text-amber-700 hover:bg-amber-50"
+                                onClick={(e) => handleLate(trader.traderId, e)}
+                                disabled={updateCheckInMutation.isPending}
+                                data-testid={`button-late-${trader.traderId}`}
+                              >
+                                <Clock className="h-3 w-3 mr-1" />
+                                Late
+                              </Button>
+                              {!isNoShow && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-7 px-2 text-xs border-red-300 text-red-700 hover:bg-red-50"
+                                  onClick={(e) => handleNoShow(trader.traderId, e)}
+                                  disabled={updateCheckInMutation.isPending}
+                                  data-testid={`button-noshow-${trader.traderId}`}
+                                >
+                                  <XCircle className="h-3 w-3 mr-1" />
+                                  No Show
+                                </Button>
+                              )}
+                            </div>
                           )}
                         </div>
                       </CardContent>

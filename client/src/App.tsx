@@ -45,8 +45,7 @@ import OrganiserLayout from "@/components/OrganiserLayout";
 import MarketManagerLayout from "@/components/MarketManagerLayout";
 import MarketSelect from "@/pages/market-manager/MarketSelect";
 import MarketManagerDashboard from "@/pages/market-manager/Dashboard";
-import OpeningChecks from "@/pages/market-manager/OpeningChecks";
-import ClosingChecks from "@/pages/market-manager/ClosingChecks";
+import SiteChecklist from "@/pages/market-manager/SiteChecklist";
 import TraderCheckIn from "@/pages/market-manager/TraderCheckIn";
 import SitePhotos from "@/pages/market-manager/SitePhotos";
 import SiteDiary from "@/pages/market-manager/SiteDiary";
@@ -149,8 +148,9 @@ function Router() {
       {/* Market Manager Routes (protected) */}
       <Route path="/market-manager">{() => <ProtectedRoute path="/market-manager" component={MarketSelect} />}</Route>
       <Route path="/market-manager/:marketId">{(params) => <ProtectedRoute path="/market-manager/:marketId" component={MarketManagerDashboard} {...params} />}</Route>
-      <Route path="/market-manager/:marketId/opening">{(params) => <ProtectedRoute path="/market-manager/:marketId/opening" component={OpeningChecks} {...params} />}</Route>
-      <Route path="/market-manager/:marketId/closing">{(params) => <ProtectedRoute path="/market-manager/:marketId/closing" component={ClosingChecks} {...params} />}</Route>
+      <Route path="/market-manager/:marketId/checklist">{(params) => <ProtectedRoute path="/market-manager/:marketId/checklist" component={SiteChecklist} {...params} />}</Route>
+      <Route path="/market-manager/:marketId/opening">{(params) => <Redirect to={`/market-manager/${(params as any).marketId}/checklist`} />}</Route>
+      <Route path="/market-manager/:marketId/closing">{(params) => <Redirect to={`/market-manager/${(params as any).marketId}/checklist`} />}</Route>
       <Route path="/market-manager/:marketId/traders">{(params) => <ProtectedRoute path="/market-manager/:marketId/traders" component={TraderCheckIn} {...params} />}</Route>
       <Route path="/market-manager/:marketId/photos">{(params) => <ProtectedRoute path="/market-manager/:marketId/photos" component={SitePhotos} {...params} />}</Route>
       <Route path="/market-manager/:marketId/diary">{(params) => <ProtectedRoute path="/market-manager/:marketId/diary" component={SiteDiary} {...params} />}</Route>

@@ -1,11 +1,9 @@
-import { Link, useLocation, useParams, useSearch } from "wouter";
+import { Link, useLocation, useParams } from "wouter";
 import { cn } from "@/lib/utils";
 import { 
   ClipboardCheck, 
   ClipboardList,
-  ClipboardX, 
   UserCheck,
-  Users, 
   Camera, 
   BookOpen, 
   LayoutDashboard,
@@ -15,7 +13,6 @@ import {
   Search,
   Sun,
   AlertTriangle,
-  AlertCircle,
   Grid3X3,
   MessageSquare,
   FileText,
@@ -40,7 +37,6 @@ interface LayoutProps {
 
 export default function MarketManagerLayout({ children }: LayoutProps) {
   const [location] = useLocation();
-  const searchString = useSearch();
   const params = useParams<{ marketId: string }>();
   const marketId = params.marketId || "1";
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -60,9 +56,7 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
   const navItems = [
     { icon: LayoutDashboard, label: "Dashboard", href: basePath },
     { icon: UserCheck, label: "Shift Sign In/Out", href: `${basePath}/shift` },
-    { icon: ClipboardCheck, label: "Opening Checks", href: `${basePath}/opening` },
-    { icon: ClipboardX, label: "Closing Checks", href: `${basePath}/closing` },
-    { icon: Users, label: "Trader Check-In", href: `${basePath}/traders` },
+    { icon: ClipboardCheck, label: "Site Checklist", href: `${basePath}/checklist` },
     { icon: Camera, label: "Site Photos", href: `${basePath}/photos` },
     { icon: BookOpen, label: "Site Diary", href: `${basePath}/diary` },
     { icon: AlertTriangle, label: "Incidents", href: `${basePath}/incidents` },
@@ -71,7 +65,6 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
     { icon: FileText, label: "Daily Summary", href: `${basePath}/summary` },
     { icon: Shield, label: "Emergency", href: `${basePath}/emergency` },
     { icon: ClipboardList, label: "Trader Checks", href: `${basePath}/trader-checks` },
-    { icon: AlertCircle, label: "Issues Dashboard", href: `${basePath}/trader-checks?view=issues` },
     { icon: User, label: "Trader Profiles", href: `${basePath}/profiles` },
     { icon: UserCircle, label: "My Profile", href: `${basePath}/my-profile` },
   ];
@@ -119,16 +112,8 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
 
         <nav className="flex-1 overflow-auto p-4 space-y-1">
           {navItems.map((item) => {
-            const [itemPath, itemQuery] = item.href.split("?");
-            const currentFullPath = location + (searchString ? `?${searchString}` : "");
-            let isActive: boolean;
-            if (itemQuery) {
-              isActive = currentFullPath === item.href;
-            } else {
-              const pathMatch = location === itemPath || 
-                (itemPath !== "/market-manager" && location.startsWith(itemPath + "/"));
-              isActive = pathMatch && !searchString?.includes("view=");
-            }
+            const isActive = location === item.href || 
+              (item.href !== basePath && location.startsWith(item.href + "/"));
             return (
               <Link 
                 key={item.href} 
