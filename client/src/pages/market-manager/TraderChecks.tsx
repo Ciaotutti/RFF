@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import MarketManagerLayout from "@/components/MarketManagerLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -6,11 +6,12 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { Search, CheckCircle2, Circle, Loader2, AlertTriangle, AlertCircle } from "lucide-react";
-import { useParams, useLocation } from "wouter";
+import { Search, CheckCircle2, Circle, Loader2, AlertTriangle, AlertCircle, ClipboardList } from "lucide-react";
+import { useParams, useLocation, useSearch } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import type { TraderCheckIn as TraderCheckInType, Trader, TraderCheck, TraderMarketInvitation, Market } from "@shared/schema";
 import { format, parseISO, eachDayOfInterval, isSameDay } from "date-fns";
+import { IssuesView } from "./IssuesDashboard";
 
 interface TraderListItem {
   traderId: string;
@@ -28,12 +29,33 @@ interface IssueSummary {
   resolved: number;
 }
 
+type ViewMode = "checklist" | "issues";
+
 export default function TraderChecks() {
   const { marketId } = useParams<{ marketId: string }>();
   const [, navigate] = useLocation();
+  const searchString = useSearch();
+  const urlParams = new URLSearchParams(searchString);
+  const initialView = urlParams.get("view") === "issues" ? "issues" : "checklist";
+
+  const [activeView, setActiveView] = useState<ViewMode>(initialView);
   const [searchQuery, setSearchQuery] = useState("");
   const [showIssuesOnly, setShowIssuesOnly] = useState(false);
   const [selectedDay, setSelectedDay] = useState<string>(new Date().toISOString().split("T")[0]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(searchString);
+    const viewParam = params.get("view");
+    setActiveView(viewParam === "issues" ? "issues" : "checklist");
+  }, [searchString]);
+
+  const switchView = (view: ViewMode) => {
+    if (view === "issues") {
+      navigate(`/market-manager/${marketId}/trader-checks?view=issues`);
+    } else {
+      navigate(`/market-manager/${marketId}/trader-checks`);
+    }
+  };
 
   const { data: market } = useQuery<Market>({
     queryKey: [`/api/markets/${marketId}`],
@@ -99,6 +121,8 @@ export default function TraderChecks() {
     }
     return map;
   }, [issueSummary]);
+
+  const totalOpenIssues = issueSummary.reduce((sum, s) => sum + s.open + s.escalated, 0);
 
   const marketDays = useMemo(() => {
     if (!market?.date) return [];
@@ -196,139 +220,177 @@ export default function TraderChecks() {
         <div>
           <h1 className="text-2xl font-bold" data-testid="text-page-title">Trader Checks</h1>
           <p className="text-muted-foreground mt-1">
-            Complete compliance checklists for each trader
+            Complete compliance checklists and track issues
           </p>
         </div>
 
-        {isMultiDay && (
-          <div className="flex gap-2 overflow-x-auto pb-1" data-testid="day-selector">
-            {marketDays.map((day, idx) => {
-              const dayStr = format(day, "yyyy-MM-dd");
-              const isSelected = selectedDay === dayStr;
-              return (
-                <button
-                  key={dayStr}
-                  onClick={() => setSelectedDay(dayStr)}
-                  className={`flex-shrink-0 px-4 py-2 rounded-lg text-sm font-medium transition-colors border ${
-                    isSelected
-                      ? "bg-primary text-primary-foreground border-primary"
-                      : "bg-background text-muted-foreground border-border hover:bg-accent"
-                  }`}
-                  data-testid={`button-day-${idx + 1}`}
-                >
-                  <div>Day {idx + 1}</div>
-                  <div className="text-xs opacity-80">{format(day, "EEE d MMM")}</div>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        <div className="flex items-center gap-4">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search traders..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9"
-              data-testid="input-search-traders"
-            />
-          </div>
-          <Badge variant="outline" className="whitespace-nowrap" data-testid="badge-progress">
-            {submittedCount} / {filtered.length} completed
-          </Badge>
+        <div className="flex gap-1 p-1 bg-muted rounded-lg w-fit" data-testid="view-toggle">
+          <button
+            onClick={() => switchView("checklist")}
+            className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+              activeView === "checklist"
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+            data-testid="button-view-checklist"
+          >
+            <ClipboardList className="h-4 w-4" />
+            Checklist
+          </button>
+          <button
+            onClick={() => switchView("issues")}
+            className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+              activeView === "issues"
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+            data-testid="button-view-issues"
+          >
+            <AlertCircle className="h-4 w-4" />
+            Issues
+            {totalOpenIssues > 0 && (
+              <Badge className="bg-red-100 text-red-700 text-xs ml-1 px-1.5 py-0" data-testid="badge-issues-count">
+                {totalOpenIssues}
+              </Badge>
+            )}
+          </button>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Switch
-            id="show-issues"
-            checked={showIssuesOnly}
-            onCheckedChange={setShowIssuesOnly}
-            data-testid="switch-show-issues"
-          />
-          <Label htmlFor="show-issues" className="text-sm cursor-pointer" data-testid="label-show-issues">
-            Show traders with open issues
-          </Label>
-        </div>
+        {activeView === "checklist" ? (
+          <>
+            {isMultiDay && (
+              <div className="flex gap-2 overflow-x-auto pb-1" data-testid="day-selector">
+                {marketDays.map((day, idx) => {
+                  const dayStr = format(day, "yyyy-MM-dd");
+                  const isSelected = selectedDay === dayStr;
+                  return (
+                    <button
+                      key={dayStr}
+                      onClick={() => setSelectedDay(dayStr)}
+                      className={`flex-shrink-0 px-4 py-2 rounded-lg text-sm font-medium transition-colors border ${
+                        isSelected
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-background text-muted-foreground border-border hover:bg-accent"
+                      }`}
+                      data-testid={`button-day-${idx + 1}`}
+                    >
+                      <div>Day {idx + 1}</div>
+                      <div className="text-xs opacity-80">{format(day, "EEE d MMM")}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
-        <div className="space-y-2">
-          {filtered.length === 0 ? (
-            <Card>
-              <CardContent className="py-12 text-center text-muted-foreground">
-                {showIssuesOnly ? "No traders with open issues" : "No traders linked to this market yet"}
-              </CardContent>
-            </Card>
-          ) : (
-            filtered.map((trader) => {
-              const isSubmitted = submittedTraderIds.has(trader.traderId);
-              const isDraft = draftTraderIds.has(trader.traderId);
-              const issues = issueSummaryMap.get(trader.traderId);
-              const hasOpenIssues = issues && issues.open > 0;
-              const hasEscalatedIssues = issues && issues.escalated > 0;
-              return (
-                <Card
-                  key={trader.traderId}
-                  className={`cursor-pointer hover:bg-accent/50 transition-colors ${
-                    hasOpenIssues ? "border-red-300" : hasEscalatedIssues ? "border-orange-300" : ""
-                  }`}
-                  onClick={() => navigate(`/market-manager/${marketId}/trader-checks/${trader.traderId}`)}
-                  data-testid={`card-trader-${trader.traderId}`}
-                >
-                  <CardContent className="flex items-center gap-4 py-4">
-                    <div className="flex-shrink-0">
-                      {isSubmitted ? (
-                        <CheckCircle2 className="h-8 w-8 text-emerald-500" data-testid={`icon-submitted-${trader.traderId}`} />
-                      ) : (
-                        <Circle className={`h-8 w-8 ${isDraft ? "text-amber-400" : "text-slate-300"}`} data-testid={`icon-pending-${trader.traderId}`} />
-                      )}
-                    </div>
-                    <Avatar className="h-10 w-10 flex-shrink-0">
-                      <AvatarFallback className="text-sm font-medium">
-                        {trader.business.substring(0, 2).toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium truncate" data-testid={`text-business-${trader.traderId}`}>
-                        {trader.business}
-                      </p>
-                      <p className="text-sm text-muted-foreground truncate">
-                        {trader.name} · Stall {trader.stall}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 flex-wrap justify-end">
-                      {hasOpenIssues && (
-                        <Badge className="bg-red-100 text-red-700 text-xs gap-1" data-testid={`badge-open-issues-${trader.traderId}`}>
-                          <AlertCircle className="h-3 w-3" />
-                          {issues.open} {issues.open === 1 ? "issue" : "issues"}
-                        </Badge>
-                      )}
-                      {hasEscalatedIssues && (
-                        <Badge className="bg-orange-100 text-orange-700 text-xs gap-1" data-testid={`badge-escalated-issues-${trader.traderId}`}>
-                          <AlertTriangle className="h-3 w-3" />
-                          {issues.escalated} escalated
-                        </Badge>
-                      )}
-                      <Badge variant="secondary" className="text-xs">
-                        {trader.category}
-                      </Badge>
-                      {isSubmitted && (
-                        <Badge className="bg-emerald-100 text-emerald-700 text-xs">
-                          Submitted
-                        </Badge>
-                      )}
-                      {isDraft && !isSubmitted && (
-                        <Badge className="bg-amber-100 text-amber-700 text-xs">
-                          Draft
-                        </Badge>
-                      )}
-                    </div>
+            <div className="flex items-center gap-4">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search traders..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-9"
+                  data-testid="input-search-traders"
+                />
+              </div>
+              <Badge variant="outline" className="whitespace-nowrap" data-testid="badge-progress">
+                {submittedCount} / {filtered.length} completed
+              </Badge>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Switch
+                id="show-issues"
+                checked={showIssuesOnly}
+                onCheckedChange={setShowIssuesOnly}
+                data-testid="switch-show-issues"
+              />
+              <Label htmlFor="show-issues" className="text-sm cursor-pointer" data-testid="label-show-issues">
+                Show traders with open issues
+              </Label>
+            </div>
+
+            <div className="space-y-2">
+              {filtered.length === 0 ? (
+                <Card>
+                  <CardContent className="py-12 text-center text-muted-foreground">
+                    {showIssuesOnly ? "No traders with open issues" : "No traders linked to this market yet"}
                   </CardContent>
                 </Card>
-              );
-            })
-          )}
-        </div>
+              ) : (
+                filtered.map((trader) => {
+                  const isSubmitted = submittedTraderIds.has(trader.traderId);
+                  const isDraft = draftTraderIds.has(trader.traderId);
+                  const issues = issueSummaryMap.get(trader.traderId);
+                  const hasOpenIssues = issues && issues.open > 0;
+                  const hasEscalatedIssues = issues && issues.escalated > 0;
+                  return (
+                    <Card
+                      key={trader.traderId}
+                      className={`cursor-pointer hover:bg-accent/50 transition-colors ${
+                        hasOpenIssues ? "border-red-300" : hasEscalatedIssues ? "border-orange-300" : ""
+                      }`}
+                      onClick={() => navigate(`/market-manager/${marketId}/trader-checks/${trader.traderId}`)}
+                      data-testid={`card-trader-${trader.traderId}`}
+                    >
+                      <CardContent className="flex items-center gap-4 py-4">
+                        <div className="flex-shrink-0">
+                          {isSubmitted ? (
+                            <CheckCircle2 className="h-8 w-8 text-emerald-500" data-testid={`icon-submitted-${trader.traderId}`} />
+                          ) : (
+                            <Circle className={`h-8 w-8 ${isDraft ? "text-amber-400" : "text-slate-300"}`} data-testid={`icon-pending-${trader.traderId}`} />
+                          )}
+                        </div>
+                        <Avatar className="h-10 w-10 flex-shrink-0">
+                          <AvatarFallback className="text-sm font-medium">
+                            {trader.business.substring(0, 2).toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium truncate" data-testid={`text-business-${trader.traderId}`}>
+                            {trader.business}
+                          </p>
+                          <p className="text-sm text-muted-foreground truncate">
+                            {trader.name} · Stall {trader.stall}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2 flex-wrap justify-end">
+                          {hasOpenIssues && (
+                            <Badge className="bg-red-100 text-red-700 text-xs gap-1" data-testid={`badge-open-issues-${trader.traderId}`}>
+                              <AlertCircle className="h-3 w-3" />
+                              {issues.open} {issues.open === 1 ? "issue" : "issues"}
+                            </Badge>
+                          )}
+                          {hasEscalatedIssues && (
+                            <Badge className="bg-orange-100 text-orange-700 text-xs gap-1" data-testid={`badge-escalated-issues-${trader.traderId}`}>
+                              <AlertTriangle className="h-3 w-3" />
+                              {issues.escalated} escalated
+                            </Badge>
+                          )}
+                          <Badge variant="secondary" className="text-xs">
+                            {trader.category}
+                          </Badge>
+                          {isSubmitted && (
+                            <Badge className="bg-emerald-100 text-emerald-700 text-xs">
+                              Submitted
+                            </Badge>
+                          )}
+                          {isDraft && !isSubmitted && (
+                            <Badge className="bg-amber-100 text-amber-700 text-xs">
+                              Draft
+                            </Badge>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })
+              )}
+            </div>
+          </>
+        ) : (
+          <IssuesView marketId={marketId!} />
+        )}
       </div>
     </MarketManagerLayout>
   );

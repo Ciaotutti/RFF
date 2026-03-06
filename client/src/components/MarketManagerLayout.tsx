@@ -1,4 +1,4 @@
-import { Link, useLocation, useParams } from "wouter";
+import { Link, useLocation, useParams, useSearch } from "wouter";
 import { cn } from "@/lib/utils";
 import { 
   ClipboardCheck, 
@@ -40,6 +40,7 @@ interface LayoutProps {
 
 export default function MarketManagerLayout({ children }: LayoutProps) {
   const [location] = useLocation();
+  const searchString = useSearch();
   const params = useParams<{ marketId: string }>();
   const marketId = params.marketId || "1";
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -70,7 +71,7 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
     { icon: FileText, label: "Daily Summary", href: `${basePath}/summary` },
     { icon: Shield, label: "Emergency", href: `${basePath}/emergency` },
     { icon: ClipboardList, label: "Trader Checks", href: `${basePath}/trader-checks` },
-    { icon: AlertCircle, label: "Issues Dashboard", href: `${basePath}/issues` },
+    { icon: AlertCircle, label: "Issues Dashboard", href: `${basePath}/trader-checks?view=issues` },
     { icon: User, label: "Trader Profiles", href: `${basePath}/profiles` },
     { icon: UserCircle, label: "My Profile", href: `${basePath}/my-profile` },
   ];
@@ -118,8 +119,16 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
 
         <nav className="flex-1 overflow-auto p-4 space-y-1">
           {navItems.map((item) => {
-            const isActive = location === item.href || 
-              (item.href !== "/market-manager" && location.startsWith(item.href));
+            const [itemPath, itemQuery] = item.href.split("?");
+            const currentFullPath = location + (searchString ? `?${searchString}` : "");
+            let isActive: boolean;
+            if (itemQuery) {
+              isActive = currentFullPath === item.href;
+            } else {
+              const pathMatch = location === itemPath || 
+                (itemPath !== "/market-manager" && location.startsWith(itemPath + "/"));
+              isActive = pathMatch && !searchString?.includes("view=");
+            }
             return (
               <Link 
                 key={item.href} 

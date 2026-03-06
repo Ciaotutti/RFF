@@ -159,7 +159,7 @@ export default function MarketManagerDashboard() {
             </CardContent>
           </Card>
 
-          <Link href={`${basePath}/issues`}>
+          <Link href={`${basePath}/trader-checks?view=issues`}>
             <Card className={`cursor-pointer hover:shadow-md transition-shadow ${totalOpenIssues + totalEscalatedIssues > 0 ? "border-red-200" : ""}`} data-testid="card-stat-issues">
               <CardContent className="p-6">
                 <div className="flex items-center justify-between">
@@ -348,7 +348,7 @@ export default function MarketManagerDashboard() {
             </Card>
           </Link>
 
-          <Link href={`${basePath}/issues`}>
+          <Link href={`${basePath}/trader-checks?view=issues`}>
             <Card className={`cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 ${totalOpenIssues + totalEscalatedIssues > 0 ? "bg-red-600" : "bg-amber-500"} text-white`} data-testid="card-quick-issues">
               <CardContent className="p-6">
                 <AlertCircle className="h-8 w-8 opacity-90 mb-3" />

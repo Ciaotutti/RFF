@@ -208,7 +208,7 @@ For markets spanning multiple days, a dedicated issue tracking system helps mark
 - **Highlighted checklist items**: Items with open issues get amber left borders; escalated items get red borders with status badges
 - **Issue History timeline**: A collapsible section showing all issues for a trader at this market, grouped by date
 - **API routes**: `GET /api/markets/:marketId/issues` (with optional `?traderId=`), `GET /api/markets/:marketId/issues/summary` (counts per trader), `PATCH /api/markets/:marketId/issues/:issueId` (resolve/escalate/reopen)
-- **Issues Dashboard page**: `/market-manager/:marketId/issues` — central view of all issues across all traders, with summary stats, status filters, search, days-open indicator, and inline resolve/escalate actions. Linked from dashboard stat card, quick action card, and sidebar navigation.
+- **Issues Dashboard**: embedded as a tab within the Trader Checks page (`/market-manager/:marketId/trader-checks?view=issues`). A toggle at the top switches between "Checklist" and "Issues" views. The `IssuesView` component is exported from `IssuesDashboard.tsx` and accepts a `marketId` prop. The standalone route `/market-manager/:marketId/issues` still works (wraps `IssuesView` in layout). Dashboard stat card, quick action card, and sidebar all link to the trader-checks page with `?view=issues` query param. The view toggle syncs with the URL so deep links and browser back/forward work correctly.
 - **Multi-day market support**: MarketSelect.tsx uses `isMarketActiveToday()` to check if today falls within a market's date range (`date` to `endDate`), showing active markets under "Today's Markets" for all days they run
 
 ### Email Uniqueness
