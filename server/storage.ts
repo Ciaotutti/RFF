@@ -51,9 +51,13 @@ import {
   type ActivityLog, type InsertActivityLog,
   type TraderListItem, type TraderApplicationListItem
 } from "@shared/schema";
-import { db } from "./db";
+import { db as defaultDb, getDb } from "./db";
 import { eq, or, ilike, sql, inArray, and, desc } from "drizzle-orm";
 import { cache, CACHE_KEYS, CACHE_TTL } from "./cache";
+
+function db() {
+  return getDb();
+}
 
 export interface IStorage {
   // User operations
@@ -292,30 +296,30 @@ export interface IStorage {
 export class DatabaseStorage implements IStorage {
   // User operations
   async getUser(id: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.id, id));
+    const [user] = await db().select().from(users).where(eq(users.id, id));
     return user || undefined;
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.username, username));
+    const [user] = await db().select().from(users).where(eq(users.username, username));
     return user || undefined;
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
-    const [user] = await db.insert(users).values(insertUser).returning();
+    const [user] = await db().insert(users).values(insertUser).returning();
     return user;
   }
 
   // Trader operations
   async getAllTraders(limit?: number, offset?: number): Promise<Trader[]> {
-    let query = db.select().from(traders).orderBy(traders.businessName);
+    let query = db().select().from(traders).orderBy(traders.businessName);
     if (limit !== undefined) query = query.limit(limit) as any;
     if (offset !== undefined) query = query.offset(offset) as any;
     return await query;
   }
 
   async getAllTradersForList(limit?: number, offset?: number): Promise<TraderListItem[]> {
-    let query = db.select({
+    let query = db().select({
       id: traders.id,
       businessName: traders.businessName,
       contactName: traders.contactName,
@@ -330,27 +334,27 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getTraderById(id: string): Promise<Trader | undefined> {
-    const [trader] = await db.select().from(traders).where(eq(traders.id, id));
+    const [trader] = await db().select().from(traders).where(eq(traders.id, id));
     return trader || undefined;
   }
 
   async getTraderByEmail(email: string): Promise<Trader | undefined> {
-    const [trader] = await db.select().from(traders).where(eq(traders.email, email.toLowerCase()));
+    const [trader] = await db().select().from(traders).where(eq(traders.email, email.toLowerCase()));
     return trader || undefined;
   }
 
   async getTraderByAuth0UserId(auth0UserId: string): Promise<Trader | undefined> {
-    const [trader] = await db.select().from(traders).where(eq(traders.auth0UserId, auth0UserId));
+    const [trader] = await db().select().from(traders).where(eq(traders.auth0UserId, auth0UserId));
     return trader || undefined;
   }
 
   async getTraderByInviteToken(token: string): Promise<Trader | undefined> {
-    const [trader] = await db.select().from(traders).where(eq(traders.inviteToken, token));
+    const [trader] = await db().select().from(traders).where(eq(traders.inviteToken, token));
     return trader || undefined;
   }
 
   async createTrader(trader: InsertTrader): Promise<Trader> {
-    const [newTrader] = await db.insert(traders).values({ ...trader, email: trader.email.toLowerCase() }).returning();
+    const [newTrader] = await db().insert(traders).values({ ...trader, email: trader.email.toLowerCase() }).returning();
     return newTrader;
   }
 
@@ -364,7 +368,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteTrader(id: string): Promise<boolean> {
-    const result = await db.delete(traders).where(eq(traders.id, id)).returning();
+    const result = await db().delete(traders).where(eq(traders.id, id)).returning();
     return result.length > 0;
   }
 
@@ -384,16 +388,16 @@ export class DatabaseStorage implements IStorage {
 
   // Employee operations
   async getEmployeesByTraderId(traderId: string): Promise<Employee[]> {
-    return await db.select().from(employees).where(eq(employees.traderId, traderId));
+    return await db().select().from(employees).where(eq(employees.traderId, traderId));
   }
 
   async getEmployeeById(id: string): Promise<Employee | undefined> {
-    const [employee] = await db.select().from(employees).where(eq(employees.id, id));
+    const [employee] = await db().select().from(employees).where(eq(employees.id, id));
     return employee || undefined;
   }
 
   async createEmployee(employee: InsertEmployee): Promise<Employee> {
-    const [newEmployee] = await db.insert(employees).values(employee).returning();
+    const [newEmployee] = await db().insert(employees).values(employee).returning();
     return newEmployee;
   }
 
@@ -407,7 +411,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteEmployee(id: string): Promise<boolean> {
-    const result = await db.delete(employees).where(eq(employees.id, id)).returning();
+    const result = await db().delete(employees).where(eq(employees.id, id)).returning();
     return result.length > 0;
   }
 
@@ -415,18 +419,18 @@ export class DatabaseStorage implements IStorage {
   async getAllMarketCategories(): Promise<MarketCategory[]> {
     const cached = cache.get<MarketCategory[]>(CACHE_KEYS.ALL_MARKET_CATEGORIES);
     if (cached) return cached;
-    const result = await db.select().from(marketCategories).orderBy(marketCategories.name);
+    const result = await db().select().from(marketCategories).orderBy(marketCategories.name);
     cache.set(CACHE_KEYS.ALL_MARKET_CATEGORIES, result, CACHE_TTL.ALL_MARKET_CATEGORIES);
     return result;
   }
 
   async getMarketCategoryById(id: string): Promise<MarketCategory | undefined> {
-    const [category] = await db.select().from(marketCategories).where(eq(marketCategories.id, id));
+    const [category] = await db().select().from(marketCategories).where(eq(marketCategories.id, id));
     return category || undefined;
   }
 
   async createMarketCategory(category: InsertMarketCategory): Promise<MarketCategory> {
-    const [newCategory] = await db.insert(marketCategories).values(category).returning();
+    const [newCategory] = await db().insert(marketCategories).values(category).returning();
     cache.invalidate(CACHE_KEYS.ALL_MARKET_CATEGORIES);
     return newCategory;
   }
@@ -442,34 +446,34 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteMarketCategory(id: string): Promise<boolean> {
-    const result = await db.delete(marketCategories).where(eq(marketCategories.id, id)).returning();
+    const result = await db().delete(marketCategories).where(eq(marketCategories.id, id)).returning();
     cache.invalidate(CACHE_KEYS.ALL_MARKET_CATEGORIES);
     return result.length > 0;
   }
 
   // Market operations (individual event dates)
   async getAllMarkets(limit?: number, offset?: number): Promise<Market[]> {
-    let query = db.select().from(markets).orderBy(markets.date);
+    let query = db().select().from(markets).orderBy(markets.date);
     if (limit !== undefined) query = query.limit(limit) as any;
     if (offset !== undefined) query = query.offset(offset) as any;
     return await query;
   }
 
   async getMarketById(id: string): Promise<Market | undefined> {
-    const [market] = await db.select().from(markets).where(eq(markets.id, id));
+    const [market] = await db().select().from(markets).where(eq(markets.id, id));
     return market || undefined;
   }
 
   async getMarketsByOrganiserId(organiserId: string): Promise<Market[]> {
-    return await db.select().from(markets).where(eq(markets.organiserId, organiserId)).orderBy(markets.date);
+    return await db().select().from(markets).where(eq(markets.organiserId, organiserId)).orderBy(markets.date);
   }
 
   async getMarketsByCategoryId(categoryId: string): Promise<Market[]> {
-    return await db.select().from(markets).where(eq(markets.categoryId, categoryId)).orderBy(markets.date);
+    return await db().select().from(markets).where(eq(markets.categoryId, categoryId)).orderBy(markets.date);
   }
 
   async createMarket(market: InsertMarket): Promise<Market> {
-    const [newMarket] = await db.insert(markets).values(market).returning();
+    const [newMarket] = await db().insert(markets).values(market).returning();
     return newMarket;
   }
 
@@ -483,30 +487,30 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteMarket(id: string): Promise<boolean> {
-    const result = await db.delete(markets).where(eq(markets.id, id)).returning();
+    const result = await db().delete(markets).where(eq(markets.id, id)).returning();
     return result.length > 0;
   }
 
   // Trader category access operations
   async getCategoryAccessByTraderId(traderId: string): Promise<TraderCategoryAccess[]> {
-    return await db.select().from(traderCategoryAccess).where(eq(traderCategoryAccess.traderId, traderId));
+    return await db().select().from(traderCategoryAccess).where(eq(traderCategoryAccess.traderId, traderId));
   }
 
   async getCategoryAccessByCategoryId(categoryId: string): Promise<TraderCategoryAccess[]> {
-    return await db.select().from(traderCategoryAccess).where(eq(traderCategoryAccess.categoryId, categoryId));
+    return await db().select().from(traderCategoryAccess).where(eq(traderCategoryAccess.categoryId, categoryId));
   }
 
   async getAllCategoryAccess(): Promise<TraderCategoryAccess[]> {
-    return await db.select().from(traderCategoryAccess);
+    return await db().select().from(traderCategoryAccess);
   }
 
   async createCategoryAccess(access: InsertTraderCategoryAccess): Promise<TraderCategoryAccess> {
-    const [newAccess] = await db.insert(traderCategoryAccess).values(access).returning();
+    const [newAccess] = await db().insert(traderCategoryAccess).values(access).returning();
     return newAccess;
   }
 
   async deleteCategoryAccess(traderId: string, categoryId: string): Promise<boolean> {
-    const result = await db.delete(traderCategoryAccess)
+    const result = await db().delete(traderCategoryAccess)
       .where(and(
         eq(traderCategoryAccess.traderId, traderId),
         eq(traderCategoryAccess.categoryId, categoryId)
@@ -516,7 +520,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getCategoriesForTrader(traderId: string): Promise<MarketCategory[]> {
-    const results = await db.select({
+    const results = await db().select({
       id: marketCategories.id,
       name: marketCategories.name,
       description: marketCategories.description,
@@ -541,7 +545,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getMarketsForTrader(traderId: string): Promise<Market[]> {
-    const results = await db.selectDistinctOn([markets.id], {
+    const results = await db().selectDistinctOn([markets.id], {
       id: markets.id,
       organiserId: markets.organiserId,
       categoryId: markets.categoryId,
@@ -572,7 +576,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAcceptedMarketsForTrader(traderId: string): Promise<Market[]> {
-    return await db.select({
+    return await db().select({
       id: markets.id,
       organiserId: markets.organiserId,
       categoryId: markets.categoryId,
@@ -604,7 +608,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getRelevantMarketsForTrader(traderId: string): Promise<{ market: Market; invitationStatus: string }[]> {
-    const results = await db.select({
+    const results = await db().select({
       market: markets,
       invitationStatus: traderMarketInvitations.status,
     })
@@ -620,24 +624,24 @@ export class DatabaseStorage implements IStorage {
 
   // Trader market invitation operations (for specific event bookings)
   async getInvitationsByTraderId(traderId: string): Promise<TraderMarketInvitation[]> {
-    return await db.select().from(traderMarketInvitations).where(eq(traderMarketInvitations.traderId, traderId));
+    return await db().select().from(traderMarketInvitations).where(eq(traderMarketInvitations.traderId, traderId));
   }
 
   async getInvitationById(id: string): Promise<TraderMarketInvitation | undefined> {
-    const [inv] = await db.select().from(traderMarketInvitations).where(eq(traderMarketInvitations.id, id));
+    const [inv] = await db().select().from(traderMarketInvitations).where(eq(traderMarketInvitations.id, id));
     return inv || undefined;
   }
 
   async getInvitationsByMarketId(marketId: string): Promise<TraderMarketInvitation[]> {
-    return await db.select().from(traderMarketInvitations).where(eq(traderMarketInvitations.marketId, marketId));
+    return await db().select().from(traderMarketInvitations).where(eq(traderMarketInvitations.marketId, marketId));
   }
 
   async getAllInvitations(): Promise<TraderMarketInvitation[]> {
-    return await db.select().from(traderMarketInvitations);
+    return await db().select().from(traderMarketInvitations);
   }
 
   async createInvitation(invitation: InsertTraderMarketInvitation): Promise<TraderMarketInvitation> {
-    const [newInvitation] = await db.insert(traderMarketInvitations).values(invitation).returning();
+    const [newInvitation] = await db().insert(traderMarketInvitations).values(invitation).returning();
     return newInvitation;
   }
 
@@ -651,12 +655,12 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteInvitation(id: string): Promise<boolean> {
-    const result = await db.delete(traderMarketInvitations).where(eq(traderMarketInvitations.id, id)).returning();
+    const result = await db().delete(traderMarketInvitations).where(eq(traderMarketInvitations.id, id)).returning();
     return result.length > 0;
   }
 
   async deleteInvitationByTraderAndMarket(traderId: string, marketId: string): Promise<boolean> {
-    const result = await db.delete(traderMarketInvitations)
+    const result = await db().delete(traderMarketInvitations)
       .where(sql`${traderMarketInvitations.traderId} = ${traderId} AND ${traderMarketInvitations.marketId} = ${marketId}`)
       .returning();
     return result.length > 0;
@@ -664,16 +668,16 @@ export class DatabaseStorage implements IStorage {
 
   // Stall operations
   async getStallsByCategoryId(categoryId: string): Promise<Stall[]> {
-    return await db.select().from(stalls).where(eq(stalls.categoryId, categoryId)).orderBy(stalls.number);
+    return await db().select().from(stalls).where(eq(stalls.categoryId, categoryId)).orderBy(stalls.number);
   }
 
   async getStallById(id: string): Promise<Stall | undefined> {
-    const [stall] = await db.select().from(stalls).where(eq(stalls.id, id));
+    const [stall] = await db().select().from(stalls).where(eq(stalls.id, id));
     return stall || undefined;
   }
 
   async createStall(stall: InsertStall): Promise<Stall> {
-    const [created] = await db.insert(stalls).values(stall).returning();
+    const [created] = await db().insert(stalls).values(stall).returning();
     return created;
   }
 
@@ -687,22 +691,22 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteStall(id: string): Promise<boolean> {
-    const result = await db.delete(stalls).where(eq(stalls.id, id)).returning();
+    const result = await db().delete(stalls).where(eq(stalls.id, id)).returning();
     return result.length > 0;
   }
 
   // Message template operations
   async getAllMessageTemplates(): Promise<MessageTemplate[]> {
-    return await db.select().from(messageTemplates).orderBy(messageTemplates.name);
+    return await db().select().from(messageTemplates).orderBy(messageTemplates.name);
   }
 
   async getMessageTemplateById(id: string): Promise<MessageTemplate | undefined> {
-    const [template] = await db.select().from(messageTemplates).where(eq(messageTemplates.id, id));
+    const [template] = await db().select().from(messageTemplates).where(eq(messageTemplates.id, id));
     return template || undefined;
   }
 
   async createMessageTemplate(template: InsertMessageTemplate): Promise<MessageTemplate> {
-    const [created] = await db.insert(messageTemplates).values(template).returning();
+    const [created] = await db().insert(messageTemplates).values(template).returning();
     return created;
   }
 
@@ -716,25 +720,25 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteMessageTemplate(id: string): Promise<boolean> {
-    const result = await db.delete(messageTemplates).where(eq(messageTemplates.id, id)).returning();
+    const result = await db().delete(messageTemplates).where(eq(messageTemplates.id, id)).returning();
     return result.length > 0;
   }
 
   // Message operations
   async getAllMessages(limit?: number, offset?: number): Promise<Message[]> {
-    let query = db.select().from(messages).orderBy(desc(messages.sentAt));
+    let query = db().select().from(messages).orderBy(desc(messages.sentAt));
     if (limit !== undefined) query = query.limit(limit) as any;
     if (offset !== undefined) query = query.offset(offset) as any;
     return await query;
   }
 
   async getMessageById(id: string): Promise<Message | undefined> {
-    const [message] = await db.select().from(messages).where(eq(messages.id, id));
+    const [message] = await db().select().from(messages).where(eq(messages.id, id));
     return message || undefined;
   }
 
   async createMessage(message: InsertMessage): Promise<Message> {
-    const [created] = await db.insert(messages).values(message).returning();
+    const [created] = await db().insert(messages).values(message).returning();
     return created;
   }
 
@@ -748,17 +752,17 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteMessage(id: string): Promise<boolean> {
-    const result = await db.delete(messages).where(eq(messages.id, id)).returning();
+    const result = await db().delete(messages).where(eq(messages.id, id)).returning();
     return result.length > 0;
   }
 
   // Trader message operations
   async getTraderMessagesByTraderId(traderId: string): Promise<TraderMessage[]> {
-    return await db.select().from(traderMessages).where(eq(traderMessages.traderId, traderId));
+    return await db().select().from(traderMessages).where(eq(traderMessages.traderId, traderId));
   }
 
   async getTraderMessageById(id: string): Promise<TraderMessage | undefined> {
-    const [msg] = await db.select().from(traderMessages).where(eq(traderMessages.id, id));
+    const [msg] = await db().select().from(traderMessages).where(eq(traderMessages.id, id));
     return msg || undefined;
   }
 
@@ -812,7 +816,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createTraderMessage(traderMessage: InsertTraderMessage): Promise<TraderMessage> {
-    const [created] = await db.insert(traderMessages).values(traderMessage).returning();
+    const [created] = await db().insert(traderMessages).values(traderMessage).returning();
     return created;
   }
 
@@ -847,14 +851,14 @@ export class DatabaseStorage implements IStorage {
 
   // Trader application operations
   async getAllTraderApplications(limit?: number, offset?: number): Promise<TraderApplication[]> {
-    let query = db.select().from(traderApplications).orderBy(desc(traderApplications.createdAt));
+    let query = db().select().from(traderApplications).orderBy(desc(traderApplications.createdAt));
     if (limit !== undefined) query = query.limit(limit) as any;
     if (offset !== undefined) query = query.offset(offset) as any;
     return await query;
   }
 
   async getAllTraderApplicationsForList(limit?: number, offset?: number): Promise<TraderApplicationListItem[]> {
-    let query = db.select({
+    let query = db().select({
       id: traderApplications.id,
       companyName: traderApplications.companyName,
       email: traderApplications.email,
@@ -867,18 +871,18 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getTraderApplicationsByStatus(status: string): Promise<TraderApplication[]> {
-    return await db.select().from(traderApplications)
+    return await db().select().from(traderApplications)
       .where(eq(traderApplications.status, status))
       .orderBy(desc(traderApplications.createdAt));
   }
 
   async getTraderApplicationById(id: string): Promise<TraderApplication | undefined> {
-    const [application] = await db.select().from(traderApplications).where(eq(traderApplications.id, id));
+    const [application] = await db().select().from(traderApplications).where(eq(traderApplications.id, id));
     return application || undefined;
   }
 
   async createTraderApplication(application: InsertTraderApplication): Promise<TraderApplication> {
-    const [created] = await db.insert(traderApplications).values({ ...application, email: application.email.toLowerCase() }).returning();
+    const [created] = await db().insert(traderApplications).values({ ...application, email: application.email.toLowerCase() }).returning();
     return created;
   }
 
@@ -895,87 +899,87 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteTraderApplication(id: string): Promise<boolean> {
-    const result = await db.delete(traderApplications).where(eq(traderApplications.id, id)).returning();
+    const result = await db().delete(traderApplications).where(eq(traderApplications.id, id)).returning();
     return result.length > 0;
   }
 
   async createApplicationMessage(data: InsertApplicationMessage): Promise<ApplicationMessage> {
-    const [created] = await db.insert(applicationMessages).values(data).returning();
+    const [created] = await db().insert(applicationMessages).values(data).returning();
     return created;
   }
 
   // Trader check-in operations
   async getCheckInsByMarketId(marketId: string): Promise<TraderCheckIn[]> {
-    return await db.select().from(traderCheckIns).where(eq(traderCheckIns.marketId, marketId));
+    return await db().select().from(traderCheckIns).where(eq(traderCheckIns.marketId, marketId));
   }
 
   async getCheckInsByTraderId(traderId: string): Promise<TraderCheckIn[]> {
-    return await db.select().from(traderCheckIns).where(eq(traderCheckIns.traderId, traderId));
+    return await db().select().from(traderCheckIns).where(eq(traderCheckIns.traderId, traderId));
   }
 
   async createCheckIn(checkIn: InsertTraderCheckIn): Promise<TraderCheckIn> {
-    const [created] = await db.insert(traderCheckIns).values(checkIn).returning();
+    const [created] = await db().insert(traderCheckIns).values(checkIn).returning();
     return created;
   }
 
   async updateCheckIn(id: string, checkIn: Partial<InsertTraderCheckIn>): Promise<TraderCheckIn | undefined> {
-    const [updated] = await db.update(traderCheckIns).set(checkIn).where(eq(traderCheckIns.id, id)).returning();
+    const [updated] = await db().update(traderCheckIns).set(checkIn).where(eq(traderCheckIns.id, id)).returning();
     return updated || undefined;
   }
 
   // Market incident operations
   async getIncidentsByMarketId(marketId: string): Promise<MarketIncident[]> {
-    return await db.select().from(marketIncidents).where(eq(marketIncidents.marketId, marketId)).orderBy(desc(marketIncidents.reportedAt));
+    return await db().select().from(marketIncidents).where(eq(marketIncidents.marketId, marketId)).orderBy(desc(marketIncidents.reportedAt));
   }
 
   async createIncident(incident: InsertMarketIncident): Promise<MarketIncident> {
-    const [created] = await db.insert(marketIncidents).values(incident).returning();
+    const [created] = await db().insert(marketIncidents).values(incident).returning();
     return created;
   }
 
   async updateIncident(id: string, incident: Partial<InsertMarketIncident>): Promise<MarketIncident | undefined> {
-    const [updated] = await db.update(marketIncidents).set(incident).where(eq(marketIncidents.id, id)).returning();
+    const [updated] = await db().update(marketIncidents).set(incident).where(eq(marketIncidents.id, id)).returning();
     return updated || undefined;
   }
 
   // Site diary entry operations
   async getDiaryEntriesByMarketId(marketId: string): Promise<SiteDiaryEntry[]> {
-    return await db.select().from(siteDiaryEntries).where(eq(siteDiaryEntries.marketId, marketId)).orderBy(desc(siteDiaryEntries.createdAt));
+    return await db().select().from(siteDiaryEntries).where(eq(siteDiaryEntries.marketId, marketId)).orderBy(desc(siteDiaryEntries.createdAt));
   }
 
   async createDiaryEntry(entry: InsertSiteDiaryEntry): Promise<SiteDiaryEntry> {
-    const [created] = await db.insert(siteDiaryEntries).values(entry).returning();
+    const [created] = await db().insert(siteDiaryEntries).values(entry).returning();
     return created;
   }
 
   // Market photo operations
   async getPhotosByMarketId(marketId: string): Promise<MarketPhoto[]> {
-    return await db.select().from(marketPhotos).where(eq(marketPhotos.marketId, marketId)).orderBy(desc(marketPhotos.takenAt));
+    return await db().select().from(marketPhotos).where(eq(marketPhotos.marketId, marketId)).orderBy(desc(marketPhotos.takenAt));
   }
 
   async createPhoto(photo: InsertMarketPhoto): Promise<MarketPhoto> {
-    const [created] = await db.insert(marketPhotos).values(photo).returning();
+    const [created] = await db().insert(marketPhotos).values(photo).returning();
     return created;
   }
 
   // Market checklist operations
   async getChecklistsByMarketId(marketId: string): Promise<MarketChecklist[]> {
-    return await db.select().from(marketChecklists).where(eq(marketChecklists.marketId, marketId));
+    return await db().select().from(marketChecklists).where(eq(marketChecklists.marketId, marketId));
   }
 
   async getChecklistByMarketAndType(marketId: string, type: string): Promise<MarketChecklist | undefined> {
-    const [checklist] = await db.select().from(marketChecklists)
+    const [checklist] = await db().select().from(marketChecklists)
       .where(and(eq(marketChecklists.marketId, marketId), eq(marketChecklists.type, type)));
     return checklist || undefined;
   }
 
   async createChecklist(checklist: InsertMarketChecklist): Promise<MarketChecklist> {
-    const [created] = await db.insert(marketChecklists).values(checklist).returning();
+    const [created] = await db().insert(marketChecklists).values(checklist).returning();
     return created;
   }
 
   async updateChecklist(id: string, checklist: Partial<InsertMarketChecklist>): Promise<MarketChecklist | undefined> {
-    const [updated] = await db.update(marketChecklists).set(checklist).where(eq(marketChecklists.id, id)).returning();
+    const [updated] = await db().update(marketChecklists).set(checklist).where(eq(marketChecklists.id, id)).returning();
     return updated || undefined;
   }
 
@@ -998,30 +1002,30 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getDailySummaryByMarketId(marketId: string): Promise<DailySummary | undefined> {
-    const [summary] = await db.select().from(dailySummaries).where(eq(dailySummaries.marketId, marketId));
+    const [summary] = await db().select().from(dailySummaries).where(eq(dailySummaries.marketId, marketId));
     return summary || undefined;
   }
 
   async createDailySummary(summary: InsertDailySummary): Promise<DailySummary> {
-    const [created] = await db.insert(dailySummaries).values(summary).returning();
+    const [created] = await db().insert(dailySummaries).values(summary).returning();
     return created;
   }
 
   async updateDailySummary(id: string, summary: Partial<InsertDailySummary>): Promise<DailySummary | undefined> {
-    const [updated] = await db.update(dailySummaries).set(summary).where(eq(dailySummaries.id, id)).returning();
+    const [updated] = await db().update(dailySummaries).set(summary).where(eq(dailySummaries.id, id)).returning();
     return updated || undefined;
   }
 
   // Organiser notification operations
   async getAllOrganiserNotifications(limit?: number, offset?: number): Promise<OrganiserNotification[]> {
-    let query = db.select().from(organiserNotifications).orderBy(desc(organiserNotifications.createdAt));
+    let query = db().select().from(organiserNotifications).orderBy(desc(organiserNotifications.createdAt));
     if (limit !== undefined) query = query.limit(limit) as any;
     if (offset !== undefined) query = query.offset(offset) as any;
     return await query;
   }
 
   async getUnreadOrganiserNotifications(): Promise<OrganiserNotification[]> {
-    return await db.select().from(organiserNotifications)
+    return await db().select().from(organiserNotifications)
       .where(eq(organiserNotifications.isRead, false))
       .orderBy(desc(organiserNotifications.createdAt));
   }
@@ -1029,7 +1033,7 @@ export class DatabaseStorage implements IStorage {
   async getOrganiserNotificationCount(): Promise<number> {
     const cached = cache.get<number>(CACHE_KEYS.ORGANISER_NOTIFICATION_COUNT);
     if (cached !== undefined) return cached;
-    const result = await db.select({ count: sql<number>`count(*)` })
+    const result = await db().select({ count: sql<number>`count(*)` })
       .from(organiserNotifications)
       .where(eq(organiserNotifications.isRead, false));
     const count = Number(result[0]?.count || 0);
@@ -1040,7 +1044,7 @@ export class DatabaseStorage implements IStorage {
   async getOrganiserUnreadMessageCount(): Promise<number> {
     const cached = cache.get<number>(CACHE_KEYS.ORGANISER_UNREAD_MESSAGE_COUNT);
     if (cached !== undefined) return cached;
-    const result = await db.select({ count: sql<number>`count(*)` })
+    const result = await db().select({ count: sql<number>`count(*)` })
       .from(organiserNotifications)
       .where(and(eq(organiserNotifications.isRead, false), eq(organiserNotifications.type, 'message')));
     const count = Number(result[0]?.count || 0);
@@ -1049,14 +1053,14 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createOrganiserNotification(notification: InsertOrganiserNotification): Promise<OrganiserNotification> {
-    const [created] = await db.insert(organiserNotifications).values(notification).returning();
+    const [created] = await db().insert(organiserNotifications).values(notification).returning();
     cache.invalidate(CACHE_KEYS.ORGANISER_NOTIFICATION_COUNT);
     cache.invalidate(CACHE_KEYS.ORGANISER_UNREAD_MESSAGE_COUNT);
     return created;
   }
 
   async markOrganiserNotificationAsRead(id: string): Promise<OrganiserNotification | undefined> {
-    const [updated] = await db.update(organiserNotifications)
+    const [updated] = await db().update(organiserNotifications)
       .set({ isRead: true, readAt: new Date() })
       .where(eq(organiserNotifications.id, id))
       .returning();
@@ -1066,7 +1070,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async markAllOrganiserNotificationsAsRead(): Promise<void> {
-    await db.update(organiserNotifications)
+    await db().update(organiserNotifications)
       .set({ isRead: true, readAt: new Date() })
       .where(eq(organiserNotifications.isRead, false));
     cache.invalidate(CACHE_KEYS.ORGANISER_NOTIFICATION_COUNT);
@@ -1075,13 +1079,13 @@ export class DatabaseStorage implements IStorage {
 
   // Trader notification operations
   async getTraderNotifications(traderId: string): Promise<TraderNotification[]> {
-    return await db.select().from(traderNotifications)
+    return await db().select().from(traderNotifications)
       .where(eq(traderNotifications.traderId, traderId))
       .orderBy(desc(traderNotifications.createdAt));
   }
 
   async getUnreadTraderNotifications(traderId: string): Promise<TraderNotification[]> {
-    return await db.select().from(traderNotifications)
+    return await db().select().from(traderNotifications)
       .where(and(
         eq(traderNotifications.traderId, traderId),
         eq(traderNotifications.isRead, false)
@@ -1090,7 +1094,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getTraderNotificationCount(traderId: string): Promise<number> {
-    const result = await db.select({ count: sql<number>`count(*)` })
+    const result = await db().select({ count: sql<number>`count(*)` })
       .from(traderNotifications)
       .where(and(
         eq(traderNotifications.traderId, traderId),
@@ -1100,17 +1104,17 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createTraderNotification(notification: InsertTraderNotification): Promise<TraderNotification> {
-    const [created] = await db.insert(traderNotifications).values(notification).returning();
+    const [created] = await db().insert(traderNotifications).values(notification).returning();
     return created;
   }
 
   async getTraderNotificationById(id: string): Promise<TraderNotification | undefined> {
-    const [notif] = await db.select().from(traderNotifications).where(eq(traderNotifications.id, id));
+    const [notif] = await db().select().from(traderNotifications).where(eq(traderNotifications.id, id));
     return notif || undefined;
   }
 
   async markTraderNotificationAsRead(id: string): Promise<TraderNotification | undefined> {
-    const [updated] = await db.update(traderNotifications)
+    const [updated] = await db().update(traderNotifications)
       .set({ isRead: true, readAt: new Date() })
       .where(eq(traderNotifications.id, id))
       .returning();
@@ -1118,7 +1122,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async markAllTraderNotificationsAsRead(traderId: string): Promise<void> {
-    await db.update(traderNotifications)
+    await db().update(traderNotifications)
       .set({ isRead: true, readAt: new Date() })
       .where(and(
         eq(traderNotifications.traderId, traderId),
@@ -1128,18 +1132,18 @@ export class DatabaseStorage implements IStorage {
 
   // Compliance document operations
   async getDocumentsByTraderId(traderId: string): Promise<ComplianceDocument[]> {
-    return await db.select().from(complianceDocuments)
+    return await db().select().from(complianceDocuments)
       .where(eq(complianceDocuments.traderId, traderId))
       .orderBy(complianceDocuments.documentType);
   }
 
   async getDocumentById(id: string): Promise<ComplianceDocument | undefined> {
-    const [document] = await db.select().from(complianceDocuments).where(eq(complianceDocuments.id, id));
+    const [document] = await db().select().from(complianceDocuments).where(eq(complianceDocuments.id, id));
     return document || undefined;
   }
 
   async getDocumentByTraderAndType(traderId: string, documentType: string): Promise<ComplianceDocument | undefined> {
-    const [document] = await db.select().from(complianceDocuments)
+    const [document] = await db().select().from(complianceDocuments)
       .where(and(
         eq(complianceDocuments.traderId, traderId),
         eq(complianceDocuments.documentType, documentType)
@@ -1148,13 +1152,13 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createDocument(document: InsertComplianceDocument): Promise<ComplianceDocument> {
-    const [created] = await db.insert(complianceDocuments).values(document).returning();
+    const [created] = await db().insert(complianceDocuments).values(document).returning();
     cache.invalidate(CACHE_KEYS.DOCUMENT_STATS);
     return created;
   }
 
   async updateDocument(id: string, document: Partial<InsertComplianceDocument>): Promise<ComplianceDocument | undefined> {
-    const [updated] = await db.update(complianceDocuments)
+    const [updated] = await db().update(complianceDocuments)
       .set(document)
       .where(eq(complianceDocuments.id, id))
       .returning();
@@ -1163,20 +1167,20 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteDocument(id: string): Promise<boolean> {
-    const result = await db.delete(complianceDocuments).where(eq(complianceDocuments.id, id)).returning();
+    const result = await db().delete(complianceDocuments).where(eq(complianceDocuments.id, id)).returning();
     cache.invalidate(CACHE_KEYS.DOCUMENT_STATS);
     return result.length > 0;
   }
 
   async getAllComplianceDocuments(limit?: number, offset?: number): Promise<ComplianceDocument[]> {
-    let query = db.select().from(complianceDocuments);
+    let query = db().select().from(complianceDocuments);
     if (limit !== undefined) query = query.limit(limit) as any;
     if (offset !== undefined) query = query.offset(offset) as any;
     return await query;
   }
 
   async getAllPendingDocuments(): Promise<(ComplianceDocument & { trader: Trader })[]> {
-    const results = await db.select()
+    const results = await db().select()
       .from(complianceDocuments)
       .innerJoin(traders, eq(complianceDocuments.traderId, traders.id))
       .where(eq(complianceDocuments.status, 'pending'))
@@ -1190,7 +1194,7 @@ export class DatabaseStorage implements IStorage {
 
   async getAllExpiredDocuments(): Promise<(ComplianceDocument & { trader: Trader })[]> {
     const now = new Date().toISOString().split('T')[0];
-    const results = await db.select()
+    const results = await db().select()
       .from(complianceDocuments)
       .innerJoin(traders, eq(complianceDocuments.traderId, traders.id))
       .where(sql`${complianceDocuments.expiryDate} IS NOT NULL AND ${complianceDocuments.expiryDate} < ${now}`)
@@ -1208,7 +1212,7 @@ export class DatabaseStorage implements IStorage {
 
     const now = new Date().toISOString().split('T')[0];
     
-    const [result] = await db.select({
+    const [result] = await db().select({
       pending: sql<number>`count(*) FILTER (WHERE ${complianceDocuments.status} = 'pending')::int`,
       expired: sql<number>`count(*) FILTER (WHERE ${complianceDocuments.expiryDate} IS NOT NULL AND ${complianceDocuments.expiryDate} < ${now})::int`,
       approved: sql<number>`count(*) FILTER (WHERE ${complianceDocuments.status} = 'approved')::int`,
@@ -1224,7 +1228,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async reviewDocument(id: string, status: string, reviewNotes?: string): Promise<ComplianceDocument | undefined> {
-    const [updated] = await db.update(complianceDocuments)
+    const [updated] = await db().update(complianceDocuments)
       .set({ 
         status, 
         reviewNotes: reviewNotes || null,
@@ -1238,7 +1242,7 @@ export class DatabaseStorage implements IStorage {
 
   // Trader interest request operations
   async getAllInterestRequests(limit?: number, offset?: number): Promise<TraderInterestRequest[]> {
-    let query = db.select().from(traderInterestRequests)
+    let query = db().select().from(traderInterestRequests)
       .orderBy(desc(traderInterestRequests.createdAt));
     if (limit !== undefined) query = query.limit(limit) as any;
     if (offset !== undefined) query = query.offset(offset) as any;
@@ -1246,36 +1250,36 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getInterestRequestsByTraderId(traderId: string): Promise<TraderInterestRequest[]> {
-    return await db.select().from(traderInterestRequests)
+    return await db().select().from(traderInterestRequests)
       .where(eq(traderInterestRequests.traderId, traderId))
       .orderBy(desc(traderInterestRequests.createdAt));
   }
 
   async getInterestRequestsByMarketId(marketId: string): Promise<TraderInterestRequest[]> {
-    return await db.select().from(traderInterestRequests)
+    return await db().select().from(traderInterestRequests)
       .where(eq(traderInterestRequests.marketId, marketId))
       .orderBy(desc(traderInterestRequests.createdAt));
   }
 
   async getInterestRequestById(id: string): Promise<TraderInterestRequest | undefined> {
-    const [request] = await db.select().from(traderInterestRequests)
+    const [request] = await db().select().from(traderInterestRequests)
       .where(eq(traderInterestRequests.id, id));
     return request || undefined;
   }
 
   async getPendingInterestRequests(): Promise<TraderInterestRequest[]> {
-    return await db.select().from(traderInterestRequests)
+    return await db().select().from(traderInterestRequests)
       .where(eq(traderInterestRequests.status, 'pending'))
       .orderBy(desc(traderInterestRequests.createdAt));
   }
 
   async createInterestRequest(request: InsertTraderInterestRequest): Promise<TraderInterestRequest> {
-    const [newRequest] = await db.insert(traderInterestRequests).values(request).returning();
+    const [newRequest] = await db().insert(traderInterestRequests).values(request).returning();
     return newRequest;
   }
 
   async updateInterestRequest(id: string, data: Partial<InsertTraderInterestRequest>): Promise<TraderInterestRequest | undefined> {
-    const [updated] = await db.update(traderInterestRequests)
+    const [updated] = await db().update(traderInterestRequests)
       .set({ ...data, respondedAt: data.status && data.status !== 'pending' ? new Date() : undefined })
       .where(eq(traderInterestRequests.id, id))
       .returning();
@@ -1283,13 +1287,13 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteInterestRequest(id: string): Promise<boolean> {
-    const result = await db.delete(traderInterestRequests)
+    const result = await db().delete(traderInterestRequests)
       .where(eq(traderInterestRequests.id, id));
     return true;
   }
 
   async getInterestRequestByTraderAndMarket(traderId: string, marketId: string): Promise<TraderInterestRequest | undefined> {
-    const [request] = await db.select().from(traderInterestRequests)
+    const [request] = await db().select().from(traderInterestRequests)
       .where(and(
         eq(traderInterestRequests.traderId, traderId),
         eq(traderInterestRequests.marketId, marketId)
@@ -1299,23 +1303,23 @@ export class DatabaseStorage implements IStorage {
 
   // Trader Staff operations
   async getStaffByTraderId(traderId: string): Promise<TraderStaff[]> {
-    return await db.select().from(traderStaff)
+    return await db().select().from(traderStaff)
       .where(eq(traderStaff.traderId, traderId))
       .orderBy(traderStaff.name);
   }
 
   async getStaffById(id: string): Promise<TraderStaff | undefined> {
-    const [staff] = await db.select().from(traderStaff).where(eq(traderStaff.id, id));
+    const [staff] = await db().select().from(traderStaff).where(eq(traderStaff.id, id));
     return staff || undefined;
   }
 
   async createStaff(staff: InsertTraderStaff): Promise<TraderStaff> {
-    const [newStaff] = await db.insert(traderStaff).values(staff).returning();
+    const [newStaff] = await db().insert(traderStaff).values(staff).returning();
     return newStaff;
   }
 
   async updateStaff(id: string, data: Partial<InsertTraderStaff>): Promise<TraderStaff | undefined> {
-    const [updated] = await db.update(traderStaff)
+    const [updated] = await db().update(traderStaff)
       .set({ ...data, updatedAt: new Date() })
       .where(eq(traderStaff.id, id))
       .returning();
@@ -1324,19 +1328,19 @@ export class DatabaseStorage implements IStorage {
 
   async deleteStaff(id: string): Promise<boolean> {
     // First delete related inductions
-    await db.delete(staffInductions).where(eq(staffInductions.staffId, id));
-    const result = await db.delete(traderStaff).where(eq(traderStaff.id, id));
+    await db().delete(staffInductions).where(eq(staffInductions.staffId, id));
+    const result = await db().delete(traderStaff).where(eq(traderStaff.id, id));
     return (result.rowCount ?? 0) > 0;
   }
 
   // Staff Induction operations
   async getInductionsByStaffId(staffId: string): Promise<StaffInduction[]> {
-    return await db.select().from(staffInductions)
+    return await db().select().from(staffInductions)
       .where(eq(staffInductions.staffId, staffId));
   }
 
   async getInductionsByTraderId(traderId: string): Promise<StaffInduction[]> {
-    return await db.select({
+    return await db().select({
       id: staffInductions.id,
       staffId: staffInductions.staffId,
       categoryId: staffInductions.categoryId,
@@ -1351,12 +1355,12 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createInduction(induction: InsertStaffInduction): Promise<StaffInduction> {
-    const [newInduction] = await db.insert(staffInductions).values(induction).returning();
+    const [newInduction] = await db().insert(staffInductions).values(induction).returning();
     return newInduction;
   }
 
   async getInductionById(id: string): Promise<StaffInduction | undefined> {
-    const [induction] = await db.select().from(staffInductions).where(eq(staffInductions.id, id));
+    const [induction] = await db().select().from(staffInductions).where(eq(staffInductions.id, id));
     return induction || undefined;
   }
 
@@ -1365,7 +1369,7 @@ export class DatabaseStorage implements IStorage {
     if (data.status === 'completed' && !data.completedAt) {
       updateData.completedAt = new Date();
     }
-    const [updated] = await db.update(staffInductions)
+    const [updated] = await db().update(staffInductions)
       .set(updateData)
       .where(eq(staffInductions.id, id))
       .returning();
@@ -1373,37 +1377,37 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteInduction(id: string): Promise<boolean> {
-    const result = await db.delete(staffInductions).where(eq(staffInductions.id, id));
+    const result = await db().delete(staffInductions).where(eq(staffInductions.id, id));
     return (result.rowCount ?? 0) > 0;
   }
   
   // Market Broadcast operations
   async getBroadcastsByMarketId(marketId: string): Promise<MarketBroadcast[]> {
-    return await db.select().from(marketBroadcasts)
+    return await db().select().from(marketBroadcasts)
       .where(eq(marketBroadcasts.marketId, marketId))
       .orderBy(desc(marketBroadcasts.sentAt));
   }
 
   async createBroadcast(broadcast: InsertMarketBroadcast): Promise<MarketBroadcast> {
-    const [newBroadcast] = await db.insert(marketBroadcasts).values(broadcast).returning();
+    const [newBroadcast] = await db().insert(marketBroadcasts).values(broadcast).returning();
     return newBroadcast;
   }
 
   // Trader Notes operations
   async getTraderNotes(traderId: string): Promise<TraderNote[]> {
-    return await db.select().from(traderNotes)
+    return await db().select().from(traderNotes)
       .where(eq(traderNotes.traderId, traderId))
       .orderBy(desc(traderNotes.createdAt));
   }
 
   async createTraderNote(note: InsertTraderNote): Promise<TraderNote> {
-    const [newNote] = await db.insert(traderNotes).values(note).returning();
+    const [newNote] = await db().insert(traderNotes).values(note).returning();
     return newNote;
   }
 
   // Conversation operations
   async getConversationThreadsByTrader(traderId: string): Promise<(ConversationThread & { traderName: string })[]> {
-    const results = await db.select({
+    const results = await db().select({
       id: conversationThreads.id,
       traderId: conversationThreads.traderId,
       subject: conversationThreads.subject,
@@ -1420,7 +1424,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAllConversationThreads(limit?: number, offset?: number): Promise<(ConversationThread & { traderName: string })[]> {
-    let query = db.select({
+    let query = db().select({
       id: conversationThreads.id,
       traderId: conversationThreads.traderId,
       subject: conversationThreads.subject,
@@ -1438,39 +1442,39 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getConversationThread(id: string): Promise<ConversationThread | undefined> {
-    const [thread] = await db.select().from(conversationThreads).where(eq(conversationThreads.id, id));
+    const [thread] = await db().select().from(conversationThreads).where(eq(conversationThreads.id, id));
     return thread || undefined;
   }
 
   async createConversationThread(thread: InsertConversationThread): Promise<ConversationThread> {
-    const [created] = await db.insert(conversationThreads).values(thread).returning();
+    const [created] = await db().insert(conversationThreads).values(thread).returning();
     return created;
   }
 
   async getConversationMessages(threadId: string): Promise<ConversationMessage[]> {
-    return await db.select().from(conversationMessages)
+    return await db().select().from(conversationMessages)
       .where(eq(conversationMessages.threadId, threadId))
       .orderBy(conversationMessages.createdAt);
   }
 
   async createConversationMessage(message: InsertConversationMessage): Promise<ConversationMessage> {
-    const [created] = await db.insert(conversationMessages).values(message).returning();
+    const [created] = await db().insert(conversationMessages).values(message).returning();
     return created;
   }
 
   async updateThreadLastMessage(threadId: string): Promise<void> {
-    await db.update(conversationThreads)
+    await db().update(conversationThreads)
       .set({ lastMessageAt: new Date() })
       .where(eq(conversationThreads.id, threadId));
   }
 
   async incrementThreadUnread(threadId: string, side: 'trader' | 'organiser'): Promise<void> {
     if (side === 'trader') {
-      await db.update(conversationThreads)
+      await db().update(conversationThreads)
         .set({ traderUnreadCount: sql`${conversationThreads.traderUnreadCount} + 1` })
         .where(eq(conversationThreads.id, threadId));
     } else {
-      await db.update(conversationThreads)
+      await db().update(conversationThreads)
         .set({ organiserUnreadCount: sql`${conversationThreads.organiserUnreadCount} + 1` })
         .where(eq(conversationThreads.id, threadId));
     }
@@ -1478,18 +1482,18 @@ export class DatabaseStorage implements IStorage {
 
   async markThreadRead(threadId: string, side: 'trader' | 'organiser'): Promise<void> {
     if (side === 'trader') {
-      await db.update(conversationThreads)
+      await db().update(conversationThreads)
         .set({ traderUnreadCount: 0 })
         .where(eq(conversationThreads.id, threadId));
     } else {
-      await db.update(conversationThreads)
+      await db().update(conversationThreads)
         .set({ organiserUnreadCount: 0 })
         .where(eq(conversationThreads.id, threadId));
     }
   }
 
   async getTraderTotalUnreadThreads(traderId: string): Promise<number> {
-    const result = await db.select({ count: sql<number>`count(*)` })
+    const result = await db().select({ count: sql<number>`count(*)` })
       .from(conversationThreads)
       .where(and(
         eq(conversationThreads.traderId, traderId),
@@ -1499,7 +1503,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getOrganiserTotalUnreadThreads(): Promise<number> {
-    const result = await db.select({ count: sql<number>`count(*)` })
+    const result = await db().select({ count: sql<number>`count(*)` })
       .from(conversationThreads)
       .where(sql`${conversationThreads.organiserUnreadCount} > 0`);
     return Number(result[0]?.count || 0);
@@ -1507,31 +1511,31 @@ export class DatabaseStorage implements IStorage {
 
   // Staff member operations
   async getAllStaffMembers(): Promise<StaffMember[]> {
-    return await db.select().from(staffMembers).orderBy(desc(staffMembers.createdAt));
+    return await db().select().from(staffMembers).orderBy(desc(staffMembers.createdAt));
   }
 
   async getStaffMemberById(id: string): Promise<StaffMember | undefined> {
-    const [staff] = await db.select().from(staffMembers).where(eq(staffMembers.id, id));
+    const [staff] = await db().select().from(staffMembers).where(eq(staffMembers.id, id));
     return staff || undefined;
   }
 
   async getStaffMemberByEmail(email: string): Promise<StaffMember | undefined> {
-    const [staff] = await db.select().from(staffMembers).where(eq(staffMembers.email, email.toLowerCase()));
+    const [staff] = await db().select().from(staffMembers).where(eq(staffMembers.email, email.toLowerCase()));
     return staff || undefined;
   }
 
   async getStaffMemberByInviteToken(token: string): Promise<StaffMember | undefined> {
-    const [staff] = await db.select().from(staffMembers).where(eq(staffMembers.inviteToken, token));
+    const [staff] = await db().select().from(staffMembers).where(eq(staffMembers.inviteToken, token));
     return staff || undefined;
   }
 
   async getStaffMemberByAuth0UserId(auth0UserId: string): Promise<StaffMember | undefined> {
-    const [staff] = await db.select().from(staffMembers).where(eq(staffMembers.auth0UserId, auth0UserId));
+    const [staff] = await db().select().from(staffMembers).where(eq(staffMembers.auth0UserId, auth0UserId));
     return staff || undefined;
   }
 
   async createStaffMember(staff: InsertStaffMember): Promise<StaffMember> {
-    const [created] = await db.insert(staffMembers).values({ ...staff, email: staff.email.toLowerCase() }).returning();
+    const [created] = await db().insert(staffMembers).values({ ...staff, email: staff.email.toLowerCase() }).returning();
     return created;
   }
 
@@ -1545,36 +1549,36 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteStaffMember(id: string): Promise<boolean> {
-    const result = await db.delete(staffMembers).where(eq(staffMembers.id, id)).returning();
+    const result = await db().delete(staffMembers).where(eq(staffMembers.id, id)).returning();
     return result.length > 0;
   }
 
   async isEmailInUse(email: string): Promise<{ inUse: boolean; usedBy?: string }> {
     const normalizedEmail = email.toLowerCase();
-    const [existingStaff] = await db.select({ id: staffMembers.id }).from(staffMembers).where(eq(staffMembers.email, normalizedEmail));
+    const [existingStaff] = await db().select({ id: staffMembers.id }).from(staffMembers).where(eq(staffMembers.email, normalizedEmail));
     if (existingStaff) return { inUse: true, usedBy: "staff member" };
-    const [existingTrader] = await db.select({ id: traders.id }).from(traders).where(eq(traders.email, normalizedEmail));
+    const [existingTrader] = await db().select({ id: traders.id }).from(traders).where(eq(traders.email, normalizedEmail));
     if (existingTrader) return { inUse: true, usedBy: "trader" };
-    const [existingApp] = await db.select({ id: traderApplications.id }).from(traderApplications).where(eq(traderApplications.email, normalizedEmail));
+    const [existingApp] = await db().select({ id: traderApplications.id }).from(traderApplications).where(eq(traderApplications.email, normalizedEmail));
     if (existingApp) return { inUse: true, usedBy: "trader application" };
     return { inUse: false };
   }
 
   // Activity log operations
   async createActivityLog(log: InsertActivityLog): Promise<ActivityLog> {
-    const [created] = await db.insert(activityLogs).values(log).returning();
+    const [created] = await db().insert(activityLogs).values(log).returning();
     cache.invalidate(CACHE_KEYS.ACTIVITY_LOG_COUNT);
     return created;
   }
 
   async getActivityLogs(limit: number = 50, offset: number = 0): Promise<ActivityLog[]> {
-    return await db.select().from(activityLogs).orderBy(desc(activityLogs.createdAt)).limit(limit).offset(offset);
+    return await db().select().from(activityLogs).orderBy(desc(activityLogs.createdAt)).limit(limit).offset(offset);
   }
 
   async getActivityLogCount(): Promise<number> {
     const cached = cache.get<number>(CACHE_KEYS.ACTIVITY_LOG_COUNT);
     if (cached !== undefined) return cached;
-    const [result] = await db.select({ count: sql<number>`count(*)` }).from(activityLogs);
+    const [result] = await db().select({ count: sql<number>`count(*)` }).from(activityLogs);
     const count = Number(result.count);
     cache.set(CACHE_KEYS.ACTIVITY_LOG_COUNT, count, CACHE_TTL.ACTIVITY_LOG_COUNT);
     return count;
@@ -1582,28 +1586,28 @@ export class DatabaseStorage implements IStorage {
 
   // Market document operations
   async getMarketDocuments(marketId: string): Promise<MarketDocument[]> {
-    return await db.select().from(marketDocuments).where(eq(marketDocuments.marketId, marketId)).orderBy(marketDocuments.uploadedAt);
+    return await db().select().from(marketDocuments).where(eq(marketDocuments.marketId, marketId)).orderBy(marketDocuments.uploadedAt);
   }
 
   async getMarketDocumentsByType(marketId: string, documentType: string): Promise<MarketDocument[]> {
-    return await db.select().from(marketDocuments)
+    return await db().select().from(marketDocuments)
       .where(and(eq(marketDocuments.marketId, marketId), eq(marketDocuments.documentType, documentType)))
       .orderBy(marketDocuments.uploadedAt);
   }
 
   async createMarketDocument(doc: InsertMarketDocument): Promise<MarketDocument> {
-    const [created] = await db.insert(marketDocuments).values(doc).returning();
+    const [created] = await db().insert(marketDocuments).values(doc).returning();
     return created;
   }
 
   async deleteMarketDocument(id: string): Promise<boolean> {
-    const result = await db.delete(marketDocuments).where(eq(marketDocuments.id, id)).returning();
+    const result = await db().delete(marketDocuments).where(eq(marketDocuments.id, id)).returning();
     return result.length > 0;
   }
 
   // All check-ins
   async getAllCheckIns(limit?: number, offset?: number): Promise<TraderCheckIn[]> {
-    let query = db.select().from(traderCheckIns);
+    let query = db().select().from(traderCheckIns);
     if (limit !== undefined) query = query.limit(limit) as any;
     if (offset !== undefined) query = query.offset(offset) as any;
     return await query;
@@ -1611,20 +1615,20 @@ export class DatabaseStorage implements IStorage {
 
   // Scorecard feedback operations
   async getScorecardFeedbackByTraderId(traderId: string): Promise<ScorecardFeedback[]> {
-    return await db.select().from(scorecardFeedback).where(eq(scorecardFeedback.traderId, traderId)).orderBy(desc(scorecardFeedback.createdAt));
+    return await db().select().from(scorecardFeedback).where(eq(scorecardFeedback.traderId, traderId)).orderBy(desc(scorecardFeedback.createdAt));
   }
 
   async getScorecardFeedbackByMarketId(marketId: string): Promise<ScorecardFeedback[]> {
-    return await db.select().from(scorecardFeedback).where(eq(scorecardFeedback.marketId, marketId)).orderBy(desc(scorecardFeedback.createdAt));
+    return await db().select().from(scorecardFeedback).where(eq(scorecardFeedback.marketId, marketId)).orderBy(desc(scorecardFeedback.createdAt));
   }
 
   async createScorecardFeedback(feedback: InsertScorecardFeedback): Promise<ScorecardFeedback> {
-    const [created] = await db.insert(scorecardFeedback).values(feedback).returning();
+    const [created] = await db().insert(scorecardFeedback).values(feedback).returning();
     return created;
   }
 
   async getAllScorecardFeedback(limit?: number, offset?: number): Promise<ScorecardFeedback[]> {
-    let query = db.select().from(scorecardFeedback).orderBy(desc(scorecardFeedback.createdAt));
+    let query = db().select().from(scorecardFeedback).orderBy(desc(scorecardFeedback.createdAt));
     if (limit !== undefined) query = query.limit(limit) as any;
     if (offset !== undefined) query = query.offset(offset) as any;
     return await query;
@@ -1632,25 +1636,25 @@ export class DatabaseStorage implements IStorage {
 
   // Scorecard notes operations
   async getScorecardNotesByTraderId(traderId: string): Promise<ScorecardNote[]> {
-    return await db.select().from(scorecardNotes).where(eq(scorecardNotes.traderId, traderId)).orderBy(desc(scorecardNotes.createdAt));
+    return await db().select().from(scorecardNotes).where(eq(scorecardNotes.traderId, traderId)).orderBy(desc(scorecardNotes.createdAt));
   }
 
   async createScorecardNote(note: InsertScorecardNote): Promise<ScorecardNote> {
-    const [created] = await db.insert(scorecardNotes).values(note).returning();
+    const [created] = await db().insert(scorecardNotes).values(note).returning();
     return created;
   }
 
   async deleteScorecardNote(id: string): Promise<boolean> {
-    const result = await db.delete(scorecardNotes).where(eq(scorecardNotes.id, id)).returning();
+    const result = await db().delete(scorecardNotes).where(eq(scorecardNotes.id, id)).returning();
     return result.length > 0;
   }
 
   async getTraderChecksByMarketId(marketId: string): Promise<TraderCheck[]> {
-    return await db.select().from(traderChecks).where(eq(traderChecks.marketId, marketId)).orderBy(desc(traderChecks.submittedAt));
+    return await db().select().from(traderChecks).where(eq(traderChecks.marketId, marketId)).orderBy(desc(traderChecks.submittedAt));
   }
 
   async getTraderCheck(marketId: string, traderId: string, checkDate: string): Promise<TraderCheck | undefined> {
-    const [check] = await db.select().from(traderChecks)
+    const [check] = await db().select().from(traderChecks)
       .where(and(
         eq(traderChecks.marketId, marketId),
         eq(traderChecks.traderId, traderId),
@@ -1660,7 +1664,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async upsertTraderCheck(data: InsertTraderCheck): Promise<TraderCheck> {
-    const [result] = await db.insert(traderChecks)
+    const [result] = await db().insert(traderChecks)
       .values(data)
       .onConflictDoUpdate({
         target: [traderChecks.marketId, traderChecks.traderId, traderChecks.checkDate],
@@ -1676,16 +1680,16 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getShiftSignInsByMarketId(marketId: string): Promise<ShiftSignIn[]> {
-    return await db.select().from(shiftSignIns).where(eq(shiftSignIns.marketId, marketId)).orderBy(desc(shiftSignIns.createdAt));
+    return await db().select().from(shiftSignIns).where(eq(shiftSignIns.marketId, marketId)).orderBy(desc(shiftSignIns.createdAt));
   }
 
   async createShiftSignIn(data: InsertShiftSignIn): Promise<ShiftSignIn> {
-    const [result] = await db.insert(shiftSignIns).values(data).returning();
+    const [result] = await db().insert(shiftSignIns).values(data).returning();
     return result;
   }
 
   async updateShiftSignOut(id: string, signOutTime: string): Promise<ShiftSignIn | undefined> {
-    const [result] = await db.update(shiftSignIns)
+    const [result] = await db().update(shiftSignIns)
       .set({ signOutTime })
       .where(eq(shiftSignIns.id, id))
       .returning();

@@ -32,13 +32,46 @@ The application uses Socket.io for real-time updates. WebSocket connections requ
 - **Database**: PostgreSQL
 - **ORM**: Drizzle ORM
 - **Schema**: Defined in `shared/schema.ts`
-- **Migrations**: Drizzle Kit
+- **Migrations**: Drizzle Kit + custom SQL migrations in `server/migrations/`
 - **Connection Pooling**: `server/db.ts` configured with max 20 connections, 30s idle timeout, 5s connection timeout
 - **Indexes**: ~46 indexes across all tables covering foreign keys, WHERE clause columns, and JOIN conditions. Every FK column and frequently filtered column is indexed.
 - **Query Caching**: `server/cache.ts` provides in-memory TTL cache for expensive queries (market categories 300s, notification counts 30s, document stats 60s, activity log count 60s). Cache is invalidated on relevant mutations.
 - **Pagination**: All list endpoints support `?limit=N&offset=N` query params, capped at 100 items max per page. Internal callers (exports, duplicate checks) can bypass pagination by omitting params.
 - **N+1 Prevention**: Multi-step queries (getCategoriesForTrader, getMarketsForTrader, getAcceptedMarketsForTrader, getRelevantMarketsForTrader, getInductionsByTraderId) use JOINs instead of sequential queries. getDocumentStats uses single COUNT with FILTER. upsertTraderCheck uses ON CONFLICT DO UPDATE.
 - **Column Selection**: List endpoints (getAllTradersForList, getAllTraderApplicationsForList) select only essential columns to reduce payload size.
+
+### Row-Level Security (RLS)
+PostgreSQL RLS is enabled as a second layer of defense beneath application-level middleware. A limited `app_user` database role (non-superuser, no BYPASSRLS) is used via `SET LOCAL ROLE app_user` within per-request transactions, ensuring RLS policies are enforced even though the pool connects as `postgres`.
+
+**Architecture** (`server/rls.ts`):
+- Uses Node.js `AsyncLocalStorage` to provide per-request scoped database clients
+- Express middleware (`rlsMiddleware`) wraps authenticated API requests in a transaction with `SET LOCAL ROLE app_user` and sets `app.current_user_role` and `app.current_user_id` session variables
+- `server/db.ts` exports `getDb()` which returns the RLS-scoped client if available, falling back to the default pool
+- `server/storage.ts` uses `getDb()` for all queries, making RLS transparent
+- Background services (scheduler, seed) use the default `db` directly, bypassing RLS as intended
+
+**RLS-Protected Tables** (15 tables with FORCE ROW LEVEL SECURITY):
+- `traders` — trader sees only own row
+- `compliance_documents` — scoped by `trader_id`
+- `trader_staff` — scoped by `trader_id`
+- `staff_inductions` — scoped via `staff_id` → `trader_staff.trader_id`
+- `conversation_threads` — scoped by `trader_id`
+- `conversation_messages` — scoped via `thread_id` → `conversation_threads.trader_id`
+- `trader_notifications` — scoped by `trader_id`
+- `trader_category_access` — scoped by `trader_id`
+- `trader_market_invitations` — scoped by `trader_id`
+- `trader_interest_requests` — scoped by `trader_id`
+- `trader_messages` — scoped by `trader_id`
+- `trader_check_ins` — scoped by `trader_id`
+- `trader_checks` — scoped by `trader_id`
+- `scorecard_feedback` — scoped by `trader_id`
+- `scorecard_notes` — scoped by `trader_id`
+
+**Policy Structure**: Each table has two policies:
+1. **Staff policy** — allows all operations when `app.current_user_role` is `organiser`, `market_manager`, or `service`
+2. **Trader policy** — allows operations only when the row's `trader_id` matches `app.current_user_id`
+
+**Migration**: `server/migrations/add-rls-policies.sql` — creates the `app_user` role, grants permissions, enables RLS, and defines all policies. Run via `psql $DATABASE_URL -f server/migrations/add-rls-policies.sql`.
 
 ### Key Design Patterns
 - **Shared Types**: Centralized schema definitions for client and server.

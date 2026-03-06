@@ -6,12 +6,16 @@ import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { setupAuth, requiresAuth, sessionMiddleware } from "./auth";
 import { generalLimiter } from "./rateLimit";
+import { rlsMiddleware, getRlsDb } from "./rls";
+import { registerRlsProvider } from "./db";
 import { createServer } from "http";
 import { Server as SocketIOServer } from "socket.io";
 import path from "path";
 import fs from "fs";
 import crypto from "crypto";
 import { storage } from "./storage";
+
+registerRlsProvider(getRlsDb);
 
 const app = express();
 app.disable('x-powered-by');
@@ -144,10 +148,11 @@ app.use(express.urlencoded({ extended: false, limit: "1mb" }));
 
 setupAuth(app);
 
+app.use("/api", rlsMiddleware);
 app.use("/api", generalLimiter);
 
 const uploadsDir = path.join(process.cwd(), 'uploads');
-app.get('/uploads/:filename', requiresAuth, async (req, res) => {
+app.get('/uploads/:filename', requiresAuth, rlsMiddleware, async (req, res) => {
   try {
     const filename = path.basename(req.params.filename);
     
