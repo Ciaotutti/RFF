@@ -8,7 +8,7 @@ import {
   traderStaff, staffInductions, marketBroadcasts, traderNotes,
   marketDocuments,
   scorecardFeedback, scorecardNotes, traderChecks,
-  shiftSignIns,
+  shiftSignIns, traderCheckIssues,
   type User, type InsertUser,
   type Trader, type InsertTrader,
   type Employee, type InsertEmployee,
@@ -39,6 +39,7 @@ import {
   type ScorecardFeedback, type InsertScorecardFeedback,
   type ScorecardNote, type InsertScorecardNote,
   type TraderCheck, type InsertTraderCheck,
+  type TraderCheckIssue, type InsertTraderCheckIssue,
   type ShiftSignIn, type InsertShiftSignIn,
   applicationMessages,
   type ApplicationMessage, type InsertApplicationMessage,
@@ -287,6 +288,12 @@ export interface IStorage {
   getTraderChecksByMarketId(marketId: string): Promise<TraderCheck[]>;
   getTraderCheck(marketId: string, traderId: string, checkDate: string): Promise<TraderCheck | undefined>;
   upsertTraderCheck(data: InsertTraderCheck): Promise<TraderCheck>;
+
+  getIssuesByMarket(marketId: string): Promise<TraderCheckIssue[]>;
+  getIssuesByMarketAndTrader(marketId: string, traderId: string): Promise<TraderCheckIssue[]>;
+  createIssue(data: InsertTraderCheckIssue): Promise<TraderCheckIssue>;
+  updateIssueStatus(id: string, status: string, resolvedBy?: string, notes?: string): Promise<TraderCheckIssue | undefined>;
+  getOpenIssueCountsByMarket(marketId: string): Promise<{ traderId: string; open: number; escalated: number; resolved: number }[]>;
 
   getShiftSignInsByMarketId(marketId: string): Promise<ShiftSignIn[]>;
   createShiftSignIn(data: InsertShiftSignIn): Promise<ShiftSignIn>;
@@ -1677,6 +1684,65 @@ export class DatabaseStorage implements IStorage {
       })
       .returning();
     return result;
+  }
+
+  async getIssuesByMarket(marketId: string): Promise<TraderCheckIssue[]> {
+    return await db().select().from(traderCheckIssues)
+      .where(eq(traderCheckIssues.marketId, marketId))
+      .orderBy(desc(traderCheckIssues.createdAt));
+  }
+
+  async getIssuesByMarketAndTrader(marketId: string, traderId: string): Promise<TraderCheckIssue[]> {
+    return await db().select().from(traderCheckIssues)
+      .where(and(
+        eq(traderCheckIssues.marketId, marketId),
+        eq(traderCheckIssues.traderId, traderId)
+      ))
+      .orderBy(desc(traderCheckIssues.createdAt));
+  }
+
+  async createIssue(data: InsertTraderCheckIssue): Promise<TraderCheckIssue> {
+    const [result] = await db().insert(traderCheckIssues).values(data).returning();
+    return result;
+  }
+
+  async updateIssueStatus(id: string, status: string, resolvedBy?: string, notes?: string): Promise<TraderCheckIssue | undefined> {
+    const updates: Record<string, any> = {
+      status,
+      updatedAt: new Date(),
+    };
+    if (status === "resolved") {
+      updates.resolvedDate = new Date().toISOString().split("T")[0];
+      updates.resolvedBy = resolvedBy || null;
+      updates.resolutionNotes = notes || null;
+    } else if (status === "escalated") {
+      updates.escalationNotes = notes || null;
+    } else if (status === "open") {
+      updates.resolvedDate = null;
+      updates.resolvedBy = null;
+      updates.resolutionNotes = null;
+    }
+    const [result] = await db().update(traderCheckIssues)
+      .set(updates)
+      .where(eq(traderCheckIssues.id, id))
+      .returning();
+    return result || undefined;
+  }
+
+  async getOpenIssueCountsByMarket(marketId: string): Promise<{ traderId: string; open: number; escalated: number; resolved: number }[]> {
+    const issues = await db().select().from(traderCheckIssues)
+      .where(eq(traderCheckIssues.marketId, marketId));
+    const counts = new Map<string, { traderId: string; open: number; escalated: number; resolved: number }>();
+    for (const issue of issues) {
+      if (!counts.has(issue.traderId)) {
+        counts.set(issue.traderId, { traderId: issue.traderId, open: 0, escalated: 0, resolved: 0 });
+      }
+      const entry = counts.get(issue.traderId)!;
+      if (issue.status === "open") entry.open++;
+      else if (issue.status === "escalated") entry.escalated++;
+      else if (issue.status === "resolved") entry.resolved++;
+    }
+    return Array.from(counts.values());
   }
 
   async getShiftSignInsByMarketId(marketId: string): Promise<ShiftSignIn[]> {

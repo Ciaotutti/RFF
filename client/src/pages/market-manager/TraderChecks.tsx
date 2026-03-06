@@ -1,13 +1,16 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import MarketManagerLayout from "@/components/MarketManagerLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Search, CheckCircle2, Circle, Loader2 } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { Search, CheckCircle2, Circle, Loader2, AlertTriangle, AlertCircle } from "lucide-react";
 import { useParams, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import type { TraderCheckIn as TraderCheckInType, Trader, TraderCheck, TraderMarketInvitation } from "@shared/schema";
+import type { TraderCheckIn as TraderCheckInType, Trader, TraderCheck, TraderMarketInvitation, Market } from "@shared/schema";
+import { format, parseISO, eachDayOfInterval, isSameDay } from "date-fns";
 
 interface TraderListItem {
   traderId: string;
@@ -18,10 +21,28 @@ interface TraderListItem {
   category: string;
 }
 
+interface IssueSummary {
+  traderId: string;
+  open: number;
+  escalated: number;
+  resolved: number;
+}
+
 export default function TraderChecks() {
   const { marketId } = useParams<{ marketId: string }>();
   const [, navigate] = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
+  const [showIssuesOnly, setShowIssuesOnly] = useState(false);
+  const [selectedDay, setSelectedDay] = useState<string>(new Date().toISOString().split("T")[0]);
+
+  const { data: market } = useQuery<Market>({
+    queryKey: [`/api/markets/${marketId}`],
+    queryFn: async () => {
+      const res = await fetch(`/api/markets/${marketId}`);
+      if (!res.ok) throw new Error("Failed to fetch market");
+      return res.json();
+    },
+  });
 
   const { data: checkIns = [] } = useQuery<TraderCheckInType[]>({
     queryKey: [`/api/markets/${marketId}/check-ins`],
@@ -51,13 +72,43 @@ export default function TraderChecks() {
   });
 
   const { data: traderChecks = [] } = useQuery<TraderCheck[]>({
-    queryKey: [`/api/markets/${marketId}/trader-checks`],
+    queryKey: [`/api/markets/${marketId}/trader-checks`, selectedDay],
     queryFn: async () => {
-      const res = await fetch(`/api/markets/${marketId}/trader-checks`);
+      const url = selectedDay
+        ? `/api/markets/${marketId}/trader-checks?date=${selectedDay}`
+        : `/api/markets/${marketId}/trader-checks`;
+      const res = await fetch(url);
       if (!res.ok) throw new Error("Failed to fetch trader checks");
       return res.json();
     },
   });
+
+  const { data: issueSummary = [] } = useQuery<IssueSummary[]>({
+    queryKey: [`/api/markets/${marketId}/issues/summary`],
+    queryFn: async () => {
+      const res = await fetch(`/api/markets/${marketId}/issues/summary`);
+      if (!res.ok) throw new Error("Failed to fetch issue summary");
+      return res.json();
+    },
+  });
+
+  const issueSummaryMap = useMemo(() => {
+    const map = new Map<string, IssueSummary>();
+    for (const s of issueSummary) {
+      map.set(s.traderId, s);
+    }
+    return map;
+  }, [issueSummary]);
+
+  const marketDays = useMemo(() => {
+    if (!market?.date) return [];
+    const startDate = parseISO(market.date);
+    const endDate = market.endDate ? parseISO(market.endDate) : startDate;
+    if (isSameDay(startDate, endDate)) return [];
+    return eachDayOfInterval({ start: startDate, end: endDate });
+  }, [market]);
+
+  const isMultiDay = marketDays.length > 1;
 
   const submittedTraderIds = new Set(
     traderChecks.filter(c => c.status === "submitted").map(c => c.traderId)
@@ -99,11 +150,33 @@ export default function TraderChecks() {
     });
   }
 
-  const filtered = traderList.filter(
-    (t) =>
-      t.business.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      t.name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filtered = useMemo(() => {
+    let list = traderList.filter(
+      (t) =>
+        t.business.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        t.name.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+
+    if (showIssuesOnly) {
+      list = list.filter(t => {
+        const issues = issueSummaryMap.get(t.traderId);
+        return issues && (issues.open > 0 || issues.escalated > 0);
+      });
+    }
+
+    list.sort((a, b) => {
+      const aIssues = issueSummaryMap.get(a.traderId);
+      const bIssues = issueSummaryMap.get(b.traderId);
+      const aHasIssues = aIssues ? (aIssues.open + aIssues.escalated) : 0;
+      const bHasIssues = bIssues ? (bIssues.open + bIssues.escalated) : 0;
+      if (aHasIssues > 0 && bHasIssues === 0) return -1;
+      if (aHasIssues === 0 && bHasIssues > 0) return 1;
+      if (aHasIssues !== bHasIssues) return bHasIssues - aHasIssues;
+      return a.business.localeCompare(b.business);
+    });
+
+    return list;
+  }, [traderList, searchQuery, showIssuesOnly, issueSummaryMap]);
 
   const submittedCount = filtered.filter(t => submittedTraderIds.has(t.traderId)).length;
 
@@ -127,6 +200,30 @@ export default function TraderChecks() {
           </p>
         </div>
 
+        {isMultiDay && (
+          <div className="flex gap-2 overflow-x-auto pb-1" data-testid="day-selector">
+            {marketDays.map((day, idx) => {
+              const dayStr = format(day, "yyyy-MM-dd");
+              const isSelected = selectedDay === dayStr;
+              return (
+                <button
+                  key={dayStr}
+                  onClick={() => setSelectedDay(dayStr)}
+                  className={`flex-shrink-0 px-4 py-2 rounded-lg text-sm font-medium transition-colors border ${
+                    isSelected
+                      ? "bg-primary text-primary-foreground border-primary"
+                      : "bg-background text-muted-foreground border-border hover:bg-accent"
+                  }`}
+                  data-testid={`button-day-${idx + 1}`}
+                >
+                  <div>Day {idx + 1}</div>
+                  <div className="text-xs opacity-80">{format(day, "EEE d MMM")}</div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         <div className="flex items-center gap-4">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -143,21 +240,38 @@ export default function TraderChecks() {
           </Badge>
         </div>
 
+        <div className="flex items-center gap-2">
+          <Switch
+            id="show-issues"
+            checked={showIssuesOnly}
+            onCheckedChange={setShowIssuesOnly}
+            data-testid="switch-show-issues"
+          />
+          <Label htmlFor="show-issues" className="text-sm cursor-pointer" data-testid="label-show-issues">
+            Show traders with open issues
+          </Label>
+        </div>
+
         <div className="space-y-2">
           {filtered.length === 0 ? (
             <Card>
               <CardContent className="py-12 text-center text-muted-foreground">
-                No traders linked to this market yet
+                {showIssuesOnly ? "No traders with open issues" : "No traders linked to this market yet"}
               </CardContent>
             </Card>
           ) : (
             filtered.map((trader) => {
               const isSubmitted = submittedTraderIds.has(trader.traderId);
               const isDraft = draftTraderIds.has(trader.traderId);
+              const issues = issueSummaryMap.get(trader.traderId);
+              const hasOpenIssues = issues && issues.open > 0;
+              const hasEscalatedIssues = issues && issues.escalated > 0;
               return (
                 <Card
                   key={trader.traderId}
-                  className="cursor-pointer hover:bg-accent/50 transition-colors"
+                  className={`cursor-pointer hover:bg-accent/50 transition-colors ${
+                    hasOpenIssues ? "border-red-300" : hasEscalatedIssues ? "border-orange-300" : ""
+                  }`}
                   onClick={() => navigate(`/market-manager/${marketId}/trader-checks/${trader.traderId}`)}
                   data-testid={`card-trader-${trader.traderId}`}
                 >
@@ -182,7 +296,19 @@ export default function TraderChecks() {
                         {trader.name} · Stall {trader.stall}
                       </p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap justify-end">
+                      {hasOpenIssues && (
+                        <Badge className="bg-red-100 text-red-700 text-xs gap-1" data-testid={`badge-open-issues-${trader.traderId}`}>
+                          <AlertCircle className="h-3 w-3" />
+                          {issues.open} {issues.open === 1 ? "issue" : "issues"}
+                        </Badge>
+                      )}
+                      {hasEscalatedIssues && (
+                        <Badge className="bg-orange-100 text-orange-700 text-xs gap-1" data-testid={`badge-escalated-issues-${trader.traderId}`}>
+                          <AlertTriangle className="h-3 w-3" />
+                          {issues.escalated} escalated
+                        </Badge>
+                      )}
                       <Badge variant="secondary" className="text-xs">
                         {trader.category}
                       </Badge>

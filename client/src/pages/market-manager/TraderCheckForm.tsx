@@ -7,11 +7,13 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Loader2, ArrowLeft, Save, SendHorizonal } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible";
+import { Loader2, ArrowLeft, Save, SendHorizonal, AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Clock, History } from "lucide-react";
 import { useParams, useLocation } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import type { Trader, TraderCheck } from "@shared/schema";
+import type { Trader, TraderCheck, TraderCheckIssue } from "@shared/schema";
 
 interface CheckItem {
   checkId: string;
@@ -114,6 +116,236 @@ function buildInitialCheckItems(): CheckItem[] {
   return items;
 }
 
+function PreviousIssuesSection({
+  issues,
+  onResolve,
+  onEscalate,
+  isPending,
+}: {
+  issues: TraderCheckIssue[];
+  onResolve: (issueId: string, notes: string) => void;
+  onEscalate: (issueId: string, notes: string) => void;
+  isPending: boolean;
+}) {
+  const [actionNotes, setActionNotes] = useState<Record<string, string>>({});
+  const openIssues = issues.filter((i) => i.status === "open" || i.status === "escalated");
+
+  if (openIssues.length === 0) return null;
+
+  return (
+    <Card className="border-amber-300 bg-amber-50/50" data-testid="card-previous-issues">
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base flex items-center gap-2">
+          <AlertTriangle className="h-5 w-5 text-amber-600" />
+          Previous Issues ({openIssues.length})
+        </CardTitle>
+        <p className="text-sm text-muted-foreground">
+          Outstanding issues from previous checks that need attention
+        </p>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {openIssues.map((issue) => (
+          <div
+            key={issue.id}
+            className={`p-3 rounded-lg border ${
+              issue.status === "escalated"
+                ? "border-red-300 bg-red-50/50"
+                : "border-amber-200 bg-white"
+            }`}
+            data-testid={`previous-issue-${issue.id}`}
+          >
+            <div className="flex items-start justify-between gap-2 mb-2">
+              <div className="flex-1">
+                <div className="flex items-center gap-2 mb-1">
+                  <Badge
+                    variant={issue.status === "escalated" ? "destructive" : "secondary"}
+                    className={
+                      issue.status === "escalated"
+                        ? ""
+                        : "bg-amber-100 text-amber-800 hover:bg-amber-100"
+                    }
+                    data-testid={`badge-issue-status-${issue.id}`}
+                  >
+                    {issue.status === "escalated" ? "Escalated" : "Open"}
+                  </Badge>
+                  <span className="text-xs text-muted-foreground">
+                    {issue.category}
+                  </span>
+                </div>
+                <p className="text-sm font-medium">{issue.label}</p>
+                {issue.flaggedNotes && (
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Flagged: {issue.flaggedNotes}
+                  </p>
+                )}
+                {issue.escalationNotes && (
+                  <p className="text-xs text-red-600 mt-1">
+                    Escalation: {issue.escalationNotes}
+                  </p>
+                )}
+                <p className="text-xs text-muted-foreground mt-1">
+                  Since {new Date(issue.flaggedDate).toLocaleDateString("en-GB", {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                  })}
+                </p>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Textarea
+                placeholder="Add notes (optional)"
+                value={actionNotes[issue.id] || ""}
+                onChange={(e) =>
+                  setActionNotes((prev) => ({ ...prev, [issue.id]: e.target.value }))
+                }
+                className="text-sm min-h-[40px] h-10"
+                data-testid={`textarea-issue-notes-${issue.id}`}
+              />
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="text-emerald-700 border-emerald-300 hover:bg-emerald-50"
+                  onClick={() => onResolve(issue.id, actionNotes[issue.id] || "")}
+                  disabled={isPending}
+                  data-testid={`button-resolve-issue-${issue.id}`}
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+                  Resolve
+                </Button>
+                {issue.status !== "escalated" && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="text-red-700 border-red-300 hover:bg-red-50"
+                    onClick={() => onEscalate(issue.id, actionNotes[issue.id] || "")}
+                    disabled={isPending}
+                    data-testid={`button-escalate-issue-${issue.id}`}
+                  >
+                    <AlertTriangle className="h-3.5 w-3.5 mr-1" />
+                    Escalate
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
+
+function IssueHistorySection({ issues }: { issues: TraderCheckIssue[] }) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  if (issues.length === 0) return null;
+
+  const grouped: Record<string, TraderCheckIssue[]> = {};
+  for (const issue of issues) {
+    const dateKey = issue.flaggedDate;
+    if (!grouped[dateKey]) grouped[dateKey] = [];
+    grouped[dateKey].push(issue);
+  }
+
+  const sortedDates = Object.keys(grouped).sort(
+    (a, b) => new Date(b).getTime() - new Date(a).getTime()
+  );
+
+  return (
+    <Collapsible open={isOpen} onOpenChange={setIsOpen}>
+      <Card data-testid="card-issue-history">
+        <CollapsibleTrigger asChild>
+          <CardHeader className="cursor-pointer hover:bg-muted/50 transition-colors">
+            <CardTitle className="text-base flex items-center gap-2">
+              <History className="h-5 w-5 text-muted-foreground" />
+              Issue History ({issues.length})
+              {isOpen ? (
+                <ChevronDown className="h-4 w-4 ml-auto text-muted-foreground" />
+              ) : (
+                <ChevronRight className="h-4 w-4 ml-auto text-muted-foreground" />
+              )}
+            </CardTitle>
+          </CardHeader>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <CardContent className="space-y-4 pt-0">
+            {sortedDates.map((dateKey) => (
+              <div key={dateKey} data-testid={`issue-history-date-${dateKey}`}>
+                <div className="flex items-center gap-2 mb-2">
+                  <Clock className="h-3.5 w-3.5 text-muted-foreground" />
+                  <span className="text-sm font-semibold text-muted-foreground">
+                    {new Date(dateKey).toLocaleDateString("en-GB", {
+                      weekday: "long",
+                      day: "numeric",
+                      month: "long",
+                      year: "numeric",
+                    })}
+                  </span>
+                </div>
+                <div className="ml-5 space-y-2 border-l-2 border-muted pl-4">
+                  {grouped[dateKey].map((issue) => (
+                    <div
+                      key={issue.id}
+                      className="text-sm space-y-1"
+                      data-testid={`issue-history-item-${issue.id}`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <Badge
+                          variant={
+                            issue.status === "resolved"
+                              ? "secondary"
+                              : issue.status === "escalated"
+                              ? "destructive"
+                              : "secondary"
+                          }
+                          className={
+                            issue.status === "resolved"
+                              ? "bg-emerald-100 text-emerald-700 hover:bg-emerald-100"
+                              : issue.status === "open"
+                              ? "bg-amber-100 text-amber-800 hover:bg-amber-100"
+                              : ""
+                          }
+                          data-testid={`badge-history-status-${issue.id}`}
+                        >
+                          {issue.status}
+                        </Badge>
+                        <span className="font-medium">{issue.label}</span>
+                      </div>
+                      <div className="text-xs text-muted-foreground space-y-0.5">
+                        <p>Category: {issue.category}</p>
+                        {issue.flaggedNotes && <p>Notes: {issue.flaggedNotes}</p>}
+                        {issue.resolvedDate && (
+                          <p>
+                            Resolved:{" "}
+                            {new Date(issue.resolvedDate).toLocaleDateString("en-GB", {
+                              day: "numeric",
+                              month: "short",
+                            })}
+                            {issue.resolvedBy ? ` by ${issue.resolvedBy}` : ""}
+                          </p>
+                        )}
+                        {issue.resolutionNotes && (
+                          <p>Resolution: {issue.resolutionNotes}</p>
+                        )}
+                        {issue.escalationNotes && (
+                          <p className="text-red-600">
+                            Escalation: {issue.escalationNotes}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </CollapsibleContent>
+      </Card>
+    </Collapsible>
+  );
+}
+
 export default function TraderCheckForm() {
   const { marketId, traderId } = useParams<{ marketId: string; traderId: string }>();
   const [, navigate] = useLocation();
@@ -137,6 +369,15 @@ export default function TraderCheckForm() {
     queryFn: async () => {
       const res = await fetch(`/api/markets/${marketId}/trader-checks/${traderId}`);
       if (!res.ok) throw new Error("Failed to fetch check");
+      return res.json();
+    },
+  });
+
+  const { data: issues = [], isLoading: loadingIssues } = useQuery<TraderCheckIssue[]>({
+    queryKey: [`/api/markets/${marketId}/issues`, traderId],
+    queryFn: async () => {
+      const res = await fetch(`/api/markets/${marketId}/issues?traderId=${traderId}`);
+      if (!res.ok) throw new Error("Failed to fetch issues");
       return res.json();
     },
   });
@@ -187,6 +428,60 @@ export default function TraderCheckForm() {
     },
   });
 
+  const issueActionMutation = useMutation({
+    mutationFn: async ({
+      issueId,
+      status,
+      notes,
+    }: {
+      issueId: string;
+      status: "resolved" | "escalated";
+      notes: string;
+    }) => {
+      const body: Record<string, string> = { status, resolvedBy: "Market Manager" };
+      if (notes) {
+        body.notes = notes;
+      }
+      const res = await fetch(`/api/markets/${marketId}/issues/${issueId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error("Failed to update issue");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/issues`] });
+      toast({ title: "Issue updated", description: "The issue status has been updated." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update issue.", variant: "destructive" });
+    },
+  });
+
+  const handleResolveIssue = (issueId: string, notes: string) => {
+    issueActionMutation.mutate({ issueId, status: "resolved", notes });
+  };
+
+  const handleEscalateIssue = (issueId: string, notes: string) => {
+    issueActionMutation.mutate({ issueId, status: "escalated", notes });
+  };
+
+  const openIssueCheckItemIds = new Set(
+    issues
+      .filter((i) => i.status === "open" || i.status === "escalated")
+      .map((i) => i.checkItemId)
+  );
+
+  const getItemBorderClass = (checkId: string) => {
+    if (!openIssueCheckItemIds.has(checkId)) return "";
+    const issue = issues.find(
+      (i) => i.checkItemId === checkId && (i.status === "open" || i.status === "escalated")
+    );
+    if (issue?.status === "escalated") return "border-l-4 border-l-red-500 pl-3";
+    return "border-l-4 border-l-amber-500 pl-3";
+  };
+
   const updateItem = (checkId: string, field: "response" | "notes", value: string) => {
     setCheckItems((prev) =>
       prev.map((item) =>
@@ -197,7 +492,7 @@ export default function TraderCheckForm() {
 
   const isSubmitted = existingCheck?.status === "submitted";
 
-  if (loadingTrader || loadingCheck) {
+  if (loadingTrader || loadingCheck || loadingIssues) {
     return (
       <MarketManagerLayout>
         <div className="flex items-center justify-center py-20">
@@ -251,6 +546,13 @@ export default function TraderCheckForm() {
           </Card>
         )}
 
+        <PreviousIssuesSection
+          issues={issues}
+          onResolve={handleResolveIssue}
+          onEscalate={handleEscalateIssue}
+          isPending={issueActionMutation.isPending}
+        />
+
         {categories.map((category) => {
           const items = checkItems.filter((item) => item.category === category);
           return (
@@ -259,46 +561,79 @@ export default function TraderCheckForm() {
                 <CardTitle className="text-base">{category}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-6">
-                {items.map((item, idx) => (
-                  <div key={item.checkId} className="space-y-2 pb-4 border-b last:border-0 last:pb-0" data-testid={`check-item-${item.checkId}`}>
-                    <Label className="text-sm font-medium leading-snug block">
-                      {idx + 1}. {item.label}
-                    </Label>
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                      <RadioGroup
-                        value={item.response || ""}
-                        onValueChange={(val) => updateItem(item.checkId, "response", val)}
-                        className="flex gap-4"
-                        disabled={isSubmitted}
-                      >
-                        <div className="flex items-center gap-1.5">
-                          <RadioGroupItem value="yes" id={`${item.checkId}-yes`} data-testid={`radio-yes-${item.checkId}`} />
-                          <Label htmlFor={`${item.checkId}-yes`} className="text-sm cursor-pointer">Yes</Label>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <RadioGroupItem value="no" id={`${item.checkId}-no`} data-testid={`radio-no-${item.checkId}`} />
-                          <Label htmlFor={`${item.checkId}-no`} className="text-sm cursor-pointer">No</Label>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <RadioGroupItem value="na" id={`${item.checkId}-na`} data-testid={`radio-na-${item.checkId}`} />
-                          <Label htmlFor={`${item.checkId}-na`} className="text-sm cursor-pointer">N/A</Label>
-                        </div>
-                      </RadioGroup>
-                      <Input
-                        placeholder="Notes (optional)"
-                        value={item.notes}
-                        onChange={(e) => updateItem(item.checkId, "notes", e.target.value)}
-                        className="flex-1"
-                        disabled={isSubmitted}
-                        data-testid={`input-notes-${item.checkId}`}
-                      />
+                {items.map((item, idx) => {
+                  const borderClass = getItemBorderClass(item.checkId);
+                  const hasOpenIssue = openIssueCheckItemIds.has(item.checkId);
+                  return (
+                    <div
+                      key={item.checkId}
+                      className={`space-y-2 pb-4 border-b last:border-0 last:pb-0 ${borderClass}`}
+                      data-testid={`check-item-${item.checkId}`}
+                    >
+                      <div className="flex items-start gap-2">
+                        <Label className="text-sm font-medium leading-snug block flex-1">
+                          {idx + 1}. {item.label}
+                        </Label>
+                        {hasOpenIssue && (
+                          <Badge
+                            variant="secondary"
+                            className={
+                              issues.find(
+                                (i) =>
+                                  i.checkItemId === item.checkId && i.status === "escalated"
+                              )
+                                ? "bg-red-100 text-red-700 hover:bg-red-100 shrink-0"
+                                : "bg-amber-100 text-amber-800 hover:bg-amber-100 shrink-0"
+                            }
+                            data-testid={`badge-item-issue-${item.checkId}`}
+                          >
+                            {issues.find(
+                              (i) =>
+                                i.checkItemId === item.checkId && i.status === "escalated"
+                            )
+                              ? "Escalated"
+                              : "Open Issue"}
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                        <RadioGroup
+                          value={item.response || ""}
+                          onValueChange={(val) => updateItem(item.checkId, "response", val)}
+                          className="flex gap-4"
+                          disabled={isSubmitted}
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <RadioGroupItem value="yes" id={`${item.checkId}-yes`} data-testid={`radio-yes-${item.checkId}`} />
+                            <Label htmlFor={`${item.checkId}-yes`} className="text-sm cursor-pointer">Yes</Label>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <RadioGroupItem value="no" id={`${item.checkId}-no`} data-testid={`radio-no-${item.checkId}`} />
+                            <Label htmlFor={`${item.checkId}-no`} className="text-sm cursor-pointer">No</Label>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <RadioGroupItem value="na" id={`${item.checkId}-na`} data-testid={`radio-na-${item.checkId}`} />
+                            <Label htmlFor={`${item.checkId}-na`} className="text-sm cursor-pointer">N/A</Label>
+                          </div>
+                        </RadioGroup>
+                        <Input
+                          placeholder="Notes (optional)"
+                          value={item.notes}
+                          onChange={(e) => updateItem(item.checkId, "notes", e.target.value)}
+                          className="flex-1"
+                          disabled={isSubmitted}
+                          data-testid={`input-notes-${item.checkId}`}
+                        />
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </CardContent>
             </Card>
           );
         })}
+
+        <IssueHistorySection issues={issues} />
 
         {!isSubmitted && (
           <div className="flex gap-3 sticky bottom-4 bg-background/95 backdrop-blur-sm p-4 rounded-lg border shadow-lg">

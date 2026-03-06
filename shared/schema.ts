@@ -1488,5 +1488,52 @@ export const shiftSignInsRelations = relations(shiftSignIns, ({ one }) => ({
   }),
 }));
 
+// Trader check issues (multi-day issue tracking for market managers)
+export const traderCheckIssues = pgTable("trader_check_issues", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  marketId: varchar("market_id").notNull().references(() => markets.id, { onDelete: "cascade" }),
+  traderId: varchar("trader_id").notNull().references(() => traders.id, { onDelete: "cascade" }),
+  checkItemId: text("check_item_id").notNull(),
+  category: text("category").notNull(),
+  label: text("label").notNull(),
+  status: text("status").notNull().default("open"), // 'open' | 'resolved' | 'escalated'
+  flaggedDate: date("flagged_date").notNull(),
+  flaggedNotes: text("flagged_notes"),
+  resolvedDate: date("resolved_date"),
+  resolvedBy: text("resolved_by"),
+  resolutionNotes: text("resolution_notes"),
+  escalationNotes: text("escalation_notes"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (table) => [
+  index("trader_check_issues_market_id_idx").on(table.marketId),
+  index("trader_check_issues_trader_id_idx").on(table.traderId),
+  index("trader_check_issues_status_idx").on(table.status),
+]);
+
+export const insertTraderCheckIssueSchema = createInsertSchema(traderCheckIssues, {
+  status: z.string().max(50),
+  category: z.string().max(200),
+  label: z.string().max(1000),
+}).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertTraderCheckIssue = z.infer<typeof insertTraderCheckIssueSchema>;
+export type TraderCheckIssue = typeof traderCheckIssues.$inferSelect;
+
+export const traderCheckIssuesRelations = relations(traderCheckIssues, ({ one }) => ({
+  trader: one(traders, {
+    fields: [traderCheckIssues.traderId],
+    references: [traders.id],
+  }),
+  market: one(markets, {
+    fields: [traderCheckIssues.marketId],
+    references: [markets.id],
+  }),
+}));
+
 // Re-export chat models for AI integration
 export * from "./models/chat";

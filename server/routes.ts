@@ -4271,10 +4271,98 @@ export async function registerRoutes(
         submittedBy: submittedBy || null,
       };
       const result = await storage.upsertTraderCheck(data);
+
+      if (status === "submitted") {
+        const existingIssues = await storage.getIssuesByMarketAndTrader(req.params.marketId, req.params.traderId);
+        const failedItems = checkItems.filter((item: any) => item.response === "no");
+        for (const item of failedItems) {
+          const alreadyExists = existingIssues.some(
+            (issue) => issue.checkItemId === item.checkId && (issue.status === "open" || issue.status === "escalated")
+          );
+          if (!alreadyExists) {
+            await storage.createIssue({
+              marketId: req.params.marketId,
+              traderId: req.params.traderId,
+              checkItemId: item.checkId,
+              category: item.category,
+              label: item.label,
+              status: "open",
+              flaggedDate: today,
+              flaggedNotes: item.notes || null,
+            });
+          }
+        }
+        const resolvedItemIds = checkItems
+          .filter((item: any) => item.response === "yes" || item.response === "na")
+          .map((item: any) => item.checkId);
+        for (const issue of existingIssues) {
+          if (resolvedItemIds.includes(issue.checkItemId) && (issue.status === "open" || issue.status === "escalated")) {
+            const reason = checkItems.find((item: any) => item.checkId === issue.checkItemId)?.response === "na"
+              ? "Marked N/A on re-check" : "Passed on re-check";
+            await storage.updateIssueStatus(issue.id, "resolved", submittedBy || "Market Manager", reason);
+          }
+        }
+      }
+
       res.json(result);
     } catch (error) {
       console.error("Error saving trader check:", error);
       res.status(500).json({ error: "Failed to save trader check" });
+    }
+  });
+
+  // ===== Trader Check Issues Routes =====
+  app.get("/api/markets/:marketId/issues", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
+    try {
+      const traderId = req.query.traderId ? z.string().max(100).parse(req.query.traderId) : undefined;
+      if (traderId) {
+        const issues = await storage.getIssuesByMarketAndTrader(req.params.marketId, traderId);
+        return res.json(issues);
+      }
+      const issues = await storage.getIssuesByMarket(req.params.marketId);
+      res.json(issues);
+    } catch (error) {
+      console.error("Error fetching issues:", error);
+      res.status(500).json({ error: "Failed to fetch issues" });
+    }
+  });
+
+  app.get("/api/markets/:marketId/issues/summary", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
+    try {
+      const summary = await storage.getOpenIssueCountsByMarket(req.params.marketId);
+      res.json(summary);
+    } catch (error) {
+      console.error("Error fetching issue summary:", error);
+      res.status(500).json({ error: "Failed to fetch issue summary" });
+    }
+  });
+
+  const issueIdParamsSchema = z.object({
+    marketId: z.string().regex(UUID_REGEX),
+    issueId: z.string().regex(UUID_REGEX),
+  });
+
+  const updateIssueBodySchema = z.object({
+    status: z.enum(["resolved", "escalated", "open"]),
+    resolvedBy: z.string().max(200).optional(),
+    notes: z.string().max(5000).optional(),
+  });
+
+  app.patch("/api/markets/:marketId/issues/:issueId", requireStaff, validateParams(issueIdParamsSchema), async (req, res) => {
+    try {
+      const parsed = updateIssueBodySchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
+      }
+      const { status, resolvedBy, notes } = parsed.data;
+      const result = await storage.updateIssueStatus(req.params.issueId, status, resolvedBy, notes);
+      if (!result) {
+        return res.status(404).json({ error: "Issue not found" });
+      }
+      res.json(result);
+    } catch (error) {
+      console.error("Error updating issue:", error);
+      res.status(500).json({ error: "Failed to update issue" });
     }
   });
 

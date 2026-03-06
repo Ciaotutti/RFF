@@ -199,6 +199,16 @@ Market managers can manually sign themselves in and out to start/end their shift
 ### Trader Compliance Checks
 Market managers can complete compliance checklists for each trader linked to a market. The checklist covers General checks, Food Hygiene/Safety, High-Risk Food Traders, Gas, Electrical Equipment, Fire Fighting, Low-Risk Food Traders, and Alcohol Traders. Each check item has Yes/No/N/A response options and a notes field. Forms can be saved as drafts and returned to later, or submitted. Submitted checks appear in the organiser Daily Summaries page under a collapsible "Trader Checks" section, where organisers can view each trader's completed form. Submitted traders show a green icon on the trader checks list page. Data is stored in the `trader_checks` table with check items as JSONB. Routes: `/market-manager/:marketId/trader-checks` (list), `/market-manager/:marketId/trader-checks/:traderId` (form).
 
+### Multi-Day Issue Tracking
+For markets spanning multiple days, a dedicated issue tracking system helps market managers track compliance problems across the full duration. When a check is submitted with items marked "No", those items are automatically flagged as open issues in the `trader_check_issues` table. On subsequent days, if the same item passes ("Yes" or "N/A"), the issue is auto-resolved. Key features:
+- **Day selector**: Multi-day markets show a day selector on the trader checks list, filtering checks by date
+- **Issue badges**: Trader cards display red badges for open issues and orange badges for escalated issues, with cards border-highlighted accordingly
+- **Issue filter**: A toggle to show only traders with open/escalated issues, with affected traders sorted to the top
+- **Previous Issues section**: On the check form, outstanding issues from previous days are shown at the top with Resolve/Escalate actions and notes
+- **Highlighted checklist items**: Items with open issues get amber left borders; escalated items get red borders with status badges
+- **Issue History timeline**: A collapsible section showing all issues for a trader at this market, grouped by date
+- **API routes**: `GET /api/markets/:marketId/issues` (with optional `?traderId=`), `GET /api/markets/:marketId/issues/summary` (counts per trader), `PATCH /api/markets/:marketId/issues/:issueId` (resolve/escalate/reopen)
+
 ### Email Uniqueness
 Unique email constraints are enforced at both the database level (unique indexes on `traders.email`, `trader_applications.email`, and `staff_members.email`) and the application level (cross-table `isEmailInUse()` check in storage). All email inserts are normalized to lowercase. Creation routes for staff members, traders, trader applications, and the setup route all validate email uniqueness before inserting, returning 409 with a user-friendly message. Client-side forms (Register, Staffing) parse and display these errors.
 
