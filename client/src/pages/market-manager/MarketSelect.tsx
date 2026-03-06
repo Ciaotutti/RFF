@@ -31,14 +31,34 @@ import {
 } from "lucide-react";
 import type { Market, MarketCategory } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
-import { isToday, parseISO, isFuture, isPast } from "date-fns";
+import { isToday, parseISO, isFuture, isPast, isWithinInterval, startOfDay, endOfDay } from "date-fns";
 
-const getStatusBadge = (status: string, date: string) => {
-  const marketDate = parseISO(date);
-  if (isToday(marketDate)) {
+function isMarketActiveToday(market: Market): boolean {
+  const startDate = parseISO(market.date);
+  if (isToday(startDate)) return true;
+  if (market.endDate) {
+    const endDate = parseISO(market.endDate);
+    const today = new Date();
+    return isWithinInterval(today, { start: startOfDay(startDate), end: endOfDay(endDate) });
+  }
+  return false;
+}
+
+function isMarketUpcoming(market: Market): boolean {
+  const startDate = parseISO(market.date);
+  return isFuture(startDate) && !isToday(startDate);
+}
+
+function isMarketPast(market: Market): boolean {
+  const endDate = market.endDate ? parseISO(market.endDate) : parseISO(market.date);
+  return isPast(endOfDay(endDate)) && !isToday(endDate);
+}
+
+const getStatusBadge = (status: string, market: Market) => {
+  if (isMarketActiveToday(market)) {
     return <Badge className="bg-green-100 text-green-700 hover:bg-green-100">Open Now</Badge>;
   }
-  if (status === "completed") {
+  if (status === "completed" || isMarketPast(market)) {
     return <Badge variant="outline" className="text-muted-foreground">Completed</Badge>;
   }
   return <Badge variant="secondary">Upcoming</Badge>;
@@ -97,13 +117,11 @@ export default function MarketSelect() {
   };
 
   const allPreviousMarkets = markets.filter(market => 
-    isPast(parseISO(market.date)) && !isToday(parseISO(market.date))
+    isMarketPast(market) && !isMarketActiveToday(market)
   ).sort((a, b) => parseISO(b.date).getTime() - parseISO(a.date).getTime());
 
-  const allTodaysMarkets = markets.filter(market => isToday(parseISO(market.date)));
-  const allUpcomingMarkets = markets.filter(market => 
-    isFuture(parseISO(market.date)) && !isToday(parseISO(market.date))
-  );
+  const allTodaysMarkets = markets.filter(market => isMarketActiveToday(market));
+  const allUpcomingMarkets = markets.filter(market => isMarketUpcoming(market));
 
   const previousMarkets = filterByCategory(allPreviousMarkets);
   const todaysMarkets = filterByCategory(allTodaysMarkets);
@@ -193,7 +211,7 @@ export default function MarketSelect() {
                             <div className="flex-1">
                               <div className="flex items-center gap-3 mb-2">
                                 <h3 className="text-lg font-semibold text-foreground">{market.name}</h3>
-                                {getStatusBadge(market.status, market.date)}
+                                {getStatusBadge(market.status, market)}
                                 <Cloud className="h-4 w-4 text-slate-400" />
                               </div>
                               <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">

@@ -15,6 +15,7 @@ import {
   Search,
   Sun,
   AlertTriangle,
+  AlertCircle,
   Grid3X3,
   MessageSquare,
   FileText,
@@ -69,6 +70,7 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
     { icon: FileText, label: "Daily Summary", href: `${basePath}/summary` },
     { icon: Shield, label: "Emergency", href: `${basePath}/emergency` },
     { icon: ClipboardList, label: "Trader Checks", href: `${basePath}/trader-checks` },
+    { icon: AlertCircle, label: "Issues Dashboard", href: `${basePath}/issues` },
     { icon: User, label: "Trader Profiles", href: `${basePath}/profiles` },
     { icon: UserCircle, label: "My Profile", href: `${basePath}/my-profile` },
   ];

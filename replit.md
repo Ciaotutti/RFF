@@ -208,6 +208,8 @@ For markets spanning multiple days, a dedicated issue tracking system helps mark
 - **Highlighted checklist items**: Items with open issues get amber left borders; escalated items get red borders with status badges
 - **Issue History timeline**: A collapsible section showing all issues for a trader at this market, grouped by date
 - **API routes**: `GET /api/markets/:marketId/issues` (with optional `?traderId=`), `GET /api/markets/:marketId/issues/summary` (counts per trader), `PATCH /api/markets/:marketId/issues/:issueId` (resolve/escalate/reopen)
+- **Issues Dashboard page**: `/market-manager/:marketId/issues` — central view of all issues across all traders, with summary stats, status filters, search, days-open indicator, and inline resolve/escalate actions. Linked from dashboard stat card, quick action card, and sidebar navigation.
+- **Multi-day market support**: MarketSelect.tsx uses `isMarketActiveToday()` to check if today falls within a market's date range (`date` to `endDate`), showing active markets under "Today's Markets" for all days they run
 
 ### Email Uniqueness
 Unique email constraints are enforced at both the database level (unique indexes on `traders.email`, `trader_applications.email`, and `staff_members.email`) and the application level (cross-table `isEmailInUse()` check in storage). All email inserts are normalized to lowercase. Creation routes for staff members, traders, trader applications, and the setup route all validate email uniqueness before inserting, returning 409 with a user-friendly message. Client-side forms (Register, Staffing) parse and display these errors.
@@ -216,7 +218,7 @@ Unique email constraints are enforced at both the database level (unique indexes
 - **Authentication**: `/`, `/login`, `/setup` (one-time first account creation)
 - **Trader Portal**: `/dashboard`, `/schedule`, `/documents`, `/messages`, `/profile`
 - **Organiser Admin**: `/organiser/*` (includes `/organiser/staffing`, `/organiser/daily-summaries`, `/organiser/scorecards`)
-- **Market Manager**: `/market-manager/:marketId/*` (includes `/shift`, `/trader-checks`, `/trader-checks/:traderId`)
+- **Market Manager**: `/market-manager/:marketId/*` (includes `/shift`, `/trader-checks`, `/trader-checks/:traderId`, `/issues`)
 - **Staff Invite**: `/staff-invite/:token`
 - **Trader Invite**: `/trader-invite/:token`
 

@@ -59,6 +59,7 @@ import TraderProfiles from "@/pages/market-manager/TraderProfiles";
 import TraderChecks from "@/pages/market-manager/TraderChecks";
 import TraderCheckForm from "@/pages/market-manager/TraderCheckForm";
 import ShiftSignInOut from "@/pages/market-manager/ShiftSignInOut";
+import IssuesDashboard from "@/pages/market-manager/IssuesDashboard";
 
 function LoadingFallback() {
   return (
@@ -162,6 +163,7 @@ function Router() {
       <Route path="/market-manager/:marketId/trader-checks">{(params) => <ProtectedRoute path="/market-manager/:marketId/trader-checks" component={TraderChecks} {...params} />}</Route>
       <Route path="/market-manager/:marketId/trader-checks/:traderId">{(params) => <ProtectedRoute path="/market-manager/:marketId/trader-checks/:traderId" component={TraderCheckForm} {...params} />}</Route>
       <Route path="/market-manager/:marketId/profiles">{(params) => <ProtectedRoute path="/market-manager/:marketId/profiles" component={TraderProfiles} {...params} />}</Route>
+      <Route path="/market-manager/:marketId/issues">{(params) => <ProtectedRoute path="/market-manager/:marketId/issues" component={IssuesDashboard} {...params} />}</Route>
       <Route path="/market-manager/:marketId/my-profile">{(params: { marketId: string }) => <ProtectedRoute path="/market-manager/:marketId/my-profile" component={() => <MarketManagerStaffProfile marketId={params.marketId} />} />}</Route>
 
       <Route component={NotFound} />

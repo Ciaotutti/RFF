@@ -8,6 +8,7 @@ import {
   Users, 
   Camera, 
   AlertTriangle,
+  AlertCircle,
   CheckCircle2,
   Clock,
   TrendingUp,
@@ -17,6 +18,13 @@ import {
 import { Link, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import type { Market, TraderCheckIn } from "@shared/schema";
+
+interface IssueSummary {
+  traderId: string;
+  open: number;
+  escalated: number;
+  resolved: number;
+}
 
 export default function MarketManagerDashboard() {
   const params = useParams<{ marketId: string }>();
@@ -40,6 +48,19 @@ export default function MarketManagerDashboard() {
       return res.json();
     },
   });
+
+  const { data: issueSummary = [] } = useQuery<IssueSummary[]>({
+    queryKey: ["/api/markets", marketId, "issues-summary"],
+    queryFn: async () => {
+      const res = await fetch(`/api/markets/${marketId}/issues/summary`);
+      if (!res.ok) throw new Error("Failed to fetch issue summary");
+      return res.json();
+    },
+  });
+
+  const totalOpenIssues = issueSummary.reduce((sum, s) => sum + s.open, 0);
+  const totalEscalatedIssues = issueSummary.reduce((sum, s) => sum + s.escalated, 0);
+  const tradersWithIssues = issueSummary.filter(s => s.open > 0 || s.escalated > 0).length;
 
   const tradersCheckedIn = checkIns.filter(c => c.status === "checked-in" || c.status === "late").length;
   const expectedTraders = checkIns.filter(c => c.status === "expected" || c.status === "checked-in" || c.status === "late").length;
@@ -138,25 +159,40 @@ export default function MarketManagerDashboard() {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">Incidents</p>
-                  <p className="text-3xl font-bold text-foreground mt-1" data-testid="text-incidents-count">
-                    {stats.incidentsToday}
-                  </p>
-                  <p className="text-sm text-muted-foreground mt-1 flex items-center gap-1">
-                    <Clock className="h-3 w-3" />
-                    {stats.incidentsToday > 0 ? `${stats.incidentsToday} reported` : "No incidents"}
-                  </p>
+          <Link href={`${basePath}/issues`}>
+            <Card className={`cursor-pointer hover:shadow-md transition-shadow ${totalOpenIssues + totalEscalatedIssues > 0 ? "border-red-200" : ""}`} data-testid="card-stat-issues">
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-muted-foreground">Open Issues</p>
+                    <p className={`text-3xl font-bold mt-1 ${totalOpenIssues + totalEscalatedIssues > 0 ? "text-red-600" : "text-foreground"}`} data-testid="text-issues-count">
+                      {totalOpenIssues + totalEscalatedIssues}
+                    </p>
+                    <p className="text-sm text-muted-foreground mt-1 flex items-center gap-1">
+                      {totalOpenIssues + totalEscalatedIssues > 0 ? (
+                        <>
+                          <AlertCircle className="h-3 w-3 text-red-500" />
+                          {tradersWithIssues} {tradersWithIssues === 1 ? "trader" : "traders"} affected
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="h-3 w-3 text-green-500" />
+                          All clear
+                        </>
+                      )}
+                    </p>
+                  </div>
+                  <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${totalOpenIssues + totalEscalatedIssues > 0 ? "bg-red-100" : "bg-green-100"}`}>
+                    {totalOpenIssues + totalEscalatedIssues > 0 ? (
+                      <AlertCircle className="h-6 w-6 text-red-600" />
+                    ) : (
+                      <CheckCircle2 className="h-6 w-6 text-green-600" />
+                    )}
+                  </div>
                 </div>
-                <div className="w-12 h-12 rounded-lg bg-amber-100 flex items-center justify-center">
-                  <AlertTriangle className="h-6 w-6 text-amber-600" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          </Link>
         </div>
 
         {/* Main Grid */}
@@ -312,12 +348,16 @@ export default function MarketManagerDashboard() {
             </Card>
           </Link>
 
-          <Link href={`${basePath}/closing`}>
-            <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-amber-500 text-white" data-testid="card-quick-closing">
+          <Link href={`${basePath}/issues`}>
+            <Card className={`cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 ${totalOpenIssues + totalEscalatedIssues > 0 ? "bg-red-600" : "bg-amber-500"} text-white`} data-testid="card-quick-issues">
               <CardContent className="p-6">
-                <ClipboardCheck className="h-8 w-8 opacity-90 mb-3" />
-                <p className="font-semibold">Closing Checks</p>
-                <p className="text-sm opacity-80 mt-1">End of day tasks</p>
+                <AlertCircle className="h-8 w-8 opacity-90 mb-3" />
+                <p className="font-semibold">Issue Tracker</p>
+                <p className="text-sm opacity-80 mt-1">
+                  {totalOpenIssues + totalEscalatedIssues > 0
+                    ? `${totalOpenIssues + totalEscalatedIssues} open issues`
+                    : "All issues resolved"}
+                </p>
               </CardContent>
             </Card>
           </Link>
