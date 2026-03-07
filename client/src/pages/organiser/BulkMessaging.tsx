@@ -893,15 +893,13 @@ export default function BulkMessaging() {
                     />
                   </div>
                 </CardContent>
-                <CardFooter className="border-t pt-4 flex justify-between">
-                  <div className="flex gap-2">
-                    <Button variant="outline" onClick={() => setPreviewDialogOpen(true)} data-testid="button-preview">
-                      <Eye className="h-4 w-4 mr-2" />
-                      Preview
-                    </Button>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button variant="outline" onClick={() => setScheduleDialogOpen(true)} disabled={selectedCount === 0 || !subject || !message} data-testid="button-schedule">
+                <CardFooter className="border-t pt-4 flex flex-wrap gap-2 justify-between">
+                  <Button variant="outline" onClick={() => setPreviewDialogOpen(true)} data-testid="button-preview" className="shrink-0">
+                    <Eye className="h-4 w-4 mr-2" />
+                    Preview
+                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="outline" onClick={() => setScheduleDialogOpen(true)} disabled={selectedCount === 0 || !subject || !message} data-testid="button-schedule" className="shrink-0">
                       <Clock className="h-4 w-4 mr-2" />
                       Schedule
                     </Button>
@@ -909,9 +907,10 @@ export default function BulkMessaging() {
                       onClick={() => setConfirmDialogOpen(true)}
                       disabled={selectedCount === 0 || !subject || !message}
                       data-testid="button-send"
+                      className="shrink-0"
                     >
                       <Send className="h-4 w-4 mr-2" />
-                      Send to {selectedCount} Traders
+                      <span className="hidden sm:inline">Send to </span>{selectedCount}<span className="hidden sm:inline"> Traders</span><span className="sm:hidden"> Send</span>
                     </Button>
                   </div>
                 </CardFooter>

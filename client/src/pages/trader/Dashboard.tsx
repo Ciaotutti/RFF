@@ -521,14 +521,13 @@ export default function Dashboard() {
             )}
             
             {calendarView === 'week' ? (
-              <div className={isCalendarExpanded ? "overflow-x-auto" : ""}>
-              <div className={`grid grid-cols-7 gap-1 ${isCalendarExpanded ? "gap-2 min-w-[500px]" : ""}`}>
+              <div className={`grid grid-cols-7 ${isCalendarExpanded ? "gap-1.5 sm:gap-2" : "gap-1"}`}>
                 {weekDays.map((day, index) => {
                   const dayContent = (
                     <div 
                       data-testid={`calendar-day-${index}`}
                       className={`relative flex flex-col items-center rounded-lg transition-all ${
-                        isCalendarExpanded ? 'p-3' : 'p-1.5 py-2'
+                        isCalendarExpanded ? 'p-1.5 sm:p-3' : 'p-1.5 py-2'
                       } ${
                         day.isToday 
                           ? 'ring-2 ring-primary ring-offset-1' 
@@ -544,7 +543,7 @@ export default function Dashboard() {
                       <span className="text-[10px] font-medium text-muted-foreground">
                         {day.dayName}
                       </span>
-                      <span className={`font-bold ${isCalendarExpanded ? 'text-xl mt-1' : 'text-sm'}`}>
+                      <span className={`font-bold ${isCalendarExpanded ? 'text-base sm:text-xl mt-1' : 'text-sm'}`}>
                         {day.dayNumber}
                       </span>
                       {day.markets.length > 0 && (
@@ -576,18 +575,17 @@ export default function Dashboard() {
                   );
                 })}
               </div>
-              </div>
             ) : (
-              <div className={isCalendarExpanded ? "overflow-x-auto" : ""}>
-              <div className={isCalendarExpanded ? "min-w-[500px]" : ""}>
+              <div>
                 <div className={`grid grid-cols-7 ${isCalendarExpanded ? "gap-1 mb-2" : "gap-px mb-0.5"}`}>
                   {weekdayHeaders.map((day) => (
-                    <div key={day} className={`text-center font-medium text-muted-foreground ${isCalendarExpanded ? 'text-xs py-2' : 'text-[9px] py-0.5'}`}>
-                      {isCalendarExpanded ? day : day.charAt(0)}
+                    <div key={day} className={`text-center font-medium text-muted-foreground ${isCalendarExpanded ? 'text-[10px] sm:text-xs py-1 sm:py-2' : 'text-[9px] py-0.5'}`}>
+                      <span className="sm:hidden">{day.charAt(0)}</span>
+                      <span className="hidden sm:inline">{isCalendarExpanded ? day : day.charAt(0)}</span>
                     </div>
                   ))}
                 </div>
-                <div className={`grid grid-cols-7 ${isCalendarExpanded ? "gap-1" : "gap-px"}`}>
+                <div className={`grid grid-cols-7 ${isCalendarExpanded ? "gap-0.5 sm:gap-1" : "gap-px"}`}>
                   {monthDays.map((day, index) => {
                     if (day === null) {
                       return <div key={index} className={isCalendarExpanded ? "min-h-[60px]" : "min-h-[24px]"}></div>;
@@ -597,7 +595,7 @@ export default function Dashboard() {
                       <div 
                         data-testid={`calendar-month-day-${index}`}
                         className={`relative flex flex-col items-center justify-center rounded transition-all ${
-                          isCalendarExpanded ? 'p-2 min-h-[60px] rounded-lg' : 'p-0.5 min-h-[24px]'
+                          isCalendarExpanded ? 'p-1 sm:p-2 min-h-[36px] sm:min-h-[60px] rounded-lg' : 'p-0.5 min-h-[24px]'
                         } ${
                           day.isToday 
                             ? 'ring-2 ring-primary ring-offset-1' 
@@ -624,7 +622,7 @@ export default function Dashboard() {
                           </div>
                         )}
                         {isCalendarExpanded && day.markets.length > 0 && (
-                          <span className={`text-[8px] mt-1 text-center truncate w-full ${
+                          <span className={`text-[7px] sm:text-[8px] mt-0.5 sm:mt-1 text-center truncate w-full hidden sm:block ${
                             day.hasMyMarket ? 'text-primary font-medium' : 'text-muted-foreground'
                           }`}>
                             {day.markets[0]?.name}
@@ -642,7 +640,6 @@ export default function Dashboard() {
                     );
                   })}
                 </div>
-              </div>
               </div>
             )}
           </CardContent>
