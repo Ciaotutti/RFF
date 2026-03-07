@@ -246,7 +246,7 @@ export default function Messages() {
       </div>
 
       <Card className="overflow-hidden border-l-4 border-primary/20">
-        <div className="grid grid-cols-1 lg:grid-cols-3 h-[calc(100dvh-16rem)] min-h-[400px] lg:h-[600px]">
+        <div className="grid grid-cols-1 lg:grid-cols-3 h-[calc(100dvh-21rem)] min-h-[300px] lg:h-[600px]">
           {/* Thread List */}
           <div className={cn(
             "border-r flex flex-col",
@@ -365,13 +365,13 @@ export default function Messages() {
                     <div ref={messagesEndRef} />
                   </div>
                 </ScrollArea>
-                <div className="p-4 border-t">
+                <div className="p-4 border-t bg-card">
                   <div className="flex gap-2">
                     <Textarea
                       placeholder="Type your message..."
                       value={replyContent}
                       onChange={(e) => setReplyContent(e.target.value)}
-                      className="min-h-[60px] max-h-[120px] resize-none"
+                      className="min-h-[50px] max-h-[100px] resize-none"
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' && !e.shiftKey) {
                           e.preventDefault();

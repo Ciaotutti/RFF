@@ -521,7 +521,7 @@ export default function BulkMessaging() {
             </Button>
           </div>
           <Card className="overflow-hidden">
-            <div className="flex flex-col lg:grid lg:grid-cols-3 h-[calc(100dvh-20rem)] min-h-[400px] lg:h-[600px]">
+            <div className="flex flex-col lg:grid lg:grid-cols-3 h-[calc(100dvh-24rem)] min-h-[300px] lg:h-[600px]">
               <div className={cn(
                 "border-r flex flex-col overflow-hidden",
                 selectedConversationId ? "hidden lg:flex" : "flex"
@@ -652,7 +652,7 @@ export default function BulkMessaging() {
                         <div ref={messagesEndRef} />
                       </div>
                     </ScrollArea>
-                    <div className="p-3 border-t shrink-0">
+                    <div className="p-3 border-t shrink-0 bg-card">
                       <div className="flex gap-2">
                         <Textarea
                           placeholder={`Reply to ${selectedConversation.traderName}...`}
