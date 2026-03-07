@@ -445,11 +445,9 @@ export default function BulkMessaging() {
 
   return (
     <OrganiserLayout>
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-3xl font-serif font-bold text-foreground">Messaging</h1>
-          <p className="text-muted-foreground mt-1">Send announcements and updates to traders</p>
-        </div>
+      <div className="bg-primary/5 border-l-4 border-primary rounded-lg p-4 mb-6">
+        <h1 className="text-3xl font-serif font-bold text-foreground">Messaging</h1>
+        <p className="text-muted-foreground mt-1">Send announcements and updates to traders</p>
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">

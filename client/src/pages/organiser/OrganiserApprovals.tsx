@@ -255,7 +255,7 @@ export default function OrganiserApprovals() {
   return (
     <OrganiserLayout>
       <div className="space-y-6">
-        <div>
+        <div className="bg-primary/5 border-l-4 border-primary rounded-lg p-4 mb-6">
           <h1 className="text-3xl font-serif font-bold text-foreground" data-testid="text-page-title">Document Approvals</h1>
           <p className="text-muted-foreground mt-1" data-testid="text-page-description">Review and manage trader compliance documents</p>
         </div>
@@ -263,7 +263,7 @@ export default function OrganiserApprovals() {
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <div className="grid grid-cols-2 gap-4 mb-4">
             <Card 
-              className={`cursor-pointer transition-all hover:shadow-md ${activeTab === 'pending' ? 'ring-2 ring-amber-500 bg-amber-50/50' : ''}`} 
+              className={`cursor-pointer transition-all hover:shadow-md border-l-4 border-primary/20 ${activeTab === 'pending' ? 'ring-2 ring-amber-500 bg-amber-50/50' : ''}`} 
               onClick={() => setActiveTab('pending')}
               data-testid="card-pending-summary"
             >
@@ -281,7 +281,7 @@ export default function OrganiserApprovals() {
             </Card>
             
             <Card 
-              className={`cursor-pointer transition-all hover:shadow-md ${activeTab === 'expired' ? 'ring-2 ring-red-500 bg-red-50/50' : ''}`} 
+              className={`cursor-pointer transition-all hover:shadow-md border-l-4 border-primary/20 ${activeTab === 'expired' ? 'ring-2 ring-red-500 bg-red-50/50' : ''}`} 
               onClick={() => setActiveTab('expired')}
               data-testid="card-expired-summary"
             >

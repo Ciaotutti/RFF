@@ -450,7 +450,7 @@ export default function Markets() {
     <OrganiserLayout>
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
+          <div className="bg-primary/5 border-l-4 border-primary rounded-lg p-4">
             <h1 className="text-3xl font-serif font-bold text-foreground">Markets</h1>
             <p className="text-muted-foreground mt-1">
               Manage your market brands and venues. These are used when creating events.
@@ -559,7 +559,7 @@ export default function Markets() {
             {markets.map((market) => (
               <Card
                 key={market.id}
-                className="group hover:shadow-md transition-all cursor-pointer"
+                className="group hover:shadow-md transition-all cursor-pointer border-l-4 border-primary/20"
                 data-testid={`card-market-${market.id}`}
                 onClick={() => {
                   setLocation(`/organiser/events?category=${market.id}`);

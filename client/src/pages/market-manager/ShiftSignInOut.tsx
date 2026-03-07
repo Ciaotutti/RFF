@@ -223,7 +223,7 @@ export default function ShiftSignInOutPage() {
   return (
     <MarketManagerLayout>
       <div className="space-y-6">
-        <div>
+        <div className="bg-primary/5 border-l-4 border-primary rounded-lg p-4 mb-6">
           <h1 className="text-2xl font-bold" data-testid="text-page-title">Shift Sign In/Out</h1>
           <p className="text-muted-foreground mt-1">
             Manage who is on shift for this market day

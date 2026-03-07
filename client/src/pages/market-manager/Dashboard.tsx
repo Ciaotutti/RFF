@@ -122,19 +122,17 @@ export default function MarketManagerDashboard() {
   return (
     <MarketManagerLayout>
       <div className="space-y-8">
-        <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-serif font-bold text-foreground" data-testid="text-page-title">
-              {market?.name || "Market Dashboard"}
-            </h1>
-            <p className="text-muted-foreground mt-1">
-              {market?.date ? `Event date: ${market.date}` : "Select a market to get started"}
-            </p>
-          </div>
+        <div className="bg-primary/5 border-l-4 border-primary rounded-lg p-4 mb-6">
+          <h1 className="text-3xl font-serif font-bold text-foreground" data-testid="text-page-title">
+            {market?.name || "Market Dashboard"}
+          </h1>
+          <p className="text-muted-foreground mt-1">
+            {market?.date ? `Event date: ${market.date}` : "Select a market to get started"}
+          </p>
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card>
+          <Card className="border-l-4 border-primary/20">
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
                 <div>
@@ -154,7 +152,7 @@ export default function MarketManagerDashboard() {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="border-l-4 border-primary/20">
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
                 <div>
@@ -174,7 +172,7 @@ export default function MarketManagerDashboard() {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="border-l-4 border-primary/20">
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
                 <div>
@@ -195,7 +193,7 @@ export default function MarketManagerDashboard() {
           </Card>
 
           <Link href={`${basePath}/trader-checks?view=issues`}>
-            <Card className={`cursor-pointer hover:shadow-md transition-shadow h-full ${totalOpenIssues + totalEscalatedIssues > 0 ? "border-red-200" : ""}`} data-testid="card-stat-issues">
+            <Card className={`cursor-pointer hover:shadow-md transition-shadow h-full border-l-4 border-primary/20 ${totalOpenIssues + totalEscalatedIssues > 0 ? "border-red-200" : ""}`} data-testid="card-stat-issues">
               <CardContent className="p-6">
                 <div className="flex items-center justify-between">
                   <div>

@@ -114,7 +114,7 @@ export default function Staffing() {
     <OrganiserLayout>
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
+          <div className="bg-primary/5 border-l-4 border-primary rounded-lg p-4">
             <h1 className="text-2xl font-bold tracking-tight" data-testid="text-staffing-title">Staffing</h1>
             <p className="text-muted-foreground">Manage your team members, assign roles and permissions</p>
           </div>
@@ -241,7 +241,7 @@ export default function Staffing() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Card>
+          <Card className="border-l-4 border-primary/20">
             <CardContent className="pt-6">
               <div className="flex items-center gap-3">
                 <div className="h-10 w-10 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center">
@@ -254,7 +254,7 @@ export default function Staffing() {
               </div>
             </CardContent>
           </Card>
-          <Card>
+          <Card className="border-l-4 border-primary/20">
             <CardContent className="pt-6">
               <div className="flex items-center gap-3">
                 <div className="h-10 w-10 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center">
@@ -267,7 +267,7 @@ export default function Staffing() {
               </div>
             </CardContent>
           </Card>
-          <Card>
+          <Card className="border-l-4 border-primary/20">
             <CardContent className="pt-6">
               <div className="flex items-center gap-3">
                 <div className="h-10 w-10 rounded-lg bg-amber-100 text-amber-600 flex items-center justify-center">
@@ -282,7 +282,7 @@ export default function Staffing() {
           </Card>
         </div>
 
-        <Card>
+        <Card className="border-l-4 border-primary/20">
           <CardHeader>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <CardTitle>Team Members</CardTitle>

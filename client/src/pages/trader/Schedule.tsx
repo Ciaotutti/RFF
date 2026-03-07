@@ -247,34 +247,36 @@ export default function Schedule() {
   return (
     <Layout>
       <div className="space-y-8">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <Link href="/dashboard">
-              <Button variant="ghost" size="icon" aria-label="Go back">
-                <ArrowLeft className="h-4 w-4" />
-              </Button>
-            </Link>
-            <div>
-              <h1 className="text-3xl font-serif font-bold text-foreground">Full Schedule</h1>
-              <p className="text-muted-foreground mt-1">View your upcoming markets and past trading history.</p>
+        <div className="bg-primary/5 border-l-4 border-primary rounded-lg p-4 mb-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <Link href="/dashboard">
+                <Button variant="ghost" size="icon" aria-label="Go back">
+                  <ArrowLeft className="h-4 w-4" />
+                </Button>
+              </Link>
+              <div>
+                <h1 className="text-3xl font-serif font-bold text-foreground">Full Schedule</h1>
+                <p className="text-muted-foreground mt-1">View your upcoming markets and past trading history.</p>
+              </div>
             </div>
+            
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="w-[180px]" data-testid="filter-status">
+                <SelectValue placeholder="Filter by status..." />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Markets</SelectItem>
+                <SelectItem value="attending">Attending</SelectItem>
+                <SelectItem value="invited">Invited</SelectItem>
+                <SelectItem value="declined">Declined</SelectItem>
+                <SelectItem value="live">Live</SelectItem>
+                <SelectItem value="upcoming">Upcoming</SelectItem>
+                <SelectItem value="completed">Completed</SelectItem>
+                <SelectItem value="cancelled">Cancelled</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
-          
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-[180px]" data-testid="filter-status">
-              <SelectValue placeholder="Filter by status..." />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Markets</SelectItem>
-              <SelectItem value="attending">Attending</SelectItem>
-              <SelectItem value="invited">Invited</SelectItem>
-              <SelectItem value="declined">Declined</SelectItem>
-              <SelectItem value="live">Live</SelectItem>
-              <SelectItem value="upcoming">Upcoming</SelectItem>
-              <SelectItem value="completed">Completed</SelectItem>
-              <SelectItem value="cancelled">Cancelled</SelectItem>
-            </SelectContent>
-          </Select>
         </div>
 
         {isLoading ? (

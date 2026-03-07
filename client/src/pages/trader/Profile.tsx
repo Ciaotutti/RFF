@@ -379,7 +379,7 @@ export default function Profile() {
   return (
     <Layout>
       <div className="space-y-6 max-w-3xl">
-        <div>
+        <div className="bg-primary/5 border-l-4 border-primary rounded-lg p-4 mb-6">
           <h1 className="text-3xl font-serif font-bold text-foreground">Business Profile</h1>
           <p className="text-muted-foreground mt-1">Manage your business details, contact information, and operational requirements</p>
         </div>

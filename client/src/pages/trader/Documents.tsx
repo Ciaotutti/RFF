@@ -427,12 +427,12 @@ export default function Documents() {
   return (
     <Layout>
       <div className="max-w-4xl mx-auto space-y-6">
-        <div>
+        <div className="bg-primary/5 border-l-4 border-primary rounded-lg p-4 mb-6">
           <h1 className="text-3xl font-serif font-bold text-foreground" data-testid="page-title">Compliance Documents</h1>
           <p className="text-muted-foreground mt-1">Manage your mandatory trading documentation.</p>
         </div>
 
-        <Card data-testid="compliance-matrix">
+        <Card data-testid="compliance-matrix" className="border-l-4 border-primary/20">
           <CardHeader>
             <CardTitle>Compliance Status</CardTitle>
             <CardDescription>
@@ -465,7 +465,7 @@ export default function Documents() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="border-l-4 border-primary/20">
           <CardHeader>
             <div className="flex items-center justify-between">
               <div>

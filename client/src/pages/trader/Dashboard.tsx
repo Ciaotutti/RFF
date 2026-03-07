@@ -269,27 +269,29 @@ export default function Dashboard() {
   return (
     <Layout>
       <div className="space-y-8">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-serif font-bold text-foreground">
-              Welcome Back
-            </h1>
-            <p className="text-muted-foreground mt-1">
-              Welcome to your trader portal.
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="text-sm text-muted-foreground">Status:</span>
-            <Badge variant="default" className="bg-emerald-600 hover:bg-emerald-700">
-              Active Trader
-            </Badge>
+        <div className="bg-primary/5 border-l-4 border-primary rounded-lg p-4 mb-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <h1 className="text-3xl font-serif font-bold text-foreground">
+                Welcome Back
+              </h1>
+              <p className="text-muted-foreground mt-1">
+                Welcome to your trader portal.
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="text-sm text-muted-foreground">Status:</span>
+              <Badge variant="default" className="bg-emerald-600 hover:bg-emerald-700">
+                Active Trader
+              </Badge>
+            </div>
           </div>
         </div>
 
         <div className="grid gap-6 md:grid-cols-3">
           <div className="md:col-span-2 grid grid-cols-2 gap-4">
             <Link href="/documents">
-              <Card className="shadow-sm hover:shadow-md transition-shadow cursor-pointer h-full flex flex-col items-center justify-center py-8" data-testid="link-manage-documents">
+              <Card className="shadow-sm hover:shadow-md transition-shadow cursor-pointer h-full flex flex-col items-center justify-center py-8 border-l-4 border-primary/20" data-testid="link-manage-documents">
                 <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center mb-3">
                   <FileText className="h-6 w-6 text-blue-600" />
                 </div>
@@ -297,7 +299,7 @@ export default function Dashboard() {
               </Card>
             </Link>
             <Link href="/schedule">
-              <Card className="shadow-sm hover:shadow-md transition-shadow cursor-pointer h-full flex flex-col items-center justify-center py-8" data-testid="link-full-schedule">
+              <Card className="shadow-sm hover:shadow-md transition-shadow cursor-pointer h-full flex flex-col items-center justify-center py-8 border-l-4 border-primary/20" data-testid="link-full-schedule">
                 <div className="w-12 h-12 rounded-full bg-purple-100 flex items-center justify-center mb-3">
                   <Calendar className="h-6 w-6 text-purple-600" />
                 </div>
@@ -305,7 +307,7 @@ export default function Dashboard() {
               </Card>
             </Link>
             <Link href="/staff-inductions">
-              <Card className="shadow-sm hover:shadow-md transition-shadow cursor-pointer h-full flex flex-col items-center justify-center py-8" data-testid="link-staff-inductions">
+              <Card className="shadow-sm hover:shadow-md transition-shadow cursor-pointer h-full flex flex-col items-center justify-center py-8 border-l-4 border-primary/20" data-testid="link-staff-inductions">
                 <div className="w-12 h-12 rounded-full bg-emerald-100 flex items-center justify-center mb-3">
                   <CheckCircle2 className="h-6 w-6 text-emerald-600" />
                 </div>
@@ -313,7 +315,7 @@ export default function Dashboard() {
               </Card>
             </Link>
             <Link href="/profile">
-              <Card className="shadow-sm hover:shadow-md transition-shadow cursor-pointer h-full flex flex-col items-center justify-center py-8" data-testid="link-trader-profile">
+              <Card className="shadow-sm hover:shadow-md transition-shadow cursor-pointer h-full flex flex-col items-center justify-center py-8 border-l-4 border-primary/20" data-testid="link-trader-profile">
                 <div className="w-12 h-12 rounded-full bg-orange-100 flex items-center justify-center mb-3">
                   <User className="h-6 w-6 text-orange-600" />
                 </div>
@@ -323,7 +325,7 @@ export default function Dashboard() {
           </div>
 
           <Link href="/documents">
-            <Card className="shadow-sm hover:shadow-md transition-shadow cursor-pointer h-full" data-testid="link-compliance-status">
+            <Card className="shadow-sm hover:shadow-md transition-shadow cursor-pointer h-full border-l-4 border-primary/20" data-testid="link-compliance-status">
             <CardHeader className="pb-2">
               <CardTitle className="text-lg">Compliance Status</CardTitle>
               <CardDescription>Document completion</CardDescription>

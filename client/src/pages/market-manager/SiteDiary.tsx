@@ -166,7 +166,7 @@ export default function SiteDiary() {
       <div className="space-y-8">
         {/* Header */}
         <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
-          <div>
+          <div className="bg-primary/5 border-l-4 border-primary rounded-lg p-4">
             <h1 className="text-3xl font-bold text-slate-900 tracking-tight" data-testid="text-page-title">
               Site Diary
             </h1>
@@ -244,19 +244,19 @@ export default function SiteDiary() {
 
         {/* Stats */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <Card className="border-0 shadow-lg shadow-slate-200/50 bg-white/80 backdrop-blur">
+          <Card className="border-0 shadow-lg shadow-slate-200/50 bg-white/80 backdrop-blur border-l-4 border-primary/20">
             <CardContent className="p-4 text-center">
               <p className="text-3xl font-bold text-slate-900">{stats.total}</p>
               <p className="text-sm text-slate-500">Total Entries</p>
             </CardContent>
           </Card>
-          <Card className="border-0 shadow-lg shadow-slate-200/50 bg-red-50 border-red-100">
+          <Card className="border-0 shadow-lg shadow-slate-200/50 bg-red-50 border-red-100 border-l-4 border-l-primary/20">
             <CardContent className="p-4 text-center">
               <p className="text-3xl font-bold text-red-600">{stats.highPriority}</p>
               <p className="text-sm text-red-700">High Priority</p>
             </CardContent>
           </Card>
-          <Card className="border-0 shadow-lg shadow-slate-200/50 bg-amber-50 border-amber-100">
+          <Card className="border-0 shadow-lg shadow-slate-200/50 bg-amber-50 border-amber-100 border-l-4 border-l-primary/20">
             <CardContent className="p-4 text-center">
               <p className="text-3xl font-bold text-amber-600">{stats.incidents}</p>
               <p className="text-sm text-amber-700">Incidents/Safety</p>

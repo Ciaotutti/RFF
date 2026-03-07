@@ -376,33 +376,31 @@ export default function Waitlist() {
 
   return (
     <OrganiserLayout>
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-3xl font-serif font-bold text-foreground">Waitlist Management</h1>
-          <p className="text-muted-foreground mt-1">Review and manage trader applications</p>
-        </div>
+      <div className="bg-primary/5 border-l-4 border-primary rounded-lg p-4 mb-6">
+        <h1 className="text-3xl font-serif font-bold text-foreground">Waitlist Management</h1>
+        <p className="text-muted-foreground mt-1">Review and manage trader applications</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-        <Card className="bg-white border">
+        <Card className="bg-white border border-l-4 border-primary/20">
           <CardContent className="p-5">
             <p className="text-sm text-muted-foreground mb-1">Pending Applications</p>
             <p className="text-3xl font-serif font-bold text-foreground" data-testid="text-pending-count">{stats.pending}</p>
           </CardContent>
         </Card>
-        <Card className="bg-white border">
+        <Card className="bg-white border border-l-4 border-primary/20">
           <CardContent className="p-5">
             <p className="text-sm text-muted-foreground mb-1">In Repository</p>
             <p className="text-3xl font-serif font-bold text-foreground" data-testid="text-saved-count">{stats.saved}</p>
           </CardContent>
         </Card>
-        <Card className="bg-white border">
+        <Card className="bg-white border border-l-4 border-primary/20">
           <CardContent className="p-5">
             <p className="text-sm text-muted-foreground mb-1">Approved</p>
             <p className="text-3xl font-serif font-bold text-foreground" data-testid="text-approved-count">{stats.approved}</p>
           </CardContent>
         </Card>
-        <Card className="bg-white border">
+        <Card className="bg-white border border-l-4 border-primary/20">
           <CardContent className="p-5">
             <p className="text-sm text-muted-foreground mb-1">Rejected</p>
             <p className="text-3xl font-serif font-bold text-foreground" data-testid="text-rejected-count">{stats.rejected}</p>

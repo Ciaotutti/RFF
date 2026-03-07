@@ -18,7 +18,8 @@ import {
   UserCircle,
   ChevronDown,
   Loader2,
-  ArrowRightLeft
+  ArrowRightLeft,
+  Home
 } from "lucide-react";
 import { useState, lazy, Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -171,31 +172,60 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
       {/* Main Content */}
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Header */}
-        <header className="min-h-16 border-b bg-background flex items-center justify-between px-4 lg:px-8 sticky top-0 z-30 pt-[env(safe-area-inset-top)]">
+        <header className="min-h-16 bg-gradient-to-r from-primary to-primary/85 flex items-center justify-between px-4 lg:px-8 sticky top-0 z-30 pt-[env(safe-area-inset-top)] shadow-md">
           <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" aria-label="Open menu" className="lg:hidden" onClick={() => setSidebarOpen(true)} data-testid="button-mobile-menu">
+            <Button variant="ghost" size="icon" aria-label="Open menu" className="lg:hidden text-white hover:bg-white/20" onClick={() => setSidebarOpen(true)} data-testid="button-mobile-menu">
               <Menu className="h-6 w-6" />
             </Button>
+            <div className="flex items-center gap-2 lg:hidden">
+              <img 
+                src="https://www.realfoodfestival.co.uk/wp-content/uploads/2021/02/logo.svg" 
+                alt="Logo" 
+                className="h-7 w-7 brightness-0 invert" 
+              />
+              <span className="font-serif font-bold text-white">Manager</span>
+            </div>
             <div className="relative hidden md:block w-96">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-white/50" />
               <Input 
                 placeholder="Search traders, diary entries..." 
-                className="pl-9 bg-muted/50 border-transparent focus:bg-background focus:border-input transition-all"
+                aria-label="Search traders, diary entries"
+                className="pl-9 bg-white/15 border-white/20 text-white placeholder:text-white/50 focus:bg-white/25 focus:border-white/40 transition-all"
               />
             </div>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 [&_button]:text-white [&_button]:hover:bg-white/20">
             <Suspense fallback={<Button variant="ghost" size="icon"><Bell className="h-5 w-5" /></Button>}>
               <OrganiserNotifications />
             </Suspense>
           </div>
         </header>
 
-        <div className="flex-1 overflow-auto p-4 md:p-8 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="flex-1 overflow-auto p-4 md:p-8 bg-muted/40 pb-[max(5rem,calc(4rem+env(safe-area-inset-bottom)))] lg:pb-[max(1rem,env(safe-area-inset-bottom))]">
           <div className="max-w-7xl mx-auto animate-in fade-in duration-500">
             {children}
           </div>
         </div>
+
+        {/* Mobile Bottom Navigation */}
+        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t shadow-[0_-2px_10px_rgba(0,0,0,0.1)] pb-[env(safe-area-inset-bottom)]">
+          <div className="flex items-center justify-around h-16">
+            {[
+              { icon: Home, label: "Home", href: basePath },
+              { icon: UserCheck, label: "Shifts", href: `${basePath}/shift` },
+              { icon: BookOpen, label: "Diary", href: `${basePath}/diary` },
+              { icon: ClipboardList, label: "Checks", href: `${basePath}/trader-checks` },
+            ].map((item) => {
+              const isActive = item.href === basePath ? location === basePath : location.startsWith(item.href);
+              return (
+                <Link key={item.href} href={item.href} className="flex flex-col items-center justify-center gap-1 flex-1 h-full" onClick={() => setSidebarOpen(false)}>
+                  <item.icon className={cn("h-5 w-5", isActive ? "text-primary" : "text-muted-foreground")} />
+                  <span className={cn("text-[10px] font-medium", isActive ? "text-primary" : "text-muted-foreground")}>{item.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
       </main>
     </div>
   );
