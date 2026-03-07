@@ -18,7 +18,9 @@ import {
   Upload,
   Bell,
   ChevronRight,
-  ChevronLeft
+  ChevronLeft,
+  Maximize2,
+  Minimize2
 } from "lucide-react";
 import {
   Select,
@@ -76,6 +78,7 @@ export default function OrganiserDashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [calendarView, setCalendarView] = useState<'week' | 'month'>('month');
   const [currentDate, setCurrentDate] = useState(new Date());
+  const [isCalendarExpanded, setIsCalendarExpanded] = useState(false);
   const organiserId = user?.entityId || '';
 
   useEffect(() => {
@@ -371,30 +374,35 @@ export default function OrganiserDashboard() {
         </div>
 
         {/* Calendar Preview */}
-        <Card className="shadow-sm border-l-4 border-l-primary/30">
-          <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle className="text-lg">
-                  {calendarView === 'week' 
-                    ? `Week of ${currentDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`
-                    : currentDate.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
-                  }
+        <Card className="shadow-sm border-l-4 border-l-primary/30 overflow-hidden">
+          <CardHeader className={isCalendarExpanded ? "pb-3" : "px-3 py-2 pb-1"}>
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <CardTitle className={`flex items-center gap-1.5 ${isCalendarExpanded ? "text-lg" : "text-sm"}`}>
+                  <Calendar className={isCalendarExpanded ? "h-5 w-5" : "h-4 w-4"} />
+                  {isCalendarExpanded ? (
+                    calendarView === 'week' 
+                      ? `Week of ${currentDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`
+                      : currentDate.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
+                  ) : (
+                    calendarView === 'week'
+                      ? currentDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+                      : currentDate.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })
+                  )}
                 </CardTitle>
-                <CardDescription>Upcoming market schedule</CardDescription>
+                {isCalendarExpanded && (
+                  <CardDescription>Upcoming market schedule</CardDescription>
+                )}
               </div>
-              <div className="flex items-center gap-2">
-                <Button 
-                  variant="outline" 
-                  size="icon" 
-                  aria-label="Previous"
-                  onClick={navigatePrevious}
-                  data-testid="button-calendar-prev"
-                >
+              <div className="flex items-center gap-1 shrink-0">
+                <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Previous" onClick={navigatePrevious} data-testid="button-calendar-prev">
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
+                <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Next" onClick={navigateNext} data-testid="button-calendar-next">
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
                 <Select value={calendarView} onValueChange={(value: 'week' | 'month') => setCalendarView(value)}>
-                  <SelectTrigger className="w-[100px]" data-testid="select-calendar-view">
+                  <SelectTrigger className={isCalendarExpanded ? "w-[100px]" : "w-[70px] h-7 text-xs"} data-testid="select-calendar-view">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -402,46 +410,49 @@ export default function OrganiserDashboard() {
                     <SelectItem value="month">Month</SelectItem>
                   </SelectContent>
                 </Select>
-                <Button 
-                  variant="outline" 
-                  size="icon" 
-                  aria-label="Next"
-                  onClick={navigateNext}
-                  data-testid="button-calendar-next"
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7"
+                  aria-label={isCalendarExpanded ? "Collapse calendar" : "Expand calendar"}
+                  onClick={() => setIsCalendarExpanded(!isCalendarExpanded)}
+                  data-testid="button-calendar-expand"
                 >
-                  <ChevronRight className="h-4 w-4" />
+                  {isCalendarExpanded ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
                 </Button>
               </div>
             </div>
           </CardHeader>
-          <CardContent>
+          <CardContent className={isCalendarExpanded ? "" : "px-3 pt-0 pb-2"}>
             {calendarView === 'week' ? (
-              <div className="overflow-x-auto">
-              <div className="min-w-[500px] grid grid-cols-7 gap-2">
+              <div className={isCalendarExpanded ? "overflow-x-auto" : ""}>
+              <div className={`grid grid-cols-7 ${isCalendarExpanded ? "min-w-[500px] gap-2" : "gap-0.5"}`}>
                 {weekDays.map((day, index) => {
                   const dayContent = (
                     <div 
                       data-testid={`calendar-day-${index}`}
-                      className={`relative flex flex-col items-center p-3 rounded-lg transition-all ${
+                      className={`relative flex flex-col items-center rounded-lg transition-all ${
+                        isCalendarExpanded ? 'p-3' : 'p-1 py-1.5'
+                      } ${
                         day.isToday 
                           ? 'bg-primary text-white shadow-md' 
                           : day.hasMarket 
-                            ? 'bg-primary/5 border-2 border-primary/20' 
+                            ? `bg-primary/5 ${isCalendarExpanded ? 'border-2' : 'border'} border-primary/20`
                             : 'bg-muted/30 hover:bg-muted/50'
                       } ${day.hasMarket ? 'cursor-pointer hover:shadow-lg' : ''}`}
                     >
-                      <span className={`text-xs font-medium ${day.isToday ? 'text-white/80' : 'text-muted-foreground'}`}>
+                      <span className={`font-medium ${isCalendarExpanded ? 'text-xs' : 'text-[10px]'} ${day.isToday ? 'text-white/80' : 'text-muted-foreground'}`}>
                         {day.dayName}
                       </span>
-                      <span className={`text-xl font-bold mt-1 ${day.isToday ? '' : ''}`}>
+                      <span className={`font-bold ${isCalendarExpanded ? 'text-xl mt-1' : 'text-sm'}`}>
                         {day.dayNumber}
                       </span>
                       {day.hasMarket && (
-                        <div className={`absolute -bottom-1 left-1/2 transform -translate-x-1/2 w-2 h-2 rounded-full ${
+                        <div className={`${isCalendarExpanded ? 'absolute -bottom-1 left-1/2 transform -translate-x-1/2 w-2 h-2' : 'w-1.5 h-1.5 mt-0.5'} rounded-full ${
                           day.isToday ? 'bg-white' : 'bg-primary'
                         }`}></div>
                       )}
-                      {day.hasMarket && (
+                      {isCalendarExpanded && day.hasMarket && (
                         <span className={`text-[10px] mt-2 text-center truncate w-full ${
                           day.isToday ? 'text-white/90' : 'text-primary'
                         }`}>
@@ -462,41 +473,44 @@ export default function OrganiserDashboard() {
               </div>
               </div>
             ) : (
-              <div className="overflow-x-auto">
-              <div className="min-w-[500px]">
-                <div className="grid grid-cols-7 gap-1 mb-2">
+              <div className={isCalendarExpanded ? "overflow-x-auto" : ""}>
+              <div className={isCalendarExpanded ? "min-w-[500px]" : ""}>
+                <div className={`grid grid-cols-7 ${isCalendarExpanded ? "gap-1 mb-2" : "gap-px mb-0.5"}`}>
                   {weekdayHeaders.map((day) => (
-                    <div key={day} className="text-center text-xs font-medium text-muted-foreground py-2">
-                      {day}
+                    <div key={day} className={`text-center font-medium text-muted-foreground ${isCalendarExpanded ? 'text-xs py-2' : 'text-[9px] py-0.5'}`}>
+                      <span className="sm:hidden">{day.charAt(0)}</span>
+                      <span className="hidden sm:inline">{isCalendarExpanded ? day : day.charAt(0)}</span>
                     </div>
                   ))}
                 </div>
-                <div className="grid grid-cols-7 gap-1">
+                <div className={`grid grid-cols-7 ${isCalendarExpanded ? "gap-1" : "gap-px"}`}>
                   {monthDays.map((day, index) => {
                     if (day === null) {
-                      return <div key={index} className="min-h-[60px]"></div>;
+                      return <div key={index} className={isCalendarExpanded ? "min-h-[60px]" : "min-h-[18px]"}></div>;
                     }
                     
                     const dayContent = (
                       <div 
                         data-testid={`calendar-month-day-${index}`}
-                        className={`relative flex flex-col items-center justify-center p-2 min-h-[60px] rounded-lg transition-all ${
+                        className={`relative flex flex-col items-center justify-center rounded transition-all ${
+                          isCalendarExpanded ? 'p-2 min-h-[60px] rounded-lg' : 'p-px min-h-[18px]'
+                        } ${
                           day.isToday 
                             ? 'bg-primary text-white shadow-md' 
                             : day.hasMarket 
-                              ? 'bg-primary/5 border border-primary/20' 
+                              ? `bg-primary/5 border border-primary/20`
                               : 'bg-muted/20 hover:bg-muted/40'
                         } ${day.hasMarket ? 'cursor-pointer hover:shadow-md' : ''}`}
                       >
-                        <span className={`text-sm font-medium ${day.isToday ? '' : ''}`}>
+                        <span className={`font-medium leading-none ${isCalendarExpanded ? 'text-sm' : 'text-[11px]'}`}>
                           {day.dayNumber}
                         </span>
                         {day.hasMarket && (
-                          <div className={`w-1.5 h-1.5 rounded-full mt-1 ${
+                          <div className={`rounded-full mt-px ${isCalendarExpanded ? 'w-1.5 h-1.5 mt-1' : 'w-1 h-1'} ${
                             day.isToday ? 'bg-white' : 'bg-primary'
                           }`}></div>
                         )}
-                        {day.hasMarket && (
+                        {isCalendarExpanded && day.hasMarket && (
                           <span className={`text-[8px] mt-1 text-center truncate w-full ${
                             day.isToday ? 'text-white/90' : 'text-primary'
                           }`}>

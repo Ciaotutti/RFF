@@ -521,13 +521,13 @@ export default function Dashboard() {
             )}
             
             {calendarView === 'week' ? (
-              <div className={`grid grid-cols-7 ${isCalendarExpanded ? "gap-1.5 sm:gap-2" : "gap-1"}`}>
+              <div className={`grid grid-cols-7 ${isCalendarExpanded ? "gap-1.5 sm:gap-2" : "gap-0.5"}`}>
                 {weekDays.map((day, index) => {
                   const dayContent = (
                     <div 
                       data-testid={`calendar-day-${index}`}
                       className={`relative flex flex-col items-center rounded-lg transition-all ${
-                        isCalendarExpanded ? 'p-1.5 sm:p-3' : 'p-1.5 py-2'
+                        isCalendarExpanded ? 'p-1.5 sm:p-3' : 'p-1 py-1.5'
                       } ${
                         day.isToday 
                           ? 'ring-2 ring-primary ring-offset-1' 
@@ -588,14 +588,14 @@ export default function Dashboard() {
                 <div className={`grid grid-cols-7 ${isCalendarExpanded ? "gap-0.5 sm:gap-1" : "gap-px"}`}>
                   {monthDays.map((day, index) => {
                     if (day === null) {
-                      return <div key={index} className={isCalendarExpanded ? "min-h-[60px]" : "min-h-[24px]"}></div>;
+                      return <div key={index} className={isCalendarExpanded ? "min-h-[60px]" : "min-h-[18px]"}></div>;
                     }
                     
                     const dayContent = (
                       <div 
                         data-testid={`calendar-month-day-${index}`}
                         className={`relative flex flex-col items-center justify-center rounded transition-all ${
-                          isCalendarExpanded ? 'p-1 sm:p-2 min-h-[36px] sm:min-h-[60px] rounded-lg' : 'p-0.5 min-h-[24px]'
+                          isCalendarExpanded ? 'p-1 sm:p-2 min-h-[36px] sm:min-h-[60px] rounded-lg' : 'p-px min-h-[18px]'
                         } ${
                           day.isToday 
                             ? 'ring-2 ring-primary ring-offset-1' 
