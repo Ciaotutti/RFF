@@ -10,6 +10,12 @@ Preferred communication style: Simple, everyday language.
 
 ## System Architecture
 
+### PWA Support
+- **Manifest**: `client/public/manifest.json` — app name, theme color, icons
+- **Service Worker**: `client/public/sw.js` — network-first caching for static assets only (excludes `/api/`, `/auth/`, `/callback`, `/login`, `/logout`)
+- **Registration**: Service worker registered in `client/src/main.tsx` on window load
+- **Meta Tags**: Apple PWA meta tags and theme-color in `client/index.html`
+
 ### Frontend
 - **Framework**: React 18 with TypeScript
 - **Routing**: Wouter with React.lazy code splitting for all page components
