@@ -16,7 +16,8 @@ import {
   BookOpen,
   Phone,
   LogIn,
-  MessageSquare
+  MessageSquare,
+  MapPin
 } from "lucide-react";
 import { Link, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
@@ -128,9 +129,26 @@ export default function MarketManagerDashboard() {
               <h1 className="text-3xl font-serif font-bold text-foreground" data-testid="text-page-title">
                 {market?.name || "Market Dashboard"}
               </h1>
-              <p className="text-muted-foreground mt-1">
-                {market?.date ? `Event date: ${market.date}` : "Select a market to get started"}
-              </p>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1.5">
+                {market?.date && (
+                  <span className="flex items-center gap-1.5 text-sm text-muted-foreground" data-testid="text-market-date">
+                    <Clock className="h-3.5 w-3.5" />
+                    {market.date}
+                    {market.startTime && market.endTime && (
+                      <span> · {market.startTime} – {market.endTime}</span>
+                    )}
+                  </span>
+                )}
+                {market?.location && (
+                  <span className="flex items-center gap-1.5 text-sm text-muted-foreground" data-testid="text-market-location">
+                    <MapPin className="h-3.5 w-3.5" />
+                    {market.location}
+                  </span>
+                )}
+                {!market?.date && !market?.location && (
+                  <p className="text-sm text-muted-foreground">Select a market to get started</p>
+                )}
+              </div>
             </div>
             {marketCapacity > 0 && (
               <div className="text-right" data-testid="text-capacity">
@@ -144,7 +162,7 @@ export default function MarketManagerDashboard() {
         <Card data-testid="card-general-stats" className="overflow-hidden">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
-              <CardTitle className="text-lg font-semibold">General Market Stats</CardTitle>
+              <CardTitle className="text-lg font-semibold">Market Stats</CardTitle>
               <Link href={`${basePath}/traders`}>
                 <Button variant="ghost" size="sm" className="text-primary" data-testid="button-view-all-traders">
                   View All <ArrowRight className="h-4 w-4 ml-1" />
@@ -153,7 +171,16 @@ export default function MarketManagerDashboard() {
             </div>
           </CardHeader>
           <CardContent className="pt-0 pb-5">
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              <div className="flex items-center gap-3 rounded-xl bg-violet-50 dark:bg-violet-950/30 p-3.5">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-violet-100 dark:bg-violet-900/50">
+                  <Users className="h-5 w-5 text-violet-600" />
+                </div>
+                <div>
+                  <p className="text-2xl font-bold text-violet-700 dark:text-violet-400 leading-none" data-testid="text-total-expected-count">{totalInvited}</p>
+                  <p className="text-xs text-violet-600/70 dark:text-violet-500/70 mt-1">Total Expected</p>
+                </div>
+              </div>
               <div className="flex items-center gap-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 p-3.5">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900/50">
                   <CheckCircle2 className="h-5 w-5 text-emerald-600" />
@@ -218,8 +245,8 @@ export default function MarketManagerDashboard() {
         </Card>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Link href={`${basePath}/traders`}>
-            <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-primary text-primary-foreground" data-testid="card-quick-checkin">
+          <Link href={`${basePath}/traders`} className="block">
+            <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-primary text-primary-foreground h-full" data-testid="card-quick-checkin">
               <CardContent className="p-6">
                 <Users className="h-8 w-8 opacity-90 mb-3" />
                 <p className="font-semibold">Check In Trader</p>
@@ -228,8 +255,8 @@ export default function MarketManagerDashboard() {
             </Card>
           </Link>
 
-          <Link href={`${basePath}/opening`}>
-            <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-green-600 text-white" data-testid="card-quick-opening">
+          <Link href={`${basePath}/opening`} className="block">
+            <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-green-600 text-white h-full" data-testid="card-quick-opening">
               <CardContent className="p-6">
                 <ClipboardList className="h-8 w-8 opacity-90 mb-3" />
                 <p className="font-semibold">Opening Checklists</p>
@@ -238,8 +265,8 @@ export default function MarketManagerDashboard() {
             </Card>
           </Link>
 
-          <Link href={`${basePath}/diary`}>
-            <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-blue-600 text-white" data-testid="card-quick-diary">
+          <Link href={`${basePath}/diary`} className="block">
+            <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-blue-600 text-white h-full" data-testid="card-quick-diary">
               <CardContent className="p-6">
                 <BookOpen className="h-8 w-8 opacity-90 mb-3" />
                 <p className="font-semibold">Site Diary</p>
@@ -248,8 +275,8 @@ export default function MarketManagerDashboard() {
             </Card>
           </Link>
 
-          <Link href={`${basePath}/trader-checks?view=issues`}>
-            <Card className={`cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 ${totalOpenIssues + totalEscalatedIssues > 0 ? "bg-red-600" : "bg-amber-500"} text-white`} data-testid="card-quick-issues">
+          <Link href={`${basePath}/trader-checks?view=issues`} className="block">
+            <Card className={`cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 h-full ${totalOpenIssues + totalEscalatedIssues > 0 ? "bg-red-600" : "bg-amber-500"} text-white`} data-testid="card-quick-issues">
               <CardContent className="p-6">
                 <AlertCircle className="h-8 w-8 opacity-90 mb-3" />
                 <p className="font-semibold">Issue Tracker</p>
@@ -262,8 +289,8 @@ export default function MarketManagerDashboard() {
             </Card>
           </Link>
 
-          <Link href={`${basePath}/emergency`}>
-            <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-orange-600 text-white" data-testid="card-quick-emergency">
+          <Link href={`${basePath}/emergency`} className="block">
+            <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-orange-600 text-white h-full" data-testid="card-quick-emergency">
               <CardContent className="p-6">
                 <Phone className="h-8 w-8 opacity-90 mb-3" />
                 <p className="font-semibold">Emergency Contacts</p>
@@ -272,8 +299,8 @@ export default function MarketManagerDashboard() {
             </Card>
           </Link>
 
-          <Link href={`${basePath}/closing`}>
-            <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-purple-600 text-white" data-testid="card-quick-closing">
+          <Link href={`${basePath}/closing`} className="block">
+            <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-purple-600 text-white h-full" data-testid="card-quick-closing">
               <CardContent className="p-6">
                 <ClipboardCheck className="h-8 w-8 opacity-90 mb-3" />
                 <p className="font-semibold">Closing Checklists</p>
@@ -282,8 +309,8 @@ export default function MarketManagerDashboard() {
             </Card>
           </Link>
 
-          <Link href={`${basePath}/shift`}>
-            <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-teal-600 text-white" data-testid="card-quick-shift">
+          <Link href={`${basePath}/shift`} className="block">
+            <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-teal-600 text-white h-full" data-testid="card-quick-shift">
               <CardContent className="p-6">
                 <LogIn className="h-8 w-8 opacity-90 mb-3" />
                 <p className="font-semibold">Staff Sign In</p>
@@ -292,8 +319,8 @@ export default function MarketManagerDashboard() {
             </Card>
           </Link>
 
-          <Link href={`${basePath}/comms`}>
-            <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-indigo-600 text-white" data-testid="card-quick-messaging">
+          <Link href={`${basePath}/comms`} className="block">
+            <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-indigo-600 text-white h-full" data-testid="card-quick-messaging">
               <CardContent className="p-6">
                 <MessageSquare className="h-8 w-8 opacity-90 mb-3" />
                 <p className="font-semibold">Messaging</p>
