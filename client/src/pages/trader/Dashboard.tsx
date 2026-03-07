@@ -521,13 +521,13 @@ export default function Dashboard() {
             )}
             
             {calendarView === 'week' ? (
-              <div className={`grid grid-cols-7 ${isCalendarExpanded ? "gap-1.5 sm:gap-2" : "gap-0.5"}`}>
+              <div className={`grid grid-cols-7 ${isCalendarExpanded ? "gap-1.5 sm:gap-2" : "gap-1"}`}>
                 {weekDays.map((day, index) => {
                   const dayContent = (
                     <div 
                       data-testid={`calendar-day-${index}`}
                       className={`relative flex flex-col items-center rounded-lg transition-all ${
-                        isCalendarExpanded ? 'p-1.5 sm:p-3' : 'p-1 py-1.5'
+                        isCalendarExpanded ? 'p-1.5 sm:p-3' : 'p-1.5 py-2'
                       } ${
                         day.isToday 
                           ? 'ring-2 ring-primary ring-offset-1' 
@@ -577,25 +577,25 @@ export default function Dashboard() {
               </div>
             ) : (
               <div>
-                <div className={`grid grid-cols-7 ${isCalendarExpanded ? "gap-1 mb-2" : "gap-px mb-0.5"}`}>
+                <div className={`grid grid-cols-7 ${isCalendarExpanded ? "gap-1 mb-2" : "gap-0.5 mb-1"}`}>
                   {weekdayHeaders.map((day) => (
-                    <div key={day} className={`text-center font-medium text-muted-foreground ${isCalendarExpanded ? 'text-[10px] sm:text-xs py-1 sm:py-2' : 'text-[9px] py-0.5'}`}>
+                    <div key={day} className={`text-center font-medium text-muted-foreground ${isCalendarExpanded ? 'text-[10px] sm:text-xs py-1 sm:py-2' : 'text-[10px] py-0.5'}`}>
                       <span className="sm:hidden">{day.charAt(0)}</span>
                       <span className="hidden sm:inline">{isCalendarExpanded ? day : day.charAt(0)}</span>
                     </div>
                   ))}
                 </div>
-                <div className={`grid grid-cols-7 ${isCalendarExpanded ? "gap-0.5 sm:gap-1" : "gap-px"}`}>
+                <div className={`grid grid-cols-7 ${isCalendarExpanded ? "gap-0.5 sm:gap-1" : "gap-0.5"}`}>
                   {monthDays.map((day, index) => {
                     if (day === null) {
-                      return <div key={index} className={isCalendarExpanded ? "min-h-[60px]" : "min-h-[18px]"}></div>;
+                      return <div key={index} className={isCalendarExpanded ? "min-h-[60px]" : "min-h-[28px]"}></div>;
                     }
                     
                     const dayContent = (
                       <div 
                         data-testid={`calendar-month-day-${index}`}
                         className={`relative flex flex-col items-center justify-center rounded transition-all ${
-                          isCalendarExpanded ? 'p-1 sm:p-2 min-h-[36px] sm:min-h-[60px] rounded-lg' : 'p-px min-h-[18px]'
+                          isCalendarExpanded ? 'p-1 sm:p-2 min-h-[36px] sm:min-h-[60px] rounded-lg' : 'p-0.5 min-h-[28px]'
                         } ${
                           day.isToday 
                             ? 'ring-2 ring-primary ring-offset-1' 
@@ -608,11 +608,11 @@ export default function Dashboard() {
                               : 'bg-muted/20 hover:bg-muted/40'
                         } ${day.markets.length > 0 ? 'cursor-pointer hover:shadow-md' : ''}`}
                       >
-                        <span className={`font-medium leading-none ${isCalendarExpanded ? 'text-sm' : 'text-[11px]'}`}>
+                        <span className={`font-medium leading-none ${isCalendarExpanded ? 'text-sm' : 'text-xs'}`}>
                           {day.dayNumber}
                         </span>
                         {day.markets.length > 0 && (
-                          <div className={`flex gap-0.5 ${isCalendarExpanded ? 'mt-1' : 'mt-px'}`}>
+                          <div className={`flex gap-0.5 ${isCalendarExpanded ? 'mt-1' : 'mt-0.5'}`}>
                             {day.hasMyMarket && (
                               <div className={`rounded-full bg-primary ${isCalendarExpanded ? 'w-1.5 h-1.5' : 'w-1 h-1'}`}></div>
                             )}
