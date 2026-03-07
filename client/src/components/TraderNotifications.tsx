@@ -95,20 +95,26 @@ export default function TraderNotifications({ traderId }: TraderNotificationsPro
     }
   };
 
-  const handleNotificationClick = (notification: TraderNotification) => {
+  const handleNotificationClick = (e: React.MouseEvent, notification: TraderNotification) => {
+    e.stopPropagation();
+    e.preventDefault();
+
     if (!notification.isRead) {
       markAsReadMutation.mutate(notification.id);
     }
+
+    setOpen(false);
+
+    let target = '/notifications';
     if (notification.type === 'document_approved' || notification.type === 'document_rejected') {
-      setLocation('/documents');
-      setOpen(false);
+      target = '/documents';
     } else if (notification.type === 'market_accepted' || notification.type === 'market_rejected') {
-      setLocation('/schedule');
-      setOpen(false);
+      target = '/schedule';
     } else if (notification.type === 'message') {
-      setLocation('/messages');
-      setOpen(false);
+      target = '/messages';
     }
+
+    setTimeout(() => setLocation(target), 100);
   };
 
   const formatTime = (date: string | Date) => {
@@ -180,7 +186,7 @@ export default function TraderNotifications({ traderId }: TraderNotificationsPro
                   className={`w-full text-left px-4 py-3 hover:bg-muted/50 transition-colors ${
                     !notification.isRead ? 'bg-primary/5' : ''
                   }`}
-                  onClick={() => handleNotificationClick(notification)}
+                  onClick={(e) => handleNotificationClick(e, notification)}
                   data-testid={`notification-item-${notification.id}`}
                 >
                   <div className="flex gap-3">
