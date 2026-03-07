@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -12,6 +13,8 @@ import {
   ArrowUpCircle,
   Filter,
   XCircle,
+  ChevronDown,
+  User,
 } from "lucide-react";
 import { useParams } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -21,6 +24,241 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 
 type IssueStatus = "all" | "open" | "escalated" | "resolved";
+
+function TraderIssueGroup({
+  trader,
+  traderId,
+  traderIssues,
+  openCount,
+  escalatedCount,
+  resolvedCount,
+  defaultOpen,
+  getStatusBadge,
+  getDaysOpen,
+  actionIssueId,
+  actionType,
+  actionNotes,
+  setActionNotes,
+  handleAction,
+  submitAction,
+  updateIssueMutation,
+  setActionIssueId,
+  setActionType,
+}: {
+  trader: Trader | undefined;
+  traderId: string;
+  traderIssues: TraderCheckIssue[];
+  openCount: number;
+  escalatedCount: number;
+  resolvedCount: number;
+  defaultOpen: boolean;
+  getStatusBadge: (status: string) => React.ReactNode;
+  getDaysOpen: (flaggedDate: string) => number;
+  actionIssueId: string | null;
+  actionType: "resolve" | "escalate" | null;
+  actionNotes: string;
+  setActionNotes: (notes: string) => void;
+  handleAction: (issueId: string, type: "resolve" | "escalate") => void;
+  submitAction: () => void;
+  updateIssueMutation: { isPending: boolean };
+  setActionIssueId: (id: string | null) => void;
+  setActionType: (type: "resolve" | "escalate" | null) => void;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+
+  return (
+    <Collapsible open={open} onOpenChange={setOpen}>
+      <Card className="overflow-hidden" data-testid={`card-trader-group-${traderId}`}>
+        <CollapsibleTrigger asChild>
+          <div className="cursor-pointer flex items-center justify-between p-4 hover:bg-muted/50 transition-colors">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center shrink-0">
+                <User className="h-4 w-4 text-slate-500" />
+              </div>
+              <div>
+                <p className="font-semibold text-foreground" data-testid={`text-group-trader-name-${traderId}`}>
+                  {trader?.contactName || "Unknown Trader"}
+                  {trader?.businessName && (
+                    <span className="text-muted-foreground font-normal ml-2">
+                      ({trader.businessName})
+                    </span>
+                  )}
+                </p>
+                <div className="flex items-center gap-2 mt-0.5">
+                  {openCount > 0 && (
+                    <span className="text-xs font-medium text-red-600">{openCount} open</span>
+                  )}
+                  {escalatedCount > 0 && (
+                    <span className="text-xs font-medium text-orange-600">{escalatedCount} escalated</span>
+                  )}
+                  {resolvedCount > 0 && (
+                    <span className="text-xs font-medium text-green-600">{resolvedCount} resolved</span>
+                  )}
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Badge variant="secondary" className="text-xs">
+                {traderIssues.length} {traderIssues.length === 1 ? "issue" : "issues"}
+              </Badge>
+              <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
+            </div>
+          </div>
+        </CollapsibleTrigger>
+
+        <CollapsibleContent>
+          <div className="border-t px-4 pb-4 space-y-3 pt-3">
+            {traderIssues.map((issue) => {
+              const daysOpen = getDaysOpen(issue.flaggedDate);
+              const isActionTarget = actionIssueId === issue.id;
+
+              return (
+                <div
+                  key={issue.id}
+                  className={`rounded-lg border p-4 transition-all ${
+                    issue.status === "open" && daysOpen >= 3
+                      ? "border-red-300 bg-red-50/30"
+                      : issue.status === "escalated"
+                      ? "border-orange-300 bg-orange-50/30"
+                      : "border-slate-200"
+                  }`}
+                  data-testid={`card-issue-${issue.id}`}
+                >
+                  <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3">
+                    <div className="flex-1 space-y-2">
+                      <div className="flex items-center gap-3 flex-wrap">
+                        {getStatusBadge(issue.status)}
+                        <Badge variant="outline" className="text-xs">
+                          {issue.category}
+                        </Badge>
+                        {issue.status !== "resolved" && (
+                          <span
+                            className={`text-xs font-medium ${
+                              daysOpen >= 3 ? "text-red-600" : "text-muted-foreground"
+                            }`}
+                            data-testid={`text-days-open-${issue.id}`}
+                          >
+                            <Clock className="h-3 w-3 inline mr-1" />
+                            {daysOpen === 0
+                              ? "Flagged today"
+                              : daysOpen === 1
+                              ? "Flagged 1 day ago"
+                              : `Flagged ${daysOpen} days ago`}
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="text-sm text-foreground" data-testid={`text-issue-label-${issue.id}`}>
+                        {issue.label}
+                      </p>
+
+                      {issue.flaggedNotes && (
+                        <div className="text-sm text-muted-foreground bg-muted/50 rounded p-2">
+                          <span className="font-medium">Notes:</span> {issue.flaggedNotes}
+                        </div>
+                      )}
+
+                      {issue.escalationNotes && (
+                        <div className="text-sm text-orange-700 bg-orange-50 rounded p-2">
+                          <span className="font-medium">Escalation:</span> {issue.escalationNotes}
+                        </div>
+                      )}
+
+                      {issue.status === "resolved" && (
+                        <div className="text-sm text-green-700 bg-green-50 rounded p-2">
+                          <span className="font-medium">Resolved</span>
+                          {issue.resolvedBy && <> by {issue.resolvedBy}</>}
+                          {issue.resolvedDate && <> on {issue.resolvedDate}</>}
+                          {issue.resolutionNotes && <>: {issue.resolutionNotes}</>}
+                        </div>
+                      )}
+                    </div>
+
+                    {(issue.status === "open" || issue.status === "escalated") && (
+                      <div className="flex gap-2 lg:flex-col">
+                        <Button
+                          size="sm"
+                          variant="default"
+                          className="bg-green-600 hover:bg-green-700"
+                          onClick={() => handleAction(issue.id, "resolve")}
+                          data-testid={`button-resolve-${issue.id}`}
+                        >
+                          <CheckCircle2 className="h-4 w-4 mr-1" />
+                          Resolve
+                        </Button>
+                        {issue.status !== "escalated" && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="border-orange-300 text-orange-700 hover:bg-orange-50"
+                            onClick={() => handleAction(issue.id, "escalate")}
+                            data-testid={`button-escalate-${issue.id}`}
+                          >
+                            <ArrowUpCircle className="h-4 w-4 mr-1" />
+                            Escalate
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {isActionTarget && actionType && (
+                    <div className="mt-4 pt-4 border-t space-y-3">
+                      <p className="text-sm font-medium">
+                        {actionType === "resolve" ? "Resolution Notes" : "Escalation Notes"}
+                      </p>
+                      <Textarea
+                        placeholder={
+                          actionType === "resolve"
+                            ? "Describe how the issue was resolved..."
+                            : "Describe why this issue is being escalated..."
+                        }
+                        value={actionNotes}
+                        onChange={(e) => setActionNotes(e.target.value)}
+                        data-testid={`textarea-action-notes-${issue.id}`}
+                      />
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          onClick={submitAction}
+                          disabled={updateIssueMutation.isPending}
+                          className={
+                            actionType === "resolve"
+                              ? "bg-green-600 hover:bg-green-700"
+                              : "bg-orange-600 hover:bg-orange-700"
+                          }
+                          data-testid={`button-confirm-action-${issue.id}`}
+                        >
+                          {updateIssueMutation.isPending
+                            ? "Saving..."
+                            : actionType === "resolve"
+                            ? "Confirm Resolution"
+                            : "Confirm Escalation"}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            setActionIssueId(null);
+                            setActionType(null);
+                            setActionNotes("");
+                          }}
+                          data-testid={`button-cancel-action-${issue.id}`}
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </CollapsibleContent>
+      </Card>
+    </Collapsible>
+  );
+}
 
 export function IssuesView({ marketId }: { marketId: string }) {
   const { toast } = useToast();
@@ -272,7 +510,7 @@ export function IssuesView({ marketId }: { marketId: string }) {
         </div>
       </div>
 
-      <div className="space-y-4">
+      <div className="space-y-3">
         {issuesLoading ? (
           <Card>
             <CardContent className="p-8 text-center text-muted-foreground">
@@ -288,164 +526,54 @@ export function IssuesView({ marketId }: { marketId: string }) {
             </CardContent>
           </Card>
         ) : (
-          filteredIssues.map((issue) => {
-            const trader = traderMap.get(issue.traderId);
-            const daysOpen = getDaysOpen(issue.flaggedDate);
-            const isActionTarget = actionIssueId === issue.id;
+          (() => {
+            const grouped = new Map<string, TraderCheckIssue[]>();
+            for (const issue of filteredIssues) {
+              const list = grouped.get(issue.traderId) || [];
+              list.push(issue);
+              grouped.set(issue.traderId, list);
+            }
 
-            return (
-              <Card
-                key={issue.id}
-                className={`transition-all ${
-                  issue.status === "open" && daysOpen >= 3
-                    ? "border-red-300 bg-red-50/30"
-                    : issue.status === "escalated"
-                    ? "border-orange-300 bg-orange-50/30"
-                    : ""
-                }`}
-                data-testid={`card-issue-${issue.id}`}
-              >
-                <CardContent className="p-6">
-                  <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
-                    <div className="flex-1 space-y-2">
-                      <div className="flex items-center gap-3 flex-wrap">
-                        {getStatusBadge(issue.status)}
-                        <Badge variant="outline" className="text-xs">
-                          {issue.category}
-                        </Badge>
-                        {issue.status !== "resolved" && (
-                          <span
-                            className={`text-xs font-medium ${
-                              daysOpen >= 3 ? "text-red-600" : "text-muted-foreground"
-                            }`}
-                            data-testid={`text-days-open-${issue.id}`}
-                          >
-                            <Clock className="h-3 w-3 inline mr-1" />
-                            {daysOpen === 0
-                              ? "Flagged today"
-                              : daysOpen === 1
-                              ? "Flagged 1 day ago"
-                              : `Flagged ${daysOpen} days ago`}
-                          </span>
-                        )}
-                      </div>
+            const sortedGroups = Array.from(grouped.entries()).sort(([, a], [, b]) => {
+              const aHasActive = a.some(i => i.status === "open" || i.status === "escalated");
+              const bHasActive = b.some(i => i.status === "open" || i.status === "escalated");
+              if (aHasActive && !bHasActive) return -1;
+              if (!aHasActive && bHasActive) return 1;
+              return b.length - a.length;
+            });
 
-                      <div>
-                        <p className="font-semibold text-foreground" data-testid={`text-trader-name-${issue.id}`}>
-                          {trader?.contactName || "Unknown Trader"}
-                          {trader?.businessName && (
-                            <span className="text-muted-foreground font-normal ml-2">
-                              ({trader.businessName})
-                            </span>
-                          )}
-                        </p>
-                        <p className="text-sm text-foreground mt-1" data-testid={`text-issue-label-${issue.id}`}>
-                          {issue.label}
-                        </p>
-                      </div>
+            return sortedGroups.map(([traderId, traderIssues]) => {
+              const trader = traderMap.get(traderId);
+              const openCount = traderIssues.filter(i => i.status === "open").length;
+              const escalatedCount = traderIssues.filter(i => i.status === "escalated").length;
+              const resolvedCount = traderIssues.filter(i => i.status === "resolved").length;
+              const hasActiveIssues = openCount > 0 || escalatedCount > 0;
 
-                      {issue.flaggedNotes && (
-                        <div className="text-sm text-muted-foreground bg-muted/50 rounded p-2">
-                          <span className="font-medium">Notes:</span> {issue.flaggedNotes}
-                        </div>
-                      )}
-
-                      {issue.escalationNotes && (
-                        <div className="text-sm text-orange-700 bg-orange-50 rounded p-2">
-                          <span className="font-medium">Escalation:</span> {issue.escalationNotes}
-                        </div>
-                      )}
-
-                      {issue.status === "resolved" && (
-                        <div className="text-sm text-green-700 bg-green-50 rounded p-2">
-                          <span className="font-medium">Resolved</span>
-                          {issue.resolvedBy && <> by {issue.resolvedBy}</>}
-                          {issue.resolvedDate && <> on {issue.resolvedDate}</>}
-                          {issue.resolutionNotes && <>: {issue.resolutionNotes}</>}
-                        </div>
-                      )}
-                    </div>
-
-                    {(issue.status === "open" || issue.status === "escalated") && (
-                      <div className="flex gap-2 lg:flex-col">
-                        <Button
-                          size="sm"
-                          variant="default"
-                          className="bg-green-600 hover:bg-green-700"
-                          onClick={() => handleAction(issue.id, "resolve")}
-                          data-testid={`button-resolve-${issue.id}`}
-                        >
-                          <CheckCircle2 className="h-4 w-4 mr-1" />
-                          Resolve
-                        </Button>
-                        {issue.status !== "escalated" && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="border-orange-300 text-orange-700 hover:bg-orange-50"
-                            onClick={() => handleAction(issue.id, "escalate")}
-                            data-testid={`button-escalate-${issue.id}`}
-                          >
-                            <ArrowUpCircle className="h-4 w-4 mr-1" />
-                            Escalate
-                          </Button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  {isActionTarget && actionType && (
-                    <div className="mt-4 pt-4 border-t space-y-3">
-                      <p className="text-sm font-medium">
-                        {actionType === "resolve" ? "Resolution Notes" : "Escalation Notes"}
-                      </p>
-                      <Textarea
-                        placeholder={
-                          actionType === "resolve"
-                            ? "Describe how the issue was resolved..."
-                            : "Describe why this issue is being escalated..."
-                        }
-                        value={actionNotes}
-                        onChange={(e) => setActionNotes(e.target.value)}
-                        data-testid={`textarea-action-notes-${issue.id}`}
-                      />
-                      <div className="flex gap-2">
-                        <Button
-                          size="sm"
-                          onClick={submitAction}
-                          disabled={updateIssueMutation.isPending}
-                          className={
-                            actionType === "resolve"
-                              ? "bg-green-600 hover:bg-green-700"
-                              : "bg-orange-600 hover:bg-orange-700"
-                          }
-                          data-testid={`button-confirm-action-${issue.id}`}
-                        >
-                          {updateIssueMutation.isPending
-                            ? "Saving..."
-                            : actionType === "resolve"
-                            ? "Confirm Resolution"
-                            : "Confirm Escalation"}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => {
-                            setActionIssueId(null);
-                            setActionType(null);
-                            setActionNotes("");
-                          }}
-                          data-testid={`button-cancel-action-${issue.id}`}
-                        >
-                          Cancel
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            );
-          })
+              return (
+                <TraderIssueGroup
+                  key={traderId}
+                  trader={trader}
+                  traderId={traderId}
+                  traderIssues={traderIssues}
+                  openCount={openCount}
+                  escalatedCount={escalatedCount}
+                  resolvedCount={resolvedCount}
+                  defaultOpen={hasActiveIssues}
+                  getStatusBadge={getStatusBadge}
+                  getDaysOpen={getDaysOpen}
+                  actionIssueId={actionIssueId}
+                  actionType={actionType}
+                  actionNotes={actionNotes}
+                  setActionNotes={setActionNotes}
+                  handleAction={handleAction}
+                  submitAction={submitAction}
+                  updateIssueMutation={updateIssueMutation}
+                  setActionIssueId={setActionIssueId}
+                  setActionType={setActionType}
+                />
+              );
+            });
+          })()
         )}
       </div>
     </div>
