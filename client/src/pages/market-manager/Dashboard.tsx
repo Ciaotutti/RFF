@@ -14,7 +14,10 @@ import {
   ChevronRight,
   ClipboardList,
   XCircle,
-  UserCheck
+  UserCheck,
+  BookOpen,
+  Phone,
+  LogIn
 } from "lucide-react";
 import { Link, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
@@ -140,199 +143,78 @@ export default function MarketManagerDashboard() {
           </div>
         </div>
 
-        <div className="space-y-3">
-          <Link href={`${basePath}/traders`}>
-            <Card className="cursor-pointer hover:shadow-md transition-all duration-200 hover:bg-muted/30" data-testid="card-stat-attendance">
-              <CardContent className="flex items-center gap-4 p-4">
-                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-                  <Users className="h-5 w-5 text-primary" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-foreground">Attendance</p>
-                  <p className="text-xs text-muted-foreground">
-                    {tradersArrived}/{totalInvited} checked in · {checkinPercentage}%
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-lg font-bold text-foreground" data-testid="text-attendance">{tradersArrived}/{totalInvited}</span>
-                  <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                </div>
-              </CardContent>
-            </Card>
-          </Link>
+        <Card data-testid="card-general-stats">
+          <CardHeader className="pb-4">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-lg font-semibold">General Market Stats</CardTitle>
+              <Link href={`${basePath}/traders`}>
+                <Button variant="ghost" size="sm" className="text-primary" data-testid="button-view-all-traders">
+                  View All <ArrowRight className="h-4 w-4 ml-1" />
+                </Button>
+              </Link>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              <div className="flex items-center gap-4">
+                <Progress value={checkinPercentage} className="h-3 flex-1" />
+                <span className="text-sm font-medium text-muted-foreground min-w-[60px]" data-testid="text-attendance">{checkinPercentage}%</span>
+              </div>
 
-          <Link href={`${basePath}/opening`}>
-            <Card className="cursor-pointer hover:shadow-md transition-all duration-200 hover:bg-muted/30" data-testid="card-stat-opening">
-              <CardContent className="flex items-center gap-4 p-4">
-                <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${openingComplete ? "bg-green-100" : "bg-blue-100"}`}>
-                  <ClipboardCheck className={`h-5 w-5 ${openingComplete ? "text-green-600" : "text-blue-600"}`} />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-foreground">Opening Checks</p>
-                  <p className="text-xs text-muted-foreground">
-                    {openingComplete ? "All checks complete" : "Not started yet"}
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 py-4 border-t">
+                <div className="text-center">
+                  <p className="text-2xl font-bold text-emerald-600" data-testid="text-checked-in-count">{tradersCheckedIn}</p>
+                  <p className="text-sm text-muted-foreground flex items-center justify-center gap-1">
+                    <CheckCircle2 className="h-3 w-3" />
+                    Checked In
                   </p>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <Badge variant={openingComplete ? "default" : "secondary"} className={openingComplete ? "bg-green-600" : ""} data-testid="text-opening-status">
-                    {openingComplete ? "Done" : "Pending"}
-                  </Badge>
-                  <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                </div>
-              </CardContent>
-            </Card>
-          </Link>
-
-          <Link href={`${basePath}/trader-checks?view=issues`}>
-            <Card className={`cursor-pointer hover:shadow-md transition-all duration-200 hover:bg-muted/30 ${totalOpenIssues + totalEscalatedIssues > 0 ? "border-red-200" : ""}`} data-testid="card-stat-issues">
-              <CardContent className="flex items-center gap-4 p-4">
-                <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${totalOpenIssues + totalEscalatedIssues > 0 ? "bg-red-100" : "bg-green-100"}`}>
-                  {totalOpenIssues + totalEscalatedIssues > 0 ? (
-                    <AlertCircle className="h-5 w-5 text-red-600" />
-                  ) : (
-                    <CheckCircle2 className="h-5 w-5 text-green-600" />
-                  )}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-foreground">Open Issues</p>
-                  <p className="text-xs text-muted-foreground">
-                    {totalOpenIssues + totalEscalatedIssues > 0
-                      ? `${tradersWithIssues} ${tradersWithIssues === 1 ? "trader" : "traders"} affected`
-                      : "All clear"}
+                <div className="text-center">
+                  <p className="text-2xl font-bold text-amber-600" data-testid="text-late-count">{tradersLate}</p>
+                  <p className="text-sm text-muted-foreground flex items-center justify-center gap-1">
+                    <Clock className="h-3 w-3" />
+                    Late
                   </p>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className={`text-lg font-bold ${totalOpenIssues + totalEscalatedIssues > 0 ? "text-red-600" : "text-foreground"}`} data-testid="text-issues-count">
+                <div className="text-center">
+                  <p className="text-2xl font-bold text-red-600" data-testid="text-noshow-count">{tradersNoShow}</p>
+                  <p className="text-sm text-muted-foreground flex items-center justify-center gap-1">
+                    <XCircle className="h-3 w-3" />
+                    No Show
+                  </p>
+                </div>
+                <div className="text-center">
+                  <p className="text-2xl font-bold text-blue-600" data-testid="text-awaiting-count">{tradersAwaiting > 0 ? tradersAwaiting : 0}</p>
+                  <p className="text-sm text-muted-foreground flex items-center justify-center gap-1">
+                    <UserCheck className="h-3 w-3" />
+                    Awaiting
+                  </p>
+                </div>
+                <div className="text-center">
+                  <p className={`text-2xl font-bold ${totalOpenIssues + totalEscalatedIssues > 0 ? "text-red-600" : "text-green-600"}`} data-testid="text-issues-count">
                     {totalOpenIssues + totalEscalatedIssues}
-                  </span>
-                  <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                </div>
-              </CardContent>
-            </Card>
-          </Link>
-        </div>
-
-        <div className="grid lg:grid-cols-3 gap-6">
-          <Card className="lg:col-span-2">
-            <CardHeader className="pb-4">
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-lg font-semibold">Trader Attendance</CardTitle>
-                <Link href={`${basePath}/traders`}>
-                  <Button variant="ghost" size="sm" className="text-primary" data-testid="button-view-all-traders">
-                    View All <ArrowRight className="h-4 w-4 ml-1" />
-                  </Button>
-                </Link>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                <div className="flex items-center gap-4">
-                  <Progress value={checkinPercentage} className="h-3 flex-1" />
-                  <span className="text-sm font-medium text-muted-foreground min-w-[60px]">{checkinPercentage}%</span>
-                </div>
-                
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 py-4 border-t">
-                  <div className="text-center">
-                    <p className="text-2xl font-bold text-emerald-600" data-testid="text-checked-in-count">{tradersCheckedIn}</p>
-                    <p className="text-sm text-muted-foreground flex items-center justify-center gap-1">
-                      <CheckCircle2 className="h-3 w-3" />
-                      Checked In
-                    </p>
-                  </div>
-                  <div className="text-center">
-                    <p className="text-2xl font-bold text-amber-600" data-testid="text-late-count">{tradersLate}</p>
-                    <p className="text-sm text-muted-foreground flex items-center justify-center gap-1">
-                      <Clock className="h-3 w-3" />
-                      Late
-                    </p>
-                  </div>
-                  <div className="text-center">
-                    <p className="text-2xl font-bold text-red-600" data-testid="text-noshow-count">{tradersNoShow}</p>
-                    <p className="text-sm text-muted-foreground flex items-center justify-center gap-1">
-                      <XCircle className="h-3 w-3" />
-                      No Show
-                    </p>
-                  </div>
-                  <div className="text-center">
-                    <p className="text-2xl font-bold text-blue-600" data-testid="text-awaiting-count">{tradersAwaiting > 0 ? tradersAwaiting : 0}</p>
-                    <p className="text-sm text-muted-foreground flex items-center justify-center gap-1">
-                      <UserCheck className="h-3 w-3" />
-                      Awaiting
-                    </p>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <p className="text-sm font-medium text-foreground">Pending Arrivals:</p>
-                  {pendingTraders.length === 0 ? (
-                    <p className="text-sm text-muted-foreground italic py-2">No pending arrivals</p>
-                  ) : (
-                    pendingTraders.map((trader, idx) => (
-                      <div 
-                        key={idx} 
-                        className="flex items-center justify-between p-3 rounded-lg bg-amber-50 border border-amber-100"
-                        data-testid={`card-pending-trader-${idx}`}
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-md bg-amber-100 flex items-center justify-center">
-                            <Clock className="h-4 w-4 text-amber-600" />
-                          </div>
-                          <div>
-                            <p className="font-medium text-foreground">{trader.name}</p>
-                            <p className="text-sm text-muted-foreground">Stall {trader.stall}</p>
-                          </div>
-                        </div>
-                        <Badge variant="outline" className="border-amber-200 text-amber-700 bg-amber-50">
-                          Not Arrived
-                        </Badge>
-                      </div>
-                    ))
-                  )}
+                  </p>
+                  <p className="text-sm text-muted-foreground flex items-center justify-center gap-1">
+                    <AlertCircle className="h-3 w-3" />
+                    Open Issues
+                  </p>
                 </div>
               </div>
-            </CardContent>
-          </Card>
 
-          <Card>
-            <CardHeader className="pb-4">
-              <CardTitle className="text-lg font-semibold">Recent Activity</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {recentActivity.length === 0 ? (
-                  <p className="text-sm text-muted-foreground italic py-4 text-center">No activity yet today</p>
-                ) : (
-                  recentActivity.map((activity, idx) => (
-                    <div key={idx} className="flex gap-3" data-testid={`card-activity-${idx}`}>
-                      <div className="relative">
-                        <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
-                          activity.type === 'checkin' ? 'bg-primary/10' :
-                          activity.type === 'check' ? 'bg-blue-100' :
-                          activity.type === 'open' ? 'bg-green-100' : 'bg-muted'
-                        }`}>
-                          {activity.type === 'checkin' && <Users className="h-4 w-4 text-primary" />}
-                          {activity.type === 'check' && <ClipboardCheck className="h-4 w-4 text-blue-600" />}
-                          {activity.type === 'open' && <CheckCircle2 className="h-4 w-4 text-green-600" />}
-                          {activity.type === 'note' && <Clock className="h-4 w-4 text-muted-foreground" />}
-                        </div>
-                        {idx < recentActivity.length - 1 && (
-                          <div className="absolute left-4 top-8 w-px h-full bg-border" />
-                        )}
-                      </div>
-                      <div className="flex-1 pb-4">
-                        <div className="flex items-center justify-between">
-                          <p className="font-medium text-foreground text-sm">{activity.action}</p>
-                          <span className="text-xs text-muted-foreground">{activity.time}</span>
-                        </div>
-                        <p className="text-sm text-muted-foreground mt-0.5">{activity.detail}</p>
-                      </div>
-                    </div>
-                  ))
+              <div className="flex items-center gap-4 pt-2 border-t text-sm text-muted-foreground">
+                <span>Opening Checks: <Badge variant={openingComplete ? "default" : "secondary"} className={openingComplete ? "bg-green-600" : ""} data-testid="text-opening-status">{openingComplete ? "Done" : "Pending"}</Badge></span>
+                <span>·</span>
+                <span>Traders: {tradersArrived}/{totalInvited} arrived</span>
+                {pendingTraders.length > 0 && (
+                  <>
+                    <span>·</span>
+                    <span className="text-amber-600 font-medium">{pendingTraders.length} pending arrival{pendingTraders.length !== 1 ? "s" : ""}</span>
+                  </>
                 )}
               </div>
-            </CardContent>
-          </Card>
-        </div>
+            </div>
+          </CardContent>
+        </Card>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <Link href={`${basePath}/traders`}>
@@ -358,8 +240,8 @@ export default function MarketManagerDashboard() {
           <Link href={`${basePath}/diary`}>
             <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-blue-600 text-white" data-testid="card-quick-diary">
               <CardContent className="p-6">
-                <CheckCircle2 className="h-8 w-8 opacity-90 mb-3" />
-                <p className="font-semibold">Add Diary Entry</p>
+                <BookOpen className="h-8 w-8 opacity-90 mb-3" />
+                <p className="font-semibold">Site Diary</p>
                 <p className="text-sm opacity-80 mt-1">Record site events</p>
               </CardContent>
             </Card>
@@ -378,7 +260,77 @@ export default function MarketManagerDashboard() {
               </CardContent>
             </Card>
           </Link>
+
+          <Link href={`${basePath}/emergency`}>
+            <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-orange-600 text-white" data-testid="card-quick-emergency">
+              <CardContent className="p-6">
+                <Phone className="h-8 w-8 opacity-90 mb-3" />
+                <p className="font-semibold">Emergency Contacts</p>
+                <p className="text-sm opacity-80 mt-1">Key contacts & procedures</p>
+              </CardContent>
+            </Card>
+          </Link>
+
+          <Link href={`${basePath}/closing`}>
+            <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-purple-600 text-white" data-testid="card-quick-closing">
+              <CardContent className="p-6">
+                <ClipboardCheck className="h-8 w-8 opacity-90 mb-3" />
+                <p className="font-semibold">Closing Checklists</p>
+                <p className="text-sm opacity-80 mt-1">End of day tasks</p>
+              </CardContent>
+            </Card>
+          </Link>
+
+          <Link href={`${basePath}/shift`}>
+            <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-teal-600 text-white" data-testid="card-quick-shift">
+              <CardContent className="p-6">
+                <LogIn className="h-8 w-8 opacity-90 mb-3" />
+                <p className="font-semibold">Staff Sign In</p>
+                <p className="text-sm opacity-80 mt-1">Shift sign in & out</p>
+              </CardContent>
+            </Card>
+          </Link>
         </div>
+
+        <Card>
+          <CardHeader className="pb-4">
+            <CardTitle className="text-lg font-semibold">Recent Activity</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              {recentActivity.length === 0 ? (
+                <p className="text-sm text-muted-foreground italic py-4 text-center">No activity yet today</p>
+              ) : (
+                recentActivity.map((activity, idx) => (
+                  <div key={idx} className="flex gap-3" data-testid={`card-activity-${idx}`}>
+                    <div className="relative">
+                      <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
+                        activity.type === 'checkin' ? 'bg-primary/10' :
+                        activity.type === 'check' ? 'bg-blue-100' :
+                        activity.type === 'open' ? 'bg-green-100' : 'bg-muted'
+                      }`}>
+                        {activity.type === 'checkin' && <Users className="h-4 w-4 text-primary" />}
+                        {activity.type === 'check' && <ClipboardCheck className="h-4 w-4 text-blue-600" />}
+                        {activity.type === 'open' && <CheckCircle2 className="h-4 w-4 text-green-600" />}
+                        {activity.type === 'note' && <Clock className="h-4 w-4 text-muted-foreground" />}
+                      </div>
+                      {idx < recentActivity.length - 1 && (
+                        <div className="absolute left-4 top-8 w-px h-full bg-border" />
+                      )}
+                    </div>
+                    <div className="flex-1 pb-4">
+                      <div className="flex items-center justify-between">
+                        <p className="font-medium text-foreground text-sm">{activity.action}</p>
+                        <span className="text-xs text-muted-foreground">{activity.time}</span>
+                      </div>
+                      <p className="text-sm text-muted-foreground mt-0.5">{activity.detail}</p>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </CardContent>
+        </Card>
       </div>
     </MarketManagerLayout>
   );
