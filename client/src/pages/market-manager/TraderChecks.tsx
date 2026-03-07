@@ -600,25 +600,25 @@ export default function TraderChecks() {
                               {trader.business}
                             </p>
                             {getAttendanceBadge(attendanceStatus)}
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-5 px-1.5 text-xs border-primary/30 text-primary hover:bg-primary/10 flex-shrink-0"
+                              onClick={(e) => {
+                                const fullTrader = traders.find(t => t.id === trader.traderId);
+                                if (fullTrader) openTraderProfile(fullTrader, e);
+                              }}
+                              data-testid={`button-view-profile-${trader.traderId}`}
+                            >
+                              <User className="h-3 w-3 mr-0.5" />
+                              Profile
+                            </Button>
                           </div>
                           <p className="text-sm text-muted-foreground truncate">
                             {trader.name} · Stall {trader.stall}
                           </p>
                         </div>
                         <div className="flex items-center gap-2 flex-wrap justify-end">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-7 px-2.5 text-xs border-primary/30 text-primary hover:bg-primary/10"
-                            onClick={(e) => {
-                              const fullTrader = traders.find(t => t.id === trader.traderId);
-                              if (fullTrader) openTraderProfile(fullTrader, e);
-                            }}
-                            data-testid={`button-view-profile-${trader.traderId}`}
-                          >
-                            <User className="h-3.5 w-3.5 mr-1" />
-                            Profile
-                          </Button>
                           {hasOpenIssues && (
                             <Badge className="bg-red-100 text-red-700 text-xs gap-1" data-testid={`badge-open-issues-${trader.traderId}`}>
                               <AlertCircle className="h-3 w-3" />
