@@ -366,7 +366,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateTrader(id: string, trader: Partial<InsertTrader>): Promise<Trader | undefined> {
-    const [updated] = await db
+    const [updated] = await db()
       .update(traders)
       .set({ ...trader, updatedAt: new Date() })
       .where(eq(traders.id, id))
@@ -380,7 +380,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async searchTraders(query: string): Promise<Trader[]> {
-    return await db
+    return await db()
       .select()
       .from(traders)
       .where(
@@ -409,7 +409,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateEmployee(id: string, employee: Partial<InsertEmployee>): Promise<Employee | undefined> {
-    const [updated] = await db
+    const [updated] = await db()
       .update(employees)
       .set(employee)
       .where(eq(employees.id, id))
@@ -443,7 +443,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateMarketCategory(id: string, category: Partial<InsertMarketCategory>): Promise<MarketCategory | undefined> {
-    const [updated] = await db
+    const [updated] = await db()
       .update(marketCategories)
       .set({ ...category, updatedAt: new Date() })
       .where(eq(marketCategories.id, id))
@@ -485,7 +485,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateMarket(id: string, market: Partial<InsertMarket>): Promise<Market | undefined> {
-    const [updated] = await db
+    const [updated] = await db()
       .update(markets)
       .set({ ...market, updatedAt: new Date() })
       .where(eq(markets.id, id))
@@ -653,7 +653,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateInvitation(id: string, invitation: Partial<InsertTraderMarketInvitation>): Promise<TraderMarketInvitation | undefined> {
-    const [updated] = await db
+    const [updated] = await db()
       .update(traderMarketInvitations)
       .set({ ...invitation, respondedAt: new Date() })
       .where(eq(traderMarketInvitations.id, id))
@@ -689,7 +689,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateStall(id: string, stall: Partial<InsertStall>): Promise<Stall | undefined> {
-    const [updated] = await db
+    const [updated] = await db()
       .update(stalls)
       .set({ ...stall, updatedAt: new Date() })
       .where(eq(stalls.id, id))
@@ -718,7 +718,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateMessageTemplate(id: string, template: Partial<InsertMessageTemplate>): Promise<MessageTemplate | undefined> {
-    const [updated] = await db
+    const [updated] = await db()
       .update(messageTemplates)
       .set({ ...template, updatedAt: new Date() })
       .where(eq(messageTemplates.id, id))
@@ -750,7 +750,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateMessage(id: string, message: Partial<InsertMessage>): Promise<Message | undefined> {
-    const [updated] = await db
+    const [updated] = await db()
       .update(messages)
       .set(message)
       .where(eq(messages.id, id))
@@ -774,7 +774,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getTraderMessagesWithDetails(traderId: string): Promise<(TraderMessage & { message: Message })[]> {
-    const results = await db
+    const results = await db()
       .select()
       .from(traderMessages)
       .innerJoin(messages, eq(traderMessages.messageId, messages.id))
@@ -788,7 +788,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getUnreadTraderMessages(traderId: string): Promise<(TraderMessage & { message: Message })[]> {
-    const results = await db
+    const results = await db()
       .select()
       .from(traderMessages)
       .innerJoin(messages, eq(traderMessages.messageId, messages.id))
@@ -805,7 +805,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getUnacknowledgedAlerts(traderId: string): Promise<(TraderMessage & { message: Message })[]> {
-    const results = await db
+    const results = await db()
       .select()
       .from(traderMessages)
       .innerJoin(messages, eq(traderMessages.messageId, messages.id))
@@ -828,7 +828,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async markAsRead(id: string): Promise<TraderMessage | undefined> {
-    const [updated] = await db
+    const [updated] = await db()
       .update(traderMessages)
       .set({ isRead: true, readAt: new Date() })
       .where(eq(traderMessages.id, id))
@@ -837,7 +837,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async markAsAcknowledged(id: string): Promise<TraderMessage | undefined> {
-    const [updated] = await db
+    const [updated] = await db()
       .update(traderMessages)
       .set({ isAcknowledged: true, acknowledgedAt: new Date(), isRead: true, readAt: new Date() })
       .where(eq(traderMessages.id, id))
@@ -846,7 +846,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getUnreadCount(traderId: string): Promise<number> {
-    const result = await db
+    const result = await db()
       .select({ count: sql<number>`count(*)` })
       .from(traderMessages)
       .where(and(
@@ -897,7 +897,7 @@ export class DatabaseStorage implements IStorage {
     const updateData: Record<string, any> = { status, updatedAt: new Date() };
     if (tags?.primaryTag) updateData.primaryTag = tags.primaryTag;
     if (tags?.subTags) updateData.subTags = tags.subTags;
-    const [updated] = await db
+    const [updated] = await db()
       .update(traderApplications)
       .set(updateData)
       .where(eq(traderApplications.id, id))
@@ -992,7 +992,7 @@ export class DatabaseStorage implements IStorage {
 
   // Daily summary operations
   async getAllDailySummaries(): Promise<(DailySummary & { marketName: string; marketDate: string })[]> {
-    const results = await db
+    const results = await db()
       .select({
         summary: dailySummaries,
         marketName: markets.name,
@@ -1547,7 +1547,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateStaffMember(id: string, staff: Partial<InsertStaffMember>): Promise<StaffMember | undefined> {
-    const [updated] = await db
+    const [updated] = await db()
       .update(staffMembers)
       .set({ ...staff, updatedAt: new Date() })
       .where(eq(staffMembers.id, id))

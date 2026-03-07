@@ -247,3 +247,8 @@ Unique email constraints are enforced at both the database level (unique indexes
 - **Vite**
 - **tsx**
 - **esbuild**
+
+## Bug Fixes
+
+### db() Function Call Fix (March 2026)
+Fixed 18 instances in `server/storage.ts` where `await db` was used instead of `await db()`. Since `db` is a function (wrapper around `getDb()`), omitting the parentheses caused runtime errors (`db.update is not a function`) whenever those storage methods were invoked. Affected methods included `updateTrader`, `searchTraders`, `updateEmployee`, `updateMarketCategory`, `updateMarket`, `updateInvitation`, `updateStall`, `updateMessageTemplate`, `updateMessage`, `markTraderMessagesAsRead`, `markTraderMessageAsDelivered`, `deleteTraderMessage`, `updateTraderApplicationStatus`, `getTraderMessages` (multiple variants), and `updateStaffMember`.
