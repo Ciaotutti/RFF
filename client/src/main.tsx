@@ -5,14 +5,46 @@ import "./index.css";
 createRoot(document.getElementById("root")!).render(<App />);
 
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').then((registration) => {
-      registration.update();
-      setInterval(() => registration.update(), 60 * 1000);
-    }).catch(() => {});
-  });
+  let refreshing = false;
 
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    window.location.reload();
+    if (!refreshing) {
+      refreshing = true;
+      window.location.reload();
+    }
+  });
+
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then((registration) => {
+      registration.update();
+      setInterval(() => registration.update(), 60 * 1000);
+
+      const awaitStateChange = (sw: ServiceWorker) => {
+        sw.addEventListener('statechange', () => {
+          if (sw.state === 'activated') {
+            if (!refreshing) {
+              refreshing = true;
+              window.location.reload();
+            }
+          }
+        });
+      };
+
+      if (registration.waiting) {
+        registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+      }
+
+      registration.addEventListener('updatefound', () => {
+        const newSW = registration.installing;
+        if (newSW) {
+          awaitStateChange(newSW);
+          newSW.addEventListener('statechange', () => {
+            if (newSW.state === 'installed' && navigator.serviceWorker.controller) {
+              newSW.postMessage({ type: 'SKIP_WAITING' });
+            }
+          });
+        }
+      });
+    }).catch(() => {});
   });
 }
