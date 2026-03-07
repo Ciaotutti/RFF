@@ -6,15 +6,14 @@ import { Progress } from "@/components/ui/progress";
 import { 
   ClipboardCheck, 
   Users, 
-  AlertTriangle,
   AlertCircle,
   CheckCircle2,
   Clock,
   TrendingUp,
   ArrowRight,
+  ChevronRight,
   ClipboardList,
   XCircle,
-  Building2,
   UserCheck
 } from "lucide-react";
 import { Link, useParams } from "wouter";
@@ -123,105 +122,90 @@ export default function MarketManagerDashboard() {
     <MarketManagerLayout>
       <div className="space-y-8">
         <div className="bg-primary/5 border-l-4 border-primary rounded-lg p-4 mb-6">
-          <h1 className="text-3xl font-serif font-bold text-foreground" data-testid="text-page-title">
-            {market?.name || "Market Dashboard"}
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            {market?.date ? `Event date: ${market.date}` : "Select a market to get started"}
-          </p>
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-3xl font-serif font-bold text-foreground" data-testid="text-page-title">
+                {market?.name || "Market Dashboard"}
+              </h1>
+              <p className="text-muted-foreground mt-1">
+                {market?.date ? `Event date: ${market.date}` : "Select a market to get started"}
+              </p>
+            </div>
+            {marketCapacity > 0 && (
+              <div className="text-right" data-testid="text-capacity">
+                <p className="text-2xl font-bold text-primary">{marketCapacity}</p>
+                <p className="text-xs text-muted-foreground">stalls</p>
+              </div>
+            )}
+          </div>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card className="border-l-4 border-primary/20">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">Market Capacity</p>
-                  <p className="text-3xl font-bold text-foreground mt-1" data-testid="text-capacity">
-                    {marketCapacity}
-                  </p>
-                  <p className="text-sm text-muted-foreground mt-1 flex items-center gap-1">
-                    <Building2 className="h-3 w-3" />
-                    Total stalls
+        <div className="space-y-3">
+          <Link href={`${basePath}/traders`}>
+            <Card className="cursor-pointer hover:shadow-md transition-all duration-200 hover:bg-muted/30" data-testid="card-stat-attendance">
+              <CardContent className="flex items-center gap-4 p-4">
+                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                  <Users className="h-5 w-5 text-primary" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-foreground">Attendance</p>
+                  <p className="text-xs text-muted-foreground">
+                    {tradersArrived}/{totalInvited} checked in · {checkinPercentage}%
                   </p>
                 </div>
-                <div className="w-12 h-12 rounded-lg bg-slate-100 flex items-center justify-center">
-                  <Building2 className="h-6 w-6 text-slate-600" />
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-lg font-bold text-foreground" data-testid="text-attendance">{tradersArrived}/{totalInvited}</span>
+                  <ChevronRight className="h-4 w-4 text-muted-foreground" />
                 </div>
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          </Link>
 
-          <Card className="border-l-4 border-primary/20">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">Attendance</p>
-                  <p className="text-3xl font-bold text-foreground mt-1" data-testid="text-attendance">
-                    {tradersArrived}/{totalInvited}
-                  </p>
-                  <p className="text-sm text-muted-foreground mt-1 flex items-center gap-1">
-                    <TrendingUp className="h-3 w-3" />
-                    {checkinPercentage}% checked in
+          <Link href={`${basePath}/opening`}>
+            <Card className="cursor-pointer hover:shadow-md transition-all duration-200 hover:bg-muted/30" data-testid="card-stat-opening">
+              <CardContent className="flex items-center gap-4 p-4">
+                <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${openingComplete ? "bg-green-100" : "bg-blue-100"}`}>
+                  <ClipboardCheck className={`h-5 w-5 ${openingComplete ? "text-green-600" : "text-blue-600"}`} />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-foreground">Opening Checks</p>
+                  <p className="text-xs text-muted-foreground">
+                    {openingComplete ? "All checks complete" : "Not started yet"}
                   </p>
                 </div>
-                <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center">
-                  <Users className="h-6 w-6 text-primary" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-l-4 border-primary/20">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">Opening Checks</p>
-                  <p className="text-3xl font-bold text-foreground mt-1" data-testid="text-opening-status">
+                <div className="flex items-center gap-2 shrink-0">
+                  <Badge variant={openingComplete ? "default" : "secondary"} className={openingComplete ? "bg-green-600" : ""} data-testid="text-opening-status">
                     {openingComplete ? "Done" : "Pending"}
-                  </p>
-                  <p className="text-sm text-muted-foreground mt-1 flex items-center gap-1">
-                    <Clock className="h-3 w-3" />
-                    {openingComplete ? "Complete" : "Not started"}
-                  </p>
+                  </Badge>
+                  <ChevronRight className="h-4 w-4 text-muted-foreground" />
                 </div>
-                <div className="w-12 h-12 rounded-lg bg-blue-100 flex items-center justify-center">
-                  <ClipboardCheck className="h-6 w-6 text-blue-600" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          </Link>
 
           <Link href={`${basePath}/trader-checks?view=issues`}>
-            <Card className={`cursor-pointer hover:shadow-md transition-shadow h-full border-l-4 border-primary/20 ${totalOpenIssues + totalEscalatedIssues > 0 ? "border-red-200" : ""}`} data-testid="card-stat-issues">
-              <CardContent className="p-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-muted-foreground">Open Issues</p>
-                    <p className={`text-3xl font-bold mt-1 ${totalOpenIssues + totalEscalatedIssues > 0 ? "text-red-600" : "text-foreground"}`} data-testid="text-issues-count">
-                      {totalOpenIssues + totalEscalatedIssues}
-                    </p>
-                    <p className="text-sm text-muted-foreground mt-1 flex items-center gap-1">
-                      {totalOpenIssues + totalEscalatedIssues > 0 ? (
-                        <>
-                          <AlertCircle className="h-3 w-3 text-red-500" />
-                          {tradersWithIssues} {tradersWithIssues === 1 ? "trader" : "traders"} affected
-                        </>
-                      ) : (
-                        <>
-                          <CheckCircle2 className="h-3 w-3 text-green-500" />
-                          All clear
-                        </>
-                      )}
-                    </p>
-                  </div>
-                  <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${totalOpenIssues + totalEscalatedIssues > 0 ? "bg-red-100" : "bg-green-100"}`}>
-                    {totalOpenIssues + totalEscalatedIssues > 0 ? (
-                      <AlertCircle className="h-6 w-6 text-red-600" />
-                    ) : (
-                      <CheckCircle2 className="h-6 w-6 text-green-600" />
-                    )}
-                  </div>
+            <Card className={`cursor-pointer hover:shadow-md transition-all duration-200 hover:bg-muted/30 ${totalOpenIssues + totalEscalatedIssues > 0 ? "border-red-200" : ""}`} data-testid="card-stat-issues">
+              <CardContent className="flex items-center gap-4 p-4">
+                <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${totalOpenIssues + totalEscalatedIssues > 0 ? "bg-red-100" : "bg-green-100"}`}>
+                  {totalOpenIssues + totalEscalatedIssues > 0 ? (
+                    <AlertCircle className="h-5 w-5 text-red-600" />
+                  ) : (
+                    <CheckCircle2 className="h-5 w-5 text-green-600" />
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-foreground">Open Issues</p>
+                  <p className="text-xs text-muted-foreground">
+                    {totalOpenIssues + totalEscalatedIssues > 0
+                      ? `${tradersWithIssues} ${tradersWithIssues === 1 ? "trader" : "traders"} affected`
+                      : "All clear"}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className={`text-lg font-bold ${totalOpenIssues + totalEscalatedIssues > 0 ? "text-red-600" : "text-foreground"}`} data-testid="text-issues-count">
+                    {totalOpenIssues + totalEscalatedIssues}
+                  </span>
+                  <ChevronRight className="h-4 w-4 text-muted-foreground" />
                 </div>
               </CardContent>
             </Card>
