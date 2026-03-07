@@ -12,11 +12,14 @@ import {
   Clock,
   TrendingUp,
   ArrowRight,
-  ClipboardList
+  ClipboardList,
+  XCircle,
+  Building2,
+  UserCheck
 } from "lucide-react";
 import { Link, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import type { Market, TraderCheckIn } from "@shared/schema";
+import type { Market, TraderCheckIn, TraderMarketInvitation, Trader } from "@shared/schema";
 
 interface IssueSummary {
   traderId: string;
@@ -48,6 +51,24 @@ export default function MarketManagerDashboard() {
     },
   });
 
+  const { data: invitations = [] } = useQuery<TraderMarketInvitation[]>({
+    queryKey: [`/api/invitations/market/${marketId}`],
+    queryFn: async () => {
+      const res = await fetch(`/api/invitations/market/${marketId}`);
+      if (!res.ok) throw new Error("Failed to fetch invitations");
+      return res.json();
+    },
+  });
+
+  const { data: traders = [] } = useQuery<Trader[]>({
+    queryKey: ["/api/traders"],
+    queryFn: async () => {
+      const res = await fetch("/api/traders");
+      if (!res.ok) throw new Error("Failed to fetch traders");
+      return res.json();
+    },
+  });
+
   const { data: issueSummary = [] } = useQuery<IssueSummary[]>({
     queryKey: ["/api/markets", marketId, "issues-summary"],
     queryFn: async () => {
@@ -61,28 +82,46 @@ export default function MarketManagerDashboard() {
   const totalEscalatedIssues = issueSummary.reduce((sum, s) => sum + s.escalated, 0);
   const tradersWithIssues = issueSummary.filter(s => s.open > 0 || s.escalated > 0).length;
 
-  const tradersCheckedIn = checkIns.filter(c => c.status === "checked-in" || c.status === "late").length;
-  const expectedTraders = checkIns.filter(c => c.status === "expected" || c.status === "checked-in" || c.status === "late").length;
+  const acceptedInvitations = invitations.filter(inv => inv.status === "accepted");
+  const totalInvited = acceptedInvitations.length;
 
-  const stats = {
-    tradersCheckedIn,
-    totalTraders: expectedTraders > 0 ? expectedTraders : (market?.capacity ? parseInt(market.capacity, 10) : 0),
-    openingComplete: false,
-    closingComplete: false,
-  };
+  const checkInMap = new Map<string, TraderCheckIn>();
+  for (const ci of checkIns) {
+    checkInMap.set(ci.traderId, ci);
+  }
+
+  const tradersCheckedIn = checkIns.filter(c => c.status === "checked-in").length;
+  const tradersLate = checkIns.filter(c => c.status === "late").length;
+  const tradersNoShow = checkIns.filter(c => c.status === "no-show").length;
+  const tradersArrived = tradersCheckedIn + tradersLate;
+  const tradersAwaiting = totalInvited - tradersArrived - tradersNoShow;
+
+  const checkinPercentage = totalInvited > 0 
+    ? Math.round((tradersArrived / totalInvited) * 100) 
+    : 0;
+
+  const marketCapacity = market?.capacity ? parseInt(market.capacity, 10) : 0;
+
+  const pendingTraders = acceptedInvitations
+    .filter(inv => {
+      const ci = checkInMap.get(inv.traderId);
+      return !ci || ci.status === "expected";
+    })
+    .map(inv => {
+      const trader = traders.find(t => t.id === inv.traderId);
+      return {
+        name: trader?.businessName || "Unknown",
+        stall: inv.stallNumber || "—",
+      };
+    });
 
   const recentActivity: { time: string; action: string; detail: string; type: string }[] = [];
 
-  const pendingTraders: { name: string; stall: string; status: string }[] = [];
-  
-  const checkinPercentage = stats.totalTraders > 0 
-    ? Math.round((stats.tradersCheckedIn / stats.totalTraders) * 100) 
-    : 0;
+  const openingComplete = false;
 
   return (
     <MarketManagerLayout>
       <div className="space-y-8">
-        {/* Header */}
         <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
           <div>
             <h1 className="text-3xl font-serif font-bold text-foreground" data-testid="text-page-title">
@@ -94,15 +133,34 @@ export default function MarketManagerDashboard() {
           </div>
         </div>
 
-        {/* Quick Stats */}
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <Card>
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-muted-foreground">Traders Today</p>
-                  <p className="text-3xl font-bold text-foreground mt-1" data-testid="text-traders-count">
-                    {stats.tradersCheckedIn}/{stats.totalTraders}
+                  <p className="text-sm font-medium text-muted-foreground">Market Capacity</p>
+                  <p className="text-3xl font-bold text-foreground mt-1" data-testid="text-capacity">
+                    {marketCapacity}
+                  </p>
+                  <p className="text-sm text-muted-foreground mt-1 flex items-center gap-1">
+                    <Building2 className="h-3 w-3" />
+                    Total stalls
+                  </p>
+                </div>
+                <div className="w-12 h-12 rounded-lg bg-slate-100 flex items-center justify-center">
+                  <Building2 className="h-6 w-6 text-slate-600" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="p-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-muted-foreground">Attendance</p>
+                  <p className="text-3xl font-bold text-foreground mt-1" data-testid="text-attendance">
+                    {tradersArrived}/{totalInvited}
                   </p>
                   <p className="text-sm text-muted-foreground mt-1 flex items-center gap-1">
                     <TrendingUp className="h-3 w-3" />
@@ -122,11 +180,11 @@ export default function MarketManagerDashboard() {
                 <div>
                   <p className="text-sm font-medium text-muted-foreground">Opening Checks</p>
                   <p className="text-3xl font-bold text-foreground mt-1" data-testid="text-opening-status">
-                    {stats.openingComplete ? "Done" : "Pending"}
+                    {openingComplete ? "Done" : "Pending"}
                   </p>
                   <p className="text-sm text-muted-foreground mt-1 flex items-center gap-1">
                     <Clock className="h-3 w-3" />
-                    {stats.openingComplete ? "Complete" : "Not started"}
+                    {openingComplete ? "Complete" : "Not started"}
                   </p>
                 </div>
                 <div className="w-12 h-12 rounded-lg bg-blue-100 flex items-center justify-center">
@@ -137,7 +195,7 @@ export default function MarketManagerDashboard() {
           </Card>
 
           <Link href={`${basePath}/trader-checks?view=issues`}>
-            <Card className={`cursor-pointer hover:shadow-md transition-shadow ${totalOpenIssues + totalEscalatedIssues > 0 ? "border-red-200" : ""}`} data-testid="card-stat-issues">
+            <Card className={`cursor-pointer hover:shadow-md transition-shadow h-full ${totalOpenIssues + totalEscalatedIssues > 0 ? "border-red-200" : ""}`} data-testid="card-stat-issues">
               <CardContent className="p-6">
                 <div className="flex items-center justify-between">
                   <div>
@@ -172,13 +230,11 @@ export default function MarketManagerDashboard() {
           </Link>
         </div>
 
-        {/* Main Grid */}
         <div className="grid lg:grid-cols-3 gap-6">
-          {/* Trader Check-in Progress */}
           <Card className="lg:col-span-2">
             <CardHeader className="pb-4">
               <div className="flex items-center justify-between">
-                <CardTitle className="text-lg font-semibold">Trader Check-In Progress</CardTitle>
+                <CardTitle className="text-lg font-semibold">Trader Attendance</CardTitle>
                 <Link href={`${basePath}/traders`}>
                   <Button variant="ghost" size="sm" className="text-primary" data-testid="button-view-all-traders">
                     View All <ArrowRight className="h-4 w-4 ml-1" />
@@ -193,18 +249,34 @@ export default function MarketManagerDashboard() {
                   <span className="text-sm font-medium text-muted-foreground min-w-[60px]">{checkinPercentage}%</span>
                 </div>
                 
-                <div className="grid grid-cols-3 gap-4 py-4 border-t">
+                <div className="grid grid-cols-4 gap-4 py-4 border-t">
                   <div className="text-center">
-                    <p className="text-2xl font-bold text-primary">{stats.tradersCheckedIn}</p>
-                    <p className="text-sm text-muted-foreground">Checked In</p>
+                    <p className="text-2xl font-bold text-emerald-600" data-testid="text-checked-in-count">{tradersCheckedIn}</p>
+                    <p className="text-sm text-muted-foreground flex items-center justify-center gap-1">
+                      <CheckCircle2 className="h-3 w-3" />
+                      Checked In
+                    </p>
                   </div>
                   <div className="text-center">
-                    <p className="text-2xl font-bold text-amber-600">{stats.totalTraders - stats.tradersCheckedIn}</p>
-                    <p className="text-sm text-muted-foreground">Expected</p>
+                    <p className="text-2xl font-bold text-amber-600" data-testid="text-late-count">{tradersLate}</p>
+                    <p className="text-sm text-muted-foreground flex items-center justify-center gap-1">
+                      <Clock className="h-3 w-3" />
+                      Late
+                    </p>
                   </div>
                   <div className="text-center">
-                    <p className="text-2xl font-bold text-muted-foreground">{pendingTraders.length}</p>
-                    <p className="text-sm text-muted-foreground">Pending</p>
+                    <p className="text-2xl font-bold text-red-600" data-testid="text-noshow-count">{tradersNoShow}</p>
+                    <p className="text-sm text-muted-foreground flex items-center justify-center gap-1">
+                      <XCircle className="h-3 w-3" />
+                      No Show
+                    </p>
+                  </div>
+                  <div className="text-center">
+                    <p className="text-2xl font-bold text-blue-600" data-testid="text-awaiting-count">{tradersAwaiting > 0 ? tradersAwaiting : 0}</p>
+                    <p className="text-sm text-muted-foreground flex items-center justify-center gap-1">
+                      <UserCheck className="h-3 w-3" />
+                      Awaiting
+                    </p>
                   </div>
                 </div>
 
@@ -239,7 +311,6 @@ export default function MarketManagerDashboard() {
             </CardContent>
           </Card>
 
-          {/* Recent Activity */}
           <Card>
             <CardHeader className="pb-4">
               <CardTitle className="text-lg font-semibold">Recent Activity</CardTitle>
@@ -281,14 +352,13 @@ export default function MarketManagerDashboard() {
           </Card>
         </div>
 
-        {/* Quick Actions */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <Link href={`${basePath}/traders`}>
             <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-primary text-primary-foreground" data-testid="card-quick-checkin">
               <CardContent className="p-6">
                 <Users className="h-8 w-8 opacity-90 mb-3" />
                 <p className="font-semibold">Check In Trader</p>
-                <p className="text-sm opacity-80 mt-1">{stats.totalTraders - stats.tradersCheckedIn} traders remaining</p>
+                <p className="text-sm opacity-80 mt-1">{pendingTraders.length} traders remaining</p>
               </CardContent>
             </Card>
           </Link>
