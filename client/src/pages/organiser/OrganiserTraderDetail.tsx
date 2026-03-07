@@ -162,6 +162,7 @@ export default function OrganiserTraderDetail() {
   const [messageSubject, setMessageSubject] = useState("");
   const [messageContent, setMessageContent] = useState("");
   const [sendingMessage, setSendingMessage] = useState(false);
+  const [activeDetailTab, setActiveDetailTab] = useState("profile");
   const [conversationThreads, setConversationThreads] = useState<ConversationThread[]>([]);
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
   const [threadMessages, setThreadMessages] = useState<ConversationMessage[]>([]);
@@ -926,8 +927,24 @@ export default function OrganiserTraderDetail() {
           </div>
 
           <div className="lg:col-span-2">
-            <Tabs defaultValue="profile">
-              <TabsList className="w-full justify-start border-b rounded-none h-auto p-0 bg-transparent flex-wrap">
+            <Tabs value={activeDetailTab} onValueChange={setActiveDetailTab}>
+              <div className="lg:hidden mb-4">
+                <Select value={activeDetailTab} onValueChange={setActiveDetailTab}>
+                  <SelectTrigger className="w-full" data-testid="select-trader-tab">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="profile" data-testid="option-tab-profile">Trader Profile</SelectItem>
+                    <SelectItem value="notes" data-testid="option-tab-notes">
+                      Notes{traderNotes.length > 0 ? ` (${traderNotes.length})` : ''}
+                    </SelectItem>
+                    <SelectItem value="documents" data-testid="option-tab-documents">Documents & Compliance</SelectItem>
+                    <SelectItem value="bookings" data-testid="option-tab-bookings">Booking History</SelectItem>
+                    <SelectItem value="scorecard" data-testid="option-tab-scorecard">Scorecard</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <TabsList className="hidden lg:flex w-full justify-start border-b rounded-none h-auto p-0 bg-transparent">
                 <TabsTrigger 
                   value="profile" 
                   className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3"
