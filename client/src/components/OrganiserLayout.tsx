@@ -90,7 +90,7 @@ export default function OrganiserLayout({ children }: LayoutProps) {
       {/* Sidebar */}
       <aside 
         className={cn(
-          "fixed inset-y-0 left-0 z-50 w-64 bg-sidebar text-sidebar-foreground transition-transform duration-300 lg:translate-x-0 lg:static border-r border-sidebar-border shadow-xl flex flex-col",
+          "fixed inset-y-0 left-0 z-50 w-64 bg-sidebar text-sidebar-foreground transition-transform duration-300 lg:translate-x-0 lg:static border-r border-sidebar-border shadow-xl flex flex-col pt-[env(safe-area-inset-top)]",
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
@@ -168,7 +168,7 @@ export default function OrganiserLayout({ children }: LayoutProps) {
       {/* Main Content */}
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Header */}
-        <header className="h-16 border-b bg-background flex items-center justify-between px-4 lg:px-8 sticky top-0 z-30">
+        <header className="min-h-16 border-b bg-background flex items-center justify-between px-4 lg:px-8 sticky top-0 z-30 pt-[env(safe-area-inset-top)]">
           <div className="flex items-center gap-4">
             <Button variant="ghost" size="icon" aria-label="Open menu" className="lg:hidden" onClick={() => setSidebarOpen(true)}>
               <Menu className="h-6 w-6" />

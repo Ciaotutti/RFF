@@ -71,7 +71,7 @@ export default function Layout({ children }: LayoutProps) {
       {/* Sidebar */}
       <aside 
         className={cn(
-          "fixed inset-y-0 left-0 z-50 w-64 bg-sidebar text-sidebar-foreground transition-transform duration-300 lg:translate-x-0 lg:static border-r border-sidebar-border shadow-xl",
+          "fixed inset-y-0 left-0 z-50 w-64 bg-sidebar text-sidebar-foreground transition-transform duration-300 lg:translate-x-0 lg:static border-r border-sidebar-border shadow-xl pt-[env(safe-area-inset-top)]",
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
@@ -138,7 +138,7 @@ export default function Layout({ children }: LayoutProps) {
       {/* Main Content */}
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Mobile Header */}
-        <div className="lg:hidden p-4 border-b bg-white flex items-center justify-between shadow-sm sticky top-0 z-30">
+        <div className="lg:hidden p-4 border-b bg-white flex items-center justify-between shadow-sm sticky top-0 z-30 pt-[max(1rem,env(safe-area-inset-top))]">
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="icon" aria-label="Open menu" onClick={() => setSidebarOpen(true)}>
               <Menu className="h-6 w-6" />
