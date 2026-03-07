@@ -148,7 +148,7 @@ export default function OrganiserApprovals() {
         {documents.map((doc) => (
           <Card key={doc.id} className="hover:shadow-md transition-shadow" data-testid={`card-document-${doc.id}`}>
             <CardContent className="p-4">
-              <div className="flex items-center justify-between gap-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-4 min-w-0 flex-1">
                   <div className={`h-10 w-10 rounded-full flex items-center justify-center flex-shrink-0 ${
                     type === 'pending' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'
@@ -179,7 +179,7 @@ export default function OrganiserApprovals() {
                   </div>
                 </div>
                 
-                <div className="flex items-center gap-2 flex-shrink-0">
+                <div className="flex items-center gap-2 flex-wrap">
                   {doc.fileUrl && (
                     <>
                       <Button

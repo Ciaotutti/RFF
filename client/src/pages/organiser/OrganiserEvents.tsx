@@ -499,7 +499,7 @@ export default function OrganiserEvents() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="startDate">Start Date</Label>
                     <Input id="startDate" name="startDate" type="date" required data-testid="input-event-start-date" />
@@ -513,7 +513,7 @@ export default function OrganiserEvents() {
                   <Label htmlFor="capacity">Capacity (Stalls)</Label>
                   <Input id="capacity" name="capacity" type="number" min="1" placeholder="50" required data-testid="input-event-capacity" />
                 </div>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="startTime">Start Time</Label>
                     <Input id="startTime" name="startTime" type="time" defaultValue="09:00" required data-testid="input-event-start" />
@@ -549,7 +549,7 @@ export default function OrganiserEvents() {
                       <Label htmlFor="keyContactDetails">Key Contact Details</Label>
                       <Textarea id="keyContactDetails" name="keyContactDetails" placeholder="Names, phone numbers, roles..." data-testid="input-key-contacts" />
                     </div>
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div className="space-y-2">
                         <Label htmlFor="wifiName">Wi-Fi Name</Label>
                         <Input id="wifiName" name="wifiName" placeholder="Network name" data-testid="input-wifi-name" />

@@ -314,7 +314,7 @@ export default function Staffing() {
                 {filteredStaff.map((staff) => (
                   <div
                     key={staff.id}
-                    className="flex items-center justify-between p-4 rounded-lg border hover:bg-muted/30 transition-colors"
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-lg border hover:bg-muted/30 transition-colors"
                     data-testid={`card-staff-${staff.id}`}
                   >
                     <div className="flex items-center gap-4">

@@ -398,7 +398,7 @@ export default function ManageMarket() {
                   <CardDescription>Basic details about this market event.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label>Event Name</Label>
                       <Input defaultValue={market.name} />
@@ -409,7 +409,7 @@ export default function ManageMarket() {
                     </div>
                   </div>
                   
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label>Start Time</Label>
                       <Input type="time" defaultValue="09:00" />
@@ -573,7 +573,7 @@ export default function ManageMarket() {
                       }}
                     />
                   </div>
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label className="flex items-center gap-1"><Wifi className="h-3 w-3" /> Wi-Fi Name</Label>
                       <Input

@@ -197,7 +197,7 @@ export default function SiteDiary() {
                   className="min-h-[120px]"
                   data-testid="textarea-entry-content"
                 />
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <Select 
                     value={newEntry.category} 
                     onValueChange={(val) => setNewEntry({ ...newEntry, category: val as DiaryEntry["category"] })}
@@ -243,7 +243,7 @@ export default function SiteDiary() {
         </div>
 
         {/* Stats */}
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Card className="border-0 shadow-lg shadow-slate-200/50 bg-white/80 backdrop-blur">
             <CardContent className="p-4 text-center">
               <p className="text-3xl font-bold text-slate-900">{stats.total}</p>

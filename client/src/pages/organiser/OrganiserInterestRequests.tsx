@@ -15,6 +15,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { 
   Inbox, 
   Loader2, 
@@ -214,7 +221,20 @@ export default function OrganiserInterestRequests() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-4">
+          <div className="sm:hidden">
+            <Select value={activeTab} onValueChange={setActiveTab}>
+              <SelectTrigger data-testid="select-tab-mobile" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="pending">Pending {pendingRequests.length > 0 ? `(${pendingRequests.length})` : ''}</SelectItem>
+                <SelectItem value="accepted">Accepted {acceptedRequests.length > 0 ? `(${acceptedRequests.length})` : ''}</SelectItem>
+                <SelectItem value="rejected">Rejected {rejectedRequests.length > 0 ? `(${rejectedRequests.length})` : ''}</SelectItem>
+                <SelectItem value="all">All ({allRequests.length})</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <TabsList className="hidden sm:grid w-full grid-cols-4">
             <TabsTrigger value="pending" data-testid="tab-pending">
               Pending {pendingRequests.length > 0 && `(${pendingRequests.length})`}
             </TabsTrigger>

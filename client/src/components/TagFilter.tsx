@@ -80,7 +80,7 @@ export default function TagFilter({
               <Badge
                 key={tag}
                 variant="outline"
-                className={`cursor-pointer transition-colors text-xs py-1 px-3 border ${
+                className={`cursor-pointer transition-colors text-xs py-1.5 px-3.5 border ${
                   isActive ? colors.active : colors.inactive
                 }`}
                 onClick={() => handlePrimaryClick(tag)}
@@ -97,7 +97,7 @@ export default function TagFilter({
           <Button
             variant="ghost"
             size="sm"
-            className="h-7 text-xs text-muted-foreground"
+            className="h-9 text-xs text-muted-foreground"
             onClick={() => setExpanded(!expanded)}
             data-testid="button-toggle-sub-filters"
           >
@@ -110,7 +110,7 @@ export default function TagFilter({
           <Button
             variant="ghost"
             size="sm"
-            className="h-7 text-xs text-muted-foreground hover:text-destructive ml-auto"
+            className="h-9 text-xs text-muted-foreground hover:text-destructive ml-auto"
             onClick={handleClear}
             data-testid="button-clear-filters"
           >
@@ -139,7 +139,7 @@ export default function TagFilter({
                     <Badge
                       key={option}
                       variant={isSelected ? "default" : "outline"}
-                      className={`cursor-pointer transition-colors text-xs py-0.5 px-2 ${
+                      className={`cursor-pointer transition-colors text-xs py-1 px-2.5 ${
                         isSelected
                           ? "bg-primary text-primary-foreground hover:bg-primary/90"
                           : "hover:bg-muted text-muted-foreground"

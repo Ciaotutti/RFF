@@ -416,7 +416,8 @@ export default function OrganiserDashboard() {
           </CardHeader>
           <CardContent>
             {calendarView === 'week' ? (
-              <div className="grid grid-cols-7 gap-2">
+              <div className="overflow-x-auto">
+              <div className="min-w-[500px] grid grid-cols-7 gap-2">
                 {weekDays.map((day, index) => {
                   const dayContent = (
                     <div 
@@ -459,8 +460,10 @@ export default function OrganiserDashboard() {
                   );
                 })}
               </div>
+              </div>
             ) : (
-              <div>
+              <div className="overflow-x-auto">
+              <div className="min-w-[500px]">
                 <div className="grid grid-cols-7 gap-1 mb-2">
                   {weekdayHeaders.map((day) => (
                     <div key={day} className="text-center text-xs font-medium text-muted-foreground py-2">
@@ -512,6 +515,7 @@ export default function OrganiserDashboard() {
                     );
                   })}
                 </div>
+              </div>
               </div>
             )}
           </CardContent>

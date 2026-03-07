@@ -488,7 +488,7 @@ export default function Booking() {
                     isPending && "border-primary/50"
                   )} data-testid={`invitation-${invitation.id}`}>
                     <CardContent className="p-4">
-                      <div className="flex items-start justify-between gap-4">
+                      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
                         <div className="flex-1">
                           <div className="flex items-center gap-2">
                             {market ? (
@@ -531,7 +531,7 @@ export default function Booking() {
                         </div>
                         
                         {isPending ? (
-                          <div className="flex gap-2 shrink-0">
+                          <div className="flex gap-2">
                             <Button
                               size="sm"
                               variant="outline"

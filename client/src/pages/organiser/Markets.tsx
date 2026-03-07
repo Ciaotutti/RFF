@@ -226,7 +226,7 @@ function EmergencyContactsSection({
             <Phone className="h-3.5 w-3.5" /> Emergency Contacts
           </Label>
           {emergencyContacts.map((contact, i) => (
-            <div key={i} className="grid grid-cols-3 gap-2">
+            <div key={i} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <Input
                 placeholder="Name"
                 value={contact.name}
@@ -257,7 +257,7 @@ function EmergencyContactsSection({
             <MapPin className="h-3.5 w-3.5" /> Key Locations
           </Label>
           {keyLocations.map((loc, i) => (
-            <div key={i} className="grid grid-cols-2 gap-2">
+            <div key={i} className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <Input
                 placeholder="Name"
                 value={loc.name}

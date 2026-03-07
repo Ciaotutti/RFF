@@ -246,7 +246,7 @@ export default function ShiftSignInOutPage() {
                     <p className="text-sm text-muted-foreground">Market Manager — Signed in at {currentlySignedIn.find(s => s.personName === user?.name && s.role === "Market Manager")?.signInTime}</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
                   <div className="flex items-center gap-2">
                     <label className="text-sm font-medium text-muted-foreground whitespace-nowrap">Sign-out time:</label>
                     <Input
@@ -281,7 +281,7 @@ export default function ShiftSignInOutPage() {
                   <p className="font-medium" data-testid="text-current-user">{user?.name || "Unknown"}</p>
                   <p className="text-sm text-muted-foreground">Market Manager</p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
                   <div className="flex items-center gap-2">
                     <label className="text-sm font-medium text-muted-foreground whitespace-nowrap">Sign-in time:</label>
                     <Input
@@ -411,7 +411,7 @@ export default function ShiftSignInOutPage() {
                   return (
                     <div
                       key={entry.id}
-                      className="flex items-center justify-between p-3 rounded-lg border bg-green-50 dark:bg-green-950/20"
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg border bg-green-50 dark:bg-green-950/20"
                       data-testid={`shift-entry-${entry.id}`}
                     >
                       <div className="flex items-center gap-3">
@@ -434,7 +434,7 @@ export default function ShiftSignInOutPage() {
                           </div>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-col sm:flex-row items-end sm:items-center gap-2">
                         <Input
                           type="time"
                           className="w-28 h-8 text-sm"

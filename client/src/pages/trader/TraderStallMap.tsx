@@ -233,7 +233,7 @@ export default function TraderStallMap() {
                   </div>
                 </div>
               </CardHeader>
-              <CardContent className="p-6 overflow-auto">
+              <CardContent className="p-6">
                 {isLoading ? (
                   <div className="flex items-center justify-center py-12">
                     <div className="text-center">
@@ -247,6 +247,7 @@ export default function TraderStallMap() {
                     <p className="text-muted-foreground">No stalls have been set up for this venue yet.</p>
                   </div>
                 ) : (
+                  <div className="overflow-x-auto">
                   <div 
                     className="transition-transform origin-top-left"
                     style={{ transform: `scale(${zoom})` }}
@@ -423,6 +424,7 @@ export default function TraderStallMap() {
                         </div>
                       </div>
                     )}
+                  </div>
                   </div>
                 )}
               </CardContent>
