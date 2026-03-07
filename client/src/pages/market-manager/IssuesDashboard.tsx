@@ -64,7 +64,7 @@ function TraderIssueGroup({
   setActionIssueId: (id: string | null) => void;
   setActionType: (type: "resolve" | "escalate" | null) => void;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [open, setOpen] = useState(false);
 
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
