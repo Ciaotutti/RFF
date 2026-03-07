@@ -148,6 +148,27 @@ export default function TraderChecks() {
     },
   });
 
+  const createCheckInMutation = useMutation({
+    mutationFn: async ({ traderId, status, notes }: { traderId: string; status: string; notes?: string }) => {
+      const res = await fetch(`/api/markets/${marketId}/check-ins`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          marketId,
+          traderId,
+          status,
+          checkedInAt: status === "checked-in" || status === "late" ? new Date().toISOString() : null,
+          notes,
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to create check-in");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/check-ins`] });
+    },
+  });
+
   const checkInMap = useMemo(() => {
     const map = new Map<string, TraderCheckInType>();
     for (const ci of checkIns) {
@@ -249,27 +270,36 @@ export default function TraderChecks() {
   const handleSignIn = (traderId: string, e: React.MouseEvent) => {
     e.stopPropagation();
     const ci = checkInMap.get(traderId);
-    if (!ci) return;
-    updateCheckInMutation.mutate({ checkInId: ci.id, status: "checked-in" });
     const trader = traderList.find(t => t.traderId === traderId);
+    if (ci) {
+      updateCheckInMutation.mutate({ checkInId: ci.id, status: "checked-in" });
+    } else {
+      createCheckInMutation.mutate({ traderId, status: "checked-in" });
+    }
     toast({ title: "Signed In", description: `${trader?.name} is now checked in` });
   };
 
   const handleLate = (traderId: string, e: React.MouseEvent) => {
     e.stopPropagation();
     const ci = checkInMap.get(traderId);
-    if (!ci) return;
-    updateCheckInMutation.mutate({ checkInId: ci.id, status: "late", notes: "Late arrival" });
     const trader = traderList.find(t => t.traderId === traderId);
+    if (ci) {
+      updateCheckInMutation.mutate({ checkInId: ci.id, status: "late", notes: "Late arrival" });
+    } else {
+      createCheckInMutation.mutate({ traderId, status: "late", notes: "Late arrival" });
+    }
     toast({ title: "Marked Late", description: `${trader?.name} checked in late` });
   };
 
   const handleNoShow = (traderId: string, e: React.MouseEvent) => {
     e.stopPropagation();
     const ci = checkInMap.get(traderId);
-    if (!ci) return;
-    updateCheckInMutation.mutate({ checkInId: ci.id, status: "no-show" });
     const trader = traderList.find(t => t.traderId === traderId);
+    if (ci) {
+      updateCheckInMutation.mutate({ checkInId: ci.id, status: "no-show" });
+    } else {
+      createCheckInMutation.mutate({ traderId, status: "no-show" });
+    }
     toast({ title: "No Show", description: `${trader?.name} marked as no show`, variant: "destructive" });
   };
 
@@ -483,14 +513,14 @@ export default function TraderChecks() {
                             </Badge>
                           )}
 
-                          {checkIn && (isExpected || isNoShow) && (
+                          {(isExpected || isNoShow) && (
                             <div className="flex items-center gap-1 ml-1">
                               <Button
                                 size="sm"
                                 variant="default"
                                 className="h-7 px-2 text-xs bg-emerald-600 hover:bg-emerald-700"
                                 onClick={(e) => handleSignIn(trader.traderId, e)}
-                                disabled={updateCheckInMutation.isPending}
+                                disabled={updateCheckInMutation.isPending || createCheckInMutation.isPending}
                                 data-testid={`button-signin-${trader.traderId}`}
                               >
                                 <UserCheck className="h-3 w-3 mr-1" />
@@ -501,7 +531,7 @@ export default function TraderChecks() {
                                 variant="outline"
                                 className="h-7 px-2 text-xs border-amber-300 text-amber-700 hover:bg-amber-50"
                                 onClick={(e) => handleLate(trader.traderId, e)}
-                                disabled={updateCheckInMutation.isPending}
+                                disabled={updateCheckInMutation.isPending || createCheckInMutation.isPending}
                                 data-testid={`button-late-${trader.traderId}`}
                               >
                                 <Clock className="h-3 w-3 mr-1" />
@@ -513,7 +543,7 @@ export default function TraderChecks() {
                                   variant="outline"
                                   className="h-7 px-2 text-xs border-red-300 text-red-700 hover:bg-red-50"
                                   onClick={(e) => handleNoShow(trader.traderId, e)}
-                                  disabled={updateCheckInMutation.isPending}
+                                  disabled={updateCheckInMutation.isPending || createCheckInMutation.isPending}
                                   data-testid={`button-noshow-${trader.traderId}`}
                                 >
                                   <XCircle className="h-3 w-3 mr-1" />
