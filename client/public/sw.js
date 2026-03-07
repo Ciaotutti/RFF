@@ -1,7 +1,7 @@
-const CACHE_NAME = 'rff-trader-v2';
+const CACHE_NAME = 'rff-trader-v3';
 const PRECACHE_URLS = [
   '/',
-  '/favicon.png'
+  '/icon-192.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -55,8 +55,8 @@ self.addEventListener('push', (event) => {
 
   const options = {
     body: data.body,
-    icon: '/favicon.png',
-    badge: '/favicon.png',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
     data: { url: data.url || '/' },
     vibrate: [100, 50, 100],
     requireInteraction: false
