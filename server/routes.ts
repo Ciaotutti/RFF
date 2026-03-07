@@ -9,7 +9,7 @@ import {
   insertTraderMarketInvitationSchema, insertMarketCategorySchema, insertTraderCategoryAccessSchema, 
   insertStallSchema, insertMessageTemplateSchema, insertTraderApplicationSchema,
   insertTraderCheckInSchema, insertMarketIncidentSchema, insertSiteDiaryEntrySchema, 
-  insertMarketPhotoSchema, insertMarketChecklistSchema, insertDailySummarySchema,
+  insertMarketChecklistSchema, insertDailySummarySchema,
   insertComplianceDocumentSchema, DOCUMENT_TYPES, insertTraderInterestRequestSchema,
   updateInvitationDetailsSchema, insertTraderStaffSchema, insertStaffInductionSchema,
   DocumentType, insertStaffMemberSchema,
@@ -2319,31 +2319,6 @@ export async function registerRoutes(
     }
   });
 
-  // Market Manager - Photos
-  app.get("/api/markets/:marketId/photos", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
-    try {
-      const photos = await storage.getPhotosByMarketId(req.params.marketId);
-      res.json(photos);
-    } catch (error) {
-      console.error("Error fetching photos:", error);
-      res.status(500).json({ error: "Failed to fetch photos" });
-    }
-  });
-
-  app.post("/api/markets/:marketId/photos", requireStaff, validateParams(marketIdParamsSchema), uploadLimiter, async (req, res) => {
-    try {
-      const validatedData = insertMarketPhotoSchema.parse({
-        ...req.body,
-        marketId: req.params.marketId
-      });
-      const photo = await storage.createPhoto(validatedData);
-      res.status(201).json(photo);
-    } catch (error) {
-      console.error("Error creating photo:", error);
-      res.status(400).json({ error: "Invalid photo data" });
-    }
-  });
-
   // Market Manager - Checklists
   app.get("/api/markets/:marketId/checklists", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
     try {
@@ -2449,12 +2424,11 @@ export async function registerRoutes(
   app.get("/api/markets/:marketId/summary-data", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
     try {
       const marketId = req.params.marketId;
-      const [market, checkIns, incidents, diaryEntries, photos, checklists, existingSummary, shiftSignIns] = await Promise.all([
+      const [market, checkIns, incidents, diaryEntries, checklists, existingSummary, shiftSignIns] = await Promise.all([
         storage.getMarketById(marketId),
         storage.getCheckInsByMarketId(marketId),
         storage.getIncidentsByMarketId(marketId),
         storage.getDiaryEntriesByMarketId(marketId),
-        storage.getPhotosByMarketId(marketId),
         storage.getChecklistsByMarketId(marketId),
         storage.getDailySummaryByMarketId(marketId),
         storage.getShiftSignInsByMarketId(marketId)
@@ -2506,7 +2480,6 @@ export async function registerRoutes(
         attendanceList,
         incidents,
         diaryEntries,
-        photos,
         checklists,
         existingSummary,
         shiftSignIns

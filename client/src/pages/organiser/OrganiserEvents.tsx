@@ -783,10 +783,6 @@ export default function OrganiserEvents() {
                       <p className="text-xs text-muted-foreground">Incidents</p>
                     </div>
                     <div className="p-3 rounded-lg bg-muted/50 text-center">
-                      <p className="text-2xl font-bold">{selectedSummary.summary.photoCount}</p>
-                      <p className="text-xs text-muted-foreground">Photos</p>
-                    </div>
-                    <div className="p-3 rounded-lg bg-muted/50 text-center">
                       <p className="text-2xl font-bold">{selectedSummary.summary.temperature || "-"}</p>
                       <p className="text-xs text-muted-foreground">{selectedSummary.summary.weatherConditions || "Weather"}</p>
                     </div>

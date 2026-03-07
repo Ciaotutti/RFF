@@ -12,7 +12,6 @@ import {
   FileText, 
   Download, 
   Users, 
-  Camera,
   AlertTriangle,
   Cloud,
   CheckCircle2,
@@ -27,7 +26,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { apiRequest } from "@/lib/queryClient";
-import type { Market, MarketCategory, TraderCheckIn, MarketIncident, SiteDiaryEntry, MarketPhoto, MarketChecklist, DailySummary, Trader, ShiftSignIn } from "@shared/schema";
+import type { Market, MarketCategory, TraderCheckIn, MarketIncident, SiteDiaryEntry, MarketChecklist, DailySummary, Trader, ShiftSignIn } from "@shared/schema";
 
 interface CheckInWithTrader extends TraderCheckIn {
   trader: Trader | null;
@@ -48,7 +47,6 @@ interface SummaryData {
   attendanceList: AttendanceEntry[];
   incidents: MarketIncident[];
   diaryEntries: SiteDiaryEntry[];
-  photos: MarketPhoto[];
   checklists: MarketChecklist[];
   existingSummary: DailySummary | null;
   shiftSignIns: ShiftSignIn[];
@@ -144,7 +142,7 @@ export default function DailySummaryPage() {
       openingTime: openingChecklist?.completedAt ? new Date(openingChecklist.completedAt).toLocaleTimeString() : null,
       closingTime: closingChecklist?.completedAt ? new Date(closingChecklist.completedAt).toLocaleTimeString() : null,
       incidentCount: summaryData.incidents?.length || 0,
-      photoCount: summaryData.photos?.length || 0,
+      photoCount: 0,
       diaryEntryCount: summaryData.diaryEntries?.length || 0,
       weatherConditions: weatherConditions || null,
       temperature: temperature || null,
@@ -177,7 +175,7 @@ export default function DailySummaryPage() {
     );
   }
 
-  const { market, category, checkIns, attendanceList = [], incidents, diaryEntries, photos, checklists, existingSummary, shiftSignIns = [] } = summaryData;
+  const { market, category, checkIns, attendanceList = [], incidents, diaryEntries, checklists, existingSummary, shiftSignIns = [] } = summaryData;
 
   const attendance = attendanceList.length > 0 ? attendanceList : checkIns.map(c => ({
     traderId: c.traderId,
@@ -571,25 +569,6 @@ export default function DailySummaryPage() {
       y += 4;
     }
 
-    if (photos.length > 0) {
-      checkPageBreak(20);
-      drawSectionHeader("SITE PHOTOS");
-      
-      doc.setFontSize(10);
-      doc.setFont("helvetica", "normal");
-      doc.setTextColor(100, 100, 100);
-      const photoCategories = photos.reduce((acc, p) => {
-        acc[p.category] = (acc[p.category] || 0) + 1;
-        return acc;
-      }, {} as Record<string, number>);
-      
-      const photoSummary = Object.entries(photoCategories)
-        .map(([cat, count]) => `${count} ${cat}`)
-        .join(" | ");
-      doc.text(`${photos.length} photos uploaded: ${photoSummary}`, margin + 4, y);
-      y += 12;
-    }
-
     if (managerNotes) {
       checkPageBreak(30);
       drawSectionHeader("MANAGER NOTES");
@@ -707,7 +686,7 @@ export default function DailySummaryPage() {
             </div>
           </CardHeader>
           <CardContent className="p-6 space-y-8">
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid sm:grid-cols-3 gap-4">
               <div className="p-4 rounded-lg bg-muted/50">
                 <div className="flex items-center gap-2 text-muted-foreground mb-2">
                   <Users className="h-4 w-4" />
@@ -715,14 +694,6 @@ export default function DailySummaryPage() {
                 </div>
                 <p className="text-3xl font-bold">{tradersCheckedIn}/{totalTraders}</p>
                 <p className="text-sm text-muted-foreground">{checkInRate}% check-in rate</p>
-              </div>
-              <div className="p-4 rounded-lg bg-muted/50">
-                <div className="flex items-center gap-2 text-muted-foreground mb-2">
-                  <Camera className="h-4 w-4" />
-                  <span className="text-sm font-medium">Photos</span>
-                </div>
-                <p className="text-3xl font-bold">{photos.length}</p>
-                <p className="text-sm text-muted-foreground">Site documentation</p>
               </div>
               <div className="p-4 rounded-lg bg-muted/50">
                 <div className="flex items-center gap-2 text-muted-foreground mb-2">

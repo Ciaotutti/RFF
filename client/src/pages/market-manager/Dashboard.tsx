@@ -6,7 +6,6 @@ import { Progress } from "@/components/ui/progress";
 import { 
   ClipboardCheck, 
   Users, 
-  Camera, 
   AlertTriangle,
   AlertCircle,
   CheckCircle2,
@@ -70,7 +69,6 @@ export default function MarketManagerDashboard() {
     totalTraders: expectedTraders > 0 ? expectedTraders : (market?.capacity ? parseInt(market.capacity, 10) : 0),
     openingComplete: false,
     closingComplete: false,
-    photosToday: 0,
     incidentsToday: 0,
   };
 
@@ -98,7 +96,7 @@ export default function MarketManagerDashboard() {
         </div>
 
         {/* Quick Stats */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
           <Card>
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
@@ -134,26 +132,6 @@ export default function MarketManagerDashboard() {
                 </div>
                 <div className="w-12 h-12 rounded-lg bg-blue-100 flex items-center justify-center">
                   <ClipboardCheck className="h-6 w-6 text-blue-600" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">Photos Today</p>
-                  <p className="text-3xl font-bold text-foreground mt-1" data-testid="text-photos-count">
-                    {stats.photosToday}
-                  </p>
-                  <p className="text-sm text-muted-foreground mt-1 flex items-center gap-1">
-                    <Clock className="h-3 w-3" />
-                    {stats.photosToday > 0 ? "Photos uploaded" : "No photos yet"}
-                  </p>
-                </div>
-                <div className="w-12 h-12 rounded-lg bg-violet-100 flex items-center justify-center">
-                  <Camera className="h-6 w-6 text-violet-600" />
                 </div>
               </div>
             </CardContent>
@@ -277,12 +255,10 @@ export default function MarketManagerDashboard() {
                       <div className="relative">
                         <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
                           activity.type === 'checkin' ? 'bg-primary/10' :
-                          activity.type === 'photo' ? 'bg-violet-100' :
                           activity.type === 'check' ? 'bg-blue-100' :
                           activity.type === 'open' ? 'bg-green-100' : 'bg-muted'
                         }`}>
                           {activity.type === 'checkin' && <Users className="h-4 w-4 text-primary" />}
-                          {activity.type === 'photo' && <Camera className="h-4 w-4 text-violet-600" />}
                           {activity.type === 'check' && <ClipboardCheck className="h-4 w-4 text-blue-600" />}
                           {activity.type === 'open' && <CheckCircle2 className="h-4 w-4 text-green-600" />}
                           {activity.type === 'note' && <Clock className="h-4 w-4 text-muted-foreground" />}
@@ -307,7 +283,7 @@ export default function MarketManagerDashboard() {
         </div>
 
         {/* Quick Actions */}
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <Link href={`${basePath}/traders`}>
             <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-primary text-primary-foreground" data-testid="card-quick-checkin">
               <CardContent className="p-6">
@@ -324,16 +300,6 @@ export default function MarketManagerDashboard() {
                 <ClipboardList className="h-8 w-8 opacity-90 mb-3" />
                 <p className="font-semibold">Opening Checklists</p>
                 <p className="text-sm opacity-80 mt-1">Start of day tasks</p>
-              </CardContent>
-            </Card>
-          </Link>
-
-          <Link href={`${basePath}/photos`}>
-            <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-violet-600 text-white" data-testid="card-quick-photo">
-              <CardContent className="p-6">
-                <Camera className="h-8 w-8 opacity-90 mb-3" />
-                <p className="font-semibold">Upload Photo</p>
-                <p className="text-sm opacity-80 mt-1">Document the day</p>
               </CardContent>
             </Card>
           </Link>

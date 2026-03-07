@@ -57,7 +57,6 @@ export default function ClosingChecks() {
   const [market, setMarket] = useState<Market | null>(null);
   const [summaryData, setSummaryData] = useState({
     tradersAttended: 0,
-    photosCount: 0,
     incidentsCount: 0
   });
 
@@ -74,7 +73,6 @@ export default function ClosingChecks() {
             const attended = data.checkIns?.filter((c: any) => c.status === 'checked-in').length || 0;
             setSummaryData({
               tradersAttended: attended,
-              photosCount: data.photos?.length || 0,
               incidentsCount: data.incidents?.length || 0
             });
           }
@@ -160,7 +158,7 @@ export default function ClosingChecks() {
             <CardTitle className="text-lg font-semibold">Today's Summary</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-100 text-center">
                 <p className="text-2xl font-bold text-emerald-600" data-testid="text-traders-attended">{summaryData.tradersAttended}</p>
                 <p className="text-sm text-slate-600">Traders Attended</p>
@@ -168,10 +166,6 @@ export default function ClosingChecks() {
               <div className="p-4 rounded-xl bg-blue-50 border border-blue-100 text-center">
                 <p className="text-2xl font-bold text-blue-600" data-testid="text-capacity">{market?.capacity || 0}</p>
                 <p className="text-sm text-slate-600">Market Capacity</p>
-              </div>
-              <div className="p-4 rounded-xl bg-violet-50 border border-violet-100 text-center">
-                <p className="text-2xl font-bold text-violet-600" data-testid="text-photos">{summaryData.photosCount}</p>
-                <p className="text-sm text-slate-600">Photos Taken</p>
               </div>
               <div className="p-4 rounded-xl bg-amber-50 border border-amber-100 text-center">
                 <p className="text-2xl font-bold text-amber-600" data-testid="text-incidents">{summaryData.incidentsCount}</p>

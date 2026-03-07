@@ -4,7 +4,7 @@ import {
   ClipboardCheck, 
   ClipboardList,
   UserCheck,
-  Camera, 
+  
   BookOpen, 
   LayoutDashboard,
   Menu,
@@ -57,7 +57,6 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
     { icon: LayoutDashboard, label: "Dashboard", href: basePath },
     { icon: UserCheck, label: "Shift Sign In/Out", href: `${basePath}/shift` },
     { icon: ClipboardCheck, label: "Site Checklist", href: `${basePath}/checklist` },
-    { icon: Camera, label: "Site Photos", href: `${basePath}/photos` },
     { icon: BookOpen, label: "Site Diary", href: `${basePath}/diary` },
     { icon: AlertTriangle, label: "Incidents", href: `${basePath}/incidents` },
     { icon: Grid3X3, label: "Stall Map", href: `${basePath}/stall-map` },
@@ -182,7 +181,7 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
             <div className="relative hidden md:block w-96">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input 
-                placeholder="Search traders, photos, diary entries..." 
+                placeholder="Search traders, diary entries..." 
                 className="pl-9 bg-muted/50 border-transparent focus:bg-background focus:border-input transition-all"
               />
             </div>

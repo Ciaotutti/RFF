@@ -8,11 +8,11 @@ import { jsPDF } from "jspdf";
 import {
   Loader2, FileText, CheckCircle2, XCircle, AlertTriangle, Clock,
   ChevronDown, ChevronRight, Download, Eye, EyeOff, Calendar, Users,
-  Camera, BookOpen, ShieldAlert, ClipboardList
+  BookOpen, ShieldAlert, ClipboardList
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
-import type { MarketIncident, SiteDiaryEntry, MarketPhoto, MarketChecklist, Trader, TraderCheckIn, TraderCheck } from "@shared/schema";
+import type { MarketIncident, SiteDiaryEntry, MarketChecklist, Trader, TraderCheckIn, TraderCheck } from "@shared/schema";
 
 interface DailySummaryWithMarket {
   id: string;
@@ -25,7 +25,6 @@ interface DailySummaryWithMarket {
   openingTime: string | null;
   closingTime: string | null;
   incidentCount: number;
-  photoCount: number;
   diaryEntryCount: number;
   weatherConditions: string | null;
   temperature: string | null;
@@ -55,7 +54,6 @@ interface MarketSummaryData {
   checkIns: CheckInWithTrader[];
   incidents: MarketIncident[];
   diaryEntries: SiteDiaryEntry[];
-  photos: MarketPhoto[];
   checklists: MarketChecklist[];
 }
 
@@ -88,17 +86,9 @@ function ExpandedSummaryView({ summary, fullData, isLoadingData }: { summary: Da
       }));
   const incidents = fullData?.incidents || [];
   const diaryEntries = fullData?.diaryEntries || [];
-  const photos = fullData?.photos || [];
   const checklists = fullData?.checklists || [];
   const openingChecklist = checklists.find(c => c.type === "opening");
   const closingChecklist = checklists.find(c => c.type === "closing");
-
-  const photosByCategory = photos.reduce<Record<string, MarketPhoto[]>>((acc, p) => {
-    const cat = p.category || "general";
-    if (!acc[cat]) acc[cat] = [];
-    acc[cat].push(p);
-    return acc;
-  }, {});
 
   return (
     <div className="mt-4 ml-7 space-y-6 pb-2">
@@ -292,41 +282,6 @@ function ExpandedSummaryView({ summary, fullData, isLoadingData }: { summary: Da
               </div>
             ))}
           </div>
-        </div>
-      )}
-
-      {photos.length > 0 && (
-        <div className="space-y-3">
-          <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-            <Camera className="h-3.5 w-3.5" />
-            Photos ({photos.length})
-          </h4>
-          {Object.entries(photosByCategory).map(([category, catPhotos]) => (
-            <div key={category} className="space-y-2">
-              <p className="text-xs font-medium capitalize text-muted-foreground">{category}</p>
-              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2">
-                {catPhotos.map((photo) => (
-                  <a
-                    key={photo.id}
-                    href={photo.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block rounded-lg overflow-hidden border hover:ring-2 hover:ring-primary transition-all"
-                    data-testid={`photo-${photo.id}`}
-                  >
-                    <img
-                      src={photo.url}
-                      alt={photo.caption || "Market photo"}
-                      className="w-full h-24 object-cover"
-                    />
-                    {photo.caption && (
-                      <p className="text-[10px] text-muted-foreground p-1 truncate">{photo.caption}</p>
-                    )}
-                  </a>
-                ))}
-              </div>
-            </div>
-          ))}
         </div>
       )}
 
@@ -876,16 +831,6 @@ async function downloadFullSummaryPDF(summary: DailySummaryWithMarket, fullData?
       doc.text(format(new Date(entry.createdAt), "d MMM yyyy, HH:mm"), margin + 4, y);
       y += 7;
     });
-    addGoldDivider();
-  }
-
-  const photos = fullData?.photos || [];
-  if (photos.length > 0) {
-    addSectionHeader(`Photos (${photos.length})`);
-    photos.forEach((photo, idx) => {
-      addText(`${idx + 1}. [${photo.category}] ${photo.caption || "No caption"}`, 8, false, CHARCOAL, 2);
-    });
-    y += 2;
     addGoldDivider();
   }
 

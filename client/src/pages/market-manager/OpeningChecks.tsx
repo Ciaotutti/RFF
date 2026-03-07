@@ -10,7 +10,6 @@ import {
   CheckCircle2, 
   Clock, 
   AlertTriangle,
-  Camera,
   Save,
   Shield,
   Zap,
@@ -28,7 +27,6 @@ interface CheckItem {
   label: string;
   category: string;
   icon: React.ElementType;
-  requiresPhoto?: boolean;
   requiresNote?: boolean;
 }
 
@@ -182,11 +180,6 @@ export default function OpeningChecks() {
                           )}
                         </div>
                         
-                        {item.requiresPhoto && (
-                          <Button variant="ghost" size="icon" aria-label="Take photo" className="shrink-0">
-                            <Camera className="h-4 w-4 text-slate-400" />
-                          </Button>
-                        )}
                       </div>
                     </div>
                   ))}
