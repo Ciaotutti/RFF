@@ -23,7 +23,6 @@ import {
   ChevronRight,
   ChevronDown,
   ChevronUp,
-  Sun,
   Cloud,
   LogOut,
   Loader2,
@@ -145,8 +144,12 @@ export default function MarketSelect() {
       <header className="bg-sidebar text-sidebar-foreground">
         <div className="max-w-5xl mx-auto px-4 py-6 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-amber-500 flex items-center justify-center">
-              <Sun className="h-6 w-6 text-white" />
+            <div className="h-10 w-10 rounded-lg bg-primary flex items-center justify-center">
+              <img 
+                src="https://www.realfoodfestival.co.uk/wp-content/uploads/2021/02/logo.svg" 
+                alt="Real Food Festival" 
+                className="h-7 w-7 brightness-0 invert" 
+              />
             </div>
             <div>
               <h1 className="font-serif text-2xl font-bold">Market Manager</h1>
