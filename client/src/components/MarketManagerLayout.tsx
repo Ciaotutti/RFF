@@ -209,7 +209,7 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
         </div>
 
         {/* Mobile Bottom Navigation */}
-        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t shadow-[0_-2px_10px_rgba(0,0,0,0.1)] pb-[env(safe-area-inset-bottom)]">
+        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-gradient-to-r from-primary to-primary/85 shadow-[0_-2px_10px_rgba(0,0,0,0.15)] pb-[env(safe-area-inset-bottom)]">
           <div className="flex items-center justify-around h-16">
             {[
               { icon: Home, label: "Home", href: basePath },
@@ -221,8 +221,8 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
               const isActive = item.href === basePath ? location === basePath : location.startsWith(item.href);
               return (
                 <Link key={item.href} href={item.href} className="flex flex-col items-center justify-center gap-1 flex-1 h-full" onClick={() => setSidebarOpen(false)}>
-                  <item.icon className={cn("h-5 w-5", isActive ? "text-primary" : "text-muted-foreground")} />
-                  <span className={cn("text-[10px] font-medium", isActive ? "text-primary" : "text-muted-foreground")}>{item.label}</span>
+                  <item.icon className={cn("h-5 w-5", isActive ? "text-white" : "text-white/60")} />
+                  <span className={cn("text-[10px] font-medium", isActive ? "text-white" : "text-white/60")}>{item.label}</span>
                 </Link>
               );
             })}
