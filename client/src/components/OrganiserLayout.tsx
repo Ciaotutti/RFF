@@ -92,7 +92,7 @@ export default function OrganiserLayout({ children }: LayoutProps) {
       {/* Sidebar */}
       <aside 
         className={cn(
-          "fixed inset-y-0 left-0 z-50 w-64 bg-sidebar text-sidebar-foreground transition-transform duration-300 lg:translate-x-0 lg:static border-r border-sidebar-border shadow-xl flex flex-col pt-[env(safe-area-inset-top)]",
+          "fixed inset-y-0 left-0 z-50 w-64 bg-sidebar text-sidebar-foreground transition-transform duration-300 lg:translate-x-0 lg:static lg:sticky lg:top-0 lg:h-screen border-r border-sidebar-border shadow-xl flex flex-col pt-[env(safe-area-inset-top)]",
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >

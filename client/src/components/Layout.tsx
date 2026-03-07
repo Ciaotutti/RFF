@@ -74,7 +74,7 @@ export default function Layout({ children }: LayoutProps) {
       {/* Sidebar */}
       <aside 
         className={cn(
-          "fixed inset-y-0 left-0 z-50 w-64 bg-sidebar text-sidebar-foreground transition-transform duration-300 lg:translate-x-0 lg:static border-r border-sidebar-border shadow-xl pt-[env(safe-area-inset-top)]",
+          "fixed inset-y-0 left-0 z-50 w-64 bg-sidebar text-sidebar-foreground transition-transform duration-300 lg:translate-x-0 lg:static lg:sticky lg:top-0 lg:h-screen border-r border-sidebar-border shadow-xl pt-[env(safe-area-inset-top)]",
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
@@ -93,7 +93,7 @@ export default function Layout({ children }: LayoutProps) {
             </div>
           </div>
 
-          <nav className="flex-1 p-4 space-y-1">
+          <nav className="flex-1 overflow-y-auto p-4 space-y-1">
             {navItems.map((item) => {
               const isActive = location === item.href;
               return (
