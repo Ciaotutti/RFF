@@ -175,17 +175,21 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Invalid subscription data" });
       }
 
-      const session = req.session as any;
+      const user = req.session.user;
+      if (!user?.role || !user?.entityId) {
+        return res.status(400).json({ error: "Unable to determine user role" });
+      }
+
       const data: any = {
         endpoint: subscription.endpoint,
         p256dh: subscription.keys.p256dh,
         auth: subscription.keys.auth,
       };
 
-      if (session.entityType === 'trader' && session.entityId) {
-        data.traderId = session.entityId;
-      } else if ((session.entityType === 'organiser' || session.entityType === 'market_manager') && session.entityId) {
-        data.staffMemberId = session.entityId;
+      if (user.role === 'trader') {
+        data.traderId = user.entityId;
+      } else if (user.role === 'organiser' || user.role === 'market_manager') {
+        data.staffMemberId = user.entityId;
       } else {
         return res.status(400).json({ error: "Unable to determine user role" });
       }
@@ -204,8 +208,11 @@ export async function registerRoutes(
       if (!endpoint) {
         return res.status(400).json({ error: "Endpoint required" });
       }
-      const session = req.session as any;
-      await storage.deletePushSubscriptionForUser(endpoint, session.entityId, session.entityType);
+      const user = req.session.user;
+      if (!user?.entityId || !user?.role) {
+        return res.status(400).json({ error: "Unable to determine user" });
+      }
+      await storage.deletePushSubscriptionForUser(endpoint, user.entityId, user.role);
       res.json({ success: true });
     } catch (error) {
       console.error("Error removing push subscription:", error);
