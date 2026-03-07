@@ -451,7 +451,45 @@ export default function BulkMessaging() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="bg-white border shadow-sm rounded-lg p-1 h-auto gap-1">
+        <div className="md:hidden">
+          <Select value={activeTab} onValueChange={setActiveTab}>
+            <SelectTrigger className="bg-white border shadow-sm rounded-lg h-11" data-testid="tab-dropdown">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="inbox" data-testid="tab-inbox-mobile">
+                <span className="flex items-center gap-2">
+                  <Inbox className="h-4 w-4" />
+                  Inbox
+                  {unreadInboxCount > 0 && (
+                    <Badge variant="destructive" className="h-5 min-w-5 px-1.5 text-xs">
+                      {unreadInboxCount}
+                    </Badge>
+                  )}
+                </span>
+              </SelectItem>
+              <SelectItem value="compose" data-testid="tab-compose-mobile">
+                <span className="flex items-center gap-2">
+                  <Send className="h-4 w-4" />
+                  Compose
+                </span>
+              </SelectItem>
+              <SelectItem value="booking-summaries" data-testid="tab-booking-summaries-mobile">
+                <span className="flex items-center gap-2">
+                  <CalendarIcon className="h-4 w-4" />
+                  Booking Summaries
+                </span>
+              </SelectItem>
+              <SelectItem value="history" data-testid="tab-history-mobile">
+                <span className="flex items-center gap-2">
+                  <Clock className="h-4 w-4" />
+                  Sent Messages
+                </span>
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <TabsList className="hidden md:flex bg-white border shadow-sm rounded-lg p-1 h-auto gap-1">
           <TabsTrigger value="inbox" data-testid="tab-inbox" className="relative rounded-md px-4 py-2.5 text-sm font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm transition-all">
             <Inbox className="h-4 w-4 mr-2" />
             Inbox
@@ -483,8 +521,11 @@ export default function BulkMessaging() {
             </Button>
           </div>
           <Card className="overflow-hidden">
-            <div className="grid grid-cols-1 lg:grid-cols-3 h-[calc(100dvh-16rem)] min-h-[400px] lg:h-[600px]">
-              <div className="border-r flex flex-col">
+            <div className="flex flex-col lg:grid lg:grid-cols-3 h-[calc(100dvh-20rem)] min-h-[400px] lg:h-[600px]">
+              <div className={cn(
+                "border-r flex flex-col overflow-hidden",
+                selectedConversationId ? "hidden lg:flex" : "flex"
+              )}>
                 <div className="p-3 border-b">
                   <CardTitle className="text-sm flex items-center gap-2 mb-2">
                     <MessageCircle className="h-4 w-4" />
@@ -546,10 +587,22 @@ export default function BulkMessaging() {
                 </ScrollArea>
               </div>
 
-              <div className="lg:col-span-2 flex flex-col">
+              <div className={cn(
+                "lg:col-span-2 flex flex-col overflow-hidden",
+                selectedConversationId ? "flex" : "hidden lg:flex"
+              )}>
                 {selectedConversation ? (
                   <>
                     <div className="p-4 border-b flex items-center gap-3">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="lg:hidden shrink-0 h-8 w-8"
+                        onClick={() => setSelectedConversationId(null)}
+                        data-testid="button-back-to-threads"
+                      >
+                        <ArrowLeft className="h-4 w-4" />
+                      </Button>
                       <Avatar className="h-10 w-10">
                         <AvatarFallback className="bg-primary/10 text-primary font-semibold">
                           {(selectedConversation.traderName || 'T').substring(0, 2).toUpperCase()}
@@ -599,13 +652,13 @@ export default function BulkMessaging() {
                         <div ref={messagesEndRef} />
                       </div>
                     </ScrollArea>
-                    <div className="p-4 border-t">
+                    <div className="p-3 border-t shrink-0">
                       <div className="flex gap-2">
                         <Textarea
                           placeholder={`Reply to ${selectedConversation.traderName}...`}
                           value={replyContent}
                           onChange={(e) => setReplyContent(e.target.value)}
-                          className="min-h-[60px] max-h-[120px] resize-none"
+                          className="min-h-[48px] max-h-[100px] resize-none"
                           onKeyDown={(e) => {
                             if (e.key === 'Enter' && !e.shiftKey) {
                               e.preventDefault();
@@ -618,7 +671,7 @@ export default function BulkMessaging() {
                           onClick={handleSendReply}
                           disabled={sendingReply || !replyContent.trim()}
                           size="icon"
-                          className="h-auto"
+                          className="h-auto shrink-0"
                           data-testid="button-send-reply"
                         >
                           {sendingReply ? (

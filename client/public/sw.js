@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rff-trader-v4';
+const CACHE_NAME = 'rff-trader-v5';
 const PRECACHE_URLS = [
   '/',
   '/icon-192.png'
