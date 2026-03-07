@@ -4247,7 +4247,7 @@ export async function registerRoutes(
       category: z.string(),
       label: z.string(),
       response: z.enum(["yes", "no", "na"]).nullable(),
-      notes: z.string(),
+      notes: z.string().default(""),
     })),
     status: z.enum(["draft", "submitted"]),
     submittedBy: z.string().optional(),
@@ -4257,6 +4257,7 @@ export async function registerRoutes(
     try {
       const parsed = traderCheckBodySchema.safeParse(req.body);
       if (!parsed.success) {
+        console.error("Trader check validation failed:", JSON.stringify(parsed.error.errors, null, 2));
         return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
       }
       const { checkItems, status, submittedBy } = parsed.data;

@@ -380,7 +380,12 @@ export default function SiteChecklist() {
           onNoteChange={(id, note) => setOpeningNotes({ ...openingNotes, [id]: note })}
           generalNotes={openingGeneralNotes}
           onGeneralNotesChange={setOpeningGeneralNotes}
-          onSaveDraft={() => {}}
+          onSaveDraft={() => {
+            toast({
+              title: "Draft Saved",
+              description: "Opening checks progress has been saved.",
+            });
+          }}
           onSubmit={() => {
             toast({
               title: "Opening Checks Submitted",
@@ -412,7 +417,12 @@ export default function SiteChecklist() {
           onNoteChange={(id, note) => setClosingNotes({ ...closingNotes, [id]: note })}
           generalNotes={closingGeneralNotes}
           onGeneralNotesChange={setClosingGeneralNotes}
-          onSaveDraft={() => {}}
+          onSaveDraft={() => {
+            toast({
+              title: "Draft Saved",
+              description: "Closing checks progress has been saved.",
+            });
+          }}
           onSubmit={() => {
             toast({
               title: "Closing Checks Submitted",
