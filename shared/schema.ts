@@ -783,6 +783,7 @@ export const insertTraderCheckInSchema = createInsertSchema(traderCheckIns, {
   stallNumber: z.string().max(50).optional(),
   status: z.string().max(50),
   notes: z.string().max(5000).optional(),
+  checkedInAt: z.coerce.date().optional().nullable(),
 }).omit({
   id: true,
 });

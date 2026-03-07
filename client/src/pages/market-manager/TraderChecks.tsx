@@ -183,6 +183,9 @@ export default function TraderChecks() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/check-ins`] });
     },
+    onError: () => {
+      toast({ variant: "destructive", title: "Error", description: "Failed to update check-in status." });
+    },
   });
 
   const createCheckInMutation = useMutation({
@@ -203,6 +206,9 @@ export default function TraderChecks() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/check-ins`] });
+    },
+    onError: () => {
+      toast({ variant: "destructive", title: "Error", description: "Failed to record check-in status." });
     },
   });
 

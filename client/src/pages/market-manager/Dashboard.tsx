@@ -40,7 +40,7 @@ export default function MarketManagerDashboard() {
   });
 
   const { data: checkIns = [] } = useQuery<TraderCheckIn[]>({
-    queryKey: ["/api/markets", marketId, "check-ins"],
+    queryKey: [`/api/markets/${marketId}/check-ins`],
     queryFn: async () => {
       const res = await fetch(`/api/markets/${marketId}/check-ins`);
       if (!res.ok) throw new Error("Failed to fetch check-ins");
