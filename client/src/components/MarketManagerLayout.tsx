@@ -19,7 +19,8 @@ import {
   ChevronDown,
   Loader2,
   ArrowRightLeft,
-  Home
+  Home,
+  Users
 } from "lucide-react";
 import { useState, lazy, Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -212,6 +213,7 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
           <div className="flex items-center justify-around h-16">
             {[
               { icon: Home, label: "Home", href: basePath },
+              { icon: Users, label: "Check In", href: `${basePath}/traders` },
               { icon: UserCheck, label: "Shifts", href: `${basePath}/shift` },
               { icon: BookOpen, label: "Diary", href: `${basePath}/diary` },
               { icon: ClipboardList, label: "Checks", href: `${basePath}/trader-checks` },
