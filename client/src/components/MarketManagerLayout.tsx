@@ -11,7 +11,6 @@ import {
   LogOut,
   Bell,
   Search,
-  Sun,
   Grid3X3,
   MessageSquare,
   FileText,
@@ -21,13 +20,14 @@ import {
   Loader2,
   ArrowRightLeft
 } from "lucide-react";
-import { useState } from "react";
+import { useState, lazy, Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import type { Market } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
+const OrganiserNotifications = lazy(() => import("@/components/OrganiserNotifications"));
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -183,14 +183,9 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
             </div>
           </div>
           <div className="flex items-center gap-4">
-            <Badge variant="outline" className="hidden sm:flex gap-1 border-amber-200 text-amber-700 bg-amber-50">
-              <Sun className="h-3 w-3" />
-              Market Open
-            </Badge>
-            <Button variant="ghost" size="icon" aria-label="Notifications" className="relative">
-              <Bell className="h-5 w-5" />
-              <span className="absolute top-2 right-2 h-2 w-2 bg-red-500 rounded-full" />
-            </Button>
+            <Suspense fallback={<Button variant="ghost" size="icon"><Bell className="h-5 w-5" /></Button>}>
+              <OrganiserNotifications />
+            </Suspense>
           </div>
         </header>
 
