@@ -69,7 +69,6 @@ export default function MarketManagerDashboard() {
     totalTraders: expectedTraders > 0 ? expectedTraders : (market?.capacity ? parseInt(market.capacity, 10) : 0),
     openingComplete: false,
     closingComplete: false,
-    incidentsToday: 0,
   };
 
   const recentActivity: { time: string; action: string; detail: string; type: string }[] = [];
@@ -309,7 +308,7 @@ export default function MarketManagerDashboard() {
               <CardContent className="p-6">
                 <CheckCircle2 className="h-8 w-8 opacity-90 mb-3" />
                 <p className="font-semibold">Add Diary Entry</p>
-                <p className="text-sm opacity-80 mt-1">Log an incident</p>
+                <p className="text-sm opacity-80 mt-1">Record site events</p>
               </CardContent>
             </Card>
           </Link>
