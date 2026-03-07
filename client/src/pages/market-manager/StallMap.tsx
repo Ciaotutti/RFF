@@ -362,7 +362,7 @@ export default function StallMapPage() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="space-y-4">
+              <div className="space-y-4 overflow-x-auto">
                 {rows.map(row => {
                   const rowStalls = stalls.filter(s => s.row === row).sort((a, b) => 
                     parseInt(a.number) - parseInt(b.number)

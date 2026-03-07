@@ -787,7 +787,8 @@ export default function DailySummaryPage() {
                   <Users className="h-5 w-5 text-primary" />
                   Individual Trader Attendance
                 </h3>
-                <div className="rounded-lg border overflow-hidden">
+                <div className="rounded-lg border overflow-x-auto">
+                  <div className="min-w-[400px]">
                   <div className="grid grid-cols-4 gap-4 p-3 bg-muted/50 text-sm font-medium text-muted-foreground border-b">
                     <span>Trader</span>
                     <span>Stall</span>
@@ -817,6 +818,7 @@ export default function DailySummaryPage() {
                         </span>
                       </div>
                     ))}
+                  </div>
                   </div>
                 </div>
               </div>

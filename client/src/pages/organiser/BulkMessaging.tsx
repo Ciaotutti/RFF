@@ -1019,49 +1019,51 @@ export default function BulkMessaging() {
                   <p className="text-muted-foreground">Your sent messages will appear here.</p>
                 </div>
               ) : (
-                <table className="w-full">
-                  <thead className="bg-muted/50">
-                    <tr>
-                      <th className="text-left p-4 font-medium text-sm">Subject</th>
-                      <th className="text-left p-4 font-medium text-sm">Trader</th>
-                      <th className="text-left p-4 font-medium text-sm">Last Activity</th>
-                      <th className="text-left p-4 font-medium text-sm">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {conversationThreads.map((thread) => (
-                      <tr
-                        key={thread.id}
-                        className="border-t hover:bg-muted/30 transition-colors cursor-pointer"
-                        data-testid={`sent-thread-${thread.id}`}
-                        onClick={() => {
-                          setSelectedConversationId(thread.id);
-                          const tabsEl = document.querySelector('[data-testid="tab-inbox"]') as HTMLElement;
-                          tabsEl?.click();
-                        }}
-                      >
-                        <td className="p-4">
-                          <p className="font-medium text-sm">{thread.subject}</p>
-                        </td>
-                        <td className="p-4 text-sm">{thread.traderName || 'Unknown'}</td>
-                        <td className="p-4 text-sm text-muted-foreground">
-                          {new Date(thread.lastMessageAt).toLocaleString()}
-                        </td>
-                        <td className="p-4">
-                          {thread.organiserUnreadCount > 0 ? (
-                            <Badge className="bg-blue-100 text-blue-700">
-                              {thread.organiserUnreadCount} unread
-                            </Badge>
-                          ) : (
-                            <Badge className="bg-green-100 text-green-700">
-                              Active
-                            </Badge>
-                          )}
-                        </td>
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead className="bg-muted/50">
+                      <tr>
+                        <th className="text-left p-4 font-medium text-sm">Subject</th>
+                        <th className="text-left p-4 font-medium text-sm">Trader</th>
+                        <th className="text-left p-4 font-medium text-sm whitespace-nowrap">Last Activity</th>
+                        <th className="text-left p-4 font-medium text-sm">Status</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {conversationThreads.map((thread) => (
+                        <tr
+                          key={thread.id}
+                          className="border-t hover:bg-muted/30 transition-colors cursor-pointer"
+                          data-testid={`sent-thread-${thread.id}`}
+                          onClick={() => {
+                            setSelectedConversationId(thread.id);
+                            const tabsEl = document.querySelector('[data-testid="tab-inbox"]') as HTMLElement;
+                            tabsEl?.click();
+                          }}
+                        >
+                          <td className="p-4">
+                            <p className="font-medium text-sm">{thread.subject}</p>
+                          </td>
+                          <td className="p-4 text-sm whitespace-nowrap">{thread.traderName || 'Unknown'}</td>
+                          <td className="p-4 text-sm text-muted-foreground whitespace-nowrap">
+                            {new Date(thread.lastMessageAt).toLocaleString()}
+                          </td>
+                          <td className="p-4">
+                            {thread.organiserUnreadCount > 0 ? (
+                              <Badge className="bg-blue-100 text-blue-700">
+                                {thread.organiserUnreadCount} unread
+                              </Badge>
+                            ) : (
+                              <Badge className="bg-green-100 text-green-700">
+                                Active
+                              </Badge>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </CardContent>
           </Card>

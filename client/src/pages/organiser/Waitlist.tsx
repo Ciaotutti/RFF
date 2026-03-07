@@ -414,7 +414,20 @@ export default function Waitlist() {
         <CardHeader className="border-b pb-4">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
             <div className="flex flex-col gap-4">
-              <TabsList className="w-full grid grid-cols-4 h-11 p-1 bg-muted/60 rounded-lg">
+              <div className="sm:hidden">
+                <Select value={activeTab} onValueChange={setActiveTab}>
+                  <SelectTrigger data-testid="select-tab-mobile" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="pending">Pending {stats.pending > 0 ? `(${stats.pending})` : ''}</SelectItem>
+                    <SelectItem value="saved">Trader Repository {stats.saved > 0 ? `(${stats.saved})` : ''}</SelectItem>
+                    <SelectItem value="rejected">Rejected {stats.rejected > 0 ? `(${stats.rejected})` : ''}</SelectItem>
+                    <SelectItem value="approved">Approved {stats.approved > 0 ? `(${stats.approved})` : ''}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <TabsList className="w-full hidden sm:grid grid-cols-4 h-11 p-1 bg-muted/60 rounded-lg">
                 <TabsTrigger value="pending" data-testid="tab-pending" className="rounded-md text-sm font-medium transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm">
                   Pending
                   {stats.pending > 0 && (
@@ -540,10 +553,10 @@ export default function Waitlist() {
                           </TooltipProvider>
                         )}
                       </div>
-                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground min-w-0">
                         <span>{application.contactName}</span>
-                        <span className="flex items-center gap-1">
-                          <Mail className="h-3 w-3" />
+                        <span className="flex items-center gap-1 min-w-0 break-all">
+                          <Mail className="h-3 w-3 shrink-0" />
                           {application.email}
                         </span>
                         <span className="flex items-center gap-1">
@@ -686,7 +699,7 @@ export default function Waitlist() {
                       </div>
                       <div>
                         <p className="text-xs text-muted-foreground">Email</p>
-                        <p className="font-medium">{selectedApplication.email}</p>
+                        <p className="font-medium break-all">{selectedApplication.email}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">

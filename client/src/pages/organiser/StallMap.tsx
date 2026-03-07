@@ -423,7 +423,8 @@ export default function StallMap() {
                 </div>
               </div>
             </CardHeader>
-            <CardContent className="p-6 overflow-auto">
+            <CardContent className="p-6">
+              <div className="overflow-x-auto">
               <div 
                 className="transition-transform origin-top-left"
                 style={{ transform: `scale(${zoom})` }}
@@ -607,6 +608,7 @@ export default function StallMap() {
                     
                   </div>
                 )}
+              </div>
               </div>
             </CardContent>
           </Card>

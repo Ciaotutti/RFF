@@ -249,7 +249,7 @@ export default function MarketManagerDashboard() {
                   <span className="text-sm font-medium text-muted-foreground min-w-[60px]">{checkinPercentage}%</span>
                 </div>
                 
-                <div className="grid grid-cols-4 gap-4 py-4 border-t">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 py-4 border-t">
                   <div className="text-center">
                     <p className="text-2xl font-bold text-emerald-600" data-testid="text-checked-in-count">{tradersCheckedIn}</p>
                     <p className="text-sm text-muted-foreground flex items-center justify-center gap-1">

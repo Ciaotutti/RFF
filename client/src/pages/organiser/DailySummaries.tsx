@@ -99,7 +99,7 @@ function ExpandedSummaryView({ summary, fullData, isLoadingData }: { summary: Da
         </h4>
         {attendance.length > 0 ? (
           <div className="rounded-lg border overflow-hidden">
-            <div className="grid grid-cols-4 gap-4 p-2.5 bg-muted/50 text-xs font-medium text-muted-foreground border-b">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-2.5 bg-muted/50 text-xs font-medium text-muted-foreground border-b">
               <span>Trader</span>
               <span>Stall</span>
               <span>Status</span>
@@ -107,7 +107,7 @@ function ExpandedSummaryView({ summary, fullData, isLoadingData }: { summary: Da
             </div>
             <div className="divide-y">
               {attendance.map((entry) => (
-                <div key={entry.traderId} className="grid grid-cols-4 gap-4 p-2.5 text-sm items-center" data-testid={`row-attendance-${entry.traderId}`}>
+                <div key={entry.traderId} className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-2.5 text-sm items-center" data-testid={`row-attendance-${entry.traderId}`}>
                   <span className="font-medium truncate">{entry.traderName}</span>
                   <span className="text-muted-foreground">{entry.stallNumber || "-"}</span>
                   <Badge variant="outline" className={cn(
