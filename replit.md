@@ -53,7 +53,7 @@ The application uses Socket.io for real-time updates. WebSocket connections requ
 - **Indexes**: ~46 indexes across all tables covering foreign keys, WHERE clause columns, and JOIN conditions. Every FK column and frequently filtered column is indexed.
 - **Query Caching**: `server/cache.ts` provides in-memory TTL cache for expensive queries (market categories 300s, notification counts 30s, document stats 60s, activity log count 60s). Cache is invalidated on relevant mutations.
 - **Pagination**: All list endpoints support `?limit=N&offset=N` query params, capped at 100 items max per page. Internal callers (exports, duplicate checks) can bypass pagination by omitting params.
-- **N+1 Prevention**: Multi-step queries (getCategoriesForTrader, getMarketsForTrader, getAcceptedMarketsForTrader, getRelevantMarketsForTrader, getInductionsByTraderId) use JOINs instead of sequential queries. getDocumentStats uses single COUNT with FILTER. upsertTraderCheck uses ON CONFLICT DO UPDATE.
+- **N+1 Prevention**: Multi-step queries (getCategoriesForTrader, getMarketsForTrader, getAcceptedMarketsForTrader, getRelevantMarketsForTrader, getInductionsByTraderId) use JOINs instead of sequential queries. getDocumentStats uses single COUNT with FILTER. upsertTraderCheck uses ON CONFLICT DO UPDATE. getComplianceMap returns per-trader compliance summary (hasExpired, expiredCount, approvedCount, totalCount) in a single bulk query, used by the organiser trader matrix.
 - **Column Selection**: List endpoints (getAllTradersForList, getAllTraderApplicationsForList) select only essential columns to reduce payload size.
 
 ### Row-Level Security (RLS)

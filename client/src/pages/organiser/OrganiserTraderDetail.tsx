@@ -162,7 +162,9 @@ export default function OrganiserTraderDetail() {
   const [messageSubject, setMessageSubject] = useState("");
   const [messageContent, setMessageContent] = useState("");
   const [sendingMessage, setSendingMessage] = useState(false);
-  const [activeDetailTab, setActiveDetailTab] = useState("profile");
+  const validTabs = ["profile", "documents", "markets", "messages", "bookings", "notes"];
+  const urlTab = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tab') : null;
+  const [activeDetailTab, setActiveDetailTab] = useState(urlTab && validTabs.includes(urlTab) ? urlTab : "profile");
   const [conversationThreads, setConversationThreads] = useState<ConversationThread[]>([]);
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
   const [threadMessages, setThreadMessages] = useState<ConversationMessage[]>([]);

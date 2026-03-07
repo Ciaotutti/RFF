@@ -200,6 +200,7 @@ export interface IStorage {
   getDocumentStats(): Promise<{ pending: number; expired: number; approved: number }>;
   reviewDocument(id: string, status: string, reviewNotes?: string): Promise<ComplianceDocument | undefined>;
   getAllComplianceDocuments(limit?: number, offset?: number): Promise<ComplianceDocument[]>;
+  getComplianceMap(): Promise<Record<string, { hasExpired: boolean; expiredCount: number; approvedCount: number; totalCount: number }>>;
   
   // Trader interest request operations
   getAllInterestRequests(limit?: number, offset?: number): Promise<TraderInterestRequest[]>;
@@ -1202,6 +1203,31 @@ export class DatabaseStorage implements IStorage {
     if (limit !== undefined) query = query.limit(limit) as any;
     if (offset !== undefined) query = query.offset(offset) as any;
     return await query;
+  }
+
+  async getComplianceMap(): Promise<Record<string, { hasExpired: boolean; expiredCount: number; approvedCount: number; totalCount: number }>> {
+    const now = new Date().toISOString().split('T')[0];
+    const docs = await db().select({
+      traderId: complianceDocuments.traderId,
+      status: complianceDocuments.status,
+      expiryDate: complianceDocuments.expiryDate,
+    }).from(complianceDocuments);
+
+    const map: Record<string, { hasExpired: boolean; expiredCount: number; approvedCount: number; totalCount: number }> = {};
+    for (const doc of docs) {
+      if (!map[doc.traderId]) {
+        map[doc.traderId] = { hasExpired: false, expiredCount: 0, approvedCount: 0, totalCount: 0 };
+      }
+      const entry = map[doc.traderId];
+      entry.totalCount++;
+      if (doc.status === 'approved') entry.approvedCount++;
+      const isExpired = doc.expiryDate && new Date(doc.expiryDate).toISOString().split('T')[0] < now;
+      if (isExpired) {
+        entry.expiredCount++;
+        entry.hasExpired = true;
+      }
+    }
+    return map;
   }
 
   async getAllPendingDocuments(): Promise<(ComplianceDocument & { trader: Trader })[]> {

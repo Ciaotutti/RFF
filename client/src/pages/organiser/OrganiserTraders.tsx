@@ -2,11 +2,13 @@ import OrganiserLayout from "@/components/OrganiserLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Search, MoreHorizontal, CheckCircle2, AlertTriangle, XCircle, Clock, Store, MapPin, ChevronDown, X } from "lucide-react";
-import { Link } from "wouter";
+import { Search, MoreHorizontal, CheckCircle2, AlertTriangle, XCircle, Clock, Store, MapPin, ChevronDown, X, FileText, Ban, RotateCcw } from "lucide-react";
+import { Link, useLocation } from "wouter";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { useQuery } from "@tanstack/react-query";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
 import type { Trader, MarketCategory, TraderCategoryAccess } from "@shared/schema";
 import { PRIMARY_TAGS, PRIMARY_TAG_LABELS, SUB_CATEGORIES_BY_PRIMARY, type PrimaryTag } from "@shared/tagConstants";
 
@@ -101,11 +103,19 @@ function MultiSelectFilter({
   );
 }
 
+type ComplianceInfo = { hasExpired: boolean; expiredCount: number; approvedCount: number; totalCount: number };
+
 export default function OrganiserTraders() {
+  const [, setLocation] = useLocation();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
   const [search, setSearch] = useState("");
   const [subTagFilter, setSubTagFilter] = useState<string[]>([]);
   const [categoryFilter, setCategoryFilter] = useState<string[]>([]);
   const [marketCategoryFilter, setMarketCategoryFilter] = useState<string[]>([]);
+  const [suspendDialogOpen, setSuspendDialogOpen] = useState(false);
+  const [suspendTarget, setSuspendTarget] = useState<Trader | null>(null);
+  const [suspending, setSuspending] = useState(false);
 
   const subTagOptions = useMemo(() => {
     if (categoryFilter.length !== 1) return [];
@@ -148,6 +158,15 @@ export default function OrganiserTraders() {
     },
     refetchOnMount: 'always',
     staleTime: 0,
+  });
+
+  const { data: complianceMap = {} } = useQuery<Record<string, ComplianceInfo>>({
+    queryKey: ['compliance-map'],
+    queryFn: async () => {
+      const response = await fetch('/api/documents/compliance-map');
+      if (!response.ok) return {};
+      return response.json();
+    },
   });
 
   const traderCategoryAccessMap = useMemo(() => {
@@ -216,7 +235,46 @@ export default function OrganiserTraders() {
     if (t.status === 'incomplete') {
       return <AlertTriangle className="h-5 w-5 text-amber-500" />;
     }
+    const compliance = complianceMap[t.id];
+    if (!compliance || compliance.totalCount === 0) {
+      return <AlertTriangle className="h-5 w-5 text-amber-500" />;
+    }
+    if (compliance.hasExpired) {
+      return <AlertTriangle className="h-5 w-5 text-red-500" />;
+    }
+    if (compliance.approvedCount < compliance.totalCount) {
+      return <AlertTriangle className="h-5 w-5 text-amber-500" />;
+    }
     return <CheckCircle2 className="h-5 w-5 text-emerald-500" />;
+  };
+
+  const handleSuspendToggle = async () => {
+    if (!suspendTarget) return;
+    setSuspending(true);
+    try {
+      const newStatus = suspendTarget.status === 'suspended' ? 'active' : 'suspended';
+      const res = await fetch(`/api/traders/${suspendTarget.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: newStatus }),
+      });
+      if (!res.ok) throw new Error('Failed to update trader status');
+      toast({
+        title: newStatus === 'suspended' ? 'Trader Suspended' : 'Trader Unsuspended',
+        description: `${suspendTarget.businessName} has been ${newStatus === 'suspended' ? 'suspended' : 'reactivated'}.`,
+      });
+      queryClient.invalidateQueries({ queryKey: ['traders'] });
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: 'Failed to update trader status. Please try again.',
+        variant: 'destructive',
+      });
+    } finally {
+      setSuspending(false);
+      setSuspendDialogOpen(false);
+      setSuspendTarget(null);
+    }
   };
 
   const getMarketCount = (traderId: string) => {
@@ -347,10 +405,20 @@ export default function OrganiserTraders() {
                             View Full Profile
                           </Link>
                         </DropdownMenuItem>
-                        <DropdownMenuItem>View Documents</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setLocation(`/organiser/traders/${trader.id}?tab=documents`)} data-testid={`action-view-docs-mobile-${trader.id}`}>
+                          <FileText className="h-4 w-4 mr-2" />
+                          View Documents
+                        </DropdownMenuItem>
                         <DropdownMenuItem>History Log</DropdownMenuItem>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem className="text-destructive">Suspend Trader</DropdownMenuItem>
+                        <DropdownMenuItem
+                          className={trader.status === 'suspended' ? "text-emerald-600" : "text-destructive"}
+                          onClick={() => { setSuspendTarget(trader); setSuspendDialogOpen(true); }}
+                          data-testid={`action-suspend-mobile-${trader.id}`}
+                        >
+                          {trader.status === 'suspended' ? <RotateCcw className="h-4 w-4 mr-2" /> : <Ban className="h-4 w-4 mr-2" />}
+                          {trader.status === 'suspended' ? 'Unsuspend Trader' : 'Suspend Trader'}
+                        </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
@@ -464,10 +532,20 @@ export default function OrganiserTraders() {
                                  View Full Profile
                               </Link>
                             </DropdownMenuItem>
-                            <DropdownMenuItem>View Documents</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => setLocation(`/organiser/traders/${trader.id}?tab=documents`)} data-testid={`action-view-docs-desktop-${trader.id}`}>
+                              <FileText className="h-4 w-4 mr-2" />
+                              View Documents
+                            </DropdownMenuItem>
                             <DropdownMenuItem>History Log</DropdownMenuItem>
                             <DropdownMenuSeparator />
-                            <DropdownMenuItem className="text-destructive">Suspend Trader</DropdownMenuItem>
+                            <DropdownMenuItem
+                              className={trader.status === 'suspended' ? "text-emerald-600" : "text-destructive"}
+                              onClick={() => { setSuspendTarget(trader); setSuspendDialogOpen(true); }}
+                              data-testid={`action-suspend-desktop-${trader.id}`}
+                            >
+                              {trader.status === 'suspended' ? <RotateCcw className="h-4 w-4 mr-2" /> : <Ban className="h-4 w-4 mr-2" />}
+                              {trader.status === 'suspended' ? 'Unsuspend Trader' : 'Suspend Trader'}
+                            </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </div>
@@ -493,6 +571,34 @@ export default function OrganiserTraders() {
           </div>
         )}
       </div>
+
+      <Dialog open={suspendDialogOpen} onOpenChange={setSuspendDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle data-testid="suspend-dialog-title">
+              {suspendTarget?.status === 'suspended' ? 'Unsuspend Trader' : 'Suspend Trader'}
+            </DialogTitle>
+            <DialogDescription>
+              {suspendTarget?.status === 'suspended'
+                ? `Are you sure you want to reactivate ${suspendTarget?.businessName}? They will regain access to their account and markets.`
+                : `Are you sure you want to suspend ${suspendTarget?.businessName}? They will lose access to their account and markets until reactivated.`}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => { setSuspendDialogOpen(false); setSuspendTarget(null); }} data-testid="suspend-cancel-btn">
+              Cancel
+            </Button>
+            <Button
+              variant={suspendTarget?.status === 'suspended' ? 'default' : 'destructive'}
+              onClick={handleSuspendToggle}
+              disabled={suspending}
+              data-testid="suspend-confirm-btn"
+            >
+              {suspending ? 'Processing...' : suspendTarget?.status === 'suspended' ? 'Unsuspend' : 'Suspend'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </OrganiserLayout>
   );
 }

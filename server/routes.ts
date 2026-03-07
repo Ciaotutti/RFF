@@ -2750,6 +2750,16 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/documents/compliance-map", requireStaff, async (_req, res) => {
+    try {
+      const map = await storage.getComplianceMap();
+      res.json(map);
+    } catch (error) {
+      console.error("Error fetching compliance map:", error);
+      res.status(500).json({ error: "Failed to fetch compliance map" });
+    }
+  });
+
   app.get("/api/documents/trader/:traderId", requiresAuth, validateParams(traderIdParamsSchema), enforceTraderScope(), async (req, res) => {
     try {
       const documents = await storage.getDocumentsByTraderId(req.params.traderId);
