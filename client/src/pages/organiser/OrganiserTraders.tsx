@@ -301,123 +301,180 @@ export default function OrganiserTraders() {
         ) : (
           <div className="space-y-2 md:space-y-4">
             {filteredTraders.map((trader) => (
-            <div key={trader.id} className="bg-white border rounded-lg p-3 md:p-5 shadow-sm hover:shadow-md transition-all duration-200">
-              <div className="flex flex-col md:flex-row gap-3 md:gap-6">
-                
-                <div className="md:w-[280px] shrink-0">
-                  <div className="flex items-start justify-between mb-1">
-                    <Link href={`/organiser/traders/${trader.id}`}>
-                      <h3 className="text-sm md:text-lg font-bold text-gray-900 hover:text-primary cursor-pointer transition-colors">
-                        {trader.businessName}
-                      </h3>
-                    </Link>
+            <div key={trader.id} className="bg-white border rounded-lg shadow-sm hover:shadow-md transition-all duration-200">
+
+              <div className="md:hidden p-2.5" data-testid={`trader-card-mobile-${trader.id}`}>
+                <div className="flex items-center gap-2">
+                  <Link href={`/organiser/traders/${trader.id}`} className="flex-1 min-w-0">
+                    <h3 className="text-sm font-bold text-gray-900 hover:text-primary truncate transition-colors" data-testid={`text-business-${trader.id}`}>
+                      {trader.businessName}
+                    </h3>
+                  </Link>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {getStatusBadge(trader.status)}
+                    <div title="Compliance">{getComplianceIcon(trader)}</div>
                   </div>
-                  
-                  <div className="flex items-start gap-1.5 mb-2 md:mb-4 flex-wrap">
-                    <Badge variant="outline" className="bg-slate-50 text-slate-600 font-normal whitespace-normal text-left leading-snug w-fit text-[11px] md:text-xs">
+                </div>
+                <div className="flex items-center justify-between mt-1.5">
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                    <Badge variant="outline" className="bg-slate-50 text-slate-600 font-normal text-[10px] shrink-0 py-0 px-1.5">
                       {trader.category}
                     </Badge>
-                    {getStatusBadge(trader.status)}
+                    <span className="text-[11px] text-muted-foreground truncate">
+                      {(trader.contactNames && trader.contactNames.length > 0 ? trader.contactNames : [trader.contactName])[0]}
+                    </span>
+                    <span className="text-[10px] text-muted-foreground shrink-0">
+                      <MapPin className="w-2.5 h-2.5 inline -mt-px" /> {getMarketCount(trader.id)}
+                    </span>
                   </div>
-
-                  <div className="space-y-1 text-sm text-muted-foreground">
-                    {(trader.contactNames && trader.contactNames.length > 0 ? trader.contactNames : [trader.contactName]).map((name, idx) => (
-                      <div key={idx} className="flex items-center gap-1.5" data-testid={`contact-row-${trader.id}-${idx}`}>
-                        <div className="h-5 w-5 md:h-6 md:w-6 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 text-[10px] md:text-xs shrink-0">
-                          {name.charAt(0)}
-                        </div>
-                        <div className="min-w-0">
-                          <span className="font-medium text-slate-700 block text-xs md:text-sm truncate" data-testid={`text-contact-name-${trader.id}-${idx}`}>{name}</span>
-                          {trader.emails && trader.emails[idx] && (
-                            <span className="text-[11px] md:text-xs text-muted-foreground truncate block" data-testid={`text-contact-email-${trader.id}-${idx}`}>{trader.emails[idx]}</span>
-                          )}
-                        </div>
-                      </div>
-                    ))}
+                  <div className="flex items-center gap-1 shrink-0 ml-2">
+                    <Link href={`/organiser/traders/${trader.id}`}>
+                      <Button variant="outline" size="sm" className="h-6 text-[10px] px-2">
+                        Profile
+                      </Button>
+                    </Link>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="sm" className="h-6 w-6 p-0">
+                          <MoreHorizontal className="h-3.5 w-3.5" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem asChild>
+                          <Link href={`/organiser/traders/${trader.id}`} className="cursor-pointer">
+                            View Full Profile
+                          </Link>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem>View Documents</DropdownMenuItem>
+                        <DropdownMenuItem>History Log</DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem className="text-destructive">Suspend Trader</DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                 </div>
+              </div>
 
-                <div className="flex-1 md:border-l md:border-dashed border-slate-200 md:pl-6 min-h-0 md:min-h-[100px]">
-                  <h4 className="text-[10px] md:text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 md:mb-3 flex items-center gap-1.5">
-                    <MapPin className="w-3 h-3" /> Market Access
-                  </h4>
-                  
-                  {(() => {
-                    const traderCategories = getTraderCategories(trader.id);
-                    if (traderCategories.length === 0) {
-                      return <div className="text-sm text-slate-400 italic py-2">No markets assigned</div>;
-                    }
-                    if (traderCategories.length === marketCategories.length && marketCategories.length > 0) {
-                      return (
-                        <div className="p-2 md:p-3 bg-gradient-to-r from-purple-50 to-white border border-purple-100 rounded-md inline-flex items-center gap-2 md:gap-3">
-                          <div className="h-6 w-6 md:h-8 md:w-8 rounded-full bg-purple-100 flex items-center justify-center text-purple-600">
-                            <CheckCircle2 className="h-3.5 w-3.5 md:h-5 md:w-5" />
+              <div className="hidden md:block p-5">
+                <div className="flex flex-row gap-6">
+                
+                  <div className="w-[280px] shrink-0">
+                    <div className="flex items-start justify-between mb-2">
+                      <Link href={`/organiser/traders/${trader.id}`}>
+                        <h3 className="text-lg font-bold text-gray-900 hover:text-primary cursor-pointer transition-colors">
+                          {trader.businessName}
+                        </h3>
+                      </Link>
+                    </div>
+                    
+                    <div className="flex items-start gap-2 mb-4 flex-wrap">
+                      <Badge variant="outline" className="bg-slate-50 text-slate-600 font-normal whitespace-normal text-left leading-snug w-fit">
+                        {trader.category}
+                      </Badge>
+                      {getStatusBadge(trader.status)}
+                    </div>
+
+                    <div className="space-y-1.5 text-sm text-muted-foreground">
+                      {(trader.contactNames && trader.contactNames.length > 0 ? trader.contactNames : [trader.contactName]).map((name, idx) => (
+                        <div key={idx} className="flex items-center gap-2" data-testid={`contact-row-${trader.id}-${idx}`}>
+                          <div className="h-6 w-6 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 text-xs shrink-0">
+                            {name.charAt(0)}
                           </div>
-                          <div>
-                            <p className="text-xs md:text-sm font-semibold text-purple-900">All Markets</p>
-                            <p className="text-[10px] md:text-xs text-purple-600">Full privileges</p>
+                          <div className="min-w-0">
+                            <span className="font-medium text-slate-700 block text-sm truncate" data-testid={`text-contact-name-${trader.id}-${idx}`}>{name}</span>
+                            {trader.emails && trader.emails[idx] && (
+                              <span className="text-xs text-muted-foreground truncate block" data-testid={`text-contact-email-${trader.id}-${idx}`}>{trader.emails[idx]}</span>
+                            )}
                           </div>
                         </div>
-                      );
-                    }
-                    return (
-                      <div className="flex flex-wrap gap-1.5 md:gap-2">
-                        {traderCategories.map(cat => (
-                          <div key={cat.id} className="group bg-white border border-slate-200 hover:border-blue-300 hover:bg-blue-50/50 rounded-md px-2 py-1 md:px-3 md:py-2 transition-all cursor-default">
-                            <div className="flex items-center gap-1.5">
-                              <MapPin className="w-3 h-3 md:w-3.5 md:h-3.5 text-slate-400 group-hover:text-blue-500 shrink-0" />
-                              <span className="text-xs md:text-sm font-medium text-slate-700 group-hover:text-blue-700 whitespace-nowrap">{cat.name}</span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex-1 border-l border-dashed border-slate-200 pl-6 min-h-[100px]">
+                    <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3 flex items-center gap-2">
+                      <MapPin className="w-3 h-3" /> Market Access Permissions
+                    </h4>
+                    
+                    {(() => {
+                      const traderCategories = getTraderCategories(trader.id);
+                      if (traderCategories.length === 0) {
+                        return <div className="text-sm text-slate-400 italic py-2">No markets assigned</div>;
+                      }
+                      if (traderCategories.length === marketCategories.length && marketCategories.length > 0) {
+                        return (
+                          <div className="p-3 bg-gradient-to-r from-purple-50 to-white border border-purple-100 rounded-md inline-flex items-center gap-3">
+                            <div className="h-8 w-8 rounded-full bg-purple-100 flex items-center justify-center text-purple-600">
+                              <CheckCircle2 className="h-5 w-5" />
+                            </div>
+                            <div>
+                              <p className="text-sm font-semibold text-purple-900">All Markets Access</p>
+                              <p className="text-xs text-purple-600">Full trading privileges approved</p>
                             </div>
                           </div>
-                        ))}
+                        );
+                      }
+                      return (
+                        <div className="flex flex-wrap gap-2">
+                          {traderCategories.map(cat => (
+                            <div key={cat.id} className="group bg-white border border-slate-200 hover:border-blue-300 hover:bg-blue-50/50 rounded-md px-3 py-2 transition-all cursor-default">
+                              <div className="flex items-center gap-2">
+                                <MapPin className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-500 shrink-0" />
+                                <span className="text-sm font-medium text-slate-700 group-hover:text-blue-700 whitespace-nowrap">{cat.name}</span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })()}
+                  </div>
+
+                  <div className="w-[200px] shrink-0 flex flex-col justify-between border-l border-slate-100 pl-6">
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-xs text-muted-foreground">Compliance</span>
+                        <div title="Compliance Status">{getComplianceIcon(trader)}</div>
                       </div>
-                    );
-                  })()}
-                </div>
-
-                <div className="md:w-[200px] shrink-0 flex flex-col justify-between md:border-l md:border-slate-100 md:pl-6">
-                  <div className="flex md:flex-col gap-3 md:gap-0">
-                    <div className="flex items-center gap-1.5 md:justify-between md:mb-2">
-                      <span className="text-[11px] md:text-xs text-muted-foreground">Compliance</span>
-                      <div title="Compliance Status">{getComplianceIcon(trader)}</div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs text-muted-foreground">Markets</span>
+                        <span className="text-sm font-semibold">{getMarketCount(trader.id)}</span>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1.5 md:justify-between">
-                      <span className="text-[11px] md:text-xs text-muted-foreground">Markets</span>
-                      <span className="text-xs md:text-sm font-semibold">{getMarketCount(trader.id)}</span>
-                    </div>
-                  </div>
 
-                  <div className="flex justify-end mt-2 pt-2 md:mt-4 md:pt-4 border-t border-slate-50 md:border-none md:pt-0">
-                    <div className="flex gap-2">
-                      <Link href={`/organiser/traders/${trader.id}`}>
-                        <Button variant="outline" size="sm" className="h-8 text-xs">
-                          Profile
-                        </Button>
-                      </Link>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                            <MoreHorizontal className="h-4 w-4" />
+                    <div className="flex justify-end mt-4 pt-4 border-t border-slate-50">
+                      <div className="flex gap-2">
+                        <Link href={`/organiser/traders/${trader.id}`}>
+                          <Button variant="outline" size="sm" className="h-8 text-xs">
+                            Profile
                           </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem asChild>
-                            <Link href={`/organiser/traders/${trader.id}`} className="cursor-pointer">
-                               View Full Profile
-                            </Link>
-                          </DropdownMenuItem>
-                          <DropdownMenuItem>View Documents</DropdownMenuItem>
-                          <DropdownMenuItem>History Log</DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem className="text-destructive">Suspend Trader</DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                        </Link>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem asChild>
+                              <Link href={`/organiser/traders/${trader.id}`} className="cursor-pointer">
+                                 View Full Profile
+                              </Link>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem>View Documents</DropdownMenuItem>
+                            <DropdownMenuItem>History Log</DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem className="text-destructive">Suspend Trader</DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
                     </div>
                   </div>
-                </div>
 
+                </div>
               </div>
             </div>
           ))}
