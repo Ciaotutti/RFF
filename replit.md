@@ -12,9 +12,19 @@ Preferred communication style: Simple, everyday language.
 
 ### PWA Support
 - **Manifest**: `client/public/manifest.json` — app name, theme color, icons
-- **Service Worker**: `client/public/sw.js` — network-first caching for static assets only (excludes `/api/`, `/auth/`, `/callback`, `/login`, `/logout`)
+- **Service Worker**: `client/public/sw.js` — network-first caching for static assets, push notification handling (push + notificationclick events)
 - **Registration**: Service worker registered in `client/src/main.tsx` on window load
 - **Meta Tags**: Apple PWA meta tags and theme-color in `client/index.html`
+
+### Web Push Notifications
+- **VAPID Keys**: Stored as environment variables (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`)
+- **Schema**: `push_subscriptions` table stores endpoint, p256dh, auth keys for each trader or staff member
+- **Push Service**: `server/services/pushNotifications.ts` — `sendPushToTrader(traderId, title, body, url?)` and `sendPushToAllStaff(title, body, url?)`
+- **Trader Push**: Fires on ALL trader notification types (messages, document approvals/rejections, market invitations, etc.) via `createTraderNotification` hook
+- **Organiser Push**: Fires ONLY for new messages from traders and new trader registrations via `createOrganiserNotification` hook
+- **Frontend Hook**: `client/src/hooks/usePushNotifications.ts` — auto-subscribes users 3s after layout mount, requests permission if needed
+- **API Routes**: `GET /api/push/vapid-key`, `POST /api/push/subscribe`, `DELETE /api/push/unsubscribe` (ownership-scoped)
+- **CSP**: `connect-src` updated to allow push service endpoints (Mozilla, Google FCM, Windows)
 
 ### Frontend
 - **Framework**: React 18 with TypeScript

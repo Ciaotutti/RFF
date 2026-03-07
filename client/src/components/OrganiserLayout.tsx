@@ -28,6 +28,7 @@ import OrganiserNotifications from "@/components/OrganiserNotifications";
 import ActivityLogSidebar from "@/components/ActivityLogSidebar";
 import { useLiveSync } from "@/hooks/useLiveSync";
 import { useAuth } from "@/hooks/useAuth";
+import { usePushNotifications } from "@/hooks/usePushNotifications";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -38,8 +39,8 @@ export default function OrganiserLayout({ children }: LayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { user, logout } = useAuth();
 
-  // Enable live sync for real-time updates
   useLiveSync({ isOrganiser: true });
+  usePushNotifications();
 
   const { data: pendingApplications = [] } = useQuery<{ id: string }[]>({
     queryKey: ['/api/trader-applications', 'pending'],

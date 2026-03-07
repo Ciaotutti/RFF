@@ -116,8 +116,8 @@ app.use((req: Request, res: Response, next: NextFunction) => {
     ? `'self' https://fonts.googleapis.com`
     : `'self' 'unsafe-inline' https://fonts.googleapis.com`;
   const connectSrc = isProduction
-    ? `'self' wss:`
-    : `'self' wss: ws:`;
+    ? `'self' wss: https://*.push.services.mozilla.com https://fcm.googleapis.com https://*.notify.windows.com`
+    : `'self' wss: ws: https://*.push.services.mozilla.com https://fcm.googleapis.com https://*.notify.windows.com`;
 
   res.setHeader('Content-Security-Policy',
     `default-src 'self'; script-src ${scriptSrc}; style-src ${styleSrc}; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src ${connectSrc}; object-src 'none'; base-uri 'self'; frame-ancestors 'self'`

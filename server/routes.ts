@@ -160,6 +160,59 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  app.get("/api/push/vapid-key", (_req, res) => {
+    const vapidKey = process.env.VAPID_PUBLIC_KEY;
+    if (!vapidKey) {
+      return res.status(503).json({ error: "Push notifications not configured" });
+    }
+    res.json({ publicKey: vapidKey });
+  });
+
+  app.post("/api/push/subscribe", requiresAuth, async (req, res) => {
+    try {
+      const { subscription } = req.body;
+      if (!subscription?.endpoint || !subscription?.keys?.p256dh || !subscription?.keys?.auth) {
+        return res.status(400).json({ error: "Invalid subscription data" });
+      }
+
+      const session = req.session as any;
+      const data: any = {
+        endpoint: subscription.endpoint,
+        p256dh: subscription.keys.p256dh,
+        auth: subscription.keys.auth,
+      };
+
+      if (session.entityType === 'trader' && session.entityId) {
+        data.traderId = session.entityId;
+      } else if ((session.entityType === 'organiser' || session.entityType === 'market_manager') && session.entityId) {
+        data.staffMemberId = session.entityId;
+      } else {
+        return res.status(400).json({ error: "Unable to determine user role" });
+      }
+
+      await storage.savePushSubscription(data);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error saving push subscription:", error);
+      res.status(500).json({ error: "Failed to save subscription" });
+    }
+  });
+
+  app.delete("/api/push/unsubscribe", requiresAuth, async (req, res) => {
+    try {
+      const { endpoint } = req.body;
+      if (!endpoint) {
+        return res.status(400).json({ error: "Endpoint required" });
+      }
+      const session = req.session as any;
+      await storage.deletePushSubscriptionForUser(endpoint, session.entityId, session.entityType);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error removing push subscription:", error);
+      res.status(500).json({ error: "Failed to remove subscription" });
+    }
+  });
+
   app.get("/api/auth/setup-available", async (_req, res) => {
     try {
       const staffList = await storage.getAllStaffMembers();

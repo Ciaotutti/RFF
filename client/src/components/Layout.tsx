@@ -19,6 +19,7 @@ import MessageNotifications from "@/components/MessageNotifications";
 import TraderNotifications from "@/components/TraderNotifications";
 import { useLiveSync } from "@/hooks/useLiveSync";
 import { useAuth } from "@/hooks/useAuth";
+import { usePushNotifications } from "@/hooks/usePushNotifications";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -31,8 +32,8 @@ export default function Layout({ children }: LayoutProps) {
 
   const currentTraderId = user?.entityId;
 
-  // Enable live sync for real-time updates
   useLiveSync({ traderId: currentTraderId });
+  usePushNotifications();
 
   const { data: unreadCount = 0 } = useQuery<number>({
     queryKey: ["/api/trader-messages", currentTraderId, "count"],

@@ -1536,5 +1536,32 @@ export const traderCheckIssuesRelations = relations(traderCheckIssues, ({ one })
   }),
 }));
 
+// Push subscriptions table - stores Web Push API subscriptions for traders and staff
+export const pushSubscriptions = pgTable("push_subscriptions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  traderId: varchar("trader_id").references(() => traders.id, { onDelete: "cascade" }),
+  staffMemberId: varchar("staff_member_id").references(() => staffMembers.id, { onDelete: "cascade" }),
+  endpoint: text("endpoint").notNull().unique(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => [
+  index("push_subscriptions_trader_id_idx").on(table.traderId),
+  index("push_subscriptions_staff_member_id_idx").on(table.staffMemberId),
+  index("push_subscriptions_endpoint_idx").on(table.endpoint),
+]);
+
+export const insertPushSubscriptionSchema = createInsertSchema(pushSubscriptions, {
+  endpoint: z.string().min(1).max(2000),
+  p256dh: z.string().min(1).max(500),
+  auth: z.string().min(1).max(500),
+}).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertPushSubscription = z.infer<typeof insertPushSubscriptionSchema>;
+export type PushSubscription = typeof pushSubscriptions.$inferSelect;
+
 // Re-export chat models for AI integration
 export * from "./models/chat";

@@ -50,7 +50,9 @@ import {
   type StaffMember, type InsertStaffMember,
   activityLogs,
   type ActivityLog, type InsertActivityLog,
-  type TraderListItem, type TraderApplicationListItem
+  type TraderListItem, type TraderApplicationListItem,
+  pushSubscriptions,
+  type PushSubscription, type InsertPushSubscription,
 } from "@shared/schema";
 import { db as defaultDb, getDb } from "./db";
 import { eq, or, ilike, sql, inArray, and, desc } from "drizzle-orm";
@@ -298,6 +300,13 @@ export interface IStorage {
   getShiftSignInsByMarketId(marketId: string): Promise<ShiftSignIn[]>;
   createShiftSignIn(data: InsertShiftSignIn): Promise<ShiftSignIn>;
   updateShiftSignOut(id: string, signOutTime: string): Promise<ShiftSignIn | undefined>;
+
+  // Push subscription operations
+  savePushSubscription(data: InsertPushSubscription): Promise<PushSubscription>;
+  getPushSubscriptionsByTraderId(traderId: string): Promise<PushSubscription[]>;
+  getAllStaffPushSubscriptions(): Promise<PushSubscription[]>;
+  deletePushSubscription(endpoint: string): Promise<boolean>;
+  deletePushSubscriptionForUser(endpoint: string, entityId: string, entityType: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1063,6 +1072,12 @@ export class DatabaseStorage implements IStorage {
     const [created] = await db().insert(organiserNotifications).values(notification).returning();
     cache.invalidate(CACHE_KEYS.ORGANISER_NOTIFICATION_COUNT);
     cache.invalidate(CACHE_KEYS.ORGANISER_UNREAD_MESSAGE_COUNT);
+    const shouldPush = notification.type === 'message' || created.title === 'New Trader Registration';
+    if (shouldPush) {
+      import('./services/pushNotifications').then(({ sendPushToAllStaff }) => {
+        sendPushToAllStaff(created.title, created.content).catch(() => {});
+      }).catch(() => {});
+    }
     return created;
   }
 
@@ -1112,6 +1127,9 @@ export class DatabaseStorage implements IStorage {
 
   async createTraderNotification(notification: InsertTraderNotification): Promise<TraderNotification> {
     const [created] = await db().insert(traderNotifications).values(notification).returning();
+    import('./services/pushNotifications').then(({ sendPushToTrader }) => {
+      sendPushToTrader(notification.traderId, created.title, created.content).catch(() => {});
+    }).catch(() => {});
     return created;
   }
 
@@ -1760,6 +1778,44 @@ export class DatabaseStorage implements IStorage {
       .where(eq(shiftSignIns.id, id))
       .returning();
     return result || undefined;
+  }
+
+  async savePushSubscription(data: InsertPushSubscription): Promise<PushSubscription> {
+    const [result] = await db()
+      .insert(pushSubscriptions)
+      .values(data)
+      .onConflictDoUpdate({
+        target: pushSubscriptions.endpoint,
+        set: {
+          p256dh: data.p256dh,
+          auth: data.auth,
+          traderId: data.traderId,
+          staffMemberId: data.staffMemberId,
+        },
+      })
+      .returning();
+    return result;
+  }
+
+  async getPushSubscriptionsByTraderId(traderId: string): Promise<PushSubscription[]> {
+    return await db().select().from(pushSubscriptions).where(eq(pushSubscriptions.traderId, traderId));
+  }
+
+  async getAllStaffPushSubscriptions(): Promise<PushSubscription[]> {
+    return await db().select().from(pushSubscriptions).where(sql`${pushSubscriptions.staffMemberId} IS NOT NULL`);
+  }
+
+  async deletePushSubscription(endpoint: string): Promise<boolean> {
+    const result = await db().delete(pushSubscriptions).where(eq(pushSubscriptions.endpoint, endpoint)).returning();
+    return result.length > 0;
+  }
+
+  async deletePushSubscriptionForUser(endpoint: string, entityId: string, entityType: string): Promise<boolean> {
+    const ownerCol = entityType === 'trader' ? pushSubscriptions.traderId : pushSubscriptions.staffMemberId;
+    const result = await db().delete(pushSubscriptions)
+      .where(and(eq(pushSubscriptions.endpoint, endpoint), eq(ownerCol, entityId)))
+      .returning();
+    return result.length > 0;
   }
 }
 

@@ -27,6 +27,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import type { Market } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
+import { usePushNotifications } from "@/hooks/usePushNotifications";
 const OrganiserNotifications = lazy(() => import("@/components/OrganiserNotifications"));
 
 interface LayoutProps {
@@ -39,6 +40,7 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
   const marketId = params.marketId || "1";
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { user, logout } = useAuth();
+  usePushNotifications();
 
   const { data: market, isLoading: marketLoading } = useQuery<Market>({
     queryKey: ["/api/markets", marketId],
