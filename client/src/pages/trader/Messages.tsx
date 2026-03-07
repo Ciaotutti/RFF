@@ -21,7 +21,8 @@ import {
   ArrowLeft,
   Search
 } from "lucide-react";
-import type { Trader, ConversationThread, ConversationMessage } from "@shared/schema";
+import type { ConversationThread, ConversationMessage } from "@shared/schema";
+import { useAuth } from "@/hooks/useAuth";
 
 interface ThreadWithTraderName extends ConversationThread {
   traderName: string;
@@ -30,6 +31,7 @@ interface ThreadWithTraderName extends ConversationThread {
 export default function Messages() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { user } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
   const [composeDialogOpen, setComposeDialogOpen] = useState(false);
@@ -39,17 +41,7 @@ export default function Messages() {
   const [sendingMessage, setSendingMessage] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const { data: traders = [] } = useQuery<Trader[]>({
-    queryKey: ["/api/traders"],
-    queryFn: async () => {
-      const res = await fetch("/api/traders");
-      if (!res.ok) return [];
-      return res.json();
-    },
-  });
-
-  const currentTraderId = traders.find(t => t.businessName === "The Artisan Baker")?.id || traders[0]?.id;
-  const currentTrader = traders.find(t => t.id === currentTraderId);
+  const currentTraderId = user?.entityId;
 
   const { data: threads = [] } = useQuery<ThreadWithTraderName[]>({
     queryKey: ["/api/conversations/trader", currentTraderId],
@@ -94,7 +86,7 @@ export default function Messages() {
   }, [selectedThreadId]);
 
   const handleNewConversation = async () => {
-    if (!currentTrader || !composeSubject.trim() || !composeContent.trim()) return;
+    if (!currentTraderId || !composeSubject.trim() || !composeContent.trim()) return;
     
     setSendingMessage(true);
     try {
@@ -102,7 +94,7 @@ export default function Messages() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          traderId: currentTrader.id,
+          traderId: currentTraderId,
           subject: composeSubject.trim(),
           message: composeContent.trim(),
           senderType: 'trader',
