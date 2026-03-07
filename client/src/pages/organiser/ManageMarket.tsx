@@ -364,7 +364,7 @@ export default function ManageMarket() {
               <MapPin className="h-4 w-4" /> {market.location}
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-col sm:flex-row gap-2">
             <Button variant="outline" className="text-destructive border-destructive/20 hover:bg-destructive/10 hover:text-destructive">
               <Trash2 className="mr-2 h-4 w-4" /> Cancel Event
             </Button>
