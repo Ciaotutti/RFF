@@ -17,7 +17,8 @@ import {
   UserCheck,
   BookOpen,
   Phone,
-  LogIn
+  LogIn,
+  MessageSquare
 } from "lucide-react";
 import { Link, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
@@ -287,6 +288,16 @@ export default function MarketManagerDashboard() {
                 <LogIn className="h-8 w-8 opacity-90 mb-3" />
                 <p className="font-semibold">Staff Sign In</p>
                 <p className="text-sm opacity-80 mt-1">Shift sign in & out</p>
+              </CardContent>
+            </Card>
+          </Link>
+
+          <Link href={`${basePath}/comms`}>
+            <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-indigo-600 text-white" data-testid="card-quick-messaging">
+              <CardContent className="p-6">
+                <MessageSquare className="h-8 w-8 opacity-90 mb-3" />
+                <p className="font-semibold">Messaging</p>
+                <p className="text-sm opacity-80 mt-1">Quick comms & updates</p>
               </CardContent>
             </Card>
           </Link>
