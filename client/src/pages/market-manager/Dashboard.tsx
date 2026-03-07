@@ -1,8 +1,6 @@
 import MarketManagerLayout from "@/components/MarketManagerLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
 import { 
   ClipboardCheck, 
   Users, 
@@ -120,7 +118,6 @@ export default function MarketManagerDashboard() {
 
   const recentActivity: { time: string; action: string; detail: string; type: string }[] = [];
 
-  const openingComplete = false;
 
   return (
     <MarketManagerLayout>
@@ -155,64 +152,33 @@ export default function MarketManagerDashboard() {
               </Link>
             </div>
           </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              <div className="flex items-center gap-4">
-                <Progress value={checkinPercentage} className="h-3 flex-1" />
-                <span className="text-sm font-medium text-muted-foreground min-w-[60px]" data-testid="text-attendance">{checkinPercentage}%</span>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 py-4 border-t">
-                <div className="text-center">
-                  <p className="text-2xl font-bold text-emerald-600" data-testid="text-checked-in-count">{tradersCheckedIn}</p>
-                  <p className="text-sm text-muted-foreground flex items-center justify-center gap-1">
-                    <CheckCircle2 className="h-3 w-3" />
-                    Checked In
-                  </p>
-                </div>
-                <div className="text-center">
-                  <p className="text-2xl font-bold text-amber-600" data-testid="text-late-count">{tradersLate}</p>
-                  <p className="text-sm text-muted-foreground flex items-center justify-center gap-1">
-                    <Clock className="h-3 w-3" />
-                    Late
-                  </p>
-                </div>
-                <div className="text-center">
-                  <p className="text-2xl font-bold text-red-600" data-testid="text-noshow-count">{tradersNoShow}</p>
-                  <p className="text-sm text-muted-foreground flex items-center justify-center gap-1">
-                    <XCircle className="h-3 w-3" />
-                    No Show
-                  </p>
-                </div>
-                <div className="text-center">
-                  <p className="text-2xl font-bold text-blue-600" data-testid="text-awaiting-count">{tradersAwaiting > 0 ? tradersAwaiting : 0}</p>
-                  <p className="text-sm text-muted-foreground flex items-center justify-center gap-1">
-                    <UserCheck className="h-3 w-3" />
-                    Awaiting
-                  </p>
-                </div>
-                <div className="text-center">
-                  <p className={`text-2xl font-bold ${totalOpenIssues + totalEscalatedIssues > 0 ? "text-red-600" : "text-green-600"}`} data-testid="text-issues-count">
-                    {totalOpenIssues + totalEscalatedIssues}
-                  </p>
-                  <p className="text-sm text-muted-foreground flex items-center justify-center gap-1">
-                    <AlertCircle className="h-3 w-3" />
-                    Open Issues
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-4 pt-2 border-t text-sm text-muted-foreground">
-                <span>Opening Checks: <Badge variant={openingComplete ? "default" : "secondary"} className={openingComplete ? "bg-green-600" : ""} data-testid="text-opening-status">{openingComplete ? "Done" : "Pending"}</Badge></span>
-                <span>·</span>
-                <span>Traders: {tradersArrived}/{totalInvited} arrived</span>
-                {pendingTraders.length > 0 && (
-                  <>
-                    <span>·</span>
-                    <span className="text-amber-600 font-medium">{pendingTraders.length} pending arrival{pendingTraders.length !== 1 ? "s" : ""}</span>
-                  </>
-                )}
-              </div>
+          <CardContent className="pt-0">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+              <span className="flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                <span className="text-muted-foreground">Checked In:</span>
+                <span className="font-semibold text-emerald-600" data-testid="text-checked-in-count">{tradersCheckedIn}</span>
+              </span>
+              <span className="flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5 text-amber-600" />
+                <span className="text-muted-foreground">Late:</span>
+                <span className="font-semibold text-amber-600" data-testid="text-late-count">{tradersLate}</span>
+              </span>
+              <span className="flex items-center gap-1.5">
+                <XCircle className="h-3.5 w-3.5 text-red-600" />
+                <span className="text-muted-foreground">No Show:</span>
+                <span className="font-semibold text-red-600" data-testid="text-noshow-count">{tradersNoShow}</span>
+              </span>
+              <span className="flex items-center gap-1.5">
+                <UserCheck className="h-3.5 w-3.5 text-blue-600" />
+                <span className="text-muted-foreground">Awaiting:</span>
+                <span className="font-semibold text-blue-600" data-testid="text-awaiting-count">{tradersAwaiting > 0 ? tradersAwaiting : 0}</span>
+              </span>
+              <span className="flex items-center gap-1.5">
+                <AlertCircle className={`h-3.5 w-3.5 ${totalOpenIssues + totalEscalatedIssues > 0 ? "text-red-600" : "text-green-600"}`} />
+                <span className="text-muted-foreground">Open Issues:</span>
+                <span className={`font-semibold ${totalOpenIssues + totalEscalatedIssues > 0 ? "text-red-600" : "text-green-600"}`} data-testid="text-issues-count">{totalOpenIssues + totalEscalatedIssues}</span>
+              </span>
             </div>
           </CardContent>
         </Card>
