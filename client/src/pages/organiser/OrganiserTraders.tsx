@@ -207,10 +207,10 @@ export default function OrganiserTraders() {
   };
 
   const getComplianceIcon = (t: Trader) => {
-    if (t.pliStatus === 'expired' || t.ramsStatus === 'rejected') {
+    if (t.status === 'suspended') {
       return <XCircle className="h-5 w-5 text-destructive" />;
     }
-    if (t.pliStatus === 'pending' || t.ramsStatus === 'pending') {
+    if (t.status === 'pending') {
       return <Clock className="h-5 w-5 text-amber-500" />;
     }
     if (t.status === 'incomplete') {

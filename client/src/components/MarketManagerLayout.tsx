@@ -53,7 +53,7 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
 
   const basePath = `/market-manager/${marketId}`;
   
-  const navItems = [
+  const navItems: { icon: typeof LayoutDashboard; label: string; href: string; badge?: string | number }[] = [
     { icon: LayoutDashboard, label: "Dashboard", href: basePath },
     { icon: UserCheck, label: "Shift Sign In/Out", href: `${basePath}/shift` },
     { icon: ClipboardCheck, label: "Site Checklist", href: `${basePath}/checklist` },
