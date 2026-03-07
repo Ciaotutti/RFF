@@ -74,7 +74,7 @@ export default function OrganiserDashboard() {
   const [pendingDocuments, setPendingDocuments] = useState<PendingDocument[]>([]);
   const [activityFeed, setActivityFeed] = useState<ActivityItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [calendarView, setCalendarView] = useState<'week' | 'month'>('week');
+  const [calendarView, setCalendarView] = useState<'week' | 'month'>('month');
   const [currentDate, setCurrentDate] = useState(new Date());
   const organiserId = user?.entityId || '';
 

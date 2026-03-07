@@ -2019,6 +2019,20 @@ export async function registerRoutes(
       }
 
       const application = await storage.createTraderApplication(validatedData);
+
+      try {
+        await storage.createOrganiserNotification({
+          type: 'application',
+          title: 'New Trader Registration',
+          content: `${validatedData.companyName || validatedData.contactName} has submitted a new trader application`,
+          traderName: validatedData.companyName || validatedData.contactName,
+          relatedId: application.id
+        });
+        io.to('staff').emit('notifications:updated', { type: 'organiser' });
+      } catch (notifError) {
+        console.error("Failed to create registration notification:", notifError);
+      }
+
       res.status(201).json(application);
     } catch (error) {
       console.error("Error creating trader application:", error);
