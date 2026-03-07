@@ -762,14 +762,14 @@ export default function BulkMessaging() {
         <TabsContent value="compose" className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-1">
-              <Card className="h-full">
+              <Card className="h-full flex flex-col">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-lg flex items-center justify-between">
                     Select Recipients
                     <Badge variant="secondary">{selectedCount} selected</Badge>
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-4">
+                <CardContent className="space-y-4 flex flex-col flex-1 overflow-hidden">
                   <Select value={filterMarket} onValueChange={setFilterMarket}>
                     <SelectTrigger data-testid="filter-market">
                       <SelectValue placeholder="All Markets" />
@@ -804,7 +804,7 @@ export default function BulkMessaging() {
                     </Label>
                   </div>
 
-                  <ScrollArea className="h-[300px]">
+                  <ScrollArea className="flex-1 min-h-[200px]">
                     <div className="space-y-1">
                       {filteredTraders.map((trader) => (
                         <div 
@@ -922,7 +922,7 @@ export default function BulkMessaging() {
         <TabsContent value="booking-summaries" className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-1">
-              <Card className="h-full">
+              <Card className="h-full flex flex-col">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-lg flex items-center justify-between">
                     Select Traders
@@ -930,7 +930,7 @@ export default function BulkMessaging() {
                   </CardTitle>
                   <CardDescription>Choose which traders should receive their booking summary</CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-4">
+                <CardContent className="space-y-4 flex flex-col flex-1 overflow-hidden">
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
@@ -953,7 +953,7 @@ export default function BulkMessaging() {
                     </Label>
                   </div>
 
-                  <ScrollArea className="h-[300px]">
+                  <ScrollArea className="flex-1 min-h-[200px]">
                     <div className="space-y-1">
                       {filteredTraders.map((trader) => (
                         <div
