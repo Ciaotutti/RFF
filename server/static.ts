@@ -10,6 +10,15 @@ export function serveStatic(app: Express) {
     );
   }
 
+  app.get('/sw.js', (_req, res) => {
+    res.set({
+      'Cache-Control': 'no-cache, no-store, must-revalidate',
+      'Pragma': 'no-cache',
+      'Expires': '0',
+    });
+    res.sendFile(path.resolve(distPath, 'sw.js'));
+  });
+
   app.use(express.static(distPath));
 
   app.use("*", (_req, res) => {
