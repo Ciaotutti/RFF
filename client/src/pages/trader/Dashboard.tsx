@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
+
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
@@ -449,84 +449,76 @@ export default function Dashboard() {
           )}
         </div>
 
-        <Card>
-          <CardHeader className="pb-3">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div>
-                <CardTitle className="flex items-center gap-2">
-                  <Calendar className="h-5 w-5" /> Market Calendar
+        <Card className="overflow-hidden">
+          <CardHeader className={isCalendarExpanded ? "pb-3" : "px-3 py-2 pb-1"}>
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <CardTitle className={`flex items-center gap-1.5 ${isCalendarExpanded ? "" : "text-sm"}`}>
+                  <Calendar className={isCalendarExpanded ? "h-5 w-5" : "h-4 w-4"} />
+                  {isCalendarExpanded ? "Market Calendar" : (
+                    calendarView === 'week'
+                      ? currentDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+                      : currentDate.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })
+                  )}
                 </CardTitle>
-                <CardDescription>
-                  {calendarView === 'week' 
-                    ? `Week of ${currentDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`
-                    : currentDate.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
-                  }
-                </CardDescription>
+                {isCalendarExpanded && (
+                  <CardDescription>
+                    {calendarView === 'week' 
+                      ? `Week of ${currentDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`
+                      : currentDate.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
+                    }
+                  </CardDescription>
+                )}
               </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="flex items-center gap-2">
-                  <Label htmlFor="show-my-markets" className="text-sm font-normal">
-                    My markets only
-                  </Label>
-                  <Switch
-                    id="show-my-markets"
-                    checked={showOnlyMyMarkets}
-                    onCheckedChange={setShowOnlyMyMarkets}
-                    data-testid="switch-my-markets"
-                  />
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button 
-                    variant="outline" 
-                    size="icon" 
-                    aria-label="Previous"
-                    onClick={navigatePrevious}
-                    data-testid="button-calendar-prev"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </Button>
-                  <Select value={calendarView} onValueChange={(value: 'week' | 'month') => setCalendarView(value)}>
-                    <SelectTrigger className="w-[100px]" data-testid="select-calendar-view">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="week">Week</SelectItem>
-                      <SelectItem value="month">Month</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <Button 
-                    variant="outline" 
-                    size="icon" 
-                    aria-label="Next"
-                    onClick={navigateNext}
-                    data-testid="button-calendar-next"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label={isCalendarExpanded ? "Collapse calendar" : "Expand calendar"}
-                    onClick={() => setIsCalendarExpanded(!isCalendarExpanded)}
-                    data-testid="button-calendar-expand"
-                  >
-                    {isCalendarExpanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-                  </Button>
-                </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <Switch
+                  id="show-my-markets"
+                  checked={showOnlyMyMarkets}
+                  onCheckedChange={setShowOnlyMyMarkets}
+                  data-testid="switch-my-markets"
+                  className="scale-75"
+                />
+                <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Previous" onClick={navigatePrevious} data-testid="button-calendar-prev">
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Next" onClick={navigateNext} data-testid="button-calendar-next">
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+                <Select value={calendarView} onValueChange={(value: 'week' | 'month') => setCalendarView(value)}>
+                  <SelectTrigger className={isCalendarExpanded ? "w-[100px]" : "w-[70px] h-7 text-xs"} data-testid="select-calendar-view">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="week">Week</SelectItem>
+                    <SelectItem value="month">Month</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7"
+                  aria-label={isCalendarExpanded ? "Collapse calendar" : "Expand calendar"}
+                  onClick={() => setIsCalendarExpanded(!isCalendarExpanded)}
+                  data-testid="button-calendar-expand"
+                >
+                  {isCalendarExpanded ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+                </Button>
               </div>
             </div>
           </CardHeader>
-          <CardContent>
-            <div className="mb-4 flex items-center gap-6 text-sm">
-              <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full bg-primary"></div>
-                <span className="text-muted-foreground">Your markets</span>
+          <CardContent className={isCalendarExpanded ? "" : "px-3 pt-0 pb-2"}>
+            {isCalendarExpanded && (
+              <div className="mb-4 flex items-center gap-6 text-sm">
+                <div className="flex items-center gap-2">
+                  <div className="w-3 h-3 rounded-full bg-primary"></div>
+                  <span className="text-muted-foreground">Your markets</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="w-3 h-3 rounded-full bg-gray-300"></div>
+                  <span className="text-muted-foreground">Other markets</span>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full bg-gray-300"></div>
-                <span className="text-muted-foreground">Other markets</span>
-              </div>
-            </div>
+            )}
             
             {calendarView === 'week' ? (
               <div className={isCalendarExpanded ? "overflow-x-auto" : ""}>
@@ -588,24 +580,24 @@ export default function Dashboard() {
             ) : (
               <div className={isCalendarExpanded ? "overflow-x-auto" : ""}>
               <div className={isCalendarExpanded ? "min-w-[500px]" : ""}>
-                <div className="grid grid-cols-7 gap-1 mb-1">
+                <div className={`grid grid-cols-7 ${isCalendarExpanded ? "gap-1 mb-2" : "gap-px mb-0.5"}`}>
                   {weekdayHeaders.map((day) => (
-                    <div key={day} className={`text-center font-medium text-muted-foreground ${isCalendarExpanded ? 'text-xs py-2' : 'text-[10px] py-1'}`}>
+                    <div key={day} className={`text-center font-medium text-muted-foreground ${isCalendarExpanded ? 'text-xs py-2' : 'text-[9px] py-0.5'}`}>
                       {isCalendarExpanded ? day : day.charAt(0)}
                     </div>
                   ))}
                 </div>
-                <div className="grid grid-cols-7 gap-1">
+                <div className={`grid grid-cols-7 ${isCalendarExpanded ? "gap-1" : "gap-px"}`}>
                   {monthDays.map((day, index) => {
                     if (day === null) {
-                      return <div key={index} className={isCalendarExpanded ? "min-h-[60px]" : "min-h-[32px]"}></div>;
+                      return <div key={index} className={isCalendarExpanded ? "min-h-[60px]" : "min-h-[24px]"}></div>;
                     }
                     
                     const dayContent = (
                       <div 
                         data-testid={`calendar-month-day-${index}`}
-                        className={`relative flex flex-col items-center justify-center rounded-lg transition-all ${
-                          isCalendarExpanded ? 'p-2 min-h-[60px]' : 'p-1 min-h-[32px]'
+                        className={`relative flex flex-col items-center justify-center rounded transition-all ${
+                          isCalendarExpanded ? 'p-2 min-h-[60px] rounded-lg' : 'p-0.5 min-h-[24px]'
                         } ${
                           day.isToday 
                             ? 'ring-2 ring-primary ring-offset-1' 
@@ -618,16 +610,16 @@ export default function Dashboard() {
                               : 'bg-muted/20 hover:bg-muted/40'
                         } ${day.markets.length > 0 ? 'cursor-pointer hover:shadow-md' : ''}`}
                       >
-                        <span className={`font-medium ${isCalendarExpanded ? 'text-sm' : 'text-xs'}`}>
+                        <span className={`font-medium leading-none ${isCalendarExpanded ? 'text-sm' : 'text-[11px]'}`}>
                           {day.dayNumber}
                         </span>
                         {day.markets.length > 0 && (
-                          <div className="flex gap-0.5 mt-0.5">
+                          <div className={`flex gap-0.5 ${isCalendarExpanded ? 'mt-1' : 'mt-px'}`}>
                             {day.hasMyMarket && (
-                              <div className="w-1.5 h-1.5 rounded-full bg-primary"></div>
+                              <div className={`rounded-full bg-primary ${isCalendarExpanded ? 'w-1.5 h-1.5' : 'w-1 h-1'}`}></div>
                             )}
                             {day.hasOtherMarket && (
-                              <div className="w-1.5 h-1.5 rounded-full bg-gray-400"></div>
+                              <div className={`rounded-full bg-gray-400 ${isCalendarExpanded ? 'w-1.5 h-1.5' : 'w-1 h-1'}`}></div>
                             )}
                           </div>
                         )}
