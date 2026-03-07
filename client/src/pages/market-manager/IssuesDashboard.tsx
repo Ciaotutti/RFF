@@ -77,12 +77,7 @@ function TraderIssueGroup({
               </div>
               <div>
                 <p className="font-semibold text-foreground" data-testid={`text-group-trader-name-${traderId}`}>
-                  {trader?.contactName || "Unknown Trader"}
-                  {trader?.businessName && (
-                    <span className="text-muted-foreground font-normal ml-2">
-                      ({trader.businessName})
-                    </span>
-                  )}
+                  {trader?.businessName || "Unknown Business"}
                 </p>
                 <div className="flex items-center gap-2 mt-0.5">
                   {openCount > 0 && (
