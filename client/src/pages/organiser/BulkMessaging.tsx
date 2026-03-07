@@ -485,7 +485,7 @@ export default function BulkMessaging() {
             </Button>
           </div>
           <Card className="overflow-hidden">
-            <div className="grid grid-cols-1 lg:grid-cols-3 h-[600px]">
+            <div className="grid grid-cols-1 lg:grid-cols-3 h-[calc(100dvh-16rem)] min-h-[400px] lg:h-[600px]">
               <div className="border-r flex flex-col">
                 <div className="p-3 border-b">
                   <CardTitle className="text-sm flex items-center gap-2 mb-2">
