@@ -20,7 +20,10 @@ import {
   User,
   Loader2,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Maximize2,
+  Minimize2,
+  History
 } from "lucide-react";
 import { Link } from "wouter";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -62,6 +65,7 @@ export default function Dashboard() {
   const [calendarView, setCalendarView] = useState<'week' | 'month'>('month');
   const [currentDate, setCurrentDate] = useState(new Date());
   const [showOnlyMyMarkets, setShowOnlyMyMarkets] = useState(false);
+  const [isCalendarExpanded, setIsCalendarExpanded] = useState(false);
 
   useEffect(() => {
     if (user?.entityId) {
@@ -138,9 +142,16 @@ export default function Dashboard() {
   const completedCount = stats.approved;
   const progress = stats.total > 0 ? Math.round((completedCount / stats.total) * 100) : 0;
 
-  // Filter to only show markets that are today or in the future, sorted by date
   const today = new Date();
   today.setHours(0, 0, 0, 0);
+
+  const pastMarketsCount = markets.filter(m => {
+    const marketDate = new Date(m.date);
+    marketDate.setHours(0, 0, 0, 0);
+    return marketDate < today;
+  }).length;
+
+  // Filter to only show markets that are today or in the future, sorted by date
   
   const futureMarkets = markets
     .filter(m => {
@@ -279,8 +290,12 @@ export default function Dashboard() {
                 Welcome to your trader portal.
               </p>
             </div>
-            <div className="flex items-center gap-3">
-              <span className="text-sm text-muted-foreground">Status:</span>
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2">
+                <History className="h-4 w-4 text-muted-foreground" />
+                <span className="text-sm font-medium text-foreground" data-testid="text-past-markets-count">{pastMarketsCount}</span>
+                <span className="text-sm text-muted-foreground">markets completed</span>
+              </div>
               <Badge variant="default" className="bg-emerald-600 hover:bg-emerald-700">
                 Active Trader
               </Badge>
@@ -448,7 +463,7 @@ export default function Dashboard() {
                   }
                 </CardDescription>
               </div>
-              <div className="flex items-center gap-4">
+              <div className="flex flex-wrap items-center gap-3">
                 <div className="flex items-center gap-2">
                   <Label htmlFor="show-my-markets" className="text-sm font-normal">
                     My markets only
@@ -488,6 +503,15 @@ export default function Dashboard() {
                   >
                     <ChevronRight className="h-4 w-4" />
                   </Button>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    aria-label={isCalendarExpanded ? "Collapse calendar" : "Expand calendar"}
+                    onClick={() => setIsCalendarExpanded(!isCalendarExpanded)}
+                    data-testid="button-calendar-expand"
+                  >
+                    {isCalendarExpanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+                  </Button>
                 </div>
               </div>
             </div>
@@ -505,41 +529,43 @@ export default function Dashboard() {
             </div>
             
             {calendarView === 'week' ? (
-              <div className="overflow-x-auto">
-              <div className="grid grid-cols-7 gap-2 min-w-[500px]">
+              <div className={isCalendarExpanded ? "overflow-x-auto" : ""}>
+              <div className={`grid grid-cols-7 gap-1 ${isCalendarExpanded ? "gap-2 min-w-[500px]" : ""}`}>
                 {weekDays.map((day, index) => {
                   const dayContent = (
                     <div 
                       data-testid={`calendar-day-${index}`}
-                      className={`relative flex flex-col items-center p-3 rounded-lg transition-all ${
+                      className={`relative flex flex-col items-center rounded-lg transition-all ${
+                        isCalendarExpanded ? 'p-3' : 'p-1.5 py-2'
+                      } ${
                         day.isToday 
-                          ? 'ring-2 ring-primary ring-offset-2' 
+                          ? 'ring-2 ring-primary ring-offset-1' 
                           : ''
                       } ${
                         day.hasMyMarket
-                          ? 'bg-primary/10 border-2 border-primary'
+                          ? `bg-primary/10 ${isCalendarExpanded ? 'border-2' : 'border'} border-primary`
                           : day.markets.length > 0
                             ? 'bg-gray-100 border border-gray-200'
                             : 'bg-muted/30 hover:bg-muted/50'
                       } ${day.markets.length > 0 ? 'cursor-pointer hover:shadow-md' : ''}`}
                     >
-                      <span className="text-xs font-medium text-muted-foreground">
+                      <span className="text-[10px] font-medium text-muted-foreground">
                         {day.dayName}
                       </span>
-                      <span className="text-xl font-bold mt-1">
+                      <span className={`font-bold ${isCalendarExpanded ? 'text-xl mt-1' : 'text-sm'}`}>
                         {day.dayNumber}
                       </span>
                       {day.markets.length > 0 && (
-                        <div className="flex gap-1 mt-1">
+                        <div className="flex gap-1 mt-0.5">
                           {day.hasMyMarket && (
-                            <div className="w-2 h-2 rounded-full bg-primary"></div>
+                            <div className="w-1.5 h-1.5 rounded-full bg-primary"></div>
                           )}
                           {day.hasOtherMarket && (
-                            <div className="w-2 h-2 rounded-full bg-gray-400"></div>
+                            <div className="w-1.5 h-1.5 rounded-full bg-gray-400"></div>
                           )}
                         </div>
                       )}
-                      {day.markets.length > 0 && (
+                      {isCalendarExpanded && day.markets.length > 0 && (
                         <span className={`text-[10px] mt-1 text-center truncate w-full ${
                           day.hasMyMarket ? 'text-primary font-medium' : 'text-muted-foreground'
                         }`}>
@@ -560,25 +586,27 @@ export default function Dashboard() {
               </div>
               </div>
             ) : (
-              <div className="overflow-x-auto">
-              <div className="min-w-[500px]">
-                <div className="grid grid-cols-7 gap-1 mb-2">
+              <div className={isCalendarExpanded ? "overflow-x-auto" : ""}>
+              <div className={isCalendarExpanded ? "min-w-[500px]" : ""}>
+                <div className="grid grid-cols-7 gap-1 mb-1">
                   {weekdayHeaders.map((day) => (
-                    <div key={day} className="text-center text-xs font-medium text-muted-foreground py-2">
-                      {day}
+                    <div key={day} className={`text-center font-medium text-muted-foreground ${isCalendarExpanded ? 'text-xs py-2' : 'text-[10px] py-1'}`}>
+                      {isCalendarExpanded ? day : day.charAt(0)}
                     </div>
                   ))}
                 </div>
                 <div className="grid grid-cols-7 gap-1">
                   {monthDays.map((day, index) => {
                     if (day === null) {
-                      return <div key={index} className="min-h-[60px]"></div>;
+                      return <div key={index} className={isCalendarExpanded ? "min-h-[60px]" : "min-h-[32px]"}></div>;
                     }
                     
                     const dayContent = (
                       <div 
                         data-testid={`calendar-month-day-${index}`}
-                        className={`relative flex flex-col items-center justify-center p-2 min-h-[60px] rounded-lg transition-all ${
+                        className={`relative flex flex-col items-center justify-center rounded-lg transition-all ${
+                          isCalendarExpanded ? 'p-2 min-h-[60px]' : 'p-1 min-h-[32px]'
+                        } ${
                           day.isToday 
                             ? 'ring-2 ring-primary ring-offset-1' 
                             : ''
@@ -590,11 +618,11 @@ export default function Dashboard() {
                               : 'bg-muted/20 hover:bg-muted/40'
                         } ${day.markets.length > 0 ? 'cursor-pointer hover:shadow-md' : ''}`}
                       >
-                        <span className="text-sm font-medium">
+                        <span className={`font-medium ${isCalendarExpanded ? 'text-sm' : 'text-xs'}`}>
                           {day.dayNumber}
                         </span>
                         {day.markets.length > 0 && (
-                          <div className="flex gap-1 mt-1">
+                          <div className="flex gap-0.5 mt-0.5">
                             {day.hasMyMarket && (
                               <div className="w-1.5 h-1.5 rounded-full bg-primary"></div>
                             )}
@@ -603,7 +631,7 @@ export default function Dashboard() {
                             )}
                           </div>
                         )}
-                        {day.markets.length > 0 && (
+                        {isCalendarExpanded && day.markets.length > 0 && (
                           <span className={`text-[8px] mt-1 text-center truncate w-full ${
                             day.hasMyMarket ? 'text-primary font-medium' : 'text-muted-foreground'
                           }`}>
