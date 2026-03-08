@@ -1,3 +1,4 @@
+import { useState } from "react";
 import MarketManagerLayout from "@/components/MarketManagerLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,7 @@ import {
   TrendingUp,
   ArrowRight,
   ChevronRight,
+  ChevronDown,
   ClipboardList,
   XCircle,
   UserCheck,
@@ -34,6 +36,7 @@ export default function MarketManagerDashboard() {
   const params = useParams<{ marketId: string }>();
   const marketId = params.marketId || "1";
   const basePath = `/market-manager/${marketId}`;
+  const [statsExpanded, setStatsExpanded] = useState(false);
 
   const { data: market } = useQuery<Market>({
     queryKey: ["/api/markets", marketId],
@@ -174,88 +177,100 @@ export default function MarketManagerDashboard() {
         </div>
 
         <Card data-testid="card-general-stats" className="overflow-hidden">
-          <CardHeader className="pb-3">
+          <CardHeader className="pb-3 cursor-pointer select-none" onClick={() => setStatsExpanded(!statsExpanded)} data-testid="button-toggle-stats">
             <div className="flex items-center justify-between">
-              <CardTitle className="text-lg font-semibold">Market Stats</CardTitle>
-              <Link href={`${basePath}/traders`}>
+              <div className="flex items-center gap-2">
+                {statsExpanded ? <ChevronDown className="h-5 w-5 text-muted-foreground" /> : <ChevronRight className="h-5 w-5 text-muted-foreground" />}
+                <CardTitle className="text-lg font-semibold">Market Stats</CardTitle>
+              </div>
+              <Link href={`${basePath}/traders`} onClick={(e: React.MouseEvent) => e.stopPropagation()}>
                 <Button variant="ghost" size="sm" className="text-primary" data-testid="button-view-all-traders">
                   View All <ArrowRight className="h-4 w-4 ml-1" />
                 </Button>
               </Link>
             </div>
           </CardHeader>
-          <CardContent className="pt-0 pb-5">
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-              <div className="flex items-center gap-3 rounded-xl bg-violet-50 dark:bg-violet-950/30 p-3.5">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-violet-100 dark:bg-violet-900/50">
-                  <Users className="h-5 w-5 text-violet-600" />
+          <div
+            className="grid transition-all duration-300 ease-in-out"
+            style={{
+              gridTemplateRows: statsExpanded ? "1fr" : "0fr",
+            }}
+          >
+            <div className="overflow-hidden">
+              <CardContent className="pt-0 pb-5">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                  <div className="flex items-center gap-3 rounded-xl bg-violet-50 dark:bg-violet-950/30 p-3.5">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-violet-100 dark:bg-violet-900/50">
+                      <Users className="h-5 w-5 text-violet-600" />
+                    </div>
+                    <div>
+                      <p className="text-2xl font-bold text-violet-700 dark:text-violet-400 leading-none" data-testid="text-total-expected-count">{totalInvited}</p>
+                      <p className="text-xs text-violet-600/70 dark:text-violet-500/70 mt-1">Total Expected</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 p-3.5">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900/50">
+                      <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                    </div>
+                    <div>
+                      <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-400 leading-none" data-testid="text-checked-in-count">{tradersCheckedIn}</p>
+                      <p className="text-xs text-emerald-600/70 dark:text-emerald-500/70 mt-1">Checked In</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 p-3.5">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900/50">
+                      <Clock className="h-5 w-5 text-amber-600" />
+                    </div>
+                    <div>
+                      <p className="text-2xl font-bold text-amber-700 dark:text-amber-400 leading-none" data-testid="text-late-count">{tradersLate}</p>
+                      <p className="text-xs text-amber-600/70 dark:text-amber-500/70 mt-1">Late</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 rounded-xl bg-red-50 dark:bg-red-950/30 p-3.5">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/50">
+                      <XCircle className="h-5 w-5 text-red-600" />
+                    </div>
+                    <div>
+                      <p className="text-2xl font-bold text-red-700 dark:text-red-400 leading-none" data-testid="text-noshow-count">{tradersNoShow}</p>
+                      <p className="text-xs text-red-600/70 dark:text-red-500/70 mt-1">No Show</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 rounded-xl bg-blue-50 dark:bg-blue-950/30 p-3.5">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100 dark:bg-blue-900/50">
+                      <UserCheck className="h-5 w-5 text-blue-600" />
+                    </div>
+                    <div>
+                      <p className="text-2xl font-bold text-blue-700 dark:text-blue-400 leading-none" data-testid="text-awaiting-count">{tradersAwaiting > 0 ? tradersAwaiting : 0}</p>
+                      <p className="text-xs text-blue-600/70 dark:text-blue-500/70 mt-1">Awaiting</p>
+                    </div>
+                  </div>
+                  <div className={`flex items-center gap-3 rounded-xl p-3.5 ${totalOpenIssues + totalEscalatedIssues > 0 ? "bg-red-50 dark:bg-red-950/30" : "bg-green-50 dark:bg-green-950/30"}`}>
+                    <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${totalOpenIssues + totalEscalatedIssues > 0 ? "bg-red-100 dark:bg-red-900/50" : "bg-green-100 dark:bg-green-900/50"}`}>
+                      <AlertCircle className={`h-5 w-5 ${totalOpenIssues + totalEscalatedIssues > 0 ? "text-red-600" : "text-green-600"}`} />
+                    </div>
+                    <div>
+                      <p className={`text-2xl font-bold leading-none ${totalOpenIssues + totalEscalatedIssues > 0 ? "text-red-700 dark:text-red-400" : "text-green-700 dark:text-green-400"}`} data-testid="text-issues-count">{totalOpenIssues + totalEscalatedIssues}</p>
+                      <p className={`text-xs mt-1 ${totalOpenIssues + totalEscalatedIssues > 0 ? "text-red-600/70 dark:text-red-500/70" : "text-green-600/70 dark:text-green-500/70"}`}>Open Issues</p>
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-2xl font-bold text-violet-700 dark:text-violet-400 leading-none" data-testid="text-total-expected-count">{totalInvited}</p>
-                  <p className="text-xs text-violet-600/70 dark:text-violet-500/70 mt-1">Total Expected</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 p-3.5">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900/50">
-                  <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-                </div>
-                <div>
-                  <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-400 leading-none" data-testid="text-checked-in-count">{tradersCheckedIn}</p>
-                  <p className="text-xs text-emerald-600/70 dark:text-emerald-500/70 mt-1">Checked In</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 p-3.5">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900/50">
-                  <Clock className="h-5 w-5 text-amber-600" />
-                </div>
-                <div>
-                  <p className="text-2xl font-bold text-amber-700 dark:text-amber-400 leading-none" data-testid="text-late-count">{tradersLate}</p>
-                  <p className="text-xs text-amber-600/70 dark:text-amber-500/70 mt-1">Late</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-3 rounded-xl bg-red-50 dark:bg-red-950/30 p-3.5">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/50">
-                  <XCircle className="h-5 w-5 text-red-600" />
-                </div>
-                <div>
-                  <p className="text-2xl font-bold text-red-700 dark:text-red-400 leading-none" data-testid="text-noshow-count">{tradersNoShow}</p>
-                  <p className="text-xs text-red-600/70 dark:text-red-500/70 mt-1">No Show</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-3 rounded-xl bg-blue-50 dark:bg-blue-950/30 p-3.5">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100 dark:bg-blue-900/50">
-                  <UserCheck className="h-5 w-5 text-blue-600" />
-                </div>
-                <div>
-                  <p className="text-2xl font-bold text-blue-700 dark:text-blue-400 leading-none" data-testid="text-awaiting-count">{tradersAwaiting > 0 ? tradersAwaiting : 0}</p>
-                  <p className="text-xs text-blue-600/70 dark:text-blue-500/70 mt-1">Awaiting</p>
-                </div>
-              </div>
-              <div className={`flex items-center gap-3 rounded-xl p-3.5 ${totalOpenIssues + totalEscalatedIssues > 0 ? "bg-red-50 dark:bg-red-950/30" : "bg-green-50 dark:bg-green-950/30"}`}>
-                <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${totalOpenIssues + totalEscalatedIssues > 0 ? "bg-red-100 dark:bg-red-900/50" : "bg-green-100 dark:bg-green-900/50"}`}>
-                  <AlertCircle className={`h-5 w-5 ${totalOpenIssues + totalEscalatedIssues > 0 ? "text-red-600" : "text-green-600"}`} />
-                </div>
-                <div>
-                  <p className={`text-2xl font-bold leading-none ${totalOpenIssues + totalEscalatedIssues > 0 ? "text-red-700 dark:text-red-400" : "text-green-700 dark:text-green-400"}`} data-testid="text-issues-count">{totalOpenIssues + totalEscalatedIssues}</p>
-                  <p className={`text-xs mt-1 ${totalOpenIssues + totalEscalatedIssues > 0 ? "text-red-600/70 dark:text-red-500/70" : "text-green-600/70 dark:text-green-500/70"}`}>Open Issues</p>
-                </div>
-              </div>
+                {totalInvited > 0 && (
+                  <div className="mt-4 pt-4 border-t">
+                    <div className="flex items-center justify-between text-xs text-muted-foreground mb-1.5">
+                      <span>Attendance Progress</span>
+                      <span className="font-medium">{tradersArrived} / {totalInvited} traders ({checkinPercentage}%)</span>
+                    </div>
+                    <div className="h-2 w-full rounded-full bg-muted overflow-hidden" role="progressbar" aria-valuenow={checkinPercentage} aria-valuemin={0} aria-valuemax={100} aria-label="Attendance progress">
+                      <div
+                        className="h-full rounded-full bg-emerald-500 transition-all duration-500"
+                        style={{ width: `${checkinPercentage}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+              </CardContent>
             </div>
-            {totalInvited > 0 && (
-              <div className="mt-4 pt-4 border-t">
-                <div className="flex items-center justify-between text-xs text-muted-foreground mb-1.5">
-                  <span>Attendance Progress</span>
-                  <span className="font-medium">{tradersArrived} / {totalInvited} traders ({checkinPercentage}%)</span>
-                </div>
-                <div className="h-2 w-full rounded-full bg-muted overflow-hidden" role="progressbar" aria-valuenow={checkinPercentage} aria-valuemin={0} aria-valuemax={100} aria-label="Attendance progress">
-                  <div
-                    className="h-full rounded-full bg-emerald-500 transition-all duration-500"
-                    style={{ width: `${checkinPercentage}%` }}
-                  />
-                </div>
-              </div>
-            )}
-          </CardContent>
+          </div>
         </Card>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
