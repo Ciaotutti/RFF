@@ -86,6 +86,8 @@ export default function TraderNotifications({ traderId }: TraderNotificationsPro
         return <XCircle className="h-4 w-4 text-red-500" />;
       case 'market_accepted':
         return <Calendar className="h-4 w-4 text-green-500" />;
+      case 'market_invitation':
+        return <Calendar className="h-4 w-4 text-blue-500" />;
       case 'market_rejected':
         return <Calendar className="h-4 w-4 text-red-500" />;
       case 'system':
@@ -108,6 +110,8 @@ export default function TraderNotifications({ traderId }: TraderNotificationsPro
     let target = '/notifications';
     if (notification.type === 'document_approved' || notification.type === 'document_rejected') {
       target = '/documents';
+    } else if (notification.type === 'market_invitation') {
+      target = '/booking';
     } else if (notification.type === 'market_accepted' || notification.type === 'market_rejected') {
       target = '/schedule';
     } else if (notification.type === 'message') {

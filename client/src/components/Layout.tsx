@@ -49,10 +49,22 @@ export default function Layout({ children }: LayoutProps) {
     enabled: !!currentTraderId,
   });
 
+  const { data: pendingInviteCount = 0 } = useQuery<number>({
+    queryKey: ["/api/invitations/trader", currentTraderId, "pending-count"],
+    queryFn: async () => {
+      if (!currentTraderId) return 0;
+      const res = await fetch(`/api/invitations/trader/${currentTraderId}`);
+      if (!res.ok) return 0;
+      const invitations = await res.json();
+      return Array.isArray(invitations) ? invitations.filter((i: any) => i.status === 'pending').length : 0;
+    },
+    enabled: !!currentTraderId,
+  });
+
   const navItems = [
     { icon: LayoutDashboard, label: "Dashboard", href: "/dashboard" },
     { icon: Calendar, label: "Market Schedule", href: "/schedule" },
-    { icon: CalendarCheck, label: "Stall Booking", href: "/booking" },
+    { icon: CalendarCheck, label: "Stall Booking", href: "/booking", badge: pendingInviteCount > 0 ? pendingInviteCount : undefined },
     { icon: MessageSquare, label: "Messages", href: "/messages", badge: unreadCount > 0 ? unreadCount : undefined },
     { icon: Bell, label: "Notifications", href: "/notifications" },
     { icon: FileText, label: "Documents", href: "/documents" },
@@ -107,7 +119,7 @@ export default function Layout({ children }: LayoutProps) {
                     <item.icon className="h-5 w-5" />
                     {item.label}
                     {item.badge && (
-                      <Badge className="ml-auto bg-primary text-primary-foreground text-xs h-5 w-5 p-0 flex items-center justify-center rounded-full">
+                      <Badge className="ml-auto bg-primary text-primary-foreground text-xs h-5 w-5 p-0 flex items-center justify-center rounded-full" data-testid={`badge-${item.label.toLowerCase().replace(/\s+/g, '-')}`}>
                         {item.badge}
                       </Badge>
                     )}

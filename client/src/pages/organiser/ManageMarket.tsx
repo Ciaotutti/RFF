@@ -110,6 +110,7 @@ export default function ManageMarket() {
   const [isInviting, setIsInviting] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [selectedTraders, setSelectedTraders] = useState<string[]>([]);
+  const [stallNumbers, setStallNumbers] = useState<Record<string, string>>({});
   const [eventStatus, setEventStatus] = useState<string>("");
   const [isSavingStatus, setIsSavingStatus] = useState(false);
   const [filters, setFilters] = useState<TraderFilters>({ ...emptyFilters });
@@ -261,7 +262,8 @@ export default function ManageMarket() {
           body: JSON.stringify({
             traderId,
             marketId: id,
-            status: 'pending'
+            status: 'pending',
+            stallNumber: stallNumbers[traderId]
           })
         })
       );
@@ -274,6 +276,7 @@ export default function ManageMarket() {
       });
       
       setSelectedTraders([]);
+      setStallNumbers({});
       setInviteOpen(false);
       fetchData();
     } catch (error) {
@@ -700,6 +703,7 @@ export default function ManageMarket() {
                         setFilters({ ...emptyFilters });
                         setShowFilters(false);
                         setSelectedTraders([]);
+                        setStallNumbers({});
                       }
                     }}>
                     <DialogTrigger asChild>
@@ -917,9 +921,38 @@ export default function ManageMarket() {
                           ))
                         )}
                       </div>
+
+                      {selectedTraders.length > 0 && (
+                        <div className="border-t pt-3 space-y-2">
+                          <Label className="text-sm font-medium">Assign Stall Numbers</Label>
+                          <div className="space-y-2 max-h-[150px] overflow-y-auto">
+                            {selectedTraders.map(traderId => {
+                              const trader = availableTraders.find(t => t.id === traderId);
+                              if (!trader) return null;
+                              return (
+                                <div key={traderId} className="flex items-center gap-3" data-testid={`stall-assignment-${traderId}`}>
+                                  <span className="text-sm font-medium min-w-[120px] truncate">{trader.businessName}</span>
+                                  <Input
+                                    placeholder="Stall number"
+                                    value={stallNumbers[traderId] || ''}
+                                    onChange={(e) => setStallNumbers(prev => ({ ...prev, [traderId]: e.target.value }))}
+                                    className="flex-1"
+                                    data-testid={`input-stall-number-${traderId}`}
+                                  />
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
                       <DialogFooter>
                         <Button variant="outline" onClick={() => setInviteOpen(false)}>Cancel</Button>
-                        <Button onClick={handleInviteTraders} disabled={isInviting || selectedTraders.length === 0}>
+                        <Button 
+                          onClick={handleInviteTraders} 
+                          disabled={isInviting || selectedTraders.length === 0 || selectedTraders.some(id => !stallNumbers[id]?.trim())}
+                          data-testid="button-invite-traders"
+                        >
                           {isInviting ? (
                             <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Inviting...</>
                           ) : (

@@ -919,6 +919,11 @@ export async function registerRoutes(
     try {
       const validatedData = sanitizeObject(insertTraderMarketInvitationSchema.parse(req.body));
       
+      if (!validatedData.stallNumber || !validatedData.stallNumber.trim()) {
+        return res.status(400).json({ error: "Stall number is required when inviting a trader" });
+      }
+      validatedData.stallNumber = validatedData.stallNumber.trim();
+      
       const { hasExpired, expiredDocs } = await hasExpiredDocuments(validatedData.traderId);
       if (hasExpired) {
         return res.status(400).json({ 
@@ -951,7 +956,7 @@ export async function registerRoutes(
         // Create notification
         await storage.createTraderNotification({
           traderId: invitation.traderId,
-          type: 'market_accepted',
+          type: 'market_invitation',
           title: 'Market Invitation',
           content: `You've been invited to ${market.name} on ${market.date}.${stallInfo}`,
           relatedId: invitation.marketId,
@@ -1225,7 +1230,7 @@ export async function registerRoutes(
         // Create a notification for the trader
         await storage.createTraderNotification({
           traderId: request.traderId,
-          type: 'market_accepted',
+          type: 'market_invitation',
           title: `Market Request Accepted`,
           content: `Your interest in ${market.name} has been accepted! You've been assigned stall ${stallNumber}.`,
           relatedId: request.marketId,
