@@ -250,38 +250,42 @@ export default function TraderChecks() {
     traderChecks.filter(c => c.checkType === "visual" && c.status === "submitted").map(c => c.traderId)
   );
 
-  const seenTraderIds = new Set<string>();
-  const traderList: TraderListItem[] = [];
+  const traderList = useMemo(() => {
+    const seenTraderIds = new Set<string>();
+    const list: TraderListItem[] = [];
 
-  const acceptedInvitations = invitations.filter(inv => inv.status === "accepted");
-  for (const inv of acceptedInvitations) {
-    if (seenTraderIds.has(inv.traderId)) continue;
-    seenTraderIds.add(inv.traderId);
-    const trader = traders.find(t => t.id === inv.traderId);
-    const checkIn = checkIns.find(ci => ci.traderId === inv.traderId);
-    traderList.push({
-      traderId: inv.traderId,
-      name: trader?.contactName || "Unknown",
-      business: trader?.businessName || "Unknown Business",
-      stall: checkIn?.stallNumber || inv.stallNumber || "—",
-      phone: trader?.phone || "",
-      category: trader?.category || "other",
-    });
-  }
+    const acceptedInvitations = invitations.filter(inv => inv.status === "accepted");
+    for (const inv of acceptedInvitations) {
+      if (seenTraderIds.has(inv.traderId)) continue;
+      seenTraderIds.add(inv.traderId);
+      const trader = traders.find(t => t.id === inv.traderId);
+      const checkIn = checkIns.find(ci => ci.traderId === inv.traderId);
+      list.push({
+        traderId: inv.traderId,
+        name: trader?.contactName || "Unknown",
+        business: trader?.businessName || "Unknown Business",
+        stall: checkIn?.stallNumber || inv.stallNumber || "—",
+        phone: trader?.phone || "",
+        category: trader?.category || "other",
+      });
+    }
 
-  for (const ci of checkIns) {
-    if (seenTraderIds.has(ci.traderId)) continue;
-    seenTraderIds.add(ci.traderId);
-    const trader = traders.find(t => t.id === ci.traderId);
-    traderList.push({
-      traderId: ci.traderId,
-      name: trader?.contactName || "Unknown",
-      business: trader?.businessName || "Unknown Business",
-      stall: ci.stallNumber || "—",
-      phone: trader?.phone || "",
-      category: trader?.category || "other",
-    });
-  }
+    for (const ci of checkIns) {
+      if (seenTraderIds.has(ci.traderId)) continue;
+      seenTraderIds.add(ci.traderId);
+      const trader = traders.find(t => t.id === ci.traderId);
+      list.push({
+        traderId: ci.traderId,
+        name: trader?.contactName || "Unknown",
+        business: trader?.businessName || "Unknown Business",
+        stall: ci.stallNumber || "—",
+        phone: trader?.phone || "",
+        category: trader?.category || "other",
+      });
+    }
+
+    return list;
+  }, [invitations, checkIns, traders]);
 
   const filtered = useMemo(() => {
     let list = traderList.filter(
