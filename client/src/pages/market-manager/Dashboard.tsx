@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { Link, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import type { Market, TraderCheckIn, TraderMarketInvitation, Trader } from "@shared/schema";
+import type { Market, TraderCheckIn, TraderMarketInvitation, Trader, MarketChecklist } from "@shared/schema";
 
 interface IssueSummary {
   traderId: string;
@@ -79,6 +79,20 @@ export default function MarketManagerDashboard() {
       return res.json();
     },
   });
+
+  const { data: checklists = [] } = useQuery<MarketChecklist[]>({
+    queryKey: [`/api/markets/${marketId}/checklists`],
+    queryFn: async () => {
+      const res = await fetch(`/api/markets/${marketId}/checklists`);
+      if (!res.ok) throw new Error("Failed to fetch checklists");
+      return res.json();
+    },
+  });
+
+  const openingChecklist = checklists.find(c => c.type === "opening");
+  const closingChecklist = checklists.find(c => c.type === "closing");
+  const openingComplete = !!openingChecklist?.completedAt;
+  const closingComplete = !!closingChecklist?.completedAt;
 
   const totalOpenIssues = issueSummary.reduce((sum, s) => sum + s.open, 0);
   const totalEscalatedIssues = issueSummary.reduce((sum, s) => sum + s.escalated, 0);
@@ -256,11 +270,20 @@ export default function MarketManagerDashboard() {
           </Link>
 
           <Link href={`${basePath}/opening`} className="block">
-            <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-green-600 text-white h-full" data-testid="card-quick-opening">
+            <Card className={`cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 text-white h-full ${openingComplete ? 'bg-green-700' : 'bg-green-600'}`} data-testid="card-quick-opening">
               <CardContent className="p-6">
-                <ClipboardList className="h-8 w-8 opacity-90 mb-3" />
+                <div className="flex items-start justify-between">
+                  <ClipboardList className="h-8 w-8 opacity-90 mb-3" />
+                  {openingComplete && (
+                    <span className="flex items-center gap-1 bg-white/25 rounded-full px-2 py-0.5 text-xs font-medium" data-testid="badge-opening-complete">
+                      <CheckCircle2 className="h-3 w-3" /> Done
+                    </span>
+                  )}
+                </div>
                 <p className="font-semibold">Opening Checklists</p>
-                <p className="text-sm opacity-80 mt-1">Start of day tasks</p>
+                <p className="text-sm opacity-80 mt-1">
+                  {openingComplete ? "Completed" : "Start of day tasks"}
+                </p>
               </CardContent>
             </Card>
           </Link>
@@ -300,11 +323,20 @@ export default function MarketManagerDashboard() {
           </Link>
 
           <Link href={`${basePath}/closing`} className="block">
-            <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-purple-600 text-white h-full" data-testid="card-quick-closing">
+            <Card className={`cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 text-white h-full ${closingComplete ? 'bg-purple-700' : 'bg-purple-600'}`} data-testid="card-quick-closing">
               <CardContent className="p-6">
-                <ClipboardCheck className="h-8 w-8 opacity-90 mb-3" />
+                <div className="flex items-start justify-between">
+                  <ClipboardCheck className="h-8 w-8 opacity-90 mb-3" />
+                  {closingComplete && (
+                    <span className="flex items-center gap-1 bg-white/25 rounded-full px-2 py-0.5 text-xs font-medium" data-testid="badge-closing-complete">
+                      <CheckCircle2 className="h-3 w-3" /> Done
+                    </span>
+                  )}
+                </div>
                 <p className="font-semibold">Closing Checklists</p>
-                <p className="text-sm opacity-80 mt-1">End of day tasks</p>
+                <p className="text-sm opacity-80 mt-1">
+                  {closingComplete ? "Completed" : "End of day tasks"}
+                </p>
               </CardContent>
             </Card>
           </Link>
