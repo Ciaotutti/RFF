@@ -4,6 +4,7 @@ import type { Express, Request, Response, NextFunction } from "express";
 import { z } from "zod";
 import { storage } from "./storage";
 import { authLimiter } from "./rateLimit";
+import { pool } from "./db";
 
 declare module "express-session" {
   interface SessionData {
@@ -26,9 +27,28 @@ const AUTH0_CLIENT_SECRET = process.env.AUTH0_CLIENT_SECRET as string;
 const PgSession = connectPgSimple(session);
 const isReplit = !!process.env.REPL_ID;
 
+async function ensureSessionTable() {
+  const client = await pool.connect();
+  try {
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS "session" (
+        "sid" varchar NOT NULL COLLATE "default",
+        "sess" json NOT NULL,
+        "expire" timestamp(6) NOT NULL,
+        CONSTRAINT "session_pkey" PRIMARY KEY ("sid")
+      ) WITH (OIDS=FALSE);
+      CREATE INDEX IF NOT EXISTS "IDX_session_expire" ON "session" ("expire");
+    `);
+  } finally {
+    client.release();
+  }
+}
+
+ensureSessionTable().catch(err => console.error("Failed to ensure session table:", err));
+
 export const sessionStore = new PgSession({
-  conString: process.env.DATABASE_URL,
-  createTableIfMissing: true,
+  pool,
+  pruneSessionInterval: 60 * 15,
 });
 
 export const sessionSecret = AUTH0_CLIENT_SECRET;
