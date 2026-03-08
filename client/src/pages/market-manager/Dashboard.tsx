@@ -183,7 +183,7 @@ export default function MarketManagerDashboard() {
                 {statsExpanded ? <ChevronDown className="h-5 w-5 text-muted-foreground" /> : <ChevronRight className="h-5 w-5 text-muted-foreground" />}
                 <CardTitle className="text-lg font-semibold">Market Stats</CardTitle>
               </div>
-              <Link href={`${basePath}/traders`} onClick={(e: React.MouseEvent) => e.stopPropagation()}>
+              <Link href={`${basePath}/trader-checks`} onClick={(e: React.MouseEvent) => e.stopPropagation()}>
                 <Button variant="ghost" size="sm" className="text-primary" data-testid="button-view-all-traders">
                   View All <ArrowRight className="h-4 w-4 ml-1" />
                 </Button>
@@ -274,7 +274,7 @@ export default function MarketManagerDashboard() {
         </Card>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Link href={`${basePath}/traders`} className="block">
+          <Link href={`${basePath}/trader-checks`} className="block">
             <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-primary text-primary-foreground h-full" data-testid="card-quick-checkin">
               <CardContent className="p-6">
                 <Users className="h-8 w-8 opacity-90 mb-3" />

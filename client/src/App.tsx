@@ -47,7 +47,6 @@ import MarketManagerLayout from "@/components/MarketManagerLayout";
 import MarketSelect from "@/pages/market-manager/MarketSelect";
 import MarketManagerDashboard from "@/pages/market-manager/Dashboard";
 import SiteChecklist from "@/pages/market-manager/SiteChecklist";
-import TraderCheckIn from "@/pages/market-manager/TraderCheckIn";
 import SiteDiary from "@/pages/market-manager/SiteDiary";
 import MMStallMap from "@/pages/market-manager/StallMap";
 import QuickComms from "@/pages/market-manager/QuickComms";
@@ -160,7 +159,7 @@ function Router() {
       <Route path="/market-manager/:marketId/checklist">{(params) => <ProtectedRoute path="/market-manager/:marketId/checklist" component={SiteChecklist} {...params} />}</Route>
       <Route path="/market-manager/:marketId/opening">{(params) => <Redirect to={`/market-manager/${(params as any).marketId}/checklist`} />}</Route>
       <Route path="/market-manager/:marketId/closing">{(params) => <Redirect to={`/market-manager/${(params as any).marketId}/checklist`} />}</Route>
-      <Route path="/market-manager/:marketId/traders">{(params) => <ProtectedRoute path="/market-manager/:marketId/traders" component={TraderCheckIn} {...params} />}</Route>
+      <Route path="/market-manager/:marketId/traders">{(params) => <Redirect to={`/market-manager/${(params as any).marketId}/trader-checks`} />}</Route>
       <Route path="/market-manager/:marketId/diary">{(params) => <ProtectedRoute path="/market-manager/:marketId/diary" component={SiteDiary} {...params} />}</Route>
       <Route path="/market-manager/:marketId/stall-map">{(params) => <ProtectedRoute path="/market-manager/:marketId/stall-map" component={MMStallMap} {...params} />}</Route>
       <Route path="/market-manager/:marketId/comms">{(params) => <ProtectedRoute path="/market-manager/:marketId/comms" component={QuickComms} {...params} />}</Route>
