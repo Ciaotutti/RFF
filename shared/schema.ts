@@ -439,6 +439,7 @@ export const traderMarketInvitations = pgTable("trader_market_invitations", {
   productsToSell: text("products_to_sell"), // What products they plan to bring
   arrivalTime: text("arrival_time"), // Planned arrival time
   staffCount: integer("staff_count"), // Number of staff attending
+  assignedStaffIds: text("assigned_staff_ids").array(), // IDs of assigned staff members from trader's roster
   specialRequests: text("special_requests"), // Any special requirements or notes
   detailsSubmittedAt: timestamp("details_submitted_at"), // When trader submitted market details
 }, (table) => [
@@ -461,6 +462,7 @@ export const updateInvitationDetailsSchema = z.object({
   productsToSell: z.string().max(2000).optional(),
   arrivalTime: z.string().max(50).optional(),
   staffCount: z.number().int().min(1).max(999).optional(),
+  assignedStaffIds: z.array(z.string()).optional(),
   specialRequests: z.string().max(2000).optional(),
 });
 

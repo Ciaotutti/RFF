@@ -1,6 +1,6 @@
 import Layout from "@/components/Layout";
 import { useState, useEffect } from "react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -8,75 +8,48 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
   MapPin, 
   Calendar as CalendarIcon, 
-  Clock,
-  Users,
   CheckCircle2,
-  Zap,
-  Droplets,
-  Info,
-  ChevronRight,
   LayoutGrid,
   Loader2,
-  ArrowLeft,
   Mail,
   X,
-  Check
+  Check,
+  AlertCircle,
+  Users
 } from "lucide-react";
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
-import type { Market, TraderMarketInvitation, TraderInterestRequest } from "@shared/schema";
+import type { Market, TraderMarketInvitation, TraderStaff } from "@shared/schema";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { Inbox, ClipboardCheck } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { ClipboardCheck } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
-
-interface Stall {
-  id: string;
-  number: string;
-  size: 'small' | 'medium' | 'large';
-  price: number;
-  amenities: string[];
-  status: 'available' | 'booked' | 'reserved' | 'unavailable';
-  position: { row: number; col: number };
-}
-
-interface Booking {
-  id: string;
-  marketName: string;
-  stallNumber: string;
-  date: string;
-  status: 'confirmed' | 'pending' | 'cancelled';
-  price: number;
-}
 
 interface InvitationWithMarket extends TraderMarketInvitation {
   market?: Market;
 }
 
+interface StaffWithInduction extends TraderStaff {
+  inductionStatus: string;
+}
+
 export default function Booking() {
   const { toast } = useToast();
   const { user } = useAuth();
-  const [markets, setMarkets] = useState<Market[]>([]);
   const [allMarkets, setAllMarkets] = useState<Market[]>([]);
   const [invitations, setInvitations] = useState<InvitationWithMarket[]>([]);
-  const [interestRequests, setInterestRequests] = useState<TraderInterestRequest[]>([]);
-  const [myBookings, setMyBookings] = useState<Booking[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [selectedMarket, setSelectedMarket] = useState<Market | null>(null);
-  const [selectedStall, setSelectedStall] = useState<Stall | null>(null);
-  const [bookingDialogOpen, setBookingDialogOpen] = useState(false);
-  const [interestDialogOpen, setInterestDialogOpen] = useState(false);
-  const [interestMessage, setInterestMessage] = useState('');
-  const [marketForInterest, setMarketForInterest] = useState<Market | null>(null);
   const [respondingToId, setRespondingToId] = useState<string | null>(null);
-  const [submittingInterest, setSubmittingInterest] = useState(false);
   const [detailsDialogOpen, setDetailsDialogOpen] = useState(false);
   const [acceptedInvitation, setAcceptedInvitation] = useState<InvitationWithMarket | null>(null);
   const [productsToSell, setProductsToSell] = useState('');
   const [arrivalTime, setArrivalTime] = useState('');
-  const [staffCount, setStaffCount] = useState('');
+  const [selectedStaffIds, setSelectedStaffIds] = useState<string[]>([]);
+  const [availableStaff, setAvailableStaff] = useState<StaffWithInduction[]>([]);
+  const [loadingStaff, setLoadingStaff] = useState(false);
   const [specialRequests, setSpecialRequests] = useState('');
   const [submittingDetails, setSubmittingDetails] = useState(false);
   const [detailsActionTaken, setDetailsActionTaken] = useState(false);
@@ -85,30 +58,12 @@ export default function Booking() {
 
   useEffect(() => {
     if (traderId) {
-      fetchMarkets();
       fetchInvitations();
       fetchAllMarkets();
-      fetchInterestRequests();
     } else if (user) {
       setIsLoading(false);
     }
   }, [traderId, user]);
-
-  const fetchMarkets = async () => {
-    if (!traderId) return;
-    try {
-      const res = await fetch(`/api/markets/trader/${traderId}`);
-      if (res.ok) {
-        const data = await res.json();
-        setMarkets(data);
-      }
-    } catch (error) {
-      console.error('Failed to fetch markets:', error);
-      toast({ variant: "destructive", title: "Error", description: "Failed to load markets. Please try again." });
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   const fetchAllMarkets = async () => {
     try {
@@ -119,7 +74,8 @@ export default function Booking() {
       }
     } catch (error) {
       console.error('Failed to fetch all markets:', error);
-      toast({ variant: "destructive", title: "Error", description: "Failed to load markets. Please try again." });
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -137,72 +93,23 @@ export default function Booking() {
     }
   };
 
-  const fetchInterestRequests = async () => {
+  const fetchStaffForCategory = async (categoryId: string) => {
     if (!traderId) return;
+    setLoadingStaff(true);
     try {
-      const res = await fetch(`/api/interest-requests/trader/${traderId}`);
+      const res = await fetch(`/api/traders/${traderId}/staff/with-inductions/${categoryId}`);
       if (res.ok) {
-        const data: TraderInterestRequest[] = await res.json();
-        setInterestRequests(data);
-      }
-    } catch (error) {
-      console.error('Failed to fetch interest requests:', error);
-      toast({ variant: "destructive", title: "Error", description: "Failed to load interest requests. Please try again." });
-    }
-  };
-
-  const handleOpenInterestDialog = (market: Market) => {
-    setMarketForInterest(market);
-    setInterestMessage('');
-    setInterestDialogOpen(true);
-  };
-
-  const handleRegisterInterest = async () => {
-    if (!traderId || !marketForInterest) return;
-    
-    setSubmittingInterest(true);
-    try {
-      const res = await fetch('/api/interest-requests', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          traderId,
-          marketId: marketForInterest.id,
-          traderMessage: interestMessage || null
-        })
-      });
-      
-      if (res.ok) {
-        toast({
-          title: 'Interest Registered',
-          description: `Your interest in ${marketForInterest.name} has been sent to the organiser.`,
-        });
-        setInterestDialogOpen(false);
-        setMarketForInterest(null);
-        setInterestMessage('');
-        fetchInterestRequests();
+        const data: StaffWithInduction[] = await res.json();
+        setAvailableStaff(data);
       } else {
-        const error = await res.json();
-        toast({
-          title: 'Cannot Register Interest',
-          description: error.error || 'Failed to register interest.',
-          variant: 'destructive'
-        });
+        setAvailableStaff([]);
       }
     } catch (error) {
-      console.error('Failed to register interest:', error);
-      toast({
-        title: 'Error',
-        description: 'Failed to register interest. Please try again.',
-        variant: 'destructive'
-      });
+      console.error('Failed to fetch staff:', error);
+      setAvailableStaff([]);
     } finally {
-      setSubmittingInterest(false);
+      setLoadingStaff(false);
     }
-  };
-
-  const getInterestRequestForMarket = (marketId: string): TraderInterestRequest | undefined => {
-    return interestRequests.find(r => r.marketId === marketId);
   };
 
   const handleRespondToInvite = async (invitationId: string, response: 'accepted' | 'declined') => {
@@ -220,9 +127,14 @@ export default function Booking() {
           setAcceptedInvitation(invitation ? { ...invitation, market } : null);
           setProductsToSell('');
           setArrivalTime('');
-          setStaffCount('');
+          setSelectedStaffIds([]);
           setSpecialRequests('');
           setDetailsDialogOpen(true);
+          if (market?.categoryId) {
+            fetchStaffForCategory(market.categoryId);
+          } else {
+            setAvailableStaff([]);
+          }
         } else {
           toast({
             title: 'Invitation Declined',
@@ -230,7 +142,6 @@ export default function Booking() {
           });
         }
         fetchInvitations();
-        fetchMarkets();
       }
     } catch (error) {
       console.error('Failed to respond to invitation:', error);
@@ -255,7 +166,8 @@ export default function Booking() {
         body: JSON.stringify({
           productsToSell: productsToSell.trim() || undefined,
           arrivalTime: arrivalTime.trim() || undefined,
-          staffCount: staffCount ? parseInt(staffCount) : undefined,
+          staffCount: selectedStaffIds.length || undefined,
+          assignedStaffIds: selectedStaffIds.length > 0 ? selectedStaffIds : undefined,
           specialRequests: specialRequests.trim() || undefined
         })
       });
@@ -312,28 +224,10 @@ export default function Booking() {
     setAcceptedInvitation(null);
   };
 
-  const handleStallClick = (stall: Stall) => {
-    if (stall.status === 'available') {
-      setSelectedStall(stall);
-      setBookingDialogOpen(true);
-    }
-  };
-
-  const getSizeLabel = (size: 'small' | 'medium' | 'large') => {
-    switch (size) {
-      case 'small': return '2m x 2m';
-      case 'medium': return '3m x 2m';
-      case 'large': return '4m x 3m';
-    }
-  };
-
-  const getStallColor = (status: Stall['status']) => {
-    switch (status) {
-      case 'available': return 'bg-green-100 hover:bg-green-200 border-green-300 cursor-pointer';
-      case 'booked': return 'bg-red-100 border-red-200 cursor-not-allowed';
-      case 'reserved': return 'bg-amber-100 border-amber-200 cursor-not-allowed';
-      case 'unavailable': return 'bg-gray-100 border-gray-200 cursor-not-allowed';
-    }
+  const toggleStaffSelection = (staffId: string) => {
+    setSelectedStaffIds(prev =>
+      prev.includes(staffId) ? prev.filter(id => id !== staffId) : [...prev, staffId]
+    );
   };
 
   const getMarketForInvitation = (invitation: TraderMarketInvitation): Market | undefined => {
@@ -341,6 +235,9 @@ export default function Booking() {
   };
 
   const pendingInvitations = invitations.filter(i => i.status === 'pending');
+  const acceptedInvitations = invitations.filter(i => i.status === 'accepted');
+  const inductedStaff = availableStaff.filter(s => s.inductionStatus === 'completed');
+  const nonInductedStaff = availableStaff.filter(s => s.inductionStatus !== 'completed');
 
   if (isLoading) {
     return (
@@ -352,103 +249,12 @@ export default function Booking() {
     );
   }
 
-  if (selectedMarket) {
-    return (
-      <Layout>
-        <div className="space-y-6">
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" aria-label="Go back" onClick={() => setSelectedMarket(null)} data-testid="button-back">
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
-            <div>
-              <h1 className="text-3xl font-serif font-bold text-foreground">{selectedMarket.name}</h1>
-              <p className="text-muted-foreground mt-1">Market Details</p>
-            </div>
-          </div>
-
-          <div className="grid md:grid-cols-2 gap-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Market Information</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex items-center gap-3">
-                  <MapPin className="h-5 w-5 text-muted-foreground" />
-                  <div>
-                    <p className="text-sm text-muted-foreground">Location</p>
-                    <p className="font-medium">{selectedMarket.location}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <CalendarIcon className="h-5 w-5 text-muted-foreground" />
-                  <div>
-                    <p className="text-sm text-muted-foreground">Date</p>
-                    <p className="font-medium">{selectedMarket.date}</p>
-                  </div>
-                </div>
-                {selectedMarket.startTime && selectedMarket.endTime && (
-                  <div className="flex items-center gap-3">
-                    <Clock className="h-5 w-5 text-muted-foreground" />
-                    <div>
-                      <p className="text-sm text-muted-foreground">Trading Hours</p>
-                      <p className="font-medium">{selectedMarket.startTime} - {selectedMarket.endTime}</p>
-                    </div>
-                  </div>
-                )}
-                {selectedMarket.capacity && (
-                  <div className="flex items-center gap-3">
-                    <LayoutGrid className="h-5 w-5 text-muted-foreground" />
-                    <div>
-                      <p className="text-sm text-muted-foreground">Capacity</p>
-                      <p className="font-medium">{selectedMarket.capacity}</p>
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Stall Booking</CardTitle>
-                <CardDescription>
-                  Stall bookings are managed by the organiser via invitation
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                  <div className="flex items-start gap-3">
-                    <Info className="h-5 w-5 text-blue-600 mt-0.5" />
-                    <div>
-                      <p className="font-medium text-blue-900">How Stall Booking Works</p>
-                      <p className="text-sm text-blue-700 mt-1">
-                        The organiser will send you an invitation when a stall is available for you at this market. 
-                        Check the "Invites" tab to view and respond to any pending invitations.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-                <Button 
-                  variant="outline" 
-                  className="w-full"
-                  onClick={() => setSelectedMarket(null)}
-                >
-                  <ArrowLeft className="mr-2 h-4 w-4" />
-                  Back to Markets
-                </Button>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-      </Layout>
-    );
-  }
-
   return (
     <Layout>
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-3xl font-serif font-bold text-foreground">Stall Booking</h1>
-          <p className="text-muted-foreground mt-1">Browse available markets and manage your bookings</p>
+          <p className="text-muted-foreground mt-1">Manage your market invitations and bookings</p>
         </div>
       </div>
 
@@ -462,7 +268,6 @@ export default function Booking() {
               </Badge>
             )}
           </TabsTrigger>
-          <TabsTrigger value="browse" data-testid="tab-browse">Browse Markets</TabsTrigger>
           <TabsTrigger value="bookings" data-testid="tab-bookings">My Bookings</TabsTrigger>
         </TabsList>
 
@@ -581,234 +386,70 @@ export default function Booking() {
           )}
         </TabsContent>
 
-        <TabsContent value="browse">
-          {markets.length === 0 ? (
+        <TabsContent value="bookings">
+          {acceptedInvitations.length === 0 ? (
             <Card className="p-8 text-center">
-              <p className="text-muted-foreground">No markets available for booking.</p>
-              <p className="text-sm text-muted-foreground mt-2">Check back later or contact the organiser.</p>
+              <LayoutGrid className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
+              <p className="font-medium text-muted-foreground" data-testid="text-no-bookings">No bookings yet</p>
+              <p className="text-sm text-muted-foreground mt-1">Accept an invitation to book your stall</p>
             </Card>
           ) : (
-            <div className="grid gap-6">
-              {markets.map((market) => {
-                const existingRequest = getInterestRequestForMarket(market.id);
-                const hasInvite = invitations.some(i => i.marketId === market.id);
-                
+            <div className="space-y-4">
+              {acceptedInvitations.map((invitation) => {
+                const market = getMarketForInvitation(invitation);
                 return (
-                  <Card key={market.id} className="overflow-hidden hover:shadow-lg transition-shadow" data-testid={`market-card-${market.id}`}>
-                    <CardHeader className="pb-3">
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <CardTitle className="text-xl">{market.name}</CardTitle>
-                          <CardDescription className="flex items-center gap-4 mt-2">
-                            <span className="flex items-center gap-1">
-                              <MapPin className="h-4 w-4" />
-                              {market.location}
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <CalendarIcon className="h-4 w-4" />
-                              {market.date}
-                            </span>
-                          </CardDescription>
-                        </div>
-                        <div className="flex flex-col gap-1 items-end">
-                          {existingRequest ? (
-                            <Badge className={cn(
-                              existingRequest.status === 'pending' && "bg-amber-100 text-amber-700 border-amber-200",
-                              existingRequest.status === 'accepted' && "bg-green-100 text-green-700 border-green-200",
-                              existingRequest.status === 'rejected' && "bg-red-100 text-red-700 border-red-200"
-                            )}>
-                              Interest: {existingRequest.status}
+                  <Card key={invitation.id} data-testid={`booking-${invitation.id}`}>
+                    <CardContent className="p-4">
+                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2">
+                            <h3 className="font-semibold text-lg" data-testid={`text-booking-name-${invitation.id}`}>
+                              {market?.name || 'Unknown Market'}
+                            </h3>
+                            <Badge className="bg-green-100 text-green-700 border-green-200" data-testid={`status-booking-${invitation.id}`}>
+                              Confirmed
                             </Badge>
-                          ) : hasInvite ? (
-                            <Badge className="bg-blue-100 text-blue-700 border-blue-200">
-                              Invited
-                            </Badge>
-                          ) : (
-                            <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
-                              Available
-                            </Badge>
+                          </div>
+                          {market && (
+                            <div className="flex items-center gap-4 mt-2 text-sm text-muted-foreground">
+                              <span className="flex items-center gap-1">
+                                <MapPin className="h-4 w-4" />
+                                {market.location}
+                              </span>
+                              <span className="flex items-center gap-1">
+                                <CalendarIcon className="h-4 w-4" />
+                                {market.date}
+                              </span>
+                            </div>
+                          )}
+                          {invitation.stallNumber && (
+                            <p className="text-sm text-muted-foreground mt-1">
+                              Stall: <span className="font-medium">{invitation.stallNumber}</span>
+                            </p>
+                          )}
+                          {invitation.assignedStaffIds && invitation.assignedStaffIds.length > 0 && (
+                            <p className="text-sm text-muted-foreground mt-1">
+                              <Users className="h-3 w-3 inline mr-1" />
+                              {invitation.assignedStaffIds.length} staff assigned
+                            </p>
                           )}
                         </div>
+                        {market && (
+                          <Link href={`/market/${market.id}`}>
+                            <Button size="sm" variant="outline" data-testid={`button-view-booking-${invitation.id}`}>
+                              View Market
+                            </Button>
+                          </Link>
+                        )}
                       </div>
-                      {existingRequest && existingRequest.organiserResponse && (
-                        <div className={cn(
-                          "mt-3 p-3 rounded-lg text-sm",
-                          existingRequest.status === 'accepted' && "bg-green-50 border border-green-200",
-                          existingRequest.status === 'rejected' && "bg-red-50 border border-red-200"
-                        )}>
-                          <p className="font-medium mb-1">Organiser Response:</p>
-                          <p>{existingRequest.organiserResponse}</p>
-                          {existingRequest.assignedStallNumber && (
-                            <p className="mt-1 font-medium">Assigned Stall: {existingRequest.assignedStallNumber}</p>
-                          )}
-                        </div>
-                      )}
-                    </CardHeader>
-                    <CardFooter className="bg-muted/30 border-t flex justify-between gap-2">
-                      {!existingRequest && !hasInvite && (
-                        <Button 
-                          variant="outline" 
-                          onClick={() => handleOpenInterestDialog(market)} 
-                          data-testid={`button-register-interest-${market.id}`}
-                        >
-                          <Inbox className="mr-2 h-4 w-4" />
-                          Register Interest
-                        </Button>
-                      )}
-                      {existingRequest?.status === 'pending' && (
-                        <Badge variant="outline" className="text-amber-600 border-amber-300">
-                          <Clock className="mr-1 h-3 w-3" />
-                          Awaiting Response
-                        </Badge>
-                      )}
-                      <Button className="ml-auto" onClick={() => setSelectedMarket(market)} data-testid={`button-view-stalls-${market.id}`}>
-                        View Market Details <ChevronRight className="ml-2 h-4 w-4" />
-                      </Button>
-                    </CardFooter>
+                    </CardContent>
                   </Card>
                 );
               })}
             </div>
           )}
         </TabsContent>
-
-        <TabsContent value="bookings">
-          {myBookings.length === 0 ? (
-            <Card className="p-8 text-center">
-              <LayoutGrid className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
-              <p className="font-medium text-muted-foreground">No bookings yet</p>
-              <p className="text-sm text-muted-foreground mt-1">Accept an invitation to book your stall</p>
-            </Card>
-          ) : (
-            <div className="space-y-4">
-              {myBookings.map((booking) => (
-                <Card key={booking.id} data-testid={`booking-${booking.id}`}>
-                  <CardContent className="p-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h3 className="font-semibold">{booking.marketName}</h3>
-                        <p className="text-sm text-muted-foreground">
-                          Stall {booking.stallNumber} - {booking.date}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <Badge className={cn(
-                          booking.status === 'confirmed' && "bg-green-100 text-green-700",
-                          booking.status === 'pending' && "bg-amber-100 text-amber-700",
-                          booking.status === 'cancelled' && "bg-red-100 text-red-700"
-                        )}>
-                          {booking.status}
-                        </Badge>
-                        <p className="text-sm font-medium mt-1">£{booking.price}</p>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          )}
-        </TabsContent>
       </Tabs>
-
-      <Dialog open={bookingDialogOpen} onOpenChange={setBookingDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Confirm Stall Booking</DialogTitle>
-            <DialogDescription>
-              Review your stall selection before confirming
-            </DialogDescription>
-          </DialogHeader>
-          {selectedStall && (
-            <div className="space-y-4">
-              <div className="bg-muted/50 p-4 rounded-lg space-y-2">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Stall Number</span>
-                  <span className="font-medium">{selectedStall.number}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Size</span>
-                  <span className="font-medium">{getSizeLabel(selectedStall.size)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Amenities</span>
-                  <div className="flex gap-2">
-                    {selectedStall.amenities.includes('power') && (
-                      <Badge variant="outline" className="gap-1">
-                        <Zap className="h-3 w-3" /> Power
-                      </Badge>
-                    )}
-                    {selectedStall.amenities.includes('water') && (
-                      <Badge variant="outline" className="gap-1">
-                        <Droplets className="h-3 w-3" /> Water
-                      </Badge>
-                    )}
-                  </div>
-                </div>
-                <div className="flex justify-between border-t pt-2 mt-2">
-                  <span className="font-medium">Total</span>
-                  <span className="font-bold text-lg">£{selectedStall.price}</span>
-                </div>
-              </div>
-            </div>
-          )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setBookingDialogOpen(false)}>Cancel</Button>
-            <Button onClick={() => setBookingDialogOpen(false)} data-testid="button-confirm-booking">
-              <CheckCircle2 className="mr-2 h-4 w-4" />
-              Confirm Booking
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={interestDialogOpen} onOpenChange={setInterestDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Register Interest</DialogTitle>
-            <DialogDescription>
-              Let the organiser know you're interested in trading at {marketForInterest?.name}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="bg-muted/50 p-4 rounded-lg">
-              <div className="flex items-center gap-2 mb-2">
-                <MapPin className="h-4 w-4 text-muted-foreground" />
-                <span>{marketForInterest?.location}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CalendarIcon className="h-4 w-4 text-muted-foreground" />
-                <span>{marketForInterest?.date}</span>
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="interest-message">Message (optional)</Label>
-              <Textarea
-                id="interest-message"
-                placeholder="Tell the organiser why you'd like to trade at this market..."
-                value={interestMessage}
-                onChange={(e) => setInterestMessage(e.target.value)}
-                rows={3}
-                data-testid="input-interest-message"
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setInterestDialogOpen(false)}>Cancel</Button>
-            <Button 
-              onClick={handleRegisterInterest} 
-              disabled={submittingInterest}
-              data-testid="button-submit-interest"
-            >
-              {submittingInterest ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Inbox className="mr-2 h-4 w-4" />
-              )}
-              Register Interest
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       <Dialog open={detailsDialogOpen} onOpenChange={handleDetailsDialogClose}>
         <DialogContent className="max-w-lg">
@@ -849,29 +490,91 @@ export default function Booking() {
               />
             </div>
             
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="arrival-time">Planned arrival time</Label>
-                <Input
-                  id="arrival-time"
-                  placeholder="e.g., 7:00 AM"
-                  value={arrivalTime}
-                  onChange={(e) => setArrivalTime(e.target.value)}
-                  data-testid="input-arrival-time"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="staff-count">Number of staff</Label>
-                <Input
-                  id="staff-count"
-                  type="number"
-                  min="1"
-                  placeholder="e.g., 2"
-                  value={staffCount}
-                  onChange={(e) => setStaffCount(e.target.value)}
-                  data-testid="input-staff-count"
-                />
-              </div>
+            <div className="space-y-2">
+              <Label htmlFor="arrival-time">Planned arrival time</Label>
+              <Input
+                id="arrival-time"
+                placeholder="e.g., 7:00 AM"
+                value={arrivalTime}
+                onChange={(e) => setArrivalTime(e.target.value)}
+                data-testid="input-arrival-time"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Staff attending</Label>
+              {loadingStaff ? (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground py-2">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Loading staff...
+                </div>
+              ) : availableStaff.length === 0 ? (
+                <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="h-4 w-4 text-amber-600 mt-0.5" />
+                    <div className="text-sm">
+                      <p className="font-medium text-amber-800">No staff members found</p>
+                      <p className="text-amber-700 mt-1">
+                        Add your team members on the{' '}
+                        <Link href="/staff-inductions" className="underline font-medium">Staff & Inductions</Link>{' '}
+                        page and complete their inductions first.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {inductedStaff.length > 0 && (
+                    <div className="space-y-1.5">
+                      {inductedStaff.map(staff => (
+                        <div
+                          key={staff.id}
+                          className={cn(
+                            "flex items-center gap-3 p-2.5 border rounded-lg cursor-pointer hover:bg-slate-50 transition-colors",
+                            selectedStaffIds.includes(staff.id) && "border-primary bg-primary/5"
+                          )}
+                          onClick={() => toggleStaffSelection(staff.id)}
+                          data-testid={`staff-select-${staff.id}`}
+                        >
+                          <Checkbox checked={selectedStaffIds.includes(staff.id)} />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium">{staff.name}</p>
+                            {staff.role && (
+                              <p className="text-xs text-muted-foreground">{staff.role}</p>
+                            )}
+                          </div>
+                          <Badge className="bg-green-100 text-green-700 border-green-200 text-[10px]">
+                            Inducted
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {nonInductedStaff.length > 0 && (
+                    <div className="space-y-1.5">
+                      <p className="text-xs text-muted-foreground font-medium pt-1">Not yet inducted:</p>
+                      {nonInductedStaff.map(staff => (
+                        <div
+                          key={staff.id}
+                          className="flex items-center gap-3 p-2.5 border rounded-lg opacity-50 cursor-not-allowed"
+                          data-testid={`staff-disabled-${staff.id}`}
+                        >
+                          <Checkbox checked={false} disabled />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium">{staff.name}</p>
+                            {staff.role && (
+                              <p className="text-xs text-muted-foreground">{staff.role}</p>
+                            )}
+                          </div>
+                          <Badge variant="outline" className="text-[10px] text-amber-600 border-amber-300">
+                            {staff.inductionStatus === 'in_progress' ? 'In Progress' : 'Not Started'}
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
             
             <div className="space-y-2">

@@ -1044,11 +1044,33 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Invalid request body", details: parseResult.error.errors });
       }
       
-      const { productsToSell, arrivalTime, staffCount, specialRequests } = parseResult.data;
+      const { productsToSell, arrivalTime, staffCount, assignedStaffIds, specialRequests } = parseResult.data;
+      
+      if (assignedStaffIds && assignedStaffIds.length > 0) {
+        const existing = await storage.getInvitationById(req.params.id);
+        if (existing) {
+          const market = await storage.getMarketById(existing.marketId);
+          if (market?.categoryId) {
+            for (const staffId of assignedStaffIds) {
+              const staffMember = await storage.getStaffById(staffId);
+              if (!staffMember || staffMember.traderId !== existing.traderId) {
+                return res.status(400).json({ error: `Invalid staff member: ${staffId}` });
+              }
+              const inductions = await storage.getInductionsByStaffId(staffId);
+              const categoryInduction = inductions.find(ind => ind.categoryId === market.categoryId);
+              if (!categoryInduction || categoryInduction.status !== 'completed') {
+                return res.status(400).json({ error: `Staff member "${staffMember.name}" has not completed induction for this market category` });
+              }
+            }
+          }
+        }
+      }
+      
       const invitation = await storage.updateInvitation(req.params.id, {
         productsToSell,
         arrivalTime,
         staffCount,
+        assignedStaffIds,
         specialRequests,
         detailsSubmittedAt: new Date()
       });
@@ -1431,6 +1453,27 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error fetching inductions:", error);
       res.status(500).json({ error: "Failed to fetch inductions" });
+    }
+  });
+
+  app.get("/api/traders/:traderId/staff/with-inductions/:categoryId", requiresAuth, validateParams(traderIdAndCategoryIdParamsSchema), enforceTraderScope(), async (req, res) => {
+    try {
+      const { traderId, categoryId } = req.params;
+      const staffMembers = await storage.getStaffByTraderId(traderId);
+      const results = await Promise.all(
+        staffMembers.map(async (member) => {
+          const inductions = await storage.getInductionsByStaffId(member.id);
+          const categoryInduction = inductions.find(ind => ind.categoryId === categoryId);
+          return {
+            ...member,
+            inductionStatus: categoryInduction?.status || 'not_started',
+          };
+        })
+      );
+      res.json(results);
+    } catch (error) {
+      console.error("Error fetching staff with inductions:", error);
+      res.status(500).json({ error: "Failed to fetch staff with inductions" });
     }
   });
 
