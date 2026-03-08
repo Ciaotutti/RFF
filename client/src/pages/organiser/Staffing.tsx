@@ -240,46 +240,34 @@ export default function Staffing() {
           </Dialog>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Card className="border-l-4 border-primary/20">
-            <CardContent className="pt-6">
-              <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center">
-                  <Users className="h-5 w-5" />
-                </div>
-                <div>
-                  <p className="text-2xl font-bold" data-testid="text-total-staff">{staffMembers.length}</p>
-                  <p className="text-sm text-muted-foreground">Total Staff</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="border-l-4 border-primary/20">
-            <CardContent className="pt-6">
-              <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center">
-                  <Shield className="h-5 w-5" />
-                </div>
-                <div>
-                  <p className="text-2xl font-bold" data-testid="text-organiser-count">{organisers.length}</p>
-                  <p className="text-sm text-muted-foreground">Organisers</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="border-l-4 border-primary/20">
-            <CardContent className="pt-6">
-              <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-lg bg-amber-100 text-amber-600 flex items-center justify-center">
-                  <Clock className="h-5 w-5" />
-                </div>
-                <div>
-                  <p className="text-2xl font-bold" data-testid="text-pending-count">{pendingInvites.length}</p>
-                  <p className="text-sm text-muted-foreground">Pending Invites</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+        <div className="grid grid-cols-3 gap-2">
+          <div className="flex items-center gap-2 bg-muted/50 rounded-lg px-3 py-2 border">
+            <div className="h-8 w-8 rounded-md bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+              <Users className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="text-lg font-bold leading-tight" data-testid="text-total-staff">{staffMembers.length}</p>
+              <p className="text-xs text-muted-foreground">Total Staff</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 bg-muted/50 rounded-lg px-3 py-2 border">
+            <div className="h-8 w-8 rounded-md bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+              <Shield className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="text-lg font-bold leading-tight" data-testid="text-organiser-count">{organisers.length}</p>
+              <p className="text-xs text-muted-foreground">Organisers</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 bg-muted/50 rounded-lg px-3 py-2 border">
+            <div className="h-8 w-8 rounded-md bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+              <Clock className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="text-lg font-bold leading-tight" data-testid="text-pending-count">{pendingInvites.length}</p>
+              <p className="text-xs text-muted-foreground">Pending</p>
+            </div>
+          </div>
         </div>
 
         <Card className="border-l-4 border-primary/20">
