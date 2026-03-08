@@ -77,7 +77,7 @@ export default function Login() {
       </div>
 
       <div className="flex items-center justify-center p-8 bg-background">
-        <div className="w-full max-w-md space-y-8 animate-in slide-in-from-right-10 duration-500">
+        <div className="w-full max-w-md space-y-8 animate-in fade-in duration-300">
           <div className="text-center lg:text-left">
             <img 
               src="https://www.realfoodfestival.co.uk/wp-content/uploads/2021/02/logo.svg" 
