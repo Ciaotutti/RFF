@@ -200,10 +200,7 @@ export default function EmergencyProcedures() {
             </h1>
             <p className="text-muted-foreground mt-1">Quick-access guides, contacts, and key locations</p>
           </div>
-          <Button variant="destructive" size="lg" className="gap-2" data-testid="button-emergency-call">
-            <Phone className="h-5 w-5" />
-            Call 999
-          </Button>
+        
         </div>
 
         <div className="grid lg:grid-cols-3 gap-6">
