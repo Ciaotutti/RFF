@@ -466,10 +466,10 @@ export default function TraderChecks() {
 
   return (
     <MarketManagerLayout>
-      <div className="space-y-6">
+      <div className="space-y-4 sm:space-y-6">
         <div>
-          <h1 className="text-2xl font-bold" data-testid="text-page-title">Trader Checks</h1>
-          <p className="text-muted-foreground mt-1">
+          <h1 className="text-xl sm:text-2xl font-bold" data-testid="text-page-title">Trader Checks</h1>
+          <p className="text-sm sm:text-base text-muted-foreground mt-1">
             Complete compliance checklists and track issues
           </p>
         </div>
@@ -532,8 +532,8 @@ export default function TraderChecks() {
               </div>
             )}
 
-            <div className="flex items-center gap-4">
-              <div className="relative flex-1">
+            <div className="flex items-center gap-2 sm:gap-4">
+              <div className="relative flex-1 min-w-0">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder="Search traders..."
@@ -543,7 +543,7 @@ export default function TraderChecks() {
                   data-testid="input-search-traders"
                 />
               </div>
-              <Badge variant="outline" className="whitespace-nowrap" data-testid="badge-progress">
+              <Badge variant="outline" className="whitespace-nowrap text-xs sm:text-sm flex-shrink-0" data-testid="badge-progress">
                 {submittedCount} / {filtered.length} completed
               </Badge>
             </div>
@@ -588,46 +588,49 @@ export default function TraderChecks() {
                       onClick={() => navigate(`/market-manager/${marketId}/trader-checks/${trader.traderId}?date=${selectedDay}`)}
                       data-testid={`card-trader-${trader.traderId}`}
                     >
-                      <CardContent className="flex items-center gap-4 py-4">
-                        <div className="flex-shrink-0">
-                          {isSubmitted && visualCheckTraderIds.has(trader.traderId) ? (
-                            <Eye className="h-8 w-8 text-blue-500" data-testid={`icon-visual-${trader.traderId}`} />
-                          ) : isSubmitted ? (
-                            <CheckCircle2 className="h-8 w-8 text-emerald-500" data-testid={`icon-submitted-${trader.traderId}`} />
-                          ) : (
-                            <Circle className={`h-8 w-8 ${isDraft ? "text-amber-400" : "text-slate-300"}`} data-testid={`icon-pending-${trader.traderId}`} />
-                          )}
-                        </div>
-                        <Avatar className="h-10 w-10 flex-shrink-0">
-                          <AvatarFallback className="text-sm font-medium">
-                            {trader.business.substring(0, 2).toUpperCase()}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <p className="font-medium truncate" data-testid={`text-business-${trader.traderId}`}>
-                              {trader.business}
-                            </p>
-                            {getAttendanceBadge(attendanceStatus)}
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="h-5 px-1.5 text-xs border-primary/30 text-primary hover:bg-primary/10 flex-shrink-0"
-                              onClick={(e) => {
-                                const fullTrader = traders.find(t => t.id === trader.traderId);
-                                if (fullTrader) openTraderProfile(fullTrader, e);
-                              }}
-                              data-testid={`button-view-profile-${trader.traderId}`}
-                            >
-                              <User className="h-3 w-3 mr-0.5" />
-                              Profile
-                            </Button>
+                      <CardContent className="py-4 px-3 sm:px-6">
+                        <div className="flex items-center gap-3">
+                          <div className="flex-shrink-0">
+                            {isSubmitted && visualCheckTraderIds.has(trader.traderId) ? (
+                              <Eye className="h-6 w-6 sm:h-8 sm:w-8 text-blue-500" data-testid={`icon-visual-${trader.traderId}`} />
+                            ) : isSubmitted ? (
+                              <CheckCircle2 className="h-6 w-6 sm:h-8 sm:w-8 text-emerald-500" data-testid={`icon-submitted-${trader.traderId}`} />
+                            ) : (
+                              <Circle className={`h-6 w-6 sm:h-8 sm:w-8 ${isDraft ? "text-amber-400" : "text-slate-300"}`} data-testid={`icon-pending-${trader.traderId}`} />
+                            )}
                           </div>
-                          <p className="text-sm text-muted-foreground truncate">
-                            {trader.name} · Stall {trader.stall}
-                          </p>
+                          <Avatar className="h-9 w-9 sm:h-10 sm:w-10 flex-shrink-0">
+                            <AvatarFallback className="text-sm font-medium">
+                              {trader.business.substring(0, 2).toUpperCase()}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <p className="font-medium truncate max-w-[140px] sm:max-w-none" data-testid={`text-business-${trader.traderId}`}>
+                                {trader.business}
+                              </p>
+                              {getAttendanceBadge(attendanceStatus)}
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-5 px-1.5 text-xs border-primary/30 text-primary hover:bg-primary/10 flex-shrink-0"
+                                onClick={(e) => {
+                                  const fullTrader = traders.find(t => t.id === trader.traderId);
+                                  if (fullTrader) openTraderProfile(fullTrader, e);
+                                }}
+                                data-testid={`button-view-profile-${trader.traderId}`}
+                              >
+                                <User className="h-3 w-3 mr-0.5" />
+                                Profile
+                              </Button>
+                            </div>
+                            <p className="text-sm text-muted-foreground truncate">
+                              {trader.name} · Stall {trader.stall}
+                            </p>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-2 flex-wrap justify-end">
+
+                        <div className="flex items-center gap-1.5 flex-wrap mt-3 ml-[60px] sm:ml-[76px]">
                           {hasOpenIssues && (
                             <Badge className="bg-red-100 text-red-700 text-xs gap-1" data-testid={`badge-open-issues-${trader.traderId}`}>
                               <AlertCircle className="h-3 w-3" />
@@ -658,39 +661,39 @@ export default function TraderChecks() {
                           )}
 
                           {(isExpected || isNoShow) && (
-                            <div className="flex items-center gap-1 ml-1">
+                            <div className="flex items-center gap-1.5 flex-wrap">
                               <Button
                                 size="sm"
                                 variant="default"
-                                className="h-7 px-2 text-xs bg-emerald-600 hover:bg-emerald-700"
+                                className="h-8 px-3 text-xs bg-emerald-600 hover:bg-emerald-700 min-w-[44px]"
                                 onClick={(e) => handleSignIn(trader.traderId, e)}
                                 disabled={updateCheckInMutation.isPending || createCheckInMutation.isPending}
                                 data-testid={`button-signin-${trader.traderId}`}
                               >
-                                <UserCheck className="h-3 w-3 mr-1" />
+                                <UserCheck className="h-3.5 w-3.5 mr-1" />
                                 Sign In
                               </Button>
                               <Button
                                 size="sm"
                                 variant="outline"
-                                className="h-7 px-2 text-xs border-amber-300 text-amber-700 hover:bg-amber-50"
+                                className="h-8 px-3 text-xs border-amber-300 text-amber-700 hover:bg-amber-50 min-w-[44px]"
                                 onClick={(e) => handleLate(trader.traderId, e)}
                                 disabled={updateCheckInMutation.isPending || createCheckInMutation.isPending}
                                 data-testid={`button-late-${trader.traderId}`}
                               >
-                                <Clock className="h-3 w-3 mr-1" />
+                                <Clock className="h-3.5 w-3.5 mr-1" />
                                 Late
                               </Button>
                               {!isNoShow && (
                                 <Button
                                   size="sm"
                                   variant="outline"
-                                  className="h-7 px-2 text-xs border-red-300 text-red-700 hover:bg-red-50"
+                                  className="h-8 px-3 text-xs border-red-300 text-red-700 hover:bg-red-50 min-w-[44px]"
                                   onClick={(e) => handleNoShow(trader.traderId, e)}
                                   disabled={updateCheckInMutation.isPending || createCheckInMutation.isPending}
                                   data-testid={`button-noshow-${trader.traderId}`}
                                 >
-                                  <XCircle className="h-3 w-3 mr-1" />
+                                  <XCircle className="h-3.5 w-3.5 mr-1" />
                                   No Show
                                 </Button>
                               )}
@@ -710,7 +713,7 @@ export default function TraderChecks() {
       </div>
 
       <Dialog open={profileDialogOpen} onOpenChange={setProfileDialogOpen}>
-        <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-[600px] max-h-[85vh] overflow-y-auto w-[calc(100%-2rem)] rounded-lg">
           {selectedTrader && (
             <>
               <DialogHeader>
@@ -812,54 +815,56 @@ export default function TraderChecks() {
                         };
                         const expiryInfo = getDocExpiryBg(doc.expiryDate);
                         return (
-                          <div key={doc.id} className={`flex items-center justify-between p-4 rounded-lg border ${expiryInfo.bg}`}>
-                            <div className="flex items-center gap-3">
-                              <FileText className="h-5 w-5 text-muted-foreground" />
-                              <div>
-                                <p className="font-medium">
+                          <div key={doc.id} className={`p-3 sm:p-4 rounded-lg border ${expiryInfo.bg}`}>
+                            <div className="flex items-start gap-3">
+                              <FileText className="h-5 w-5 text-muted-foreground flex-shrink-0 mt-0.5" />
+                              <div className="flex-1 min-w-0">
+                                <p className="font-medium text-sm sm:text-base">
                                   {DOCUMENT_TYPE_LABELS[doc.documentType] || 
                                     doc.documentType.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
                                 </p>
-                                <p className="text-sm text-muted-foreground">{doc.fileName}</p>
+                                <p className="text-xs sm:text-sm text-muted-foreground truncate">{doc.fileName}</p>
                                 {doc.expiryDate && <p className={`text-xs ${expiryInfo.textClass || 'text-muted-foreground'}`}>Expires: {doc.expiryDate}{expiryInfo.label ? ` (${expiryInfo.label})` : ''}</p>}
+                                <div className="flex items-center gap-2 mt-1.5">
+                                  <Badge className={statusInfo?.color || 'bg-gray-100 text-gray-700'}>
+                                    <StatusIcon className="h-3 w-3 mr-1" />
+                                    {statusInfo?.label || doc.status}
+                                  </Badge>
+                                  {doc.fileUrl && (
+                                    <>
+                                      <Button 
+                                        variant="ghost" 
+                                        size="icon"
+                                        className="h-7 w-7"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          window.open(doc.fileUrl, '_blank');
+                                        }}
+                                        title="View document"
+                                        data-testid={`view-document-${doc.id}`}
+                                      >
+                                        <Eye className="h-4 w-4" />
+                                      </Button>
+                                      <Button 
+                                        variant="ghost" 
+                                        size="icon"
+                                        className="h-7 w-7"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          const link = document.createElement('a');
+                                          link.href = doc.fileUrl;
+                                          link.download = doc.fileName;
+                                          link.click();
+                                        }}
+                                        title="Download document"
+                                        data-testid={`download-document-${doc.id}`}
+                                      >
+                                        <Download className="h-4 w-4" />
+                                      </Button>
+                                    </>
+                                  )}
+                                </div>
                               </div>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <Badge className={statusInfo?.color || 'bg-gray-100 text-gray-700'}>
-                                <StatusIcon className="h-3 w-3 mr-1" />
-                                {statusInfo?.label || doc.status}
-                              </Badge>
-                              {doc.fileUrl && (
-                                <>
-                                  <Button 
-                                    variant="ghost" 
-                                    size="icon"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      window.open(doc.fileUrl, '_blank');
-                                    }}
-                                    title="View document"
-                                    data-testid={`view-document-${doc.id}`}
-                                  >
-                                    <Eye className="h-4 w-4" />
-                                  </Button>
-                                  <Button 
-                                    variant="ghost" 
-                                    size="icon"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      const link = document.createElement('a');
-                                      link.href = doc.fileUrl;
-                                      link.download = doc.fileName;
-                                      link.click();
-                                    }}
-                                    title="Download document"
-                                    data-testid={`download-document-${doc.id}`}
-                                  >
-                                    <Download className="h-4 w-4" />
-                                  </Button>
-                                </>
-                              )}
                             </div>
                           </div>
                         );
