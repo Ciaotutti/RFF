@@ -155,7 +155,8 @@ Organisers can send consolidated booking summaries to traders as in-app messages
 - **Session Storage**: PostgreSQL via `connect-pg-simple`
 - **Session Cookie**: `connect.sid` — `HttpOnly`, `Secure`, `SameSite=Lax` (or `None` on Replit), 12-hour expiration. Logout clears cookie with matching options.
 - **Session Data**: Includes `role` ("organiser" | "market_manager" | "trader") and `entityId` (staff member or trader ID). No passwords, API keys, or sensitive PII stored in session.
-- **Routes**: `/api/auth/login`, `/api/auth/logout`, `/api/auth/me`
+- **Routes**: `/api/auth/login`, `/api/auth/logout`, `/api/auth/me`, `/api/auth/forgot-password`, `/api/auth/reset-password` (POST + GET /:token)
+- **Password Reset**: Custom branded flow via Resend (not Auth0 default email). Generates a `password_reset_tokens` record with 1-hour expiry, sends branded email matching invite email style, user resets password on `/reset-password/:token` page, and password is updated via Auth0 Management API.
 - **Frontend**: `useAuth` hook (`client/src/hooks/useAuth.ts`) provides `isAuthenticated`, `user`, `role`, `login()`, `logout()`
 - **Middleware** (`server/auth.ts`): `requiresAuth`, `requireOrganiser`, `requireStaff`, `requireTrader`
 - **Portal Access**:
@@ -170,8 +171,8 @@ Organisers can send consolidated booking summaries to traders as in-app messages
 
 ### Email (Resend)
 - **Integration**: Resend via Replit connector
-- **Utility**: `server/resend.ts` provides `sendStaffInviteEmail()`, `sendTraderInviteEmail()`, and `getUncachableResendClient()`
-- **Usage**: Automatically sends branded Real Food Festival emails when organisers add staff members or approve trader applications
+- **Utility**: `server/resend.ts` provides `sendStaffInviteEmail()`, `sendTraderInviteEmail()`, `sendPasswordResetEmail()`, and `getUncachableResendClient()`
+- **Usage**: Automatically sends branded Real Food Festival emails when organisers add staff members, approve trader applications, or when users request a password reset
 - **Branding**: Deep forest green header, harvest gold CTA button, cream background, RFF logo
 
 ### Staffing System

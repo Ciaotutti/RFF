@@ -2,9 +2,12 @@ import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import type { Express, Request, Response, NextFunction } from "express";
 import { z } from "zod";
+import crypto from "crypto";
 import { storage } from "./storage";
 import { authLimiter } from "./rateLimit";
 import { pool } from "./db";
+import { sendPasswordResetEmail } from "./resend";
+import { getAuth0UserByEmail, updateAuth0UserPassword } from "./auth0Management";
 
 declare module "express-session" {
   interface SessionData {
@@ -180,19 +183,22 @@ export function setupAuth(app: Express) {
       const schema = z.object({ email: z.string().email() });
       const { email } = schema.parse(req.body);
 
-      const auth0Response = await fetch(`https://${AUTH0_DOMAIN}/dbconnections/change_password`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          client_id: AUTH0_CLIENT_ID,
-          email,
-          connection: "Username-Password-Authentication",
-        }),
-      });
+      const trader = await storage.getTraderByEmail(email);
+      const staffMember = await storage.getStaffMemberByEmail(email);
 
-      if (!auth0Response.ok) {
-        const errorBody = await auth0Response.text();
-        console.error("Auth0 change_password failed:", auth0Response.status, errorBody);
+      if (trader?.auth0UserId || staffMember?.auth0UserId) {
+        const resetToken = crypto.randomBytes(32).toString("hex");
+        const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+
+        await storage.createPasswordResetToken(email, resetToken, expiresAt);
+
+        const name = trader ? trader.contactName : (staffMember?.name || "there");
+
+        try {
+          await sendPasswordResetEmail({ to: email, name, resetToken });
+        } catch (emailError) {
+          console.error("Failed to send password reset email:", emailError);
+        }
       }
 
       res.json({ success: true, message: "If an account with that email exists, a password reset link has been sent." });
@@ -202,6 +208,75 @@ export function setupAuth(app: Express) {
       }
       console.error("Forgot password error:", error);
       res.json({ success: true, message: "If an account with that email exists, a password reset link has been sent." });
+    }
+  });
+
+  app.post("/api/auth/reset-password", authLimiter, async (req: Request, res: Response) => {
+    try {
+      const schema = z.object({
+        token: z.string().min(1),
+        password: z.string().min(8, "Password must be at least 8 characters"),
+      });
+      const { token, password } = schema.parse(req.body);
+
+      const resetToken = await storage.getPasswordResetToken(token);
+
+      if (!resetToken) {
+        return res.status(400).json({ error: "Invalid or expired reset link. Please request a new one." });
+      }
+
+      if (resetToken.usedAt) {
+        return res.status(400).json({ error: "This reset link has already been used. Please request a new one." });
+      }
+
+      if (new Date() > resetToken.expiresAt) {
+        return res.status(400).json({ error: "This reset link has expired. Please request a new one." });
+      }
+
+      const trader = await storage.getTraderByEmail(resetToken.email);
+      const staffMember = await storage.getStaffMemberByEmail(resetToken.email);
+
+      const auth0UserId = trader?.auth0UserId || staffMember?.auth0UserId;
+
+      if (!auth0UserId) {
+        return res.status(400).json({ error: "No account found for this email address." });
+      }
+
+      await updateAuth0UserPassword(auth0UserId, password);
+      await storage.markPasswordResetTokenUsed(token);
+
+      res.json({ success: true, message: "Your password has been reset successfully. You can now sign in." });
+    } catch (error: any) {
+      if (error.name === "ZodError") {
+        return res.status(400).json({ error: error.errors?.[0]?.message || "Invalid input" });
+      }
+      console.error("Reset password error:", error);
+      res.status(500).json({ error: "Something went wrong. Please try again." });
+    }
+  });
+
+  app.get("/api/auth/reset-password/:token", async (req: Request, res: Response) => {
+    try {
+      const { token } = req.params;
+
+      const resetToken = await storage.getPasswordResetToken(token);
+
+      if (!resetToken) {
+        return res.json({ valid: false, reason: "invalid" });
+      }
+
+      if (resetToken.usedAt) {
+        return res.json({ valid: false, reason: "used" });
+      }
+
+      if (new Date() > resetToken.expiresAt) {
+        return res.json({ valid: false, reason: "expired" });
+      }
+
+      res.json({ valid: true });
+    } catch (error) {
+      console.error("Token validation error:", error);
+      res.json({ valid: false, reason: "error" });
     }
   });
 

@@ -41,6 +41,7 @@ import TraderScorecards from "@/pages/organiser/TraderScorecards";
 import TraderScorecardDetail from "@/pages/organiser/TraderScorecardDetail";
 import StaffInvite from "@/pages/StaffInvite";
 import TraderInvite from "@/pages/TraderInvite";
+import ResetPassword from "@/pages/ResetPassword";
 import StaffMyProfile from "@/pages/StaffMyProfile";
 import OrganiserLayout from "@/components/OrganiserLayout";
 import MarketManagerLayout from "@/components/MarketManagerLayout";
@@ -119,6 +120,7 @@ function Router() {
       <Route path="/setup" component={Setup} />
       <Route path="/staff-invite/:token" component={StaffInvite} />
       <Route path="/trader-invite/:token" component={TraderInvite} />
+      <Route path="/reset-password/:token">{(params) => <ResetPassword token={(params as any).token} />}</Route>
       
       {/* Trader Routes (protected) */}
       <Route path="/dashboard">{() => <ProtectedRoute path="/dashboard" component={Dashboard} />}</Route>
