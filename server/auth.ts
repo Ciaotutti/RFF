@@ -175,6 +175,36 @@ export function setupAuth(app: Express) {
     });
   });
 
+  app.post("/api/auth/forgot-password", authLimiter, async (req: Request, res: Response) => {
+    try {
+      const schema = z.object({ email: z.string().email() });
+      const { email } = schema.parse(req.body);
+
+      const auth0Response = await fetch(`https://${AUTH0_DOMAIN}/dbconnections/change_password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          client_id: AUTH0_CLIENT_ID,
+          email,
+          connection: "Username-Password-Authentication",
+        }),
+      });
+
+      if (!auth0Response.ok) {
+        const errorBody = await auth0Response.text();
+        console.error("Auth0 change_password failed:", auth0Response.status, errorBody);
+      }
+
+      res.json({ success: true, message: "If an account with that email exists, a password reset link has been sent." });
+    } catch (error: any) {
+      if (error.name === "ZodError") {
+        return res.status(400).json({ error: "Please provide a valid email address" });
+      }
+      console.error("Forgot password error:", error);
+      res.json({ success: true, message: "If an account with that email exists, a password reset link has been sent." });
+    }
+  });
+
   app.get("/api/auth/me", (req: Request, res: Response) => {
     if (req.session.user) {
       res.json({

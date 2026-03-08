@@ -6,6 +6,14 @@ import { useState, useEffect } from "react";
 import { Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 export default function Login() {
   const [, setLocation] = useLocation();
@@ -14,6 +22,9 @@ export default function Login() {
   const [isLoading, setIsLoading] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotLoading, setForgotLoading] = useState(false);
 
   useEffect(() => {
     if (isAuthenticated && role) {
@@ -106,7 +117,14 @@ export default function Login() {
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <Label htmlFor="password">Password</Label>
-                <a href="#" className="text-sm text-primary hover:underline font-medium py-2 px-1 -my-2 -mx-1" data-testid="link-forgot-password">Forgot password?</a>
+                <button
+                  type="button"
+                  onClick={() => { setForgotEmail(email); setForgotOpen(true); }}
+                  className="text-sm text-primary hover:underline font-medium py-2 px-1 -my-2 -mx-1"
+                  data-testid="link-forgot-password"
+                >
+                  Forgot password?
+                </button>
               </div>
               <Input 
                 id="password" 
@@ -154,6 +172,67 @@ export default function Login() {
           </Link>
         </div>
       </div>
+
+      <Dialog open={forgotOpen} onOpenChange={setForgotOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Reset Your Password</DialogTitle>
+            <DialogDescription>
+              Enter your email address and we'll send you a link to reset your password.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setForgotLoading(true);
+              try {
+                const res = await fetch("/api/auth/forgot-password", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ email: forgotEmail }),
+                });
+                if (!res.ok) {
+                  const data = await res.json();
+                  toast({ title: "Error", description: data.error || "Something went wrong.", variant: "destructive" });
+                } else {
+                  toast({ title: "Check Your Email", description: "If an account with that email exists, a password reset link has been sent." });
+                  setForgotOpen(false);
+                }
+              } catch {
+                toast({ title: "Error", description: "Something went wrong. Please try again.", variant: "destructive" });
+              } finally {
+                setForgotLoading(false);
+              }
+            }}
+          >
+            <div className="space-y-2 py-2">
+              <Label htmlFor="forgot-email">Email Address</Label>
+              <Input
+                id="forgot-email"
+                type="email"
+                placeholder="you@example.com"
+                value={forgotEmail}
+                onChange={(e) => setForgotEmail(e.target.value)}
+                required
+                data-testid="input-forgot-email"
+              />
+            </div>
+            <DialogFooter className="mt-4">
+              <Button type="button" variant="outline" onClick={() => setForgotOpen(false)} data-testid="button-forgot-cancel">
+                Cancel
+              </Button>
+              <Button type="submit" disabled={forgotLoading} data-testid="button-forgot-submit">
+                {forgotLoading ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Sending...
+                  </>
+                ) : "Send Reset Link"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
