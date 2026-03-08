@@ -314,8 +314,13 @@ export async function registerRoutes(
       const paginationSchema = z.object({
         limit: z.coerce.number().int().min(1).max(200).default(50),
         offset: z.coerce.number().int().min(0).default(0),
+        traderId: z.string().uuid().optional(),
       });
-      const { limit, offset } = paginationSchema.parse(req.query);
+      const { limit, offset, traderId } = paginationSchema.parse(req.query);
+      if (traderId) {
+        const logs = await storage.getActivityLogsByTraderId(traderId);
+        return res.json({ logs, total: logs.length });
+      }
       const [logs, count] = await Promise.all([
         storage.getActivityLogs(limit, offset),
         storage.getActivityLogCount()

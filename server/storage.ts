@@ -264,6 +264,7 @@ export interface IStorage {
   createActivityLog(log: InsertActivityLog): Promise<ActivityLog>;
   getActivityLogs(limit?: number, offset?: number): Promise<ActivityLog[]>;
   getActivityLogCount(): Promise<number>;
+  getActivityLogsByTraderId(traderId: string): Promise<ActivityLog[]>;
 
   // All check-ins (for scorecard overview)
   getAllCheckIns(limit?: number, offset?: number): Promise<TraderCheckIn[]>;
@@ -1628,6 +1629,12 @@ export class DatabaseStorage implements IStorage {
     const count = Number(result.count);
     cache.set(CACHE_KEYS.ACTIVITY_LOG_COUNT, count, CACHE_TTL.ACTIVITY_LOG_COUNT);
     return count;
+  }
+
+  async getActivityLogsByTraderId(traderId: string): Promise<ActivityLog[]> {
+    return await db().select().from(activityLogs)
+      .where(eq(activityLogs.targetId, traderId))
+      .orderBy(desc(activityLogs.createdAt));
   }
 
   // Market document operations

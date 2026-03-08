@@ -2,7 +2,7 @@ import OrganiserLayout from "@/components/OrganiserLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Search, MoreHorizontal, CheckCircle2, AlertTriangle, XCircle, Clock, Store, MapPin, ChevronDown, X, FileText, Ban, RotateCcw } from "lucide-react";
+import { Search, MoreHorizontal, CheckCircle2, AlertTriangle, XCircle, Clock, Store, MapPin, ChevronDown, X, FileText, Ban, RotateCcw, History, Activity, Calendar, Mail, UserCheck, UserX, FileCheck, FileX, Upload, CheckCircle, Loader2 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -11,6 +11,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import type { Trader, MarketCategory, TraderCategoryAccess } from "@shared/schema";
 import { PRIMARY_TAGS, PRIMARY_TAG_LABELS, SUB_CATEGORIES_BY_PRIMARY, type PrimaryTag } from "@shared/tagConstants";
+import { formatDistanceToNow, format } from "date-fns";
 
 function MultiSelectFilter({ 
   label, 
@@ -116,6 +117,8 @@ export default function OrganiserTraders() {
   const [suspendDialogOpen, setSuspendDialogOpen] = useState(false);
   const [suspendTarget, setSuspendTarget] = useState<Trader | null>(null);
   const [suspending, setSuspending] = useState(false);
+  const [historyLogOpen, setHistoryLogOpen] = useState(false);
+  const [historyLogTrader, setHistoryLogTrader] = useState<Trader | null>(null);
 
   const subTagOptions = useMemo(() => {
     if (categoryFilter.length !== 1) return [];
@@ -409,7 +412,10 @@ export default function OrganiserTraders() {
                           <FileText className="h-4 w-4 mr-2" />
                           View Documents
                         </DropdownMenuItem>
-                        <DropdownMenuItem>History Log</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => { setHistoryLogTrader(trader); setHistoryLogOpen(true); }} data-testid={`action-history-mobile-${trader.id}`}>
+                          <History className="h-4 w-4 mr-2" />
+                          History Log
+                        </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
                           className={trader.status === 'suspended' ? "text-emerald-600" : "text-destructive"}
@@ -536,7 +542,10 @@ export default function OrganiserTraders() {
                               <FileText className="h-4 w-4 mr-2" />
                               View Documents
                             </DropdownMenuItem>
-                            <DropdownMenuItem>History Log</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => { setHistoryLogTrader(trader); setHistoryLogOpen(true); }} data-testid={`action-history-desktop-${trader.id}`}>
+                              <History className="h-4 w-4 mr-2" />
+                              History Log
+                            </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
                               className={trader.status === 'suspended' ? "text-emerald-600" : "text-destructive"}
@@ -599,6 +608,104 @@ export default function OrganiserTraders() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <TraderHistoryLogDialog
+        trader={historyLogTrader}
+        open={historyLogOpen}
+        onOpenChange={(open) => { setHistoryLogOpen(open); if (!open) setHistoryLogTrader(null); }}
+      />
     </OrganiserLayout>
+  );
+}
+
+const HISTORY_ACTION_CONFIG: Record<string, { icon: typeof Activity; color: string; label: string }> = {
+  market_created: { icon: Calendar, color: "text-blue-500", label: "Market Created" },
+  market_cancelled: { icon: XCircle, color: "text-red-500", label: "Market Cancelled" },
+  invitation_sent: { icon: Mail, color: "text-indigo-500", label: "Invitation Sent" },
+  interest_accepted: { icon: UserCheck, color: "text-emerald-500", label: "Interest Accepted" },
+  interest_rejected: { icon: UserX, color: "text-red-400", label: "Interest Rejected" },
+  document_approved: { icon: FileCheck, color: "text-emerald-500", label: "Document Approved" },
+  document_rejected: { icon: FileX, color: "text-red-400", label: "Document Rejected" },
+  document_uploaded: { icon: Upload, color: "text-blue-400", label: "Document Uploaded" },
+  application_approved: { icon: CheckCircle, color: "text-emerald-500", label: "Application Approved" },
+  message_sent: { icon: Mail, color: "text-purple-500", label: "Message Sent" },
+  trader_account_created: { icon: UserCheck, color: "text-blue-500", label: "Account Created" },
+};
+
+function TraderHistoryLogDialog({ trader, open, onOpenChange }: { trader: Trader | null; open: boolean; onOpenChange: (open: boolean) => void }) {
+  const { data, isLoading } = useQuery<{ logs: Array<{ id: string; actionType: string; description: string; actorType: string; actorName: string | null; targetType: string | null; targetId: string | null; targetName: string | null; metadata: string | null; createdAt: string }>; total: number }>({
+    queryKey: ["/api/activity-logs", { traderId: trader?.id }],
+    queryFn: async () => {
+      const res = await fetch(`/api/activity-logs?traderId=${trader!.id}`);
+      if (!res.ok) throw new Error("Failed to fetch history");
+      return res.json();
+    },
+    enabled: open && !!trader?.id,
+  });
+
+  const logs = data?.logs || [];
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg max-h-[80vh] flex flex-col" data-testid="history-log-dialog">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2" data-testid="history-log-title">
+            <History className="h-5 w-5 text-primary" />
+            History Log
+          </DialogTitle>
+          <DialogDescription>
+            Activity history for {trader?.businessName}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex-1 overflow-y-auto min-h-0 -mx-6 px-6">
+          {isLoading ? (
+            <div className="flex justify-center py-8">
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            </div>
+          ) : logs.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground" data-testid="history-log-empty">
+              <Activity className="h-8 w-8 mx-auto mb-2 opacity-40" />
+              <p className="text-sm">No activity recorded yet</p>
+              <p className="text-xs mt-1">Actions related to this trader will appear here</p>
+            </div>
+          ) : (
+            <div className="space-y-1 pb-4">
+              {logs.map((log) => {
+                const config = HISTORY_ACTION_CONFIG[log.actionType] || { icon: Activity, color: "text-muted-foreground", label: log.actionType };
+                const Icon = config.icon;
+                const timeAgo = formatDistanceToNow(new Date(log.createdAt), { addSuffix: true });
+                const fullDate = format(new Date(log.createdAt), "dd MMM yyyy, HH:mm");
+
+                return (
+                  <div
+                    key={log.id}
+                    className="flex gap-3 p-2.5 rounded-lg hover:bg-muted/50 transition-colors"
+                    data-testid={`history-log-entry-${log.id}`}
+                  >
+                    <div className={`mt-0.5 shrink-0 h-8 w-8 rounded-full flex items-center justify-center bg-muted/60 ${config.color}`}>
+                      <Icon className="h-4 w-4" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm leading-snug text-foreground">{log.description}</p>
+                      <div className="flex items-center gap-1.5 mt-1">
+                        <Clock className="h-3 w-3 text-muted-foreground" />
+                        <span className="text-xs text-muted-foreground" title={fullDate}>
+                          {timeAgo}
+                        </span>
+                        {log.actorType === "trader" && log.actorName && (
+                          <Badge variant="outline" className="text-[10px] py-0 px-1.5 ml-1">
+                            Trader
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
