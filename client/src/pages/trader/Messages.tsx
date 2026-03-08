@@ -1,7 +1,7 @@
 import Layout from "@/components/Layout";
 import { useState, useEffect, useRef } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Card, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -11,12 +11,14 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { 
   Mail,
   Send,
   Inbox,
   Plus,
   MessageSquare,
+  MessageCircle,
   Loader2,
   ArrowLeft,
   Search
@@ -207,52 +209,20 @@ export default function Messages() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-        <Card>
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-blue-100 flex items-center justify-center">
-              <MessageSquare className="h-5 w-5 text-blue-600" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold" data-testid="text-total-conversations">{threads.length}</p>
-              <p className="text-xs text-muted-foreground">Conversations</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className={unreadCount > 0 ? "bg-gradient-to-br from-primary/5 to-primary/10 border-primary/20" : ""}>
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
-              <Mail className="h-5 w-5 text-primary" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold" data-testid="text-unread">{unreadCount}</p>
-              <p className="text-xs text-muted-foreground">Unread</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-green-100 flex items-center justify-center">
-              <Inbox className="h-5 w-5 text-green-600" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold" data-testid="text-total-messages">
-                {threads.reduce((acc, t) => acc + (t.traderUnreadCount + t.organiserUnreadCount >= 0 ? 1 : 0), 0)}
-              </p>
-              <p className="text-xs text-muted-foreground">Active Threads</p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card className="overflow-hidden border-l-4 border-primary/20">
-        <div className="grid grid-cols-1 lg:grid-cols-3 h-[calc(100dvh-21rem)] min-h-[300px] lg:h-[600px]">
-          {/* Thread List */}
+      <Card className="overflow-hidden">
+        <div className="flex flex-col lg:grid lg:grid-cols-3 h-[calc(100dvh-14rem)] min-h-[400px]">
           <div className={cn(
-            "border-r flex flex-col",
+            "border-r flex flex-col overflow-hidden",
             selectedThreadId ? "hidden lg:flex" : "flex"
           )}>
             <div className="p-3 border-b">
+              <CardTitle className="text-sm flex items-center gap-2 mb-2">
+                <MessageCircle className="h-4 w-4" />
+                Conversations
+              </CardTitle>
+              <p className="text-xs text-muted-foreground mb-2" data-testid="text-thread-summary">
+                {threads.length} thread{threads.length !== 1 ? 's' : ''}{unreadCount > 0 ? ` • ${unreadCount} unread` : ''}
+              </p>
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input 
@@ -274,47 +244,50 @@ export default function Messages() {
               ) : (
                 <div className="divide-y">
                   {filteredThreads.map((thread) => (
-                    <button
+                    <div
                       key={thread.id}
                       onClick={() => setSelectedThreadId(thread.id)}
                       className={cn(
-                        "w-full p-4 text-left hover:bg-muted/50 transition-colors",
-                        selectedThreadId === thread.id && "bg-muted",
-                        thread.traderUnreadCount > 0 && "bg-primary/5"
+                        "p-4 cursor-pointer hover:bg-muted/50 transition-colors",
+                        thread.traderUnreadCount > 0 && "bg-primary/5 border-l-2 border-l-primary",
+                        selectedThreadId === thread.id && "bg-muted"
                       )}
                       data-testid={`thread-${thread.id}`}
                     >
-                      <div className="flex items-start justify-between gap-2 mb-1">
+                      <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
-                          {thread.traderUnreadCount > 0 && (
-                            <div className="h-2 w-2 rounded-full bg-primary flex-shrink-0" />
-                          )}
-                          <h4 className={cn(
-                            "text-sm truncate",
-                            thread.traderUnreadCount > 0 ? "font-semibold" : "font-medium"
-                          )}>
-                            {thread.subject}
-                          </h4>
+                          <Avatar className="h-8 w-8 shrink-0">
+                            <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
+                              ORG
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="min-w-0">
+                            <p className={cn("text-sm truncate", thread.traderUnreadCount > 0 && "font-semibold")}>
+                              Organiser
+                            </p>
+                            <p className="text-xs text-muted-foreground truncate">{thread.subject}</p>
+                          </div>
                         </div>
-                        <span className="text-xs text-muted-foreground flex-shrink-0">
-                          {formatDate(thread.lastMessageAt)}
-                        </span>
+                        <div className="flex flex-col items-end gap-1">
+                          <span className="text-xs text-muted-foreground whitespace-nowrap">
+                            {formatDate(thread.lastMessageAt)}
+                          </span>
+                          {thread.traderUnreadCount > 0 && (
+                            <Badge variant="default" className="text-xs h-5 min-w-5 px-1.5">
+                              {thread.traderUnreadCount}
+                            </Badge>
+                          )}
+                        </div>
                       </div>
-                      {thread.traderUnreadCount > 0 && (
-                        <Badge variant="default" className="text-xs mt-1">
-                          {thread.traderUnreadCount} new
-                        </Badge>
-                      )}
-                    </button>
+                    </div>
                   ))}
                 </div>
               )}
             </ScrollArea>
           </div>
 
-          {/* Message View */}
           <div className={cn(
-            "lg:col-span-2 flex flex-col",
+            "lg:col-span-2 flex flex-col overflow-hidden",
             selectedThreadId ? "flex" : "hidden lg:flex"
           )}>
             {selectedThread ? (
@@ -323,14 +296,19 @@ export default function Messages() {
                   <Button 
                     variant="ghost" 
                     size="icon" 
-                    className="lg:hidden"
+                    className="lg:hidden shrink-0 h-8 w-8"
                     onClick={() => setSelectedThreadId(null)}
                   >
-                    <ArrowLeft className="h-5 w-5" />
+                    <ArrowLeft className="h-4 w-4" />
                   </Button>
+                  <Avatar className="h-10 w-10">
+                    <AvatarFallback className="bg-primary/10 text-primary font-semibold">
+                      ORG
+                    </AvatarFallback>
+                  </Avatar>
                   <div className="flex-1 min-w-0">
                     <h3 className="font-semibold truncate">{selectedThread.subject}</h3>
-                    <p className="text-sm text-muted-foreground">Conversation with Organiser</p>
+                    <p className="text-sm text-muted-foreground">Organiser</p>
                   </div>
                 </div>
                 <ScrollArea className="flex-1 p-4">
@@ -365,13 +343,13 @@ export default function Messages() {
                     <div ref={messagesEndRef} />
                   </div>
                 </ScrollArea>
-                <div className="p-4 border-t bg-card">
+                <div className="p-3 border-t shrink-0 bg-card">
                   <div className="flex gap-2">
                     <Textarea
                       placeholder="Type your message..."
                       value={replyContent}
                       onChange={(e) => setReplyContent(e.target.value)}
-                      className="min-h-[50px] max-h-[100px] resize-none"
+                      className="min-h-[48px] max-h-[100px] resize-none"
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' && !e.shiftKey) {
                           e.preventDefault();
@@ -384,7 +362,7 @@ export default function Messages() {
                       onClick={handleSendReply}
                       disabled={sendingMessage || !replyContent.trim()}
                       size="icon"
-                      className="h-auto"
+                      className="h-auto shrink-0"
                       data-testid="button-send-reply"
                     >
                       {sendingMessage ? (
