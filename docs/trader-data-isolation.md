@@ -133,8 +133,6 @@ Routes where the resource ID (not trader ID) is in the URL. The handler fetches 
 
 **Examples:**
 - `GET /api/documents/:id` — fetches the document, checks `traderId` matches
-- `PATCH /api/employees/:id` — fetches the employee, checks `traderId` matches
-- `DELETE /api/employees/:id` — fetches the employee, checks `traderId` matches
 - `GET /api/conversations/:threadId/messages` — fetches the thread, checks `traderId` matches
 - `PATCH /api/invitations/:id` — fetches the invitation, checks `traderId` matches
 
@@ -148,7 +146,6 @@ Routes where the resource ID (not trader ID) is in the URL. The handler fetches 
 POST routes where the trader sends their ID in the request body. The handler verifies the body's `traderId` matches the session.
 
 **Examples:**
-- `POST /api/employees` — body must contain the trader's own ID
 - `POST /api/interest-requests` — body must contain the trader's own ID
 - `POST /api/documents/upload` — body must contain the trader's own ID
 - `POST /api/conversations` — body must contain the trader's own ID
@@ -167,7 +164,7 @@ These are the data types a trader has legitimate access to:
 |------|-----|
 | Their own profile (business name, contact info) | It's their own data |
 | Their own documents (insurance, licences) | Uploaded by them |
-| Their own employees and staff | Created by them |
+| Their own staff members | Created by them |
 | Their own stall assignments (with their name) | They need to know where they're placed |
 | Their own messages and conversations | Direct communication with organisers |
 | Their own notifications | System alerts for them |
@@ -192,7 +189,7 @@ These data types are completely invisible to traders:
 | Other traders' email addresses | Only in trader profile (scoped to own), invite routes return limited fields |
 | Other traders' phone numbers | Same as above |
 | Other traders' documents | `enforceTraderScope` on document routes |
-| Other traders' employees/staff | `enforceTraderScope` on employee/staff routes |
+| Other traders' staff | `enforceTraderScope` on staff routes |
 | Other traders' messages/conversations | `enforceTraderScope` and ownership checks |
 | Other traders' notifications | `enforceTraderScope` on notification routes |
 | Other traders' invitations | `enforceTraderScope` on invitation routes |
@@ -342,14 +339,14 @@ Even on routes where traders can modify data, there are guards against a trader 
 
 When a trader sends a PATCH request to update a resource, the server strips `traderId`, `marketId`, or `staffId` from the request body before applying the update. This prevents a trader from changing ownership of a record.
 
-**Example — updating an employee:**
+**Example — updating a staff member:**
 ```
-PATCH /api/employees/emp001
+PATCH /api/trader-staff/staff001
 Body: { "name": "New Name", "traderId": "other_trader_id" }
 
 Server:
-1. Fetches employee emp001
-2. Checks employee.traderId matches session → abc123 ✓
+1. Fetches staff member staff001
+2. Checks staff.traderId matches session → abc123 ✓
 3. Strips traderId from the update body
 4. Applies update with only { "name": "New Name" }
 ```
@@ -361,7 +358,7 @@ Even if a trader crafts a malicious request with a different `traderId` in the b
 When creating new resources, the server verifies the `traderId` in the body matches the session:
 
 ```
-POST /api/employees
+POST /api/trader-staff
 Body: { "name": "John", "traderId": "other_trader_id" }
 
 Server:

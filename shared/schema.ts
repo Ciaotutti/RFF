@@ -239,26 +239,6 @@ export const insertComplianceDocumentSchema = createInsertSchema(complianceDocum
 export type InsertComplianceDocument = z.infer<typeof insertComplianceDocumentSchema>;
 export type ComplianceDocument = typeof complianceDocuments.$inferSelect;
 
-// Employees table
-export const employees = pgTable("employees", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  traderId: varchar("trader_id").notNull().references(() => traders.id, { onDelete: "cascade" }),
-  name: text("name").notNull(),
-  inductions: text("inductions").notNull().default("{}"), // JSON string of market inductions
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-});
-
-export const insertEmployeeSchema = createInsertSchema(employees, {
-  name: z.string().min(1).max(200),
-  inductions: z.string().max(10000),
-}).omit({
-  id: true,
-  createdAt: true,
-});
-
-export type InsertEmployee = z.infer<typeof insertEmployeeSchema>;
-export type Employee = typeof employees.$inferSelect;
-
 // Market categories table (permanent venues/brands)
 export const marketCategories = pgTable("market_categories", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -490,7 +470,6 @@ export type TraderMarketInvitation = typeof traderMarketInvitations.$inferSelect
 
 // Relations
 export const tradersRelations = relations(traders, ({ many }) => ({
-  employees: many(employees),
   categoryAccess: many(traderCategoryAccess),
   marketInvitations: many(traderMarketInvitations),
   messages: many(traderMessages),
@@ -500,13 +479,6 @@ export const tradersRelations = relations(traders, ({ many }) => ({
 export const complianceDocumentsRelations = relations(complianceDocuments, ({ one }) => ({
   trader: one(traders, {
     fields: [complianceDocuments.traderId],
-    references: [traders.id],
-  }),
-}));
-
-export const employeesRelations = relations(employees, ({ one }) => ({
-  trader: one(traders, {
-    fields: [employees.traderId],
     references: [traders.id],
   }),
 }));

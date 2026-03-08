@@ -5,7 +5,7 @@ import { io } from "./index";
 import { requiresAuth, requireOrganiser, requireStaff, enforceTraderScope, verifyAuth0Credentials } from "./auth";
 import { authLimiter, uploadLimiter, expensiveOpLimiter, reauthLimiter, inviteTokenLimiter } from "./rateLimit";
 import { 
-  insertTraderSchema, insertEmployeeSchema, insertMarketSchema, 
+  insertTraderSchema, insertMarketSchema, 
   insertTraderMarketInvitationSchema, insertMarketCategorySchema, insertTraderCategoryAccessSchema, 
   insertStallSchema, insertMessageTemplateSchema, insertTraderApplicationSchema,
   insertTraderCheckInSchema, insertMarketIncidentSchema, insertSiteDiaryEntrySchema, 
@@ -416,68 +416,6 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error searching traders:", error);
       res.status(500).json({ error: "Failed to search traders" });
-    }
-  });
-
-  // Employee routes
-  app.get("/api/traders/:traderId/employees", requiresAuth, validateParams(traderIdParamsSchema), enforceTraderScope(), async (req, res) => {
-    try {
-      const employees = await storage.getEmployeesByTraderId(req.params.traderId);
-      res.json(employees);
-    } catch (error) {
-      console.error("Error fetching employees:", error);
-      res.status(500).json({ error: "Failed to fetch employees" });
-    }
-  });
-
-  app.post("/api/employees", requiresAuth, async (req, res) => {
-    try {
-      if (isTraderRole(req) && req.body.traderId !== req.session.user!.entityId) return denyAccess(res);
-      const validatedData = sanitizeObject(insertEmployeeSchema.parse(req.body));
-      const employee = await storage.createEmployee(validatedData);
-      res.status(201).json(employee);
-    } catch (error) {
-      console.error("Error creating employee:", error);
-      res.status(400).json({ error: "Invalid employee data" });
-    }
-  });
-
-  app.patch("/api/employees/:id", requiresAuth, validateParams(idParamsSchema), async (req, res) => {
-    try {
-      if (isTraderRole(req)) {
-        const existing = await storage.getEmployeeById(req.params.id);
-        if (!existing || existing.traderId !== req.session.user!.entityId) return denyAccess(res);
-      }
-      const validatedData = sanitizeObject(insertEmployeeSchema.partial().parse(req.body));
-      if (isTraderRole(req)) {
-        delete (validatedData as any).traderId;
-      }
-      const employee = await storage.updateEmployee(req.params.id, validatedData);
-      if (!employee) {
-        return res.status(404).json({ error: "Employee not found" });
-      }
-      res.json(employee);
-    } catch (error: any) {
-      console.error("Error updating employee:", error);
-      if (error.name === "ZodError") return res.status(400).json({ error: "Invalid data", details: error.errors });
-      res.status(500).json({ error: "Failed to update employee" });
-    }
-  });
-
-  app.delete("/api/employees/:id", requiresAuth, validateParams(idParamsSchema), async (req, res) => {
-    try {
-      if (isTraderRole(req)) {
-        const existing = await storage.getEmployeeById(req.params.id);
-        if (!existing || existing.traderId !== req.session.user!.entityId) return denyAccess(res);
-      }
-      const success = await storage.deleteEmployee(req.params.id);
-      if (!success) {
-        return res.status(404).json({ error: "Employee not found" });
-      }
-      res.status(204).send();
-    } catch (error) {
-      console.error("Error deleting employee:", error);
-      res.status(500).json({ error: "Failed to delete employee" });
     }
   });
 

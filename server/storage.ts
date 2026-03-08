@@ -1,6 +1,6 @@
 // From blueprint:javascript_database
 import { 
-  users, traders, employees, markets, traderMarketInvitations,
+  users, traders, markets, traderMarketInvitations,
   marketCategories, traderCategoryAccess, stalls,
   messageTemplates, messages, traderMessages, traderApplications,
   traderCheckIns, marketIncidents, siteDiaryEntries, marketPhotos, marketChecklists, dailySummaries,
@@ -11,7 +11,6 @@ import {
   shiftSignIns, traderCheckIssues,
   type User, type InsertUser,
   type Trader, type InsertTrader,
-  type Employee, type InsertEmployee,
   type Market, type InsertMarket,
   type TraderMarketInvitation, type InsertTraderMarketInvitation,
   type MarketCategory, type InsertMarketCategory,
@@ -79,14 +78,7 @@ export interface IStorage {
   updateTrader(id: string, trader: Partial<InsertTrader>): Promise<Trader | undefined>;
   deleteTrader(id: string): Promise<boolean>;
   searchTraders(query: string): Promise<Trader[]>;
-  
-  // Employee operations
-  getEmployeesByTraderId(traderId: string): Promise<Employee[]>;
-  getEmployeeById(id: string): Promise<Employee | undefined>;
-  createEmployee(employee: InsertEmployee): Promise<Employee>;
-  updateEmployee(id: string, employee: Partial<InsertEmployee>): Promise<Employee | undefined>;
-  deleteEmployee(id: string): Promise<boolean>;
-  
+
   // Market category operations
   getAllMarketCategories(): Promise<MarketCategory[]>;
   getMarketCategoryById(id: string): Promise<MarketCategory | undefined>;
@@ -408,35 +400,6 @@ export class DatabaseStorage implements IStorage {
         )
       )
       .orderBy(traders.businessName);
-  }
-
-  // Employee operations
-  async getEmployeesByTraderId(traderId: string): Promise<Employee[]> {
-    return await db().select().from(employees).where(eq(employees.traderId, traderId));
-  }
-
-  async getEmployeeById(id: string): Promise<Employee | undefined> {
-    const [employee] = await db().select().from(employees).where(eq(employees.id, id));
-    return employee || undefined;
-  }
-
-  async createEmployee(employee: InsertEmployee): Promise<Employee> {
-    const [newEmployee] = await db().insert(employees).values(employee).returning();
-    return newEmployee;
-  }
-
-  async updateEmployee(id: string, employee: Partial<InsertEmployee>): Promise<Employee | undefined> {
-    const [updated] = await db()
-      .update(employees)
-      .set(employee)
-      .where(eq(employees.id, id))
-      .returning();
-    return updated || undefined;
-  }
-
-  async deleteEmployee(id: string): Promise<boolean> {
-    const result = await db().delete(employees).where(eq(employees.id, id)).returning();
-    return result.length > 0;
   }
 
   // Market category operations
