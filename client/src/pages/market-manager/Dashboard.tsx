@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   Clock,
   TrendingUp,
-  ArrowRight,
   ChevronRight,
   ChevronDown,
   ClipboardList,
@@ -183,11 +182,6 @@ export default function MarketManagerDashboard() {
                 {statsExpanded ? <ChevronDown className="h-5 w-5 text-muted-foreground" /> : <ChevronRight className="h-5 w-5 text-muted-foreground" />}
                 <CardTitle className="text-lg font-semibold">Market Stats</CardTitle>
               </div>
-              <Link href={`${basePath}/trader-checks`} onClick={(e: React.MouseEvent) => e.stopPropagation()}>
-                <Button variant="ghost" size="sm" className="text-primary" data-testid="button-view-all-traders">
-                  View All <ArrowRight className="h-4 w-4 ml-1" />
-                </Button>
-              </Link>
             </div>
           </CardHeader>
           <div
