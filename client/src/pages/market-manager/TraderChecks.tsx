@@ -579,10 +579,13 @@ export default function TraderChecks() {
                   const isExpected = attendanceStatus === "expected" || !attendanceStatus;
                   const isNoShow = attendanceStatus === "no-show";
 
+                  const isSignedIn = attendanceStatus === "checked-in" || attendanceStatus === "late";
+
                   return (
                     <Card
                       key={trader.traderId}
                       className={`cursor-pointer hover:bg-accent/50 transition-colors ${
+                        isSignedIn ? "bg-green-50 border-green-200" :
                         hasOpenIssues ? "border-red-300" : hasEscalatedIssues ? "border-orange-300" : ""
                       }`}
                       onClick={() => navigate(`/market-manager/${marketId}/trader-checks/${trader.traderId}?date=${selectedDay}`)}
@@ -605,29 +608,29 @@ export default function TraderChecks() {
                             </AvatarFallback>
                           </Avatar>
                           <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <p className="font-medium truncate max-w-[140px] sm:max-w-none" data-testid={`text-business-${trader.traderId}`}>
+                            <div className="flex items-center gap-1.5">
+                              <p className="font-medium truncate" data-testid={`text-business-${trader.traderId}`}>
                                 {trader.business}
                               </p>
                               {getAttendanceBadge(attendanceStatus)}
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="h-5 px-1.5 text-xs border-primary/30 text-primary hover:bg-primary/10 flex-shrink-0"
-                                onClick={(e) => {
-                                  const fullTrader = traders.find(t => t.id === trader.traderId);
-                                  if (fullTrader) openTraderProfile(fullTrader, e);
-                                }}
-                                data-testid={`button-view-profile-${trader.traderId}`}
-                              >
-                                <User className="h-3 w-3 mr-0.5" />
-                                Profile
-                              </Button>
                             </div>
                             <p className="text-sm text-muted-foreground truncate">
                               {trader.name} · Stall {trader.stall}
                             </p>
                           </div>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-7 px-2 text-xs border-primary/30 text-primary hover:bg-primary/10 flex-shrink-0"
+                            onClick={(e) => {
+                              const fullTrader = traders.find(t => t.id === trader.traderId);
+                              if (fullTrader) openTraderProfile(fullTrader, e);
+                            }}
+                            data-testid={`button-view-profile-${trader.traderId}`}
+                          >
+                            <User className="h-3 w-3 mr-0.5" />
+                            Profile
+                          </Button>
                         </div>
 
                         <div className="flex items-center gap-1.5 flex-wrap mt-3 ml-[60px] sm:ml-[76px]">
@@ -738,16 +741,16 @@ export default function TraderChecks() {
                 </TabsList>
 
                 <TabsContent value="details" className="mt-4 space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="p-4 rounded-lg bg-muted/50">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="p-3 rounded-lg bg-muted/50 min-h-[72px] flex flex-col justify-center">
                       <p className="text-xs text-muted-foreground uppercase tracking-wide">Category</p>
-                      <p className="font-medium mt-1">{selectedTrader.category}</p>
+                      <p className="font-medium mt-1 truncate">{selectedTrader.category}</p>
                     </div>
-                    <div className="p-4 rounded-lg bg-muted/50">
+                    <div className="p-3 rounded-lg bg-muted/50 min-h-[72px] flex flex-col justify-center">
                       <p className="text-xs text-muted-foreground uppercase tracking-wide">Status</p>
                       <p className="font-medium mt-1 capitalize">{selectedTrader.status}</p>
                     </div>
-                    <div className="p-4 rounded-lg bg-muted/50">
+                    <div className="p-3 rounded-lg bg-muted/50 min-h-[72px] flex flex-col justify-center">
                       <p className="text-xs text-muted-foreground uppercase tracking-wide">Member Since</p>
                       <p className="font-medium mt-1">
                         {selectedTrader.createdAt 
@@ -755,7 +758,7 @@ export default function TraderChecks() {
                           : 'Unknown'}
                       </p>
                     </div>
-                    <div className="p-4 rounded-lg bg-muted/50">
+                    <div className="p-3 rounded-lg bg-muted/50 min-h-[72px] flex flex-col justify-center">
                       <p className="text-xs text-muted-foreground uppercase tracking-wide">Documents</p>
                       <p className="font-medium mt-1">{traderDocuments.length} uploaded</p>
                     </div>
