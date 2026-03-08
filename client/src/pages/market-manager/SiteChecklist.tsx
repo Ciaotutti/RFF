@@ -253,18 +253,16 @@ function ChecklistSection({
                                 {item.label}
                               </label>
                               
-                              {item.requiresNote && (
-                                <div className="mt-2">
-                                  <Textarea
-                                    placeholder={title === "Opening Checks" ? "Add notes about any hazards found..." : "Summarize any incidents from today..."}
-                                    value={notes[item.id] || ""}
-                                    onChange={(e) => onNoteChange(item.id, e.target.value)}
-                                    disabled={isSubmitted}
-                                    className="text-sm min-h-[60px]"
-                                    data-testid={`textarea-${item.id}`}
-                                  />
-                                </div>
-                              )}
+                              <div className="mt-2">
+                                <Textarea
+                                  placeholder="Add a comment..."
+                                  value={notes[item.id] || ""}
+                                  onChange={(e) => onNoteChange(item.id, e.target.value)}
+                                  disabled={isSubmitted}
+                                  className="text-sm min-h-[40px] resize-none"
+                                  data-testid={`textarea-${item.id}`}
+                                />
+                              </div>
                             </div>
                             
                           </div>

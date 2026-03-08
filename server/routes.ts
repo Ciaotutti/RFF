@@ -2393,6 +2393,18 @@ export async function registerRoutes(
     }
   });
 
+  // All checklists with market info (for history page)
+  app.get("/api/checklists", requireStaff, async (req, res) => {
+    try {
+      const categoryId = req.query.categoryId as string | undefined;
+      const checklists = await storage.getAllChecklistsWithMarketInfo(categoryId || undefined);
+      res.json(checklists);
+    } catch (error) {
+      console.error("Error fetching all checklists:", error);
+      res.status(500).json({ error: "Failed to fetch checklists" });
+    }
+  });
+
   // Market Manager - Checklists
   app.get("/api/markets/:marketId/checklists", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
     try {

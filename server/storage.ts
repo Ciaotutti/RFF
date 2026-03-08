@@ -302,6 +302,13 @@ export interface IStorage {
   createShiftSignIn(data: InsertShiftSignIn): Promise<ShiftSignIn>;
   updateShiftSignOut(id: string, signOutTime: string): Promise<ShiftSignIn | undefined>;
 
+  // Market checklist operations
+  getChecklistsByMarketId(marketId: string): Promise<MarketChecklist[]>;
+  getChecklistByMarketAndType(marketId: string, type: string): Promise<MarketChecklist | undefined>;
+  createChecklist(checklist: InsertMarketChecklist): Promise<MarketChecklist>;
+  updateChecklist(id: string, checklist: Partial<InsertMarketChecklist>): Promise<MarketChecklist | undefined>;
+  getAllChecklistsWithMarketInfo(categoryId?: string): Promise<(MarketChecklist & { marketName: string; marketDate: string; marketCategoryId: string | null })[]>;
+
   // Push subscription operations
   savePushSubscription(data: InsertPushSubscription): Promise<PushSubscription>;
   getPushSubscriptionsByTraderId(traderId: string): Promise<PushSubscription[]>;
@@ -998,6 +1005,30 @@ export class DatabaseStorage implements IStorage {
   async updateChecklist(id: string, checklist: Partial<InsertMarketChecklist>): Promise<MarketChecklist | undefined> {
     const [updated] = await db().update(marketChecklists).set(checklist).where(eq(marketChecklists.id, id)).returning();
     return updated || undefined;
+  }
+
+  async getAllChecklistsWithMarketInfo(categoryId?: string): Promise<(MarketChecklist & { marketName: string; marketDate: string; marketCategoryId: string | null })[]> {
+    let query = db()
+      .select({
+        id: marketChecklists.id,
+        marketId: marketChecklists.marketId,
+        type: marketChecklists.type,
+        items: marketChecklists.items,
+        completedAt: marketChecklists.completedAt,
+        completedBy: marketChecklists.completedBy,
+        marketName: markets.name,
+        marketDate: markets.date,
+        marketCategoryId: markets.categoryId,
+      })
+      .from(marketChecklists)
+      .innerJoin(markets, eq(marketChecklists.marketId, markets.id))
+      .orderBy(desc(markets.date));
+
+    if (categoryId) {
+      return await query.where(eq(markets.categoryId, categoryId));
+    }
+
+    return await query;
   }
 
   // Daily summary operations
