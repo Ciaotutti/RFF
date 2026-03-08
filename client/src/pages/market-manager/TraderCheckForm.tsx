@@ -8,9 +8,10 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible";
-import { Loader2, ArrowLeft, Save, SendHorizonal, AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Clock, History } from "lucide-react";
-import { useParams, useLocation } from "wouter";
+import { Loader2, ArrowLeft, Save, SendHorizonal, AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Clock, History, Eye } from "lucide-react";
+import { useParams, useLocation, useSearch } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import type { Trader, TraderCheck, TraderCheckIssue } from "@shared/schema";
@@ -349,11 +350,17 @@ function IssueHistorySection({ issues }: { issues: TraderCheckIssue[] }) {
 export default function TraderCheckForm() {
   const { marketId, traderId } = useParams<{ marketId: string; traderId: string }>();
   const [, navigate] = useLocation();
+  const searchString = useSearch();
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
+  const searchParams = new URLSearchParams(searchString);
+  const dateParam = searchParams.get("date") || new Date().toISOString().split("T")[0];
+
   const [checkItems, setCheckItems] = useState<CheckItem[]>(buildInitialCheckItems);
   const [loaded, setLoaded] = useState(false);
+  const [visualCheckConfirmed, setVisualCheckConfirmed] = useState(false);
+  const [visualCheckNotes, setVisualCheckNotes] = useState("");
 
   const { data: trader, isLoading: loadingTrader } = useQuery<Trader>({
     queryKey: [`/api/traders/${traderId}`],
@@ -365,10 +372,19 @@ export default function TraderCheckForm() {
   });
 
   const { data: existingCheck, isLoading: loadingCheck } = useQuery<TraderCheck | null>({
-    queryKey: [`/api/markets/${marketId}/trader-checks/${traderId}`],
+    queryKey: [`/api/markets/${marketId}/trader-checks/${traderId}`, dateParam],
     queryFn: async () => {
-      const res = await fetch(`/api/markets/${marketId}/trader-checks/${traderId}`);
+      const res = await fetch(`/api/markets/${marketId}/trader-checks/${traderId}?date=${dateParam}`);
       if (!res.ok) throw new Error("Failed to fetch check");
+      return res.json();
+    },
+  });
+
+  const { data: fullCheckStatus, isLoading: loadingFullCheckStatus } = useQuery<{ hasFullCheck: boolean }>({
+    queryKey: [`/api/markets/${marketId}/trader-checks/${traderId}/has-full-check`, dateParam],
+    queryFn: async () => {
+      const res = await fetch(`/api/markets/${marketId}/trader-checks/${traderId}/has-full-check?date=${dateParam}`);
+      if (!res.ok) throw new Error("Failed to check status");
       return res.json();
     },
   });
@@ -382,16 +398,25 @@ export default function TraderCheckForm() {
     },
   });
 
+  const isVisualCheck = fullCheckStatus?.hasFullCheck === true &&
+    existingCheck?.checkType !== "full" &&
+    !(existingCheck?.checkType === "full" && existingCheck?.status === "submitted");
+
   useEffect(() => {
     if (existingCheck && !loaded) {
-      const saved = existingCheck.checkItems as CheckItem[];
-      if (Array.isArray(saved) && saved.length > 0) {
-        const template = buildInitialCheckItems();
-        const merged = template.map((item) => {
-          const match = saved.find((s) => s.checkId === item.checkId);
-          return match ? { ...item, response: match.response, notes: match.notes } : item;
-        });
-        setCheckItems(merged);
+      if (existingCheck.checkType === "visual") {
+        setVisualCheckConfirmed(existingCheck.status === "submitted");
+        setVisualCheckNotes(existingCheck.visualCheckNotes || "");
+      } else {
+        const saved = existingCheck.checkItems as CheckItem[];
+        if (Array.isArray(saved) && saved.length > 0) {
+          const template = buildInitialCheckItems();
+          const merged = template.map((item) => {
+            const match = saved.find((s) => s.checkId === item.checkId);
+            return match ? { ...item, response: match.response, notes: match.notes } : item;
+          });
+          setCheckItems(merged);
+        }
       }
       setLoaded(true);
     } else if (existingCheck === null && !loaded) {
@@ -401,14 +426,26 @@ export default function TraderCheckForm() {
 
   const saveMutation = useMutation({
     mutationFn: async (status: "draft" | "submitted") => {
+      const body = isVisualCheck
+        ? {
+            checkItems: [],
+            checkType: "visual" as const,
+            visualCheckNotes,
+            checkDate: dateParam,
+            status,
+            submittedBy: "Market Manager",
+          }
+        : {
+            checkItems,
+            checkType: "full" as const,
+            checkDate: dateParam,
+            status,
+            submittedBy: "Market Manager",
+          };
       const res = await fetch(`/api/markets/${marketId}/trader-checks/${traderId}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          checkItems,
-          status,
-          submittedBy: "Market Manager",
-        }),
+        body: JSON.stringify(body),
       });
       if (!res.ok) throw new Error("Failed to save");
       return res.json();
@@ -417,7 +454,7 @@ export default function TraderCheckForm() {
       queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/trader-checks`] });
       queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/trader-checks/${traderId}`] });
       if (status === "submitted") {
-        toast({ title: "Check submitted", description: "Trader check has been submitted successfully." });
+        toast({ title: isVisualCheck ? "Visual check submitted" : "Check submitted", description: isVisualCheck ? "Visual check has been recorded." : "Trader check has been submitted successfully." });
         navigate(`/market-manager/${marketId}/trader-checks`);
       } else {
         toast({ title: "Draft saved", description: "Your progress has been saved." });
@@ -492,7 +529,11 @@ export default function TraderCheckForm() {
 
   const isSubmitted = existingCheck?.status === "submitted";
 
-  if (loadingTrader || loadingCheck || loadingIssues) {
+  const formattedDate = new Date(dateParam + "T00:00:00").toLocaleDateString("en-GB", {
+    weekday: "long", day: "numeric", month: "long", year: "numeric",
+  });
+
+  if (loadingTrader || loadingCheck || loadingIssues || loadingFullCheckStatus) {
     return (
       <MarketManagerLayout>
         <div className="flex items-center justify-center py-20">
@@ -517,10 +558,10 @@ export default function TraderCheckForm() {
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <div>
-            <h1 className="text-2xl font-bold" data-testid="text-page-title">Trader Check</h1>
-            <p className="text-muted-foreground text-sm">
-              {new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
-            </p>
+            <h1 className="text-2xl font-bold" data-testid="text-page-title">
+              {isVisualCheck ? "Visual Check" : "Trader Check"}
+            </h1>
+            <p className="text-muted-foreground text-sm">{formattedDate}</p>
           </div>
         </div>
 
@@ -537,6 +578,12 @@ export default function TraderCheckForm() {
                 <p className="text-sm text-muted-foreground">{trader.contactName} · {trader.phone}</p>
                 <div className="flex gap-2 mt-1">
                   <Badge variant="secondary">{trader.category}</Badge>
+                  {isVisualCheck && (
+                    <Badge className="bg-blue-100 text-blue-700">
+                      <Eye className="h-3 w-3 mr-1" />
+                      Visual Check
+                    </Badge>
+                  )}
                   {isSubmitted && (
                     <Badge className="bg-emerald-100 text-emerald-700">Submitted</Badge>
                   )}
@@ -553,118 +600,205 @@ export default function TraderCheckForm() {
           isPending={issueActionMutation.isPending}
         />
 
-        {categories.map((category) => {
-          const items = checkItems.filter((item) => item.category === category);
-          return (
-            <Card key={category} data-testid={`card-category-${category.toLowerCase().replace(/[\s\/]+/g, "-")}`}>
+        {isVisualCheck ? (
+          <>
+            <Card data-testid="card-visual-check">
               <CardHeader>
-                <CardTitle className="text-base">{category}</CardTitle>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Eye className="h-5 w-5 text-blue-600" />
+                  Visual Inspection
+                </CardTitle>
+                <p className="text-sm text-muted-foreground">
+                  A full check was completed on a previous day. Confirm you have visually inspected this trader today.
+                </p>
               </CardHeader>
-              <CardContent className="space-y-6">
-                {items.map((item, idx) => {
-                  const borderClass = getItemBorderClass(item.checkId);
-                  const hasOpenIssue = openIssueCheckItemIds.has(item.checkId);
-                  return (
-                    <div
-                      key={item.checkId}
-                      className={`space-y-2 pb-4 border-b last:border-0 last:pb-0 ${borderClass}`}
-                      data-testid={`check-item-${item.checkId}`}
-                    >
-                      <div className="flex items-start gap-2">
-                        <Label className="text-sm font-medium leading-snug block flex-1">
-                          {idx + 1}. {item.label}
-                        </Label>
-                        {hasOpenIssue && (
-                          <Badge
-                            variant="secondary"
-                            className={
-                              issues.find(
-                                (i) =>
-                                  i.checkItemId === item.checkId && i.status === "escalated"
-                              )
-                                ? "bg-red-100 text-red-700 hover:bg-red-100 shrink-0"
-                                : "bg-amber-100 text-amber-800 hover:bg-amber-100 shrink-0"
-                            }
-                            data-testid={`badge-item-issue-${item.checkId}`}
-                          >
-                            {issues.find(
-                              (i) =>
-                                i.checkItemId === item.checkId && i.status === "escalated"
-                            )
-                              ? "Escalated"
-                              : "Open Issue"}
-                          </Badge>
-                        )}
-                      </div>
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                        <RadioGroup
-                          value={item.response || ""}
-                          onValueChange={(val) => updateItem(item.checkId, "response", val)}
-                          className="flex gap-4"
-                          disabled={isSubmitted}
-                        >
-                          <div className="flex items-center gap-1.5">
-                            <RadioGroupItem value="yes" id={`${item.checkId}-yes`} data-testid={`radio-yes-${item.checkId}`} />
-                            <Label htmlFor={`${item.checkId}-yes`} className="text-sm cursor-pointer">Yes</Label>
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            <RadioGroupItem value="no" id={`${item.checkId}-no`} data-testid={`radio-no-${item.checkId}`} />
-                            <Label htmlFor={`${item.checkId}-no`} className="text-sm cursor-pointer">No</Label>
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            <RadioGroupItem value="na" id={`${item.checkId}-na`} data-testid={`radio-na-${item.checkId}`} />
-                            <Label htmlFor={`${item.checkId}-na`} className="text-sm cursor-pointer">N/A</Label>
-                          </div>
-                        </RadioGroup>
-                        <Input
-                          placeholder="Notes (optional)"
-                          value={item.notes}
-                          onChange={(e) => updateItem(item.checkId, "notes", e.target.value)}
-                          className="flex-1"
-                          disabled={isSubmitted}
-                          data-testid={`input-notes-${item.checkId}`}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
+              <CardContent className="space-y-4">
+                <div className="flex items-center gap-3 p-4 rounded-lg border bg-muted/30" data-testid="visual-check-confirmation">
+                  <Checkbox
+                    id="visual-check-confirmed"
+                    checked={visualCheckConfirmed}
+                    onCheckedChange={(checked) => setVisualCheckConfirmed(checked === true)}
+                    disabled={isSubmitted}
+                    data-testid="checkbox-visual-confirmed"
+                  />
+                  <Label htmlFor="visual-check-confirmed" className="text-sm font-medium cursor-pointer flex-1">
+                    I have completed a visual check of this trader's stall
+                  </Label>
+                  {visualCheckConfirmed && (
+                    <CheckCircle2 className="h-5 w-5 text-emerald-500 flex-shrink-0" />
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="visual-notes" className="text-sm font-medium">
+                    Feedback / Notes
+                  </Label>
+                  <p className="text-xs text-muted-foreground">
+                    Record any observations, concerns, or follow-up actions from your visual inspection
+                  </p>
+                  <Textarea
+                    id="visual-notes"
+                    placeholder="Any issues noticed, feedback, or comments..."
+                    value={visualCheckNotes}
+                    onChange={(e) => setVisualCheckNotes(e.target.value)}
+                    rows={4}
+                    disabled={isSubmitted}
+                    data-testid="textarea-visual-notes"
+                  />
+                </div>
               </CardContent>
             </Card>
-          );
-        })}
 
-        <IssueHistorySection issues={issues} />
+            <IssueHistorySection issues={issues} />
 
-        {!isSubmitted && (
-          <div className="flex gap-3 sticky bottom-4 bg-background/95 backdrop-blur-sm p-4 rounded-lg border shadow-lg">
-            <Button
-              variant="outline"
-              className="flex-1"
-              onClick={() => saveMutation.mutate("draft")}
-              disabled={saveMutation.isPending}
-              data-testid="button-save-draft"
-            >
-              {saveMutation.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin mr-2" />
-              ) : (
-                <Save className="h-4 w-4 mr-2" />
-              )}
-              Save Draft
-            </Button>
-            <Button
-              className="flex-1"
-              onClick={() => saveMutation.mutate("submitted")}
-              disabled={saveMutation.isPending}
-              data-testid="button-submit"
-            >
-              {saveMutation.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin mr-2" />
-              ) : (
-                <SendHorizonal className="h-4 w-4 mr-2" />
-              )}
-              Submit
-            </Button>
-          </div>
+            {!isSubmitted && (
+              <div className="flex gap-3 sticky bottom-4 bg-background/95 backdrop-blur-sm p-4 rounded-lg border shadow-lg">
+                <Button
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => saveMutation.mutate("draft")}
+                  disabled={saveMutation.isPending}
+                  data-testid="button-save-draft"
+                >
+                  {saveMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                  ) : (
+                    <Save className="h-4 w-4 mr-2" />
+                  )}
+                  Save Draft
+                </Button>
+                <Button
+                  className="flex-1"
+                  onClick={() => saveMutation.mutate("submitted")}
+                  disabled={saveMutation.isPending || !visualCheckConfirmed}
+                  data-testid="button-submit"
+                >
+                  {saveMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                  ) : (
+                    <SendHorizonal className="h-4 w-4 mr-2" />
+                  )}
+                  Submit Visual Check
+                </Button>
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            {categories.map((category) => {
+              const items = checkItems.filter((item) => item.category === category);
+              return (
+                <Card key={category} data-testid={`card-category-${category.toLowerCase().replace(/[\s\/]+/g, "-")}`}>
+                  <CardHeader>
+                    <CardTitle className="text-base">{category}</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-6">
+                    {items.map((item, idx) => {
+                      const borderClass = getItemBorderClass(item.checkId);
+                      const hasOpenIssue = openIssueCheckItemIds.has(item.checkId);
+                      return (
+                        <div
+                          key={item.checkId}
+                          className={`space-y-2 pb-4 border-b last:border-0 last:pb-0 ${borderClass}`}
+                          data-testid={`check-item-${item.checkId}`}
+                        >
+                          <div className="flex items-start gap-2">
+                            <Label className="text-sm font-medium leading-snug block flex-1">
+                              {idx + 1}. {item.label}
+                            </Label>
+                            {hasOpenIssue && (
+                              <Badge
+                                variant="secondary"
+                                className={
+                                  issues.find(
+                                    (i) =>
+                                      i.checkItemId === item.checkId && i.status === "escalated"
+                                  )
+                                    ? "bg-red-100 text-red-700 hover:bg-red-100 shrink-0"
+                                    : "bg-amber-100 text-amber-800 hover:bg-amber-100 shrink-0"
+                                }
+                                data-testid={`badge-item-issue-${item.checkId}`}
+                              >
+                                {issues.find(
+                                  (i) =>
+                                    i.checkItemId === item.checkId && i.status === "escalated"
+                                )
+                                  ? "Escalated"
+                                  : "Open Issue"}
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                            <RadioGroup
+                              value={item.response || ""}
+                              onValueChange={(val) => updateItem(item.checkId, "response", val)}
+                              className="flex gap-4"
+                              disabled={isSubmitted}
+                            >
+                              <div className="flex items-center gap-1.5">
+                                <RadioGroupItem value="yes" id={`${item.checkId}-yes`} data-testid={`radio-yes-${item.checkId}`} />
+                                <Label htmlFor={`${item.checkId}-yes`} className="text-sm cursor-pointer">Yes</Label>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <RadioGroupItem value="no" id={`${item.checkId}-no`} data-testid={`radio-no-${item.checkId}`} />
+                                <Label htmlFor={`${item.checkId}-no`} className="text-sm cursor-pointer">No</Label>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <RadioGroupItem value="na" id={`${item.checkId}-na`} data-testid={`radio-na-${item.checkId}`} />
+                                <Label htmlFor={`${item.checkId}-na`} className="text-sm cursor-pointer">N/A</Label>
+                              </div>
+                            </RadioGroup>
+                            <Input
+                              placeholder="Notes (optional)"
+                              value={item.notes}
+                              onChange={(e) => updateItem(item.checkId, "notes", e.target.value)}
+                              className="flex-1"
+                              disabled={isSubmitted}
+                              data-testid={`input-notes-${item.checkId}`}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </CardContent>
+                </Card>
+              );
+            })}
+
+            <IssueHistorySection issues={issues} />
+
+            {!isSubmitted && (
+              <div className="flex gap-3 sticky bottom-4 bg-background/95 backdrop-blur-sm p-4 rounded-lg border shadow-lg">
+                <Button
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => saveMutation.mutate("draft")}
+                  disabled={saveMutation.isPending}
+                  data-testid="button-save-draft"
+                >
+                  {saveMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                  ) : (
+                    <Save className="h-4 w-4 mr-2" />
+                  )}
+                  Save Draft
+                </Button>
+                <Button
+                  className="flex-1"
+                  onClick={() => saveMutation.mutate("submitted")}
+                  disabled={saveMutation.isPending}
+                  data-testid="button-submit"
+                >
+                  {saveMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                  ) : (
+                    <SendHorizonal className="h-4 w-4 mr-2" />
+                  )}
+                  Submit
+                </Button>
+              </div>
+            )}
+          </>
         )}
       </div>
     </MarketManagerLayout>

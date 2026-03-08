@@ -1396,7 +1396,9 @@ export const traderChecks = pgTable("trader_checks", {
   traderId: varchar("trader_id").notNull().references(() => traders.id, { onDelete: "cascade" }),
   checkDate: date("check_date").notNull(),
   status: text("status").notNull().default("draft"), // 'draft' | 'submitted'
+  checkType: text("check_type").notNull().default("full"), // 'full' | 'visual'
   checkItems: jsonb("check_items").notNull().default(sql`'[]'::jsonb`),
+  visualCheckNotes: text("visual_check_notes"),
   submittedAt: timestamp("submitted_at"),
   submittedBy: text("submitted_by"),
 }, (table) => [
@@ -1407,6 +1409,8 @@ export const traderChecks = pgTable("trader_checks", {
 
 export const insertTraderCheckSchema = createInsertSchema(traderChecks, {
   status: z.string().max(50),
+  checkType: z.enum(["full", "visual"]).default("full"),
+  visualCheckNotes: z.string().max(5000).optional(),
   submittedBy: z.string().max(200).optional(),
 }).omit({
   id: true,

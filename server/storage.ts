@@ -54,7 +54,7 @@ import {
   type PushSubscription, type InsertPushSubscription,
 } from "@shared/schema";
 import { db as defaultDb, getDb } from "./db";
-import { eq, or, ilike, sql, inArray, and, desc } from "drizzle-orm";
+import { eq, or, ilike, sql, inArray, and, desc, lt } from "drizzle-orm";
 import { cache, CACHE_KEYS, CACHE_TTL } from "./cache";
 
 function db() {
@@ -283,6 +283,7 @@ export interface IStorage {
   getTraderChecksByMarketId(marketId: string): Promise<TraderCheck[]>;
   getTraderCheck(marketId: string, traderId: string, checkDate: string): Promise<TraderCheck | undefined>;
   upsertTraderCheck(data: InsertTraderCheck): Promise<TraderCheck>;
+  hasSubmittedFullCheck(marketId: string, traderId: string, beforeDate: string): Promise<boolean>;
 
   getIssuesByMarket(marketId: string): Promise<TraderCheckIssue[]>;
   getIssuesByMarketAndTrader(marketId: string, traderId: string): Promise<TraderCheckIssue[]>;
@@ -1715,6 +1716,8 @@ export class DatabaseStorage implements IStorage {
         target: [traderChecks.marketId, traderChecks.traderId, traderChecks.checkDate],
         set: {
           checkItems: data.checkItems,
+          checkType: data.checkType,
+          visualCheckNotes: data.visualCheckNotes,
           status: data.status,
           submittedAt: data.submittedAt,
           submittedBy: data.submittedBy,
@@ -1722,6 +1725,20 @@ export class DatabaseStorage implements IStorage {
       })
       .returning();
     return result;
+  }
+
+  async hasSubmittedFullCheck(marketId: string, traderId: string, beforeDate: string): Promise<boolean> {
+    const [check] = await db().select({ id: traderChecks.id })
+      .from(traderChecks)
+      .where(and(
+        eq(traderChecks.marketId, marketId),
+        eq(traderChecks.traderId, traderId),
+        eq(traderChecks.checkType, "full"),
+        eq(traderChecks.status, "submitted"),
+        lt(traderChecks.checkDate, beforeDate),
+      ))
+      .limit(1);
+    return !!check;
   }
 
   async getIssuesByMarket(marketId: string): Promise<TraderCheckIssue[]> {

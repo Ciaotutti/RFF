@@ -413,7 +413,11 @@ function TraderChecksSection({ marketId }: { marketId: string }) {
                       onClick={() => setSelectedTraderId(isSelected ? null : check.traderId)}
                       data-testid={`button-trader-check-${check.traderId}`}
                     >
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                      {check.checkType === "visual" ? (
+                        <Eye className="h-3.5 w-3.5 text-blue-500" />
+                      ) : (
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                      )}
                       {trader?.businessName || "Unknown Trader"}
                     </Button>
                   );
@@ -428,7 +432,9 @@ function TraderChecksSection({ marketId }: { marketId: string }) {
                       <p className="text-xs text-muted-foreground">{selectedTrader.contactName} · {selectedTrader.category}</p>
                     </div>
                     <div className="text-right">
-                      <Badge className="bg-emerald-100 text-emerald-700 text-xs">Submitted</Badge>
+                      <Badge className={selectedCheck.checkType === "visual" ? "bg-blue-100 text-blue-700 text-xs" : "bg-emerald-100 text-emerald-700 text-xs"}>
+                        {selectedCheck.checkType === "visual" ? "Visual Check" : "Full Check"}
+                      </Badge>
                       {selectedCheck.submittedAt && (
                         <p className="text-[10px] text-muted-foreground mt-1">
                           {format(new Date(selectedCheck.submittedAt), "d MMM yyyy, HH:mm")}
@@ -436,6 +442,24 @@ function TraderChecksSection({ marketId }: { marketId: string }) {
                       )}
                     </div>
                   </div>
+
+                  {selectedCheck.checkType === "visual" ? (
+                    <div className="rounded-lg border p-3 bg-blue-50/50 space-y-2">
+                      <div className="flex items-center gap-2">
+                        <Eye className="h-4 w-4 text-blue-600" />
+                        <p className="text-sm font-medium">Visual inspection completed</p>
+                      </div>
+                      {selectedCheck.visualCheckNotes && (
+                        <div className="space-y-1">
+                          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Manager Notes</p>
+                          <p className="text-sm whitespace-pre-wrap">{selectedCheck.visualCheckNotes}</p>
+                        </div>
+                      )}
+                      {!selectedCheck.visualCheckNotes && (
+                        <p className="text-xs text-muted-foreground">No additional notes recorded.</p>
+                      )}
+                    </div>
+                  ) : null}
 
                   {categories.map((category) => {
                     const items = checkItems.filter(i => i.category === category);

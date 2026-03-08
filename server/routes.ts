@@ -4256,8 +4256,22 @@ export async function registerRoutes(
       response: z.enum(["yes", "no", "na"]).nullable(),
       notes: z.string().default(""),
     })),
+    checkType: z.enum(["full", "visual"]).default("full"),
+    visualCheckNotes: z.string().max(5000).optional(),
+    checkDate: z.string().max(20).optional(),
     status: z.enum(["draft", "submitted"]),
     submittedBy: z.string().optional(),
+  });
+
+  app.get("/api/markets/:marketId/trader-checks/:traderId/has-full-check", requireStaff, validateParams(marketIdAndTraderIdParamsSchema), async (req, res) => {
+    try {
+      const dateParam = req.query.date ? z.string().max(20).parse(req.query.date) : new Date().toISOString().split("T")[0];
+      const hasFullCheck = await storage.hasSubmittedFullCheck(req.params.marketId, req.params.traderId, dateParam);
+      res.json({ hasFullCheck });
+    } catch (error) {
+      console.error("Error checking full check status:", error);
+      res.status(500).json({ error: "Failed to check full check status" });
+    }
   });
 
   app.post("/api/markets/:marketId/trader-checks/:traderId", requireStaff, validateParams(marketIdAndTraderIdParamsSchema), async (req, res) => {
@@ -4267,20 +4281,22 @@ export async function registerRoutes(
         console.error("Trader check validation failed:", JSON.stringify(parsed.error.errors, null, 2));
         return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
       }
-      const { checkItems, status, submittedBy } = parsed.data;
-      const today = new Date().toISOString().split("T")[0];
+      const { checkItems, checkType, visualCheckNotes, status, submittedBy } = parsed.data;
+      const checkDate = parsed.data.checkDate || new Date().toISOString().split("T")[0];
       const data = {
         marketId: req.params.marketId,
         traderId: req.params.traderId,
-        checkDate: today,
+        checkDate,
+        checkType,
         checkItems,
+        visualCheckNotes: visualCheckNotes || null,
         status,
         submittedAt: status === "submitted" ? new Date() : null,
         submittedBy: submittedBy || null,
       };
       const result = await storage.upsertTraderCheck(data);
 
-      if (status === "submitted") {
+      if (status === "submitted" && checkType === "full") {
         const existingIssues = await storage.getIssuesByMarketAndTrader(req.params.marketId, req.params.traderId);
         const failedItems = checkItems.filter((item: any) => item.response === "no");
         for (const item of failedItems) {
@@ -4295,7 +4311,7 @@ export async function registerRoutes(
               category: item.category,
               label: item.label,
               status: "open",
-              flaggedDate: today,
+              flaggedDate: checkDate,
               flaggedNotes: item.notes || null,
             });
           }

@@ -246,6 +246,9 @@ export default function TraderChecks() {
   const draftTraderIds = new Set(
     traderChecks.filter(c => c.status === "draft").map(c => c.traderId)
   );
+  const visualCheckTraderIds = new Set(
+    traderChecks.filter(c => c.checkType === "visual" && c.status === "submitted").map(c => c.traderId)
+  );
 
   const seenTraderIds = new Set<string>();
   const traderList: TraderListItem[] = [];
@@ -578,12 +581,14 @@ export default function TraderChecks() {
                       className={`cursor-pointer hover:bg-accent/50 transition-colors ${
                         hasOpenIssues ? "border-red-300" : hasEscalatedIssues ? "border-orange-300" : ""
                       }`}
-                      onClick={() => navigate(`/market-manager/${marketId}/trader-checks/${trader.traderId}`)}
+                      onClick={() => navigate(`/market-manager/${marketId}/trader-checks/${trader.traderId}?date=${selectedDay}`)}
                       data-testid={`card-trader-${trader.traderId}`}
                     >
                       <CardContent className="flex items-center gap-4 py-4">
                         <div className="flex-shrink-0">
-                          {isSubmitted ? (
+                          {isSubmitted && visualCheckTraderIds.has(trader.traderId) ? (
+                            <Eye className="h-8 w-8 text-blue-500" data-testid={`icon-visual-${trader.traderId}`} />
+                          ) : isSubmitted ? (
                             <CheckCircle2 className="h-8 w-8 text-emerald-500" data-testid={`icon-submitted-${trader.traderId}`} />
                           ) : (
                             <Circle className={`h-8 w-8 ${isDraft ? "text-amber-400" : "text-slate-300"}`} data-testid={`icon-pending-${trader.traderId}`} />
@@ -631,7 +636,13 @@ export default function TraderChecks() {
                               {issues.escalated} escalated
                             </Badge>
                           )}
-                          {isSubmitted && (
+                          {isSubmitted && visualCheckTraderIds.has(trader.traderId) && (
+                            <Badge className="bg-blue-100 text-blue-700 text-xs gap-1">
+                              <Eye className="h-3 w-3" />
+                              Visual Check
+                            </Badge>
+                          )}
+                          {isSubmitted && !visualCheckTraderIds.has(trader.traderId) && (
                             <Badge className="bg-emerald-100 text-emerald-700 text-xs">
                               Submitted
                             </Badge>
