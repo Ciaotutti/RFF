@@ -1,7 +1,7 @@
 {
-  "name": "Real Food Festival - Trader Portal",
-  "short_name": "RFF Traders",
-  "description": "Trader portal for Real Food Festival markets. Manage your applications, documents, and market details.",
+  "name": "Real Food Festival Portal",
+  "short_name": "RFF",
+  "description": "Operations portal for Real Food Festival markets. Manage your applications, documents, and market details.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#1a3a2a",
