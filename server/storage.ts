@@ -9,6 +9,8 @@ import {
   marketDocuments,
   scorecardFeedback, scorecardNotes, traderChecks,
   shiftSignIns, traderCheckIssues,
+  passwordResetTokens,
+  type PasswordResetToken,
   type User, type InsertUser,
   type Trader, type InsertTrader,
   type Market, type InsertMarket,
@@ -309,6 +311,12 @@ export interface IStorage {
   getAllStaffPushSubscriptions(): Promise<PushSubscription[]>;
   deletePushSubscription(endpoint: string): Promise<boolean>;
   deletePushSubscriptionForUser(endpoint: string, entityId: string, entityType: string): Promise<boolean>;
+
+  // Password reset token operations
+  createPasswordResetToken(email: string, token: string, expiresAt: Date): Promise<PasswordResetToken>;
+  getPasswordResetToken(token: string): Promise<PasswordResetToken | undefined>;
+  markPasswordResetTokenUsed(token: string): Promise<void>;
+  deleteExpiredPasswordResetTokens(): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {

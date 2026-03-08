@@ -233,3 +233,94 @@ export async function sendTraderInviteEmail(params: {
   console.log('Trader invite email sent successfully:', data);
   return data;
 }
+
+export async function sendPasswordResetEmail(params: {
+  to: string;
+  name: string;
+  resetToken: string;
+}) {
+  const { client, fromEmail } = await getUncachableResendClient();
+
+  const baseUrl = getBaseUrl();
+
+  const resetUrl = `${baseUrl}/reset-password/${params.resetToken}`;
+
+  const { data, error } = await client.emails.send({
+    from: fromEmail || 'onboarding@resend.dev',
+    to: params.to,
+    subject: `Real Food Festival — Reset Your Password`,
+    html: `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      </head>
+      <body style="margin: 0; padding: 0; background-color: #faf9f5; font-family: Georgia, 'Times New Roman', serif;">
+        <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #faf9f5; padding: 40px 20px;">
+          <tr>
+            <td align="center">
+              <table width="100%" cellpadding="0" cellspacing="0" style="max-width: 560px; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(45,90,58,0.1);">
+                <tr>
+                  <td style="background-color: #2d5a3a; padding: 32px 40px; text-align: center;">
+                    <h1 style="margin: 0 0 8px; color: #ffffff; font-size: 24px; font-weight: 700; font-family: Georgia, 'Times New Roman', serif; letter-spacing: 0.5px;">Real Food Festival</h1>
+                    <p style="margin: 0; color: rgba(255,255,255,0.85); font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">Password Reset</p>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding: 40px;">
+                    <h2 style="margin: 0 0 16px; color: #2d5a3a; font-size: 22px; font-weight: 600; font-family: Georgia, 'Times New Roman', serif;">Reset Your Password</h2>
+                    <p style="margin: 0 0 16px; color: #4a5a4e; font-size: 15px; line-height: 1.7; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                      Hi ${params.name},
+                    </p>
+                    <p style="margin: 0 0 24px; color: #4a5a4e; font-size: 15px; line-height: 1.7; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                      We received a request to reset your password for the <strong style="color: #2d5a3a;">Real Food Festival</strong> portal. Click the button below to set a new password. This link will expire in 1 hour.
+                    </p>
+                    <table width="100%" cellpadding="0" cellspacing="0">
+                      <tr>
+                        <td align="center" style="padding: 8px 0 32px;">
+                          <a href="${resetUrl}" style="display: inline-block; background-color: #c8882a; color: #ffffff; text-decoration: none; padding: 14px 36px; border-radius: 8px; font-size: 15px; font-weight: 600; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                            Reset Password
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+                    <p style="margin: 0 0 8px; color: #8a9a8e; font-size: 13px; line-height: 1.5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                      If the button doesn't work, copy and paste this link into your browser:
+                    </p>
+                    <p style="margin: 0 0 24px; color: #2d5a3a; font-size: 13px; line-height: 1.5; word-break: break-all; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                      ${resetUrl}
+                    </p>
+                    <hr style="border: none; border-top: 1px solid #e8e4da; margin: 24px 0;" />
+                    <p style="margin: 0 0 8px; color: #8a9a8e; font-size: 12px; line-height: 1.5; text-align: center; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                      If you didn't request a password reset, you can safely ignore this email. Your password will remain unchanged.
+                    </p>
+                    <p style="margin: 0; color: #8a9a8e; font-size: 12px; line-height: 1.5; text-align: center; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                      This email was sent to ${params.to}.
+                    </p>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="background-color: #f5f3ed; padding: 20px 40px; text-align: center; border-top: 1px solid #e8e4da;">
+                    <p style="margin: 0; color: #8a9a8e; font-size: 12px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                      &copy; ${new Date().getFullYear()} Real Food Festival. All rights reserved.
+                    </p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+      </body>
+      </html>
+    `,
+  });
+
+  if (error) {
+    console.error('Failed to send password reset email:', error);
+    throw new Error(`Failed to send password reset email: ${error.message}`);
+  }
+
+  console.log('Password reset email sent successfully:', data);
+  return data;
+}
