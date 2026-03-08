@@ -67,8 +67,8 @@ export default function OrganiserLayout({ children }: LayoutProps) {
   const navItems = [
     { icon: LayoutDashboard, label: "Overview", href: "/organiser/dashboard" },
     { icon: Users, label: "Traders", href: "/organiser/traders" },
-    { icon: Store, label: "Markets", href: "/organiser/markets" },
-    { icon: Calendar, label: "Events & Schedule", href: "/organiser/events" },
+    { icon: Store, label: "Market Categories", href: "/organiser/markets" },
+    { icon: Calendar, label: "Market Schedule", href: "/organiser/events" },
     { icon: Map, label: "Stall Map", href: "/organiser/stall-map" },
     { icon: ClipboardList, label: "Waitlist", href: "/organiser/waitlist", badge: pendingApplications.length > 0 ? pendingApplications.length : undefined },
     { icon: Inbox, label: "Interest Requests", href: "/organiser/interest-requests" },
@@ -211,7 +211,7 @@ export default function OrganiserLayout({ children }: LayoutProps) {
             {[
               { icon: Home, label: "Home", href: "/organiser/dashboard" },
               { icon: Users, label: "Traders", href: "/organiser/traders" },
-              { icon: Store, label: "Markets", href: "/organiser/markets" },
+              { icon: Store, label: "Market Schedule", href: "/organiser/events" },
               { icon: MessageSquare, label: "Messages", href: "/organiser/messaging" },
               { icon: FileText, label: "Approvals", href: "/organiser/approvals" },
             ].map((item) => {
