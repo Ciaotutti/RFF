@@ -328,7 +328,7 @@ export default function Messages() {
                             : "bg-muted"
                         )}>
                           <p className="text-xs font-medium mb-1 opacity-80">
-                            {msg.senderType === 'trader' ? 'You' : 'Organiser'}
+                            {msg.senderType === 'trader' ? 'You' : (msg.senderName || 'Organiser')}
                           </p>
                           <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
                           <p className={cn(

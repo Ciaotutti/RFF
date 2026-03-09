@@ -3496,10 +3496,17 @@ export async function registerRoutes(
       if (isTraderRole(req) && traderId !== req.session.user!.entityId) return denyAccess(res);
       const senderType = isTraderRole(req) ? 'trader' : 'organiser';
 
+      let senderName: string | null = null;
+      if (senderType === 'organiser') {
+        const staffMember = await storage.getStaffMemberById(req.session.user!.entityId);
+        senderName = staffMember?.name || null;
+      }
+
       const thread = await storage.createConversationThread({ traderId, subject: sanitizeString(subject) });
       const msg = await storage.createConversationMessage({
         threadId: thread.id,
         senderType,
+        senderName,
         content: sanitizeString(message),
       });
       await storage.updateThreadLastMessage(thread.id);
@@ -3550,9 +3557,16 @@ export async function registerRoutes(
       const senderType = isTraderRole(req) ? 'trader' : 'organiser';
       const sanitizedContent = sanitizeString(content);
 
+      let senderName: string | null = null;
+      if (senderType === 'organiser') {
+        const staffMember = await storage.getStaffMemberById(req.session.user!.entityId);
+        senderName = staffMember?.name || null;
+      }
+
       const msg = await storage.createConversationMessage({
         threadId: thread.id,
         senderType,
+        senderName,
         content: sanitizedContent,
       });
       await storage.updateThreadLastMessage(thread.id);
@@ -3629,6 +3643,8 @@ export async function registerRoutes(
       }
 
       const allMarkets = await storage.getAllMarkets();
+      const bookingSenderStaffMember = await storage.getStaffMemberById(req.session.user!.entityId);
+      const bookingSenderName = bookingSenderStaffMember?.name || null;
       const results: { traderId: string; success: boolean; error?: string; bookingCount?: number }[] = [];
 
       for (const traderId of traderIds) {
@@ -3702,6 +3718,7 @@ export async function registerRoutes(
           await storage.createConversationMessage({
             threadId: thread.id,
             senderType: 'organiser',
+            senderName: bookingSenderName,
             content: messageContent,
           });
           await storage.updateThreadLastMessage(thread.id);

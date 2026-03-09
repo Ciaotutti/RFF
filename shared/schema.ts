@@ -1207,6 +1207,7 @@ export const conversationMessages = pgTable("conversation_messages", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   threadId: varchar("thread_id").notNull().references(() => conversationThreads.id, { onDelete: "cascade" }),
   senderType: text("sender_type").notNull(), // 'trader' | 'organiser'
+  senderName: text("sender_name"),
   content: text("content").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (table) => [
@@ -1215,6 +1216,7 @@ export const conversationMessages = pgTable("conversation_messages", {
 
 export const insertConversationMessageSchema = createInsertSchema(conversationMessages, {
   senderType: z.string().max(50),
+  senderName: z.string().max(200).nullish(),
   content: z.string().min(1).max(10000),
 }).omit({
   id: true,

@@ -636,7 +636,7 @@ export default function BulkMessaging() {
                                   : "bg-muted"
                               )}>
                                 <p className="text-xs font-medium mb-1 opacity-80">
-                                  {msg.senderType === 'organiser' ? 'You (Organiser)' : selectedConversation.traderName}
+                                  {msg.senderType === 'organiser' ? (msg.senderName || 'Organiser') : selectedConversation.traderName}
                                 </p>
                                 <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
                                 <p className={cn(
