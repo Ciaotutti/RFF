@@ -2,9 +2,8 @@
 import { Resend } from 'resend';
 
 function getBaseUrl(): string {
-  if (process.env.REPLIT_DEPLOYMENT === '1' && process.env.REPLIT_DOMAINS) {
-    const domain = process.env.REPLIT_DOMAINS.split(',')[0].trim();
-    if (domain) return `https://${domain}`;
+  if (process.env.REPLIT_DEPLOYMENT === '1') {
+    return 'https://realfoodfestival.app';
   }
   if (process.env.REPLIT_DEV_DOMAIN) {
     return `https://${process.env.REPLIT_DEV_DOMAIN}`;
