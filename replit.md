@@ -116,6 +116,8 @@ API routes are organized into domain-specific modules under `server/routes/`:
 
 The main `server/routes.ts` is a thin orchestrator that imports and calls all `register*Routes()` functions.
 
+Note: `staff-members.ts` handles organiser-level staff members (users who log into the admin portal), while `trader-staff.ts` handles trader employees (staff that traders manage within their own team). These are intentionally separate domains.
+
 ### Key Design Patterns
 - **Shared Types**: Centralized schema definitions for client and server.
 - **Storage Interface**: Abstracted database operations (`server/storage.ts`).
