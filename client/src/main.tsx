@@ -1,10 +1,17 @@
+import "./lib/authToken";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
 
+if ('serviceWorker' in navigator && import.meta.env.DEV) {
+  navigator.serviceWorker.getRegistrations().then((registrations) => {
+    registrations.forEach((r) => r.unregister());
+  });
+}
+
 createRoot(document.getElementById("root")!).render(<App />);
 
-if ('serviceWorker' in navigator) {
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
   let refreshing = false;
 
   navigator.serviceWorker.addEventListener('controllerchange', () => {

@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { setAuthToken, clearAuthToken } from "@/lib/authToken";
 
 interface AuthUser {
   sub: string;
@@ -25,7 +26,7 @@ export function useAuth(): AuthState {
   const { data, isLoading } = useQuery<{ isAuthenticated: boolean; user: AuthUser | null }>({
     queryKey: ["/api/auth/me"],
     queryFn: async () => {
-      const res = await fetch("/api/auth/me");
+      const res = await fetch("/api/auth/me", { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch auth status");
       return res.json();
     },
@@ -38,17 +39,22 @@ export function useAuth(): AuthState {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
+      credentials: "include",
     });
     const data = await res.json();
     if (!res.ok) {
       return { success: false, error: data.error || "Login failed" };
+    }
+    if (data.authToken) {
+      setAuthToken(data.authToken);
     }
     await queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
     return { success: true, redirectTo: data.redirectTo };
   };
 
   const logout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
+    await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
+    clearAuthToken();
     queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
     window.location.href = "/login";
   };

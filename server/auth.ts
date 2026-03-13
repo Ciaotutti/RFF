@@ -3,6 +3,7 @@ import connectPgSimple from "connect-pg-simple";
 import type { Express, Request, Response, NextFunction } from "express";
 import { z } from "zod";
 import crypto from "crypto";
+import cookieSignature from "cookie-signature";
 import { storage } from "./storage";
 import { authLimiter } from "./rateLimit";
 import { pool } from "./db";
@@ -65,6 +66,7 @@ export const sessionMiddleware = session({
   secret: sessionSecret,
   resave: false,
   saveUninitialized: false,
+  proxy: true,
   cookie: {
     secure: true,
     httpOnly: true,
@@ -73,8 +75,83 @@ export const sessionMiddleware = session({
   },
 });
 
+async function createAuthToken(sessionId: string, userAgent: string): Promise<string> {
+  const token = crypto.randomBytes(32).toString('hex');
+  const expiresAt = new Date(Date.now() + 12 * 60 * 60 * 1000);
+  const client = await pool.connect();
+  try {
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS "auth_tokens" (
+        "token" varchar(64) PRIMARY KEY,
+        "session_id" varchar NOT NULL,
+        "user_agent" varchar NOT NULL,
+        "expires_at" timestamp NOT NULL
+      );
+    `);
+    await client.query(
+      `INSERT INTO "auth_tokens" ("token", "session_id", "user_agent", "expires_at") VALUES ($1, $2, $3, $4)`,
+      [token, sessionId, userAgent, expiresAt]
+    );
+  } finally {
+    client.release();
+  }
+  return token;
+}
+
+async function lookupAuthToken(token: string, userAgent: string): Promise<string | null> {
+  const client = await pool.connect();
+  try {
+    const result = await client.query(
+      `SELECT "session_id", "user_agent" FROM "auth_tokens" WHERE "token" = $1 AND "expires_at" > NOW()`,
+      [token]
+    );
+    if (result.rows.length === 0) return null;
+    if (result.rows[0].user_agent !== userAgent) return null;
+    return result.rows[0].session_id;
+  } finally {
+    client.release();
+  }
+}
+
+async function revokeAuthToken(token: string): Promise<void> {
+  const client = await pool.connect();
+  try {
+    await client.query(`DELETE FROM "auth_tokens" WHERE "token" = $1`, [token]);
+  } finally {
+    client.release();
+  }
+}
+
+async function pruneExpiredAuthTokens(): Promise<void> {
+  const client = await pool.connect();
+  try {
+    await client.query(`DELETE FROM "auth_tokens" WHERE "expires_at" <= NOW()`);
+  } catch {}
+  finally {
+    client.release();
+  }
+}
+
+setInterval(() => pruneExpiredAuthTokens(), 60 * 60 * 1000);
+
 export function setupAuth(app: Express) {
   app.set("trust proxy", 1);
+
+  if (isReplit) {
+    app.use(async (req: Request, _res: Response, next: NextFunction) => {
+      const authToken = req.headers['x-auth-token'] as string | undefined;
+      if (authToken && !req.headers.cookie?.includes('connect.sid')) {
+        try {
+          const sessionId = await lookupAuthToken(authToken, req.headers['user-agent'] || '');
+          if (sessionId) {
+            const signed = cookieSignature.sign(sessionId, sessionSecret);
+            req.headers.cookie = `connect.sid=s:${signed}${req.headers.cookie ? '; ' + req.headers.cookie : ''}`;
+          }
+        } catch {}
+      }
+      next();
+    });
+  }
 
   app.use(sessionMiddleware);
 
@@ -153,10 +230,25 @@ export function setupAuth(app: Express) {
       else if (role === "market_manager") redirectTo = "/market-manager";
       else if (role === "trader") redirectTo = "/dashboard";
 
-      res.json({
-        isAuthenticated: true,
-        user: req.session.user,
-        redirectTo,
+      req.session.save(async (err) => {
+        if (err) {
+          console.error("Session save error:", err);
+          return res.status(500).json({ error: "Failed to save session" });
+        }
+        let authToken: string | undefined;
+        if (isReplit) {
+          try {
+            authToken = await createAuthToken(req.sessionID, req.headers['user-agent'] || '');
+          } catch (e) {
+            console.error("Auth token creation failed:", e);
+          }
+        }
+        res.json({
+          isAuthenticated: true,
+          user: req.session.user,
+          redirectTo,
+          ...(authToken ? { authToken } : {}),
+        });
       });
     } catch (error: any) {
       console.error("Login error:", error);
@@ -167,7 +259,11 @@ export function setupAuth(app: Express) {
     }
   });
 
-  app.post("/api/auth/logout", (req: Request, res: Response) => {
+  app.post("/api/auth/logout", async (req: Request, res: Response) => {
+    const authToken = req.headers['x-auth-token'] as string | undefined;
+    if (authToken) {
+      try { await revokeAuthToken(authToken); } catch {}
+    }
     req.session.destroy((err) => {
       if (err) {
         console.error("Logout error:", err);
@@ -285,6 +381,7 @@ export function setupAuth(app: Express) {
   });
 
   app.get("/api/auth/me", (req: Request, res: Response) => {
+    
     if (req.session.user) {
       res.json({
         isAuthenticated: true,
