@@ -446,52 +446,7 @@ export default function OrganiserTraders() {
                     <div className="shrink-0" title="Compliance Status">{getComplianceIcon(trader)}</div>
                   </div>
 
-                  <div className="flex items-center gap-1.5 text-sm text-muted-foreground shrink-0">
-                    {(() => {
-                      const names = trader.contactNames && trader.contactNames.length > 0 ? trader.contactNames : [trader.contactName];
-                      const primaryName = names[0];
-                      return (
-                        <div className="flex items-center gap-1.5" data-testid={`contact-row-${trader.id}-0`}>
-                          <div className="h-5 w-5 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 text-[10px] shrink-0">
-                            {primaryName.charAt(0)}
-                          </div>
-                          <span className="font-medium text-slate-700 text-xs truncate max-w-[120px]" data-testid={`text-contact-name-${trader.id}-0`}>{primaryName}</span>
-                          {names.length > 1 && <span className="text-xs text-slate-400">+{names.length - 1}</span>}
-                        </div>
-                      );
-                    })()}
-                  </div>
-
-                  <div className="flex items-center gap-1.5 ml-auto shrink-0" data-testid={`market-chips-desktop-${trader.id}`}>
-                    {(() => {
-                      const traderCategories = getTraderCategories(trader.id);
-                      if (traderCategories.length === 0) {
-                        return <span className="text-xs text-slate-400 italic">No markets</span>;
-                      }
-                      if (traderCategories.length === marketCategories.length && marketCategories.length > 0) {
-                        return (
-                          <div className="flex items-center gap-1.5 bg-purple-50 border border-purple-100 rounded px-2 py-1">
-                            <CheckCircle2 className="h-3.5 w-3.5 text-purple-600" />
-                            <span className="text-xs font-medium text-purple-700">All Markets</span>
-                          </div>
-                        );
-                      }
-                      return (
-                        <>
-                          {traderCategories.slice(0, 2).map(cat => (
-                            <div key={cat.id} className="bg-white border border-slate-200 rounded px-2 py-1 text-xs text-slate-600 truncate max-w-[100px]">
-                              {cat.name}
-                            </div>
-                          ))}
-                          {traderCategories.length > 2 && (
-                            <span className="text-xs text-slate-400">+{traderCategories.length - 2}</span>
-                          )}
-                        </>
-                      );
-                    })()}
-                  </div>
-
-                  <div className="flex items-center gap-1.5 shrink-0" data-testid={`text-market-count-desktop-${trader.id}`}>
+                  <div className="flex items-center gap-1.5 ml-auto shrink-0" data-testid={`text-market-count-desktop-${trader.id}`}>
                     <span className="text-xs text-muted-foreground"><MapPin className="w-3 h-3 inline" /> {getMarketCount(trader.id)}</span>
                   </div>
 
