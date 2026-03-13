@@ -98,6 +98,24 @@ PostgreSQL RLS is enabled as a second layer of defense beneath application-level
 - **Migration**: `server/migrations/migrateUploads.ts` runs on startup, migrating any remaining `/uploads/` paths in the database to Object Storage
 - **Integration Files**: `server/replit_integrations/object_storage/` contains the blueprint boilerplate (ACL, presigned URL routes, React components)
 
+### Route Modularization
+API routes are organized into domain-specific modules under `server/routes/`:
+- `auth.ts` — setup, login, activity logs, password verification
+- `traders.ts` — trader CRUD, search, compliance status, exports, notes
+- `markets.ts` — market categories, markets CRUD, category access, stalls, market documents
+- `notifications.ts` — push subscriptions, organiser & trader notifications
+- `invitations.ts` — market invitations, interest requests (CRUD + accept/reject)
+- `trader-staff.ts` — trader staff members and inductions
+- `messaging.ts` — message templates, messages, conversations, broadcasts, booking summaries
+- `applications.ts` — trader applications (CRUD, duplicates, approve, status)
+- `documents.ts` — compliance documents (upload, review, parse, confirm, expiry alerts)
+- `market-manager.ts` — check-ins, incidents, diary, checklists, daily summaries, summary data
+- `staff-members.ts` — staff member CRUD, invite flows (staff + trader)
+- `scorecard.ts` — scorecard feedback/notes/summary, trader checks, issues, shift sign-ins
+- `shared.ts` — shared helpers (paginationSchema, isTraderRole, denyAccess, withAutoStatus, hasExpiredDocuments, logActivity, upload, documentConfirmSchema)
+
+The main `server/routes.ts` is a thin orchestrator that imports and calls all `register*Routes()` functions.
+
 ### Key Design Patterns
 - **Shared Types**: Centralized schema definitions for client and server.
 - **Storage Interface**: Abstracted database operations (`server/storage.ts`).

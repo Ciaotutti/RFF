@@ -1,0 +1,106 @@
+import type { Request, Response } from "express";
+import { storage } from "../storage";
+import { z } from "zod";
+import { parseISO, isToday, isBefore, startOfDay } from "date-fns";
+import { isDocumentExpired } from "../services/documentParser";
+import multer from "multer";
+import path from "path";
+import { ALLOWED_MIME_TYPES } from "../validation";
+import type { InsertActivityLog } from "@shared/schema";
+
+export const paginationSchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(100),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
+export function isTraderRole(req: Request): boolean {
+  return req.session.user?.role === "trader";
+}
+
+export function getSessionTraderId(req: Request): string | undefined {
+  return req.session.user?.role === "trader" ? req.session.user.entityId : undefined;
+}
+
+export function denyAccess(res: Response): void {
+  res.status(403).json({ error: "Access denied" });
+}
+
+export function computeMarketStatus(market: { status: string; date: string; endDate?: string | null }): string {
+  if (market.status === 'cancelled') return 'cancelled';
+  const today = startOfDay(new Date());
+  const eventDate = startOfDay(parseISO(market.date));
+  const finalDate = market.endDate ? startOfDay(parseISO(market.endDate)) : eventDate;
+  if (isToday(eventDate) || isToday(finalDate) || (today >= eventDate && today <= finalDate)) return 'live';
+  if (isBefore(finalDate, today)) return 'completed';
+  return 'upcoming';
+}
+
+export function withAutoStatus<T extends { status: string; date: string; endDate?: string | null }>(market: T): T {
+  return { ...market, status: computeMarketStatus(market) };
+}
+
+export async function hasExpiredDocuments(traderId: string): Promise<{ hasExpired: boolean; expiredDocs: string[] }> {
+  const docs = await storage.getDocumentsByTraderId(traderId);
+  const expiredDocs: string[] = [];
+  const DOCUMENT_TYPE_LABELS: Record<string, string> = {
+    insurance: 'Insurance', food_hygiene_certificate: 'Food Hygiene Certificate',
+    haccp: 'HACCP', risk_assessment: 'Risk Assessment', fire_risk_assessment: 'Fire Risk Assessment',
+    food_business_registration: 'Food Business Registration', food_hygiene_rating: 'Food Hygiene Rating',
+    gas_safety_certificate: 'Gas Safety Certificate', pat_certificate: 'PAT Certificate'
+  };
+  for (const doc of docs) {
+    if (doc.expiryDate && isDocumentExpired(doc.expiryDate)) {
+      expiredDocs.push(DOCUMENT_TYPE_LABELS[doc.documentType] || doc.documentType);
+    }
+  }
+  return { hasExpired: expiredDocs.length > 0, expiredDocs };
+}
+
+export const documentConfirmSchema = z.object({
+  expiryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "expiryDate must be in YYYY-MM-DD format").optional().nullable(),
+  issueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "issueDate must be in YYYY-MM-DD format").optional().nullable(),
+  extractedBusinessName: z.string().optional().nullable(),
+  coverageAmount: z.string().optional().nullable(),
+  insurerName: z.string().optional().nullable(),
+  policyNumber: z.string().optional().nullable(),
+  insuredPartyName: z.string().optional().nullable(),
+  certificateNumber: z.string().optional().nullable(),
+  issuingAuthority: z.string().optional().nullable(),
+  hygieneRating: z.string().optional().nullable(),
+  engineerName: z.string().optional().nullable(),
+});
+
+export async function logActivity(data: Omit<InsertActivityLog, 'actorType'> & { actorType?: string }) {
+  try {
+    await storage.createActivityLog({
+      actionType: data.actionType,
+      description: data.description,
+      actorType: data.actorType || 'organiser',
+      actorName: data.actorName || null,
+      targetType: data.targetType || null,
+      targetId: data.targetId || null,
+      targetName: data.targetName || null,
+      metadata: data.metadata || null,
+    });
+  } catch (err) {
+    console.error("Failed to write activity log:", err);
+  }
+}
+
+export const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 10 * 1024 * 1024,
+  },
+  fileFilter: (_req, file, cb) => {
+    const allowedExtensions = ['.pdf', '.jpg', '.jpeg', '.png', '.doc', '.docx'];
+    const ext = path.extname(file.originalname).toLowerCase();
+    if (!allowedExtensions.includes(ext)) {
+      return cb(new Error('Invalid file type. Only PDF, JPG, PNG, DOC, DOCX allowed.'));
+    }
+    if (!ALLOWED_MIME_TYPES.includes(file.mimetype)) {
+      return cb(new Error('Invalid file MIME type. File content does not match expected type.'));
+    }
+    cb(null, true);
+  }
+});

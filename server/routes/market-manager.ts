@@ -1,0 +1,288 @@
+import type { Express } from "express";
+import { storage } from "../storage";
+import { requireStaff } from "../auth";
+import {
+  insertTraderCheckInSchema, insertMarketIncidentSchema, insertSiteDiaryEntrySchema,
+  insertMarketChecklistSchema, insertDailySummarySchema
+} from "@shared/schema";
+import { sanitizeObject, validateParams, idParamsSchema, marketIdParamsSchema, marketIdAndTypeParamsSchema } from "../validation";
+import { paginationSchema } from "./shared";
+
+export function registerMarketManagerRoutes(app: Express): void {
+  app.get("/api/markets/:marketId/check-ins", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
+    try {
+      const checkIns = await storage.getCheckInsByMarketId(req.params.marketId);
+      res.json(checkIns);
+    } catch (error) {
+      console.error("Error fetching check-ins:", error);
+      res.status(500).json({ error: "Failed to fetch check-ins" });
+    }
+  });
+
+  app.post("/api/markets/:marketId/check-ins", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
+    try {
+      const validatedData = insertTraderCheckInSchema.parse({
+        ...req.body,
+        marketId: req.params.marketId
+      });
+      const checkIn = await storage.createCheckIn(validatedData);
+      res.status(201).json(checkIn);
+    } catch (error) {
+      console.error("Error creating check-in:", error);
+      res.status(400).json({ error: "Invalid check-in data" });
+    }
+  });
+
+  app.patch("/api/check-ins/:id", requireStaff, validateParams(idParamsSchema), async (req, res) => {
+    try {
+      const validatedData = sanitizeObject(insertTraderCheckInSchema.partial().parse(req.body));
+      const checkIn = await storage.updateCheckIn(req.params.id, validatedData);
+      if (!checkIn) {
+        return res.status(404).json({ error: "Check-in not found" });
+      }
+      res.json(checkIn);
+    } catch (error: any) {
+      console.error("Error updating check-in:", error);
+      if (error.name === "ZodError") return res.status(400).json({ error: "Invalid data", details: error.errors });
+      res.status(500).json({ error: "Failed to update check-in" });
+    }
+  });
+
+  app.get("/api/markets/:marketId/incidents", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
+    try {
+      const incidents = await storage.getIncidentsByMarketId(req.params.marketId);
+      res.json(incidents);
+    } catch (error) {
+      console.error("Error fetching incidents:", error);
+      res.status(500).json({ error: "Failed to fetch incidents" });
+    }
+  });
+
+  app.post("/api/markets/:marketId/incidents", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
+    try {
+      const validatedData = insertMarketIncidentSchema.parse({
+        ...req.body,
+        marketId: req.params.marketId
+      });
+      const incident = await storage.createIncident(validatedData);
+      res.status(201).json(incident);
+    } catch (error) {
+      console.error("Error creating incident:", error);
+      res.status(400).json({ error: "Invalid incident data" });
+    }
+  });
+
+  app.patch("/api/incidents/:id", requireStaff, validateParams(idParamsSchema), async (req, res) => {
+    try {
+      const validatedData = sanitizeObject(insertMarketIncidentSchema.partial().parse(req.body));
+      const incident = await storage.updateIncident(req.params.id, validatedData);
+      if (!incident) {
+        return res.status(404).json({ error: "Incident not found" });
+      }
+      res.json(incident);
+    } catch (error: any) {
+      console.error("Error updating incident:", error);
+      if (error.name === "ZodError") return res.status(400).json({ error: "Invalid data", details: error.errors });
+      res.status(500).json({ error: "Failed to update incident" });
+    }
+  });
+
+  app.get("/api/markets/:marketId/diary", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
+    try {
+      const entries = await storage.getDiaryEntriesByMarketId(req.params.marketId);
+      res.json(entries);
+    } catch (error) {
+      console.error("Error fetching diary entries:", error);
+      res.status(500).json({ error: "Failed to fetch diary entries" });
+    }
+  });
+
+  app.post("/api/markets/:marketId/diary", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
+    try {
+      const validatedData = insertSiteDiaryEntrySchema.parse({
+        ...req.body,
+        marketId: req.params.marketId
+      });
+      const entry = await storage.createDiaryEntry(validatedData);
+      res.status(201).json(entry);
+    } catch (error) {
+      console.error("Error creating diary entry:", error);
+      res.status(400).json({ error: "Invalid diary entry data" });
+    }
+  });
+
+  app.get("/api/checklists", requireStaff, async (req, res) => {
+    try {
+      const categoryId = req.query.categoryId as string | undefined;
+      const checklists = await storage.getAllChecklistsWithMarketInfo(categoryId || undefined);
+      res.json(checklists);
+    } catch (error) {
+      console.error("Error fetching all checklists:", error);
+      res.status(500).json({ error: "Failed to fetch checklists" });
+    }
+  });
+
+  app.get("/api/markets/:marketId/checklists", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
+    try {
+      const checklists = await storage.getChecklistsByMarketId(req.params.marketId);
+      res.json(checklists);
+    } catch (error) {
+      console.error("Error fetching checklists:", error);
+      res.status(500).json({ error: "Failed to fetch checklists" });
+    }
+  });
+
+  app.get("/api/markets/:marketId/checklists/:type", requireStaff, validateParams(marketIdAndTypeParamsSchema), async (req, res) => {
+    try {
+      const checklist = await storage.getChecklistByMarketAndType(req.params.marketId, req.params.type);
+      res.json(checklist || null);
+    } catch (error) {
+      console.error("Error fetching checklist:", error);
+      res.status(500).json({ error: "Failed to fetch checklist" });
+    }
+  });
+
+  app.post("/api/markets/:marketId/checklists", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
+    try {
+      const validatedData = insertMarketChecklistSchema.parse({
+        ...req.body,
+        marketId: req.params.marketId
+      });
+      const checklist = await storage.createChecklist(validatedData);
+      res.status(201).json(checklist);
+    } catch (error) {
+      console.error("Error creating checklist:", error);
+      res.status(400).json({ error: "Invalid checklist data" });
+    }
+  });
+
+  app.patch("/api/checklists/:id", requireStaff, validateParams(idParamsSchema), async (req, res) => {
+    try {
+      const validatedData = sanitizeObject(insertMarketChecklistSchema.partial().parse(req.body));
+      const checklist = await storage.updateChecklist(req.params.id, validatedData);
+      if (!checklist) {
+        return res.status(404).json({ error: "Checklist not found" });
+      }
+      res.json(checklist);
+    } catch (error: any) {
+      console.error("Error updating checklist:", error);
+      if (error.name === "ZodError") return res.status(400).json({ error: "Invalid data", details: error.errors });
+      res.status(500).json({ error: "Failed to update checklist" });
+    }
+  });
+
+  app.get("/api/daily-summaries", requireStaff, async (_req, res) => {
+    try {
+      const summaries = await storage.getAllDailySummaries();
+      res.json(summaries);
+    } catch (error) {
+      console.error("Error fetching all daily summaries:", error);
+      res.status(500).json({ error: "Failed to fetch daily summaries" });
+    }
+  });
+
+  app.get("/api/markets/:marketId/daily-summary", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
+    try {
+      const summary = await storage.getDailySummaryByMarketId(req.params.marketId);
+      res.json(summary || null);
+    } catch (error) {
+      console.error("Error fetching daily summary:", error);
+      res.status(500).json({ error: "Failed to fetch daily summary" });
+    }
+  });
+
+  app.post("/api/markets/:marketId/daily-summary", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
+    try {
+      const validatedData = insertDailySummarySchema.parse({
+        ...req.body,
+        marketId: req.params.marketId
+      });
+      const summary = await storage.createDailySummary(validatedData);
+      res.status(201).json(summary);
+    } catch (error) {
+      console.error("Error creating daily summary:", error);
+      res.status(400).json({ error: "Invalid daily summary data" });
+    }
+  });
+
+  app.patch("/api/daily-summaries/:id", requireStaff, validateParams(idParamsSchema), async (req, res) => {
+    try {
+      const validatedData = sanitizeObject(insertDailySummarySchema.partial().parse(req.body));
+      const summary = await storage.updateDailySummary(req.params.id, validatedData);
+      if (!summary) {
+        return res.status(404).json({ error: "Daily summary not found" });
+      }
+      res.json(summary);
+    } catch (error: any) {
+      console.error("Error updating daily summary:", error);
+      if (error.name === "ZodError") return res.status(400).json({ error: "Invalid data", details: error.errors });
+      res.status(500).json({ error: "Failed to update daily summary" });
+    }
+  });
+
+  app.get("/api/markets/:marketId/summary-data", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
+    try {
+      const marketId = req.params.marketId;
+      const [market, checkIns, incidents, diaryEntries, checklists, existingSummary, shiftSignIns] = await Promise.all([
+        storage.getMarketById(marketId),
+        storage.getCheckInsByMarketId(marketId),
+        storage.getIncidentsByMarketId(marketId),
+        storage.getDiaryEntriesByMarketId(marketId),
+        storage.getChecklistsByMarketId(marketId),
+        storage.getDailySummaryByMarketId(marketId),
+        storage.getShiftSignInsByMarketId(marketId)
+      ]);
+      
+      if (!market) {
+        return res.status(404).json({ error: "Market not found" });
+      }
+
+      let category = null;
+      if (market.categoryId) {
+        category = await storage.getMarketCategoryById(market.categoryId);
+      }
+
+      const invitations = await storage.getInvitationsByMarketId(marketId);
+      const acceptedInvitations = invitations.filter(inv => inv.status === "accepted");
+
+      const checkInTraderIds = checkIns.map(c => c.traderId);
+      const invitedTraderIds = acceptedInvitations.map(inv => inv.traderId);
+      const allTraderIds = Array.from(new Set([...checkInTraderIds, ...invitedTraderIds]));
+      const traders = await Promise.all(allTraderIds.map(id => storage.getTraderById(id)));
+      const tradersMap = Object.fromEntries(traders.filter(Boolean).map(t => [t!.id, t]));
+
+      const checkInsWithTraders = checkIns.map(checkIn => ({
+        ...checkIn,
+        trader: tradersMap[checkIn.traderId] || null
+      }));
+
+      const attendanceList = acceptedInvitations.map(inv => {
+        const checkIn = checkIns.find(c => c.traderId === inv.traderId);
+        const trader = tradersMap[inv.traderId];
+        return {
+          traderId: inv.traderId,
+          traderName: trader?.businessName || "Unknown Trader",
+          stallNumber: inv.stallNumber || checkIn?.stallNumber || null,
+          status: checkIn?.status || "expected",
+          checkedInAt: checkIn?.checkedInAt || null,
+        };
+      });
+
+      res.json({
+        market,
+        category,
+        checkIns: checkInsWithTraders,
+        attendanceList,
+        incidents,
+        diaryEntries,
+        checklists,
+        existingSummary,
+        shiftSignIns
+      });
+    } catch (error) {
+      console.error("Error fetching summary data:", error);
+      res.status(500).json({ error: "Failed to fetch summary data" });
+    }
+  });
+}
+

@@ -1,0 +1,638 @@
+import type { Express } from "express";
+import { storage } from "../storage";
+import { io } from "../index";
+import { requiresAuth, requireOrganiser, requireStaff, enforceTraderScope, verifyAuth0Credentials } from "../auth";
+import { uploadLimiter, reauthLimiter } from "../rateLimit";
+import {
+  insertMarketSchema, insertMarketCategorySchema, insertTraderCategoryAccessSchema,
+  insertStallSchema
+} from "@shared/schema";
+import { z } from "zod";
+import {
+  sanitizeString, sanitizeObject, validateParams,
+  idParamsSchema, traderIdParamsSchema, marketIdParamsSchema,
+  organiserIdParamsSchema, categoryIdParamsSchema,
+  traderIdAndCategoryIdParamsSchema, marketIdAndDocIdParamsSchema,
+  idAndDocumentTypeParamsSchema
+} from "../validation";
+import { uploadBuffer, deleteObject } from "../objectStorage";
+import { isTraderRole, withAutoStatus, logActivity, upload, paginationSchema } from "./shared";
+
+export function registerMarketRoutes(app: Express): void {
+  app.get("/api/market-categories", requiresAuth, async (_req, res) => {
+    try {
+      const categories = await storage.getAllMarketCategories();
+      res.json(categories);
+    } catch (error) {
+      console.error("Error fetching market categories:", error);
+      res.status(500).json({ error: "Failed to fetch market categories" });
+    }
+  });
+
+  app.get("/api/market-categories/:id", requiresAuth, validateParams(idParamsSchema), async (req, res) => {
+    try {
+      const category = await storage.getMarketCategoryById(req.params.id);
+      if (!category) {
+        return res.status(404).json({ error: "Market category not found" });
+      }
+      res.json(category);
+    } catch (error) {
+      console.error("Error fetching market category:", error);
+      res.status(500).json({ error: "Failed to fetch market category" });
+    }
+  });
+
+  app.post("/api/market-categories", requireStaff, async (req, res) => {
+    try {
+      const validatedData = sanitizeObject(insertMarketCategorySchema.parse(req.body));
+      const category = await storage.createMarketCategory(validatedData);
+      res.status(201).json(category);
+    } catch (error) {
+      console.error("Error creating market category:", error);
+      res.status(400).json({ error: "Invalid market category data" });
+    }
+  });
+
+  app.patch("/api/market-categories/:id", requireStaff, validateParams(idParamsSchema), async (req, res) => {
+    try {
+      const validatedData = sanitizeObject(insertMarketCategorySchema.partial().parse(req.body));
+      const category = await storage.updateMarketCategory(req.params.id, validatedData);
+      if (!category) {
+        return res.status(404).json({ error: "Market category not found" });
+      }
+      res.json(category);
+    } catch (error: any) {
+      console.error("Error updating market category:", error);
+      if (error.name === "ZodError") return res.status(400).json({ error: "Invalid data", details: error.errors });
+      res.status(500).json({ error: "Failed to update market category" });
+    }
+  });
+
+  app.delete("/api/market-categories/:id", requireStaff, validateParams(idParamsSchema), async (req, res) => {
+    try {
+      const success = await storage.deleteMarketCategory(req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Market category not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting market category:", error);
+      res.status(500).json({ error: "Failed to delete market category" });
+    }
+  });
+
+  app.post("/api/market-categories/:id/upload-document", requireStaff, validateParams(idParamsSchema), uploadLimiter, upload.single('file'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: "No file uploaded" });
+      }
+
+      const { documentType } = req.body;
+      if (!documentType || !['market_manual', 'code_of_conduct'].includes(documentType)) {
+        return res.status(400).json({ error: "documentType must be 'market_manual' or 'code_of_conduct'" });
+      }
+
+      const category = await storage.getMarketCategoryById(req.params.id);
+      if (!category) {
+        return res.status(404).json({ error: "Market category not found" });
+      }
+
+      const fileUrl = await uploadBuffer(req.file.buffer, req.file.originalname, req.file.mimetype);
+      const fileName = req.file.originalname;
+
+      const oldUrl = documentType === 'market_manual' ? category.marketManualUrl : category.codeOfConductUrl;
+      if (oldUrl && oldUrl.startsWith('/objects/')) {
+        try { await deleteObject(oldUrl); } catch (e) { /* ignore */ }
+      }
+
+      const updateData = documentType === 'market_manual'
+        ? { marketManualUrl: fileUrl, marketManualFileName: fileName }
+        : { codeOfConductUrl: fileUrl, codeOfConductFileName: fileName };
+
+      const updated = await storage.updateMarketCategory(req.params.id, updateData);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error uploading market category document:", error);
+      res.status(500).json({ error: "Failed to upload document" });
+    }
+  });
+
+  app.delete("/api/market-categories/:id/document/:documentType", requireStaff, validateParams(idAndDocumentTypeParamsSchema), async (req, res) => {
+    try {
+      const { documentType } = req.params;
+      if (!['market_manual', 'code_of_conduct'].includes(documentType)) {
+        return res.status(400).json({ error: "Invalid document type" });
+      }
+
+      const category = await storage.getMarketCategoryById(req.params.id);
+      if (!category) {
+        return res.status(404).json({ error: "Market category not found" });
+      }
+
+      const fileUrl = documentType === 'market_manual' ? category.marketManualUrl : category.codeOfConductUrl;
+      if (fileUrl && fileUrl.startsWith('/objects/')) {
+        try { await deleteObject(fileUrl); } catch (e) { /* ignore */ }
+      }
+
+      const updateData = documentType === 'market_manual'
+        ? { marketManualUrl: null, marketManualFileName: null }
+        : { codeOfConductUrl: null, codeOfConductFileName: null };
+
+      const updated = await storage.updateMarketCategory(req.params.id, updateData as any);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error deleting market category document:", error);
+      res.status(500).json({ error: "Failed to delete document" });
+    }
+  });
+
+  app.get("/api/markets", requiresAuth, async (req, res) => {
+    try {
+      const { limit, offset } = paginationSchema.parse(req.query);
+      const allMarkets = await storage.getAllMarkets(limit, offset);
+      res.json(allMarkets.map(withAutoStatus));
+    } catch (error) {
+      console.error("Error fetching markets:", error);
+      res.status(500).json({ error: "Failed to fetch markets" });
+    }
+  });
+
+  app.get("/api/markets/:id", requiresAuth, validateParams(idParamsSchema), async (req, res) => {
+    try {
+      const market = await storage.getMarketById(req.params.id);
+      if (!market) {
+        return res.status(404).json({ error: "Market not found" });
+      }
+      let category = null;
+      if (market.categoryId) {
+        category = await storage.getMarketCategoryById(market.categoryId);
+      }
+      res.json({
+        ...withAutoStatus(market),
+        categoryDetails: category ? {
+          marketManualUrl: category.marketManualUrl,
+          marketManualFileName: category.marketManualFileName,
+          codeOfConductUrl: category.codeOfConductUrl,
+          codeOfConductFileName: category.codeOfConductFileName,
+        } : null,
+      });
+    } catch (error) {
+      console.error("Error fetching market:", error);
+      res.status(500).json({ error: "Failed to fetch market" });
+    }
+  });
+
+  app.get("/api/markets/organiser/:organiserId", requireStaff, validateParams(organiserIdParamsSchema), async (req, res) => {
+    try {
+      const organiserMarkets = await storage.getMarketsByOrganiserId(req.params.organiserId);
+      res.json(organiserMarkets.map(withAutoStatus));
+    } catch (error) {
+      console.error("Error fetching organiser markets:", error);
+      res.status(500).json({ error: "Failed to fetch organiser markets" });
+    }
+  });
+
+  app.get("/api/markets/trader/:traderId", requiresAuth, validateParams(traderIdParamsSchema), enforceTraderScope(), async (req, res) => {
+    try {
+      const traderMarkets = await storage.getMarketsForTrader(req.params.traderId);
+      res.json(traderMarkets.map(withAutoStatus));
+    } catch (error) {
+      console.error("Error fetching trader markets:", error);
+      res.status(500).json({ error: "Failed to fetch trader markets" });
+    }
+  });
+
+  app.get("/api/markets/trader/:traderId/accepted", requiresAuth, validateParams(traderIdParamsSchema), enforceTraderScope(), async (req, res) => {
+    try {
+      const acceptedMarkets = await storage.getAcceptedMarketsForTrader(req.params.traderId);
+      const enrichedMarkets = await Promise.all(
+        acceptedMarkets.map(async (market) => {
+          let categoryDetails = null;
+          if (market.categoryId) {
+            const category = await storage.getMarketCategoryById(market.categoryId);
+            if (category) {
+              categoryDetails = {
+                marketManualUrl: category.marketManualUrl,
+                marketManualFileName: category.marketManualFileName,
+                codeOfConductUrl: category.codeOfConductUrl,
+                codeOfConductFileName: category.codeOfConductFileName,
+              };
+            }
+          }
+          return { ...withAutoStatus(market), categoryDetails };
+        })
+      );
+      res.json(enrichedMarkets);
+    } catch (error) {
+      console.error("Error fetching accepted markets:", error);
+      res.status(500).json({ error: "Failed to fetch accepted markets" });
+    }
+  });
+
+  app.get("/api/markets/trader/:traderId/relevant", requiresAuth, validateParams(traderIdParamsSchema), enforceTraderScope(), async (req, res) => {
+    try {
+      const relevantMarkets = await storage.getRelevantMarketsForTrader(req.params.traderId);
+      const enrichedMarkets = await Promise.all(
+        relevantMarkets.map(async ({ market, invitationStatus }) => {
+          let categoryDetails = null;
+          if (market.categoryId) {
+            const category = await storage.getMarketCategoryById(market.categoryId);
+            if (category) {
+              categoryDetails = {
+                marketManualUrl: category.marketManualUrl,
+                marketManualFileName: category.marketManualFileName,
+                codeOfConductUrl: category.codeOfConductUrl,
+                codeOfConductFileName: category.codeOfConductFileName,
+              };
+            }
+          }
+          return { ...withAutoStatus(market), categoryDetails, invitationStatus };
+        })
+      );
+      res.json(enrichedMarkets);
+    } catch (error) {
+      console.error("Error fetching relevant markets:", error);
+      res.status(500).json({ error: "Failed to fetch relevant markets" });
+    }
+  });
+
+  app.post("/api/markets", requireStaff, async (req, res) => {
+    try {
+      const validatedData = sanitizeObject(insertMarketSchema.parse(req.body));
+      const market = await storage.createMarket(validatedData);
+      await logActivity({
+        actionType: 'market_created',
+        description: `Market "${market.name}" created for ${market.date}`,
+        targetType: 'market',
+        targetId: market.id,
+        targetName: market.name,
+      });
+      res.status(201).json(withAutoStatus(market));
+    } catch (error) {
+      console.error("Error creating market:", error);
+      res.status(400).json({ error: "Invalid market data" });
+    }
+  });
+
+  app.patch("/api/markets/:id", requireStaff, validateParams(idParamsSchema), async (req, res) => {
+    try {
+      const validatedData = sanitizeObject(insertMarketSchema.partial().parse(req.body));
+      const market = await storage.updateMarket(req.params.id, validatedData);
+      if (!market) {
+        return res.status(404).json({ error: "Market not found" });
+      }
+      res.json(withAutoStatus(market));
+    } catch (error: any) {
+      console.error("Error updating market:", error);
+      if (error.name === "ZodError") return res.status(400).json({ error: "Invalid data", details: error.errors });
+      res.status(500).json({ error: "Failed to update market" });
+    }
+  });
+
+  app.get("/api/markets/:marketId/emergency-info", requiresAuth, validateParams(marketIdParamsSchema), async (req, res) => {
+    try {
+      const market = await storage.getMarketById(req.params.marketId);
+      if (!market) {
+        return res.status(404).json({ error: "Market not found" });
+      }
+      if (!market.categoryId) {
+        return res.json({ emergencyContacts: null, keyLocations: null, quickReference: null });
+      }
+      const category = await storage.getMarketCategoryById(market.categoryId);
+      if (!category) {
+        return res.json({ emergencyContacts: null, keyLocations: null, quickReference: null });
+      }
+      res.json({
+        emergencyContacts: category.emergencyContacts || null,
+        keyLocations: category.keyLocations || null,
+        quickReference: category.quickReference || null,
+      });
+    } catch (error) {
+      console.error("Error fetching emergency info:", error);
+      res.status(500).json({ error: "Failed to fetch emergency info" });
+    }
+  });
+
+  app.post("/api/markets/:id/cancel", requireOrganiser, validateParams(idParamsSchema), reauthLimiter, async (req, res) => {
+    try {
+      const cancelSchema = z.object({
+        password: z.string().min(1).max(128),
+        reason: z.string().max(2000).optional(),
+        sendMessage: z.boolean().optional(),
+        messageContent: z.string().max(5000).optional(),
+      });
+      const { password, reason, sendMessage, messageContent } = cancelSchema.parse(req.body);
+      const email = req.session.user!.email;
+
+      const result = await verifyAuth0Credentials(email, password);
+      if (!result.success) {
+        return res.status(403).json({ error: result.error || "Incorrect password" });
+      }
+
+      const market = await storage.updateMarket(req.params.id, {
+        status: "cancelled",
+        cancellationReason: reason || undefined,
+      });
+
+      if (!market) {
+        return res.status(404).json({ error: "Market not found" });
+      }
+
+      await logActivity({
+        actionType: 'market_cancelled',
+        description: `Market "${market.name}" cancelled${reason ? `: ${reason}` : ''}`,
+        targetType: 'market',
+        targetId: market.id,
+        targetName: market.name,
+      });
+
+      if (sendMessage && messageContent) {
+        const interestRequests = await storage.getInterestRequestsByMarketId(req.params.id);
+        const traderIdSet = new Set(
+          interestRequests
+            .filter((r) => r.status === "accepted")
+            .map((r) => r.traderId)
+        );
+        const acceptedTraderIds = Array.from(traderIdSet);
+
+        if (acceptedTraderIds.length > 0) {
+          const message = await storage.createMessage({
+            subject: `Event Cancelled: ${market.name}`,
+            content: messageContent,
+            category: "alert",
+            recipientCount: acceptedTraderIds.length,
+            status: "sent",
+            scheduledFor: null,
+            sentAt: new Date(),
+          });
+
+          for (const traderId of acceptedTraderIds) {
+            await storage.createTraderMessage({
+              traderId,
+              messageId: message.id,
+              isRead: false,
+              isAcknowledged: false,
+            });
+
+            await storage.createTraderNotification({
+              traderId,
+              type: "message",
+              title: "Event Cancelled",
+              content: `${market.name} has been cancelled`,
+              relatedId: message.id,
+              isRead: false,
+            });
+
+            io.to(`trader_${traderId}`).emit("message:created", { traderId, messageId: message.id });
+            io.to(`trader_${traderId}`).emit("notifications:updated", { type: "trader", traderId });
+          }
+        }
+      }
+
+      res.json(market);
+    } catch (error) {
+      console.error("Error cancelling market:", error);
+      res.status(500).json({ error: "Failed to cancel event" });
+    }
+  });
+
+  app.delete("/api/markets/:id", requireOrganiser, validateParams(idParamsSchema), async (req, res) => {
+    try {
+      const success = await storage.deleteMarket(req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Market not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting market:", error);
+      res.status(500).json({ error: "Failed to delete market" });
+    }
+  });
+
+  app.get("/api/markets/:marketId/documents", requiresAuth, validateParams(marketIdParamsSchema), async (req, res) => {
+    try {
+      const docs = await storage.getMarketDocuments(req.params.marketId);
+      res.json(docs);
+    } catch (error) {
+      console.error("Error fetching market documents:", error);
+      res.status(500).json({ error: "Failed to fetch market documents" });
+    }
+  });
+
+  app.post("/api/markets/:marketId/documents", requireStaff, validateParams(marketIdParamsSchema), uploadLimiter, upload.single('file'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: "No file uploaded" });
+      }
+      const { documentType } = req.body;
+      if (!documentType) {
+        return res.status(400).json({ error: "Document type is required" });
+      }
+      const fileUrl = await uploadBuffer(req.file.buffer, req.file.originalname, req.file.mimetype);
+      const doc = await storage.createMarketDocument({
+        marketId: req.params.marketId,
+        documentType,
+        fileName: req.file.originalname,
+        fileUrl,
+      });
+      res.status(201).json(doc);
+    } catch (error) {
+      console.error("Error uploading market document:", error);
+      res.status(500).json({ error: "Failed to upload market document" });
+    }
+  });
+
+  app.delete("/api/markets/:marketId/documents/:docId", requireStaff, validateParams(marketIdAndDocIdParamsSchema), async (req, res) => {
+    try {
+      const docs = await storage.getMarketDocuments(req.params.marketId);
+      const doc = docs.find(d => d.id === req.params.docId);
+      if (doc?.fileUrl?.startsWith('/objects/')) {
+        try { await deleteObject(doc.fileUrl); } catch (e) { /* ignore */ }
+      }
+      const success = await storage.deleteMarketDocument(req.params.docId);
+      if (!success) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting market document:", error);
+      res.status(500).json({ error: "Failed to delete market document" });
+    }
+  });
+
+  app.get("/api/categories", requiresAuth, async (_req, res) => {
+    try {
+      const categories = await storage.getAllMarketCategories();
+      res.json(categories);
+    } catch (error) {
+      console.error("Error fetching categories:", error);
+      res.status(500).json({ error: "Failed to fetch categories" });
+    }
+  });
+
+  app.get("/api/categories/:id", requiresAuth, validateParams(idParamsSchema), async (req, res) => {
+    try {
+      const category = await storage.getMarketCategoryById(req.params.id);
+      if (!category) {
+        return res.status(404).json({ error: "Category not found" });
+      }
+      res.json(category);
+    } catch (error) {
+      console.error("Error fetching category:", error);
+      res.status(500).json({ error: "Failed to fetch category" });
+    }
+  });
+
+  app.post("/api/categories", requireStaff, async (req, res) => {
+    try {
+      const validatedData = sanitizeObject(insertMarketCategorySchema.parse(req.body));
+      const category = await storage.createMarketCategory(validatedData);
+      res.status(201).json(category);
+    } catch (error) {
+      console.error("Error creating category:", error);
+      res.status(400).json({ error: "Invalid category data" });
+    }
+  });
+
+  app.get("/api/category-access", requireStaff, async (_req, res) => {
+    try {
+      res.set('Cache-Control', 'no-store');
+      const access = await storage.getAllCategoryAccess();
+      res.json(access);
+    } catch (error) {
+      console.error("Error fetching all category access:", error);
+      res.status(500).json({ error: "Failed to fetch category access" });
+    }
+  });
+
+  app.get("/api/category-access/trader/:traderId", requiresAuth, validateParams(traderIdParamsSchema), enforceTraderScope(), async (req, res) => {
+    try {
+      res.set('Cache-Control', 'no-store');
+      const access = await storage.getCategoryAccessByTraderId(req.params.traderId);
+      res.json(access);
+    } catch (error) {
+      console.error("Error fetching trader category access:", error);
+      res.status(500).json({ error: "Failed to fetch trader category access" });
+    }
+  });
+
+  app.get("/api/category-access/category/:categoryId", requireStaff, validateParams(categoryIdParamsSchema), async (req, res) => {
+    try {
+      const access = await storage.getCategoryAccessByCategoryId(req.params.categoryId);
+      res.json(access);
+    } catch (error) {
+      console.error("Error fetching category traders:", error);
+      res.status(500).json({ error: "Failed to fetch category traders" });
+    }
+  });
+
+  app.get("/api/categories/trader/:traderId", requiresAuth, validateParams(traderIdParamsSchema), enforceTraderScope(), async (req, res) => {
+    try {
+      const categories = await storage.getCategoriesForTrader(req.params.traderId);
+      res.json(categories);
+    } catch (error) {
+      console.error("Error fetching trader categories:", error);
+      res.status(500).json({ error: "Failed to fetch trader categories" });
+    }
+  });
+
+  app.post("/api/category-access", requireStaff, async (req, res) => {
+    try {
+      const validatedData = sanitizeObject(insertTraderCategoryAccessSchema.parse(req.body));
+      const access = await storage.createCategoryAccess(validatedData);
+      res.status(201).json(access);
+    } catch (error) {
+      console.error("Error creating category access:", error);
+      res.status(400).json({ error: "Invalid category access data" });
+    }
+  });
+
+  app.delete("/api/category-access/trader/:traderId/category/:categoryId", requireStaff, validateParams(traderIdAndCategoryIdParamsSchema), async (req, res) => {
+    try {
+      const success = await storage.deleteCategoryAccess(req.params.traderId, req.params.categoryId);
+      if (!success) {
+        return res.status(404).json({ error: "Category access not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting category access:", error);
+      res.status(500).json({ error: "Failed to delete category access" });
+    }
+  });
+
+  app.get("/api/stalls/category/:categoryId", requiresAuth, validateParams(categoryIdParamsSchema), async (req, res) => {
+    try {
+      res.set('Cache-Control', 'no-store');
+      const stallsList = await storage.getStallsByCategoryId(req.params.categoryId);
+      if (isTraderRole(req)) {
+        const myId = req.session.user!.entityId;
+        const sanitized = stallsList.map(stall => {
+          if (stall.traderId && stall.traderId !== myId) {
+            return { ...stall, traderId: null, traderName: null };
+          }
+          return stall;
+        });
+        return res.json(sanitized);
+      }
+      res.json(stallsList);
+    } catch (error) {
+      console.error("Error fetching stalls:", error);
+      res.status(500).json({ error: "Failed to fetch stalls" });
+    }
+  });
+
+  app.get("/api/stalls/:id", requiresAuth, validateParams(idParamsSchema), async (req, res) => {
+    try {
+      const stall = await storage.getStallById(req.params.id);
+      if (!stall) {
+        return res.status(404).json({ error: "Stall not found" });
+      }
+      if (isTraderRole(req) && stall.traderId && stall.traderId !== req.session.user!.entityId) {
+        return res.json({ ...stall, traderId: null, traderName: null });
+      }
+      res.json(stall);
+    } catch (error) {
+      console.error("Error fetching stall:", error);
+      res.status(500).json({ error: "Failed to fetch stall" });
+    }
+  });
+
+  app.post("/api/stalls", requireStaff, async (req, res) => {
+    try {
+      const validatedData = sanitizeObject(insertStallSchema.parse(req.body));
+      const stall = await storage.createStall(validatedData);
+      res.status(201).json(stall);
+    } catch (error) {
+      console.error("Error creating stall:", error);
+      res.status(400).json({ error: "Invalid stall data" });
+    }
+  });
+
+  app.patch("/api/stalls/:id", requireStaff, validateParams(idParamsSchema), async (req, res) => {
+    try {
+      const updateSchema = insertStallSchema.partial();
+      const validatedData = sanitizeObject(updateSchema.parse(req.body));
+      const stall = await storage.updateStall(req.params.id, validatedData);
+      if (!stall) {
+        return res.status(404).json({ error: "Stall not found" });
+      }
+      res.json(stall);
+    } catch (error) {
+      console.error("Error updating stall:", error);
+      res.status(400).json({ error: "Invalid stall data" });
+    }
+  });
+
+  app.delete("/api/stalls/:id", requireStaff, validateParams(idParamsSchema), async (req, res) => {
+    try {
+      const success = await storage.deleteStall(req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Stall not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting stall:", error);
+      res.status(500).json({ error: "Failed to delete stall" });
+    }
+  });
+}
