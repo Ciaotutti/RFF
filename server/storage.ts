@@ -56,7 +56,8 @@ import {
   type PushSubscription, type InsertPushSubscription,
 } from "@shared/schema";
 import { db as defaultDb, getDb } from "./db";
-import { eq, or, ilike, sql, inArray, and, desc, lt } from "drizzle-orm";
+import { eq, or, ilike, sql, inArray, and, desc, lt, isNotNull } from "drizzle-orm";
+import { hashToken } from "./utils/tokenHash";
 import { cache, CACHE_KEYS, CACHE_TTL } from "./cache";
 
 function db() {
@@ -77,7 +78,7 @@ export interface IStorage {
   getTraderByAuth0UserId(auth0UserId: string): Promise<Trader | undefined>;
   getTraderByInviteToken(token: string): Promise<Trader | undefined>;
   createTrader(trader: InsertTrader): Promise<Trader>;
-  updateTrader(id: string, trader: Partial<InsertTrader>): Promise<Trader | undefined>;
+  updateTrader(id: string, trader: Partial<InsertTrader> & { inviteToken?: string | null }): Promise<Trader | undefined>;
   deleteTrader(id: string): Promise<boolean>;
   searchTraders(query: string): Promise<Trader[]>;
 
@@ -250,7 +251,7 @@ export interface IStorage {
   getStaffMemberByInviteToken(token: string): Promise<StaffMember | undefined>;
   getStaffMemberByAuth0UserId(auth0UserId: string): Promise<StaffMember | undefined>;
   createStaffMember(staff: InsertStaffMember): Promise<StaffMember>;
-  updateStaffMember(id: string, staff: Partial<InsertStaffMember>): Promise<StaffMember | undefined>;
+  updateStaffMember(id: string, staff: Partial<InsertStaffMember> & { inviteToken?: string | null }): Promise<StaffMember | undefined>;
   deleteStaffMember(id: string): Promise<boolean>;
 
   // Cross-table email uniqueness check
@@ -375,7 +376,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getTraderByInviteToken(token: string): Promise<Trader | undefined> {
-    const [trader] = await db().select().from(traders).where(eq(traders.inviteToken, token));
+    const hashed = hashToken(token);
+    const [trader] = await db().select().from(traders).where(eq(traders.inviteToken, hashed));
     return trader || undefined;
   }
 
@@ -384,7 +386,7 @@ export class DatabaseStorage implements IStorage {
     return newTrader;
   }
 
-  async updateTrader(id: string, trader: Partial<InsertTrader>): Promise<Trader | undefined> {
+  async updateTrader(id: string, trader: Partial<InsertTrader> & { inviteToken?: string | null }): Promise<Trader | undefined> {
     const [updated] = await db()
       .update(traders)
       .set({ ...trader, updatedAt: new Date() })
@@ -1580,7 +1582,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getStaffMemberByInviteToken(token: string): Promise<StaffMember | undefined> {
-    const [staff] = await db().select().from(staffMembers).where(eq(staffMembers.inviteToken, token));
+    const hashed = hashToken(token);
+    const [staff] = await db().select().from(staffMembers).where(eq(staffMembers.inviteToken, hashed));
     return staff || undefined;
   }
 
@@ -1594,7 +1597,7 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
-  async updateStaffMember(id: string, staff: Partial<InsertStaffMember>): Promise<StaffMember | undefined> {
+  async updateStaffMember(id: string, staff: Partial<InsertStaffMember> & { inviteToken?: string | null }): Promise<StaffMember | undefined> {
     const [updated] = await db()
       .update(staffMembers)
       .set({ ...staff, updatedAt: new Date() })
@@ -1871,17 +1874,20 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createPasswordResetToken(email: string, token: string, expiresAt: Date): Promise<PasswordResetToken> {
-    const [result] = await db().insert(passwordResetTokens).values({ email, token, expiresAt }).returning();
+    const hashed = hashToken(token);
+    const [result] = await db().insert(passwordResetTokens).values({ email, token: hashed, expiresAt }).returning();
     return result;
   }
 
   async getPasswordResetToken(token: string): Promise<PasswordResetToken | undefined> {
-    const [result] = await db().select().from(passwordResetTokens).where(eq(passwordResetTokens.token, token));
+    const hashed = hashToken(token);
+    const [result] = await db().select().from(passwordResetTokens).where(eq(passwordResetTokens.token, hashed));
     return result || undefined;
   }
 
   async markPasswordResetTokenUsed(token: string): Promise<void> {
-    await db().update(passwordResetTokens).set({ usedAt: new Date() }).where(eq(passwordResetTokens.token, token));
+    const hashed = hashToken(token);
+    await db().update(passwordResetTokens).set({ usedAt: new Date(), token: null }).where(eq(passwordResetTokens.token, hashed));
   }
 
   async deleteExpiredPasswordResetTokens(): Promise<void> {

@@ -119,6 +119,7 @@ async function logActivity(data: Omit<InsertActivityLog, 'actorType'> & { actorT
 import multer from "multer";
 import path from "path";
 import fs from "fs";
+import { hashToken } from "./utils/tokenHash";
 
 // Configure multer for file uploads
 const uploadsDir = path.join(process.cwd(), 'uploads');
@@ -275,7 +276,8 @@ export async function registerRoutes(
       }
 
       const crypto = await import("crypto");
-      const inviteToken = crypto.randomBytes(32).toString("hex");
+      const rawInviteToken = crypto.randomBytes(32).toString("hex");
+      const inviteToken = hashToken(rawInviteToken);
 
       const newStaff = await storage.createStaffMember({
         name,
@@ -2188,8 +2190,8 @@ export async function registerRoutes(
       if (subTags) traderData.subTags = typeof subTags === 'string' ? subTags : JSON.stringify(subTags);
 
       const crypto = await import("crypto");
-      const inviteToken = crypto.randomBytes(32).toString("hex");
-      traderData.inviteToken = inviteToken;
+      const rawInviteToken = crypto.randomBytes(32).toString("hex");
+      traderData.inviteToken = hashToken(rawInviteToken);
       traderData.inviteStatus = "pending";
 
       const existingTrader = await storage.getTraderByEmail(application.email);
@@ -2207,7 +2209,7 @@ export async function registerRoutes(
           to: application.email,
           traderName: application.contactName,
           businessName: application.companyName,
-          inviteToken,
+          inviteToken: rawInviteToken,
         });
       } catch (emailError) {
         console.error("Failed to send trader invite email:", emailError);
@@ -2234,18 +2236,19 @@ export async function registerRoutes(
       if (!trader) {
         return res.status(404).json({ error: "Trader not found" });
       }
-      if (!trader.inviteToken) {
-        return res.status(400).json({ error: "No invite token found for this trader" });
-      }
       if (trader.inviteStatus === "accepted") {
         return res.status(400).json({ error: "This trader has already accepted their invite" });
       }
+
+      const crypto = await import("crypto");
+      const rawInviteToken = crypto.randomBytes(32).toString("hex");
+      await storage.updateTrader(trader.id, { inviteToken: hashToken(rawInviteToken) });
 
       await sendTraderInviteEmail({
         to: trader.email,
         traderName: trader.contactName,
         businessName: trader.businessName,
-        inviteToken: trader.inviteToken,
+        inviteToken: rawInviteToken,
       });
 
       res.json({ message: "Invite email resent successfully" });
@@ -3857,8 +3860,9 @@ export async function registerRoutes(
       }
 
       const crypto = await import("crypto");
-      const inviteToken = crypto.randomBytes(32).toString("hex");
-      const data = insertStaffMemberSchema.parse({ ...sanitizeObject(staffInput), inviteToken });
+      const rawInviteToken = crypto.randomBytes(32).toString("hex");
+      const hashedInviteToken = hashToken(rawInviteToken);
+      const data = insertStaffMemberSchema.parse({ ...sanitizeObject(staffInput), inviteToken: hashedInviteToken });
       const staff = await storage.createStaffMember(data);
 
       try {
@@ -3866,7 +3870,7 @@ export async function registerRoutes(
           to: staff.email,
           staffName: staff.name,
           role: staff.role,
-          inviteToken: staff.inviteToken,
+          inviteToken: rawInviteToken,
         });
       } catch (emailError) {
         console.error("Failed to send invite email (staff still created):", emailError);
@@ -4015,6 +4019,7 @@ export async function registerRoutes(
         auth0UserId,
         inviteStatus: "accepted",
         profileCompleted: true,
+        inviteToken: null,
       });
       res.json(updated);
     } catch (error: any) {
@@ -4090,6 +4095,7 @@ export async function registerRoutes(
         auth0UserId,
         inviteStatus: "accepted",
         status: "active",
+        inviteToken: null,
       });
 
       await logActivity({

@@ -1255,7 +1255,7 @@ export const staffMembers = pgTable("staff_members", {
   canApproveDocuments: boolean("can_approve_documents").notNull().default(false),
   canManageWaitlist: boolean("can_manage_waitlist").notNull().default(false),
   canManageMarkets: boolean("can_manage_markets").notNull().default(false),
-  inviteToken: text("invite_token").notNull().unique(),
+  inviteToken: text("invite_token").unique(),
   inviteStatus: text("invite_status").notNull().default("pending"), // 'pending' | 'accepted'
   profileCompleted: boolean("profile_completed").notNull().default(false),
   auth0UserId: text("auth0_user_id"),
@@ -1547,7 +1547,7 @@ export type PushSubscription = typeof pushSubscriptions.$inferSelect;
 export const passwordResetTokens = pgTable("password_reset_tokens", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   email: text("email").notNull(),
-  token: text("token").notNull().unique(),
+  token: text("token").unique(),
   expiresAt: timestamp("expires_at").notNull(),
   usedAt: timestamp("used_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
