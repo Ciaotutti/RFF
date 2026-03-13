@@ -6,9 +6,11 @@ import { Badge } from "@/components/ui/badge";
 import { useState, useEffect } from "react";
 import { 
   Users, 
-  Calendar, 
+  Calendar,
+  CalendarDays,
   FileCheck, 
   AlertCircle,
+  AlertTriangle,
   Clock,
   Loader2,
   ExternalLink,
@@ -329,51 +331,57 @@ export default function OrganiserDashboard() {
           </div>
         )}
 
-        {/* Stat Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <Link href="/organiser/traders" className="block">
-            <Card className="shadow-sm border border-primary/15 bg-primary/[0.04] hover:shadow-md hover:border-primary/30 transition-all cursor-pointer border-t-[3px] border-t-primary/40" data-testid="card-total-traders">
-              <CardContent className="p-5">
-                <div className="text-2xl font-bold text-primary" data-testid="text-total-traders-count">{totalTraders}</div>
-                <p className="text-xs text-muted-foreground mt-0.5">Total Traders</p>
-              </CardContent>
-            </Card>
-          </Link>
-          
-          <Link href="/organiser/approvals" className="block">
-            <Card className="shadow-sm border border-secondary/20 bg-secondary/[0.06] hover:shadow-md hover:border-secondary/40 transition-all cursor-pointer border-t-[3px] border-t-secondary/50" data-testid="card-pending-approvals">
-              <CardContent className="p-5">
-                <div className="text-2xl font-bold text-secondary" data-testid="text-pending-count">{documentStats.pending}</div>
-                <p className="text-xs text-muted-foreground mt-0.5">Pending Approvals</p>
-              </CardContent>
-            </Card>
-          </Link>
-          
-          <Link href="/organiser/events" className="block">
-            <Card className="shadow-sm border border-chart-3/15 bg-chart-3/[0.04] hover:shadow-md hover:border-chart-3/30 transition-all cursor-pointer border-t-[3px] border-t-chart-3/40" data-testid="card-upcoming-events">
-              <CardContent className="p-5">
-                <div className="text-2xl font-bold text-chart-3" data-testid="text-events-count">{upcomingEvents}</div>
-                <p className="text-xs text-muted-foreground mt-0.5 truncate">
+        {/* Stats Bar */}
+        <Card className="shadow-sm overflow-hidden">
+          <div className="flex flex-wrap">
+            <Link href="/organiser/traders" className="flex-1 min-w-[50%] md:min-w-0 p-4 flex items-center gap-3 hover:bg-muted/50 transition-colors cursor-pointer border-b md:border-b-0 md:border-r border-border" data-testid="card-total-traders">
+              <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                <Users className="h-5 w-5 text-primary" />
+              </div>
+              <div>
+                <div className="text-xl font-bold text-foreground leading-none" data-testid="text-total-traders-count">{totalTraders}</div>
+                <p className="text-xs text-muted-foreground mt-0.5">Traders</p>
+              </div>
+            </Link>
+            
+            <Link href="/organiser/approvals" className="flex-1 min-w-[50%] md:min-w-0 p-4 flex items-center gap-3 hover:bg-muted/50 transition-colors cursor-pointer border-b md:border-b-0 md:border-r border-border" data-testid="card-pending-approvals">
+              <div className="h-10 w-10 rounded-full bg-secondary/10 flex items-center justify-center shrink-0">
+                <Clock className="h-5 w-5 text-secondary" />
+              </div>
+              <div>
+                <div className="text-xl font-bold text-foreground leading-none" data-testid="text-pending-count">{documentStats.pending}</div>
+                <p className="text-xs text-muted-foreground mt-0.5">Pending</p>
+              </div>
+            </Link>
+            
+            <Link href="/organiser/events" className="flex-1 min-w-[50%] md:min-w-0 p-4 flex items-center gap-3 hover:bg-muted/50 transition-colors cursor-pointer border-b md:border-b-0 md:border-r border-border" data-testid="card-upcoming-events">
+              <div className="h-10 w-10 rounded-full bg-chart-3/10 flex items-center justify-center shrink-0">
+                <CalendarDays className="h-5 w-5 text-chart-3" />
+              </div>
+              <div>
+                <div className="text-xl font-bold text-foreground leading-none" data-testid="text-events-count">{upcomingEvents}</div>
+                <p className="text-xs text-muted-foreground mt-0.5 truncate max-w-[100px]">
                   {(() => {
                     const nextMarket = markets
                       .filter(m => m.status === 'upcoming')
                       .sort((a, b) => a.date.localeCompare(b.date))[0];
-                    return nextMarket ? `Next: ${nextMarket.name}` : 'No upcoming events';
+                    return nextMarket ? `Next: ${nextMarket.name}` : 'Next Market';
                   })()}
                 </p>
-              </CardContent>
-            </Card>
-          </Link>
-          
-          <Link href="/organiser/approvals" className="block">
-            <Card className={`shadow-sm border hover:shadow-md transition-all cursor-pointer border-t-[3px] ${documentStats.expired > 0 ? 'border-destructive/20 bg-destructive/[0.04] border-t-destructive/40 hover:border-destructive/40' : 'border-chart-4/15 bg-chart-4/[0.04] border-t-chart-4/40 hover:border-chart-4/30'}`} data-testid="card-compliance-alerts">
-              <CardContent className="p-5">
-                <div className={`text-2xl font-bold ${documentStats.expired > 0 ? 'text-destructive' : 'text-chart-4'}`} data-testid="text-expired-count">{documentStats.expired}</div>
-                <p className="text-xs text-muted-foreground mt-0.5">Compliance Alerts</p>
-              </CardContent>
-            </Card>
-          </Link>
-        </div>
+              </div>
+            </Link>
+            
+            <Link href="/organiser/approvals" className="flex-1 min-w-[50%] md:min-w-0 p-4 flex items-center gap-3 hover:bg-muted/50 transition-colors cursor-pointer" data-testid="card-compliance-alerts">
+              <div className={`h-10 w-10 rounded-full flex items-center justify-center shrink-0 ${documentStats.expired > 0 ? 'bg-destructive/10' : 'bg-chart-4/10'}`}>
+                <AlertTriangle className={`h-5 w-5 ${documentStats.expired > 0 ? 'text-destructive' : 'text-chart-4'}`} />
+              </div>
+              <div>
+                <div className={`text-xl font-bold leading-none ${documentStats.expired > 0 ? 'text-destructive' : 'text-foreground'}`} data-testid="text-expired-count">{documentStats.expired}</div>
+                <p className="text-xs text-muted-foreground mt-0.5">Alerts</p>
+              </div>
+            </Link>
+          </div>
+        </Card>
 
         {/* Calendar Preview */}
         <Card className="shadow-sm border-l-4 border-l-primary/30 overflow-hidden">
