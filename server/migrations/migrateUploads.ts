@@ -9,14 +9,18 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 export async function migrateUploadsToObjectStorage(db: NodePgDatabase<typeof schema>) {
   const uploadsDir = path.join(process.cwd(), "uploads");
   if (!fs.existsSync(uploadsDir)) {
-    console.log("[migration] No uploads/ directory found, skipping file migration.");
     return;
   }
 
+  const compDocs = await db.select().from(complianceDocuments).where(like(complianceDocuments.fileUrl, "/uploads/%"));
+  const mktDocsCheck = await db.select().from(marketDocuments).where(like(marketDocuments.fileUrl, "/uploads/%"));
+  if (compDocs.length === 0 && mktDocsCheck.length === 0) {
+    return;
+  }
+
+  console.log("[migration] Found legacy /uploads/ references, migrating to Object Storage...");
   let migratedCount = 0;
   let errorCount = 0;
-
-  const compDocs = await db.select().from(complianceDocuments).where(like(complianceDocuments.fileUrl, "/uploads/%"));
   for (const doc of compDocs) {
     try {
       const filename = path.basename(doc.fileUrl);
@@ -36,8 +40,7 @@ export async function migrateUploadsToObjectStorage(db: NodePgDatabase<typeof sc
     }
   }
 
-  const mktDocs = await db.select().from(marketDocuments).where(like(marketDocuments.fileUrl, "/uploads/%"));
-  for (const doc of mktDocs) {
+  for (const doc of mktDocsCheck) {
     try {
       const filename = path.basename(doc.fileUrl);
       const filePath = path.join(uploadsDir, filename);
