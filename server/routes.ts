@@ -2966,6 +2966,9 @@ export async function registerRoutes(
       }
       if (isTraderRole(req) && existingDoc.traderId !== req.session.user!.entityId) return denyAccess(res);
       
+      if (existingDoc.fileUrl?.startsWith("/objects/")) {
+        try { await deleteObject(existingDoc.fileUrl); } catch (e) { /* ignore - DB cleanup still proceeds */ }
+      }
       const success = await storage.deleteDocument(req.params.id);
       if (!success) {
         return res.status(404).json({ error: "Document not found" });

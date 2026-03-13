@@ -194,7 +194,10 @@ app.get('/objects/*', requiresAuth, rlsMiddleware, async (req, res) => {
     }
 
     await streamToResponse(objectPath, res);
-  } catch (error) {
+  } catch (error: any) {
+    if (error?.code === 404) {
+      return res.status(404).json({ error: "File not found" });
+    }
     console.error("Error serving uploaded file:", error);
     res.status(500).json({ error: "Failed to serve file" });
   }
