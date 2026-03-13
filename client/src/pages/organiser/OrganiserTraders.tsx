@@ -431,136 +431,110 @@ export default function OrganiserTraders() {
                 </div>
               </div>
 
-              <div className="hidden md:block p-5">
-                <div className="flex flex-row gap-6">
-                
-                  <div className="w-[280px] shrink-0">
-                    <div className="flex items-start justify-between mb-2">
-                      <Link href={`/organiser/traders/${trader.id}`}>
-                        <h3 className="text-lg font-bold text-gray-900 hover:text-primary cursor-pointer transition-colors">
-                          {trader.businessName}
-                        </h3>
-                      </Link>
-                    </div>
-                    
-                    <div className="flex items-start gap-2 mb-4 flex-wrap">
-                      <Badge variant="outline" className="bg-slate-50 text-slate-600 font-normal whitespace-normal text-left leading-snug w-fit">
-                        {trader.category}
-                      </Badge>
-                      {getStatusBadge(trader.status)}
-                    </div>
-
-                    <div className="space-y-1.5 text-sm text-muted-foreground">
-                      {(trader.contactNames && trader.contactNames.length > 0 ? trader.contactNames : [trader.contactName]).map((name, idx) => (
-                        <div key={idx} className="flex items-center gap-2" data-testid={`contact-row-${trader.id}-${idx}`}>
-                          <div className="h-6 w-6 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 text-xs shrink-0">
-                            {name.charAt(0)}
-                          </div>
-                          <div className="min-w-0">
-                            <span className="font-medium text-slate-700 block text-sm truncate" data-testid={`text-contact-name-${trader.id}-${idx}`}>{name}</span>
-                            {trader.emails && trader.emails[idx] && (
-                              <span className="text-xs text-muted-foreground truncate block" data-testid={`text-contact-email-${trader.id}-${idx}`}>{trader.emails[idx]}</span>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
+              <div className="hidden md:block px-4 py-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-center gap-2 min-w-0 shrink">
+                    <Link href={`/organiser/traders/${trader.id}`}>
+                      <h3 className="text-sm font-semibold text-gray-900 hover:text-primary cursor-pointer transition-colors truncate max-w-[200px]" data-testid={`text-business-name-desktop-${trader.id}`}>
+                        {trader.businessName}
+                      </h3>
+                    </Link>
+                    <Badge variant="outline" className="bg-slate-50 text-slate-600 font-normal text-xs shrink-0">
+                      {trader.category}
+                    </Badge>
+                    {getStatusBadge(trader.status)}
+                    <div className="shrink-0" title="Compliance Status">{getComplianceIcon(trader)}</div>
                   </div>
 
-                  <div className="flex-1 border-l border-dashed border-slate-200 pl-6 min-h-[100px]">
-                    <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3 flex items-center gap-2">
-                      <MapPin className="w-3 h-3" /> Market Access Permissions
-                    </h4>
-                    
+                  <div className="flex items-center gap-1.5 text-sm text-muted-foreground shrink-0">
                     {(() => {
-                      const traderCategories = getTraderCategories(trader.id);
-                      if (traderCategories.length === 0) {
-                        return <div className="text-sm text-slate-400 italic py-2">No markets assigned</div>;
-                      }
-                      if (traderCategories.length === marketCategories.length && marketCategories.length > 0) {
-                        return (
-                          <div className="p-3 bg-gradient-to-r from-purple-50 to-white border border-purple-100 rounded-md inline-flex items-center gap-3">
-                            <div className="h-8 w-8 rounded-full bg-purple-100 flex items-center justify-center text-purple-600">
-                              <CheckCircle2 className="h-5 w-5" />
-                            </div>
-                            <div>
-                              <p className="text-sm font-semibold text-purple-900">All Markets Access</p>
-                              <p className="text-xs text-purple-600">Full trading privileges approved</p>
-                            </div>
-                          </div>
-                        );
-                      }
+                      const names = trader.contactNames && trader.contactNames.length > 0 ? trader.contactNames : [trader.contactName];
+                      const primaryName = names[0];
                       return (
-                        <div className="flex flex-wrap gap-2">
-                          {traderCategories.map(cat => (
-                            <div key={cat.id} className="group bg-white border border-slate-200 hover:border-blue-300 hover:bg-blue-50/50 rounded-md px-3 py-2 transition-all cursor-default">
-                              <div className="flex items-center gap-2">
-                                <MapPin className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-500 shrink-0" />
-                                <span className="text-sm font-medium text-slate-700 group-hover:text-blue-700 whitespace-nowrap">{cat.name}</span>
-                              </div>
-                            </div>
-                          ))}
+                        <div className="flex items-center gap-1.5" data-testid={`contact-row-${trader.id}-0`}>
+                          <div className="h-5 w-5 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 text-[10px] shrink-0">
+                            {primaryName.charAt(0)}
+                          </div>
+                          <span className="font-medium text-slate-700 text-xs truncate max-w-[120px]" data-testid={`text-contact-name-${trader.id}-0`}>{primaryName}</span>
+                          {names.length > 1 && <span className="text-xs text-slate-400">+{names.length - 1}</span>}
                         </div>
                       );
                     })()}
                   </div>
 
-                  <div className="w-[200px] shrink-0 flex flex-col justify-between border-l border-slate-100 pl-6">
-                    <div>
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-xs text-muted-foreground">Compliance</span>
-                        <div title="Compliance Status">{getComplianceIcon(trader)}</div>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs text-muted-foreground">Markets</span>
-                        <span className="text-sm font-semibold">{getMarketCount(trader.id)}</span>
-                      </div>
-                    </div>
-
-                    <div className="flex justify-end mt-4 pt-4 border-t border-slate-50">
-                      <div className="flex gap-2">
-                        <Link href={`/organiser/traders/${trader.id}`}>
-                          <Button variant="outline" size="sm" className="h-8 text-xs">
-                            Profile
-                          </Button>
-                        </Link>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                              <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem asChild>
-                              <Link href={`/organiser/traders/${trader.id}`} className="cursor-pointer">
-                                 View Full Profile
-                              </Link>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => setLocation(`/organiser/traders/${trader.id}?tab=documents`)} data-testid={`action-view-docs-desktop-${trader.id}`}>
-                              <FileText className="h-4 w-4 mr-2" />
-                              View Documents
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => { setHistoryLogTrader(trader); setHistoryLogOpen(true); }} data-testid={`action-history-desktop-${trader.id}`}>
-                              <History className="h-4 w-4 mr-2" />
-                              History Log
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              className={trader.status === 'suspended' ? "text-emerald-600" : "text-destructive"}
-                              onClick={() => { setSuspendTarget(trader); setSuspendDialogOpen(true); }}
-                              data-testid={`action-suspend-desktop-${trader.id}`}
-                            >
-                              {trader.status === 'suspended' ? <RotateCcw className="h-4 w-4 mr-2" /> : <Ban className="h-4 w-4 mr-2" />}
-                              {trader.status === 'suspended' ? 'Unsuspend Trader' : 'Suspend Trader'}
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                    </div>
+                  <div className="flex items-center gap-1.5 ml-auto shrink-0" data-testid={`market-chips-desktop-${trader.id}`}>
+                    {(() => {
+                      const traderCategories = getTraderCategories(trader.id);
+                      if (traderCategories.length === 0) {
+                        return <span className="text-xs text-slate-400 italic">No markets</span>;
+                      }
+                      if (traderCategories.length === marketCategories.length && marketCategories.length > 0) {
+                        return (
+                          <div className="flex items-center gap-1.5 bg-purple-50 border border-purple-100 rounded px-2 py-1">
+                            <CheckCircle2 className="h-3.5 w-3.5 text-purple-600" />
+                            <span className="text-xs font-medium text-purple-700">All Markets</span>
+                          </div>
+                        );
+                      }
+                      return (
+                        <>
+                          {traderCategories.slice(0, 2).map(cat => (
+                            <div key={cat.id} className="bg-white border border-slate-200 rounded px-2 py-1 text-xs text-slate-600 truncate max-w-[100px]">
+                              {cat.name}
+                            </div>
+                          ))}
+                          {traderCategories.length > 2 && (
+                            <span className="text-xs text-slate-400">+{traderCategories.length - 2}</span>
+                          )}
+                        </>
+                      );
+                    })()}
                   </div>
 
+                  <div className="flex items-center gap-1.5 shrink-0" data-testid={`text-market-count-desktop-${trader.id}`}>
+                    <span className="text-xs text-muted-foreground"><MapPin className="w-3 h-3 inline" /> {getMarketCount(trader.id)}</span>
+                  </div>
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Link href={`/organiser/traders/${trader.id}`}>
+                      <Button variant="outline" size="sm" className="h-7 text-xs px-2.5" data-testid={`button-profile-desktop-${trader.id}`}>
+                        Profile
+                      </Button>
+                    </Link>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="sm" className="h-7 w-7 p-0" data-testid={`button-more-actions-desktop-${trader.id}`}>
+                          <MoreHorizontal className="h-3.5 w-3.5" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem asChild>
+                          <Link href={`/organiser/traders/${trader.id}`} className="cursor-pointer">
+                             View Full Profile
+                          </Link>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setLocation(`/organiser/traders/${trader.id}?tab=documents`)} data-testid={`action-view-docs-desktop-${trader.id}`}>
+                          <FileText className="h-4 w-4 mr-2" />
+                          View Documents
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => { setHistoryLogTrader(trader); setHistoryLogOpen(true); }} data-testid={`action-history-desktop-${trader.id}`}>
+                          <History className="h-4 w-4 mr-2" />
+                          History Log
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          className={trader.status === 'suspended' ? "text-emerald-600" : "text-destructive"}
+                          onClick={() => { setSuspendTarget(trader); setSuspendDialogOpen(true); }}
+                          data-testid={`action-suspend-desktop-${trader.id}`}
+                        >
+                          {trader.status === 'suspended' ? <RotateCcw className="h-4 w-4 mr-2" /> : <Ban className="h-4 w-4 mr-2" />}
+                          {trader.status === 'suspended' ? 'Unsuspend Trader' : 'Suspend Trader'}
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
                 </div>
               </div>
             </div>
