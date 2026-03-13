@@ -311,47 +311,77 @@ export default function OrganiserDashboard() {
           <p className="text-sm text-primary-foreground/70 hidden md:block">{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
         </div>
 
-        {/* Stats Strip */}
-        <div className="grid grid-cols-2 md:grid-cols-4 bg-muted/20 rounded-lg overflow-hidden">
-            <div className="flex justify-center border-r border-b md:border-b-0 border-border/40">
-              <Link href="/organiser/traders" className="inline-flex items-center gap-1.5 py-2.5 hover:bg-muted/40 transition-colors w-full justify-center" data-testid="card-total-traders">
-                <Users className="h-3.5 w-3.5 text-primary" />
-                <span className="text-sm font-semibold text-foreground" data-testid="text-total-traders-count">{totalTraders}</span>
-                <span className="text-xs text-muted-foreground">Traders</span>
-              </Link>
+        {attentionItems > 0 && (
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-lg border border-amber-200 bg-amber-50/60 px-4 py-3">
+            <div className="flex items-center gap-3 flex-1 min-w-0">
+              <div className="flex items-center justify-center h-8 w-8 rounded-full bg-amber-100 text-amber-700 shrink-0">
+                <Bell className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-amber-900">{attentionItems} items needing attention</p>
+                <p className="text-xs text-amber-700">{documentStats.pending} pending approvals, {documentStats.expired} expired documents</p>
+              </div>
             </div>
+            <Link href="/organiser/approvals">
+              <Button size="sm" className="bg-primary hover:bg-primary/90 w-full sm:w-auto" data-testid="button-review-now">
+                Review Now
+                <ChevronRight className="h-4 w-4 ml-1" />
+              </Button>
+            </Link>
+          </div>
+        )}
 
-            <div className="flex justify-center border-b md:border-b-0 md:border-r border-border/40">
-              <Link href="/organiser/approvals" className="inline-flex items-center gap-1.5 py-2.5 hover:bg-muted/40 transition-colors w-full justify-center" data-testid="card-pending-approvals">
-                <Clock className="h-3.5 w-3.5 text-secondary" />
-                <span className="text-sm font-semibold text-foreground" data-testid="text-pending-count">{documentStats.pending}</span>
-                <span className="text-xs text-muted-foreground">Pending</span>
-              </Link>
-            </div>
-
-            <div className="flex justify-center border-r border-border/40">
-              <Link href="/organiser/events" className="inline-flex items-center gap-1.5 py-2.5 hover:bg-muted/40 transition-colors w-full justify-center" data-testid="card-upcoming-events">
-                <CalendarDays className="h-3.5 w-3.5 text-chart-3" />
-                <span className="text-sm font-semibold text-foreground" data-testid="text-events-count">{upcomingEvents}</span>
-                <span className="text-xs text-muted-foreground">
+        {/* Stats Bar */}
+        <Card className="shadow-sm overflow-hidden">
+          <div className="flex flex-wrap">
+            <Link href="/organiser/traders" className="flex-1 min-w-[50%] md:min-w-0 p-4 flex items-center gap-3 hover:bg-muted/50 transition-colors cursor-pointer border-b md:border-b-0 md:border-r border-border" data-testid="card-total-traders">
+              <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                <Users className="h-5 w-5 text-primary" />
+              </div>
+              <div>
+                <div className="text-xl font-bold text-foreground leading-none" data-testid="text-total-traders-count">{totalTraders}</div>
+                <p className="text-xs text-muted-foreground mt-0.5">Traders</p>
+              </div>
+            </Link>
+            
+            <Link href="/organiser/approvals" className="flex-1 min-w-[50%] md:min-w-0 p-4 flex items-center gap-3 hover:bg-muted/50 transition-colors cursor-pointer border-b md:border-b-0 md:border-r border-border" data-testid="card-pending-approvals">
+              <div className="h-10 w-10 rounded-full bg-secondary/10 flex items-center justify-center shrink-0">
+                <Clock className="h-5 w-5 text-secondary" />
+              </div>
+              <div>
+                <div className="text-xl font-bold text-foreground leading-none" data-testid="text-pending-count">{documentStats.pending}</div>
+                <p className="text-xs text-muted-foreground mt-0.5">Pending</p>
+              </div>
+            </Link>
+            
+            <Link href="/organiser/events" className="flex-1 min-w-[50%] md:min-w-0 p-4 flex items-center gap-3 hover:bg-muted/50 transition-colors cursor-pointer border-b md:border-b-0 md:border-r border-border" data-testid="card-upcoming-events">
+              <div className="h-10 w-10 rounded-full bg-chart-3/10 flex items-center justify-center shrink-0">
+                <CalendarDays className="h-5 w-5 text-chart-3" />
+              </div>
+              <div>
+                <div className="text-xl font-bold text-foreground leading-none" data-testid="text-events-count">{upcomingEvents}</div>
+                <p className="text-xs text-muted-foreground mt-0.5 truncate max-w-[100px]">
                   {(() => {
                     const nextMarket = markets
                       .filter(m => m.status === 'upcoming')
                       .sort((a, b) => a.date.localeCompare(b.date))[0];
                     return nextMarket ? `Next: ${nextMarket.name}` : 'Next Market';
                   })()}
-                </span>
-              </Link>
-            </div>
-
-            <div className="flex justify-center">
-              <Link href="/organiser/approvals" className="inline-flex items-center gap-1.5 py-2.5 hover:bg-muted/40 transition-colors w-full justify-center" data-testid="card-compliance-alerts">
-                <AlertTriangle className={`h-3.5 w-3.5 ${documentStats.expired > 0 ? 'text-destructive' : 'text-chart-4'}`} />
-                <span className={`text-sm font-semibold ${documentStats.expired > 0 ? 'text-destructive' : 'text-foreground'}`} data-testid="text-expired-count">{documentStats.expired}</span>
-                <span className="text-xs text-muted-foreground">Alerts</span>
-              </Link>
-            </div>
-        </div>
+                </p>
+              </div>
+            </Link>
+            
+            <Link href="/organiser/approvals" className="flex-1 min-w-[50%] md:min-w-0 p-4 flex items-center gap-3 hover:bg-muted/50 transition-colors cursor-pointer" data-testid="card-compliance-alerts">
+              <div className={`h-10 w-10 rounded-full flex items-center justify-center shrink-0 ${documentStats.expired > 0 ? 'bg-destructive/10' : 'bg-chart-4/10'}`}>
+                <AlertTriangle className={`h-5 w-5 ${documentStats.expired > 0 ? 'text-destructive' : 'text-chart-4'}`} />
+              </div>
+              <div>
+                <div className={`text-xl font-bold leading-none ${documentStats.expired > 0 ? 'text-destructive' : 'text-foreground'}`} data-testid="text-expired-count">{documentStats.expired}</div>
+                <p className="text-xs text-muted-foreground mt-0.5">Alerts</p>
+              </div>
+            </Link>
+          </div>
+        </Card>
 
         {/* Calendar Preview */}
         <Card className="shadow-sm border-l-4 border-l-primary/30 overflow-hidden">
@@ -514,26 +544,6 @@ export default function OrganiserDashboard() {
             )}
           </CardContent>
         </Card>
-
-        {attentionItems > 0 && (
-          <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-lg border border-amber-200 bg-amber-50/60 px-4 py-3">
-            <div className="flex items-center gap-3 flex-1 min-w-0">
-              <div className="flex items-center justify-center h-8 w-8 rounded-full bg-amber-100 text-amber-700 shrink-0">
-                <Bell className="h-4 w-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-medium text-amber-900">{attentionItems} items needing attention</p>
-                <p className="text-xs text-amber-700">{documentStats.pending} pending approvals, {documentStats.expired} expired documents</p>
-              </div>
-            </div>
-            <Link href="/organiser/approvals">
-              <Button size="sm" className="bg-primary hover:bg-primary/90 w-full sm:w-auto" data-testid="button-review-now">
-                Review Now
-                <ChevronRight className="h-4 w-4 ml-1" />
-              </Button>
-            </Link>
-          </div>
-        )}
 
         <div className="space-y-6">
             <Card className="border-l-4 border-l-secondary/40">
