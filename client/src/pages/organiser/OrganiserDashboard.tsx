@@ -311,26 +311,6 @@ export default function OrganiserDashboard() {
           <p className="text-sm text-primary-foreground/70 hidden md:block">{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
         </div>
 
-        {attentionItems > 0 && (
-          <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-lg border border-amber-200 bg-amber-50/60 px-4 py-3">
-            <div className="flex items-center gap-3 flex-1 min-w-0">
-              <div className="flex items-center justify-center h-8 w-8 rounded-full bg-amber-100 text-amber-700 shrink-0">
-                <Bell className="h-4 w-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-medium text-amber-900">{attentionItems} items needing attention</p>
-                <p className="text-xs text-amber-700">{documentStats.pending} pending approvals, {documentStats.expired} expired documents</p>
-              </div>
-            </div>
-            <Link href="/organiser/approvals">
-              <Button size="sm" className="bg-primary hover:bg-primary/90 w-full sm:w-auto" data-testid="button-review-now">
-                Review Now
-                <ChevronRight className="h-4 w-4 ml-1" />
-              </Button>
-            </Link>
-          </div>
-        )}
-
         {/* Stats Bar */}
         <Card className="shadow-sm overflow-hidden">
           <div className="flex flex-wrap">
@@ -382,6 +362,26 @@ export default function OrganiserDashboard() {
             </Link>
           </div>
         </Card>
+
+        {attentionItems > 0 && (
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-lg border border-amber-200 bg-amber-50/60 px-4 py-3">
+            <div className="flex items-center gap-3 flex-1 min-w-0">
+              <div className="flex items-center justify-center h-8 w-8 rounded-full bg-amber-100 text-amber-700 shrink-0">
+                <Bell className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-amber-900">{attentionItems} items needing attention</p>
+                <p className="text-xs text-amber-700">{documentStats.pending} pending approvals, {documentStats.expired} expired documents</p>
+              </div>
+            </div>
+            <Link href="/organiser/approvals">
+              <Button size="sm" className="bg-primary hover:bg-primary/90 w-full sm:w-auto" data-testid="button-review-now">
+                Review Now
+                <ChevronRight className="h-4 w-4 ml-1" />
+              </Button>
+            </Link>
+          </div>
+        )}
 
         {/* Calendar Preview */}
         <Card className="shadow-sm border-l-4 border-l-primary/30 overflow-hidden">
