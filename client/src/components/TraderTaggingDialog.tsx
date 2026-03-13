@@ -1,11 +1,12 @@
 import { useState, useCallback, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { Check, X, Tag, Loader2 } from "lucide-react";
+import { Check, X, Tag, Loader2, MapPin } from "lucide-react";
 import {
   PRIMARY_TAGS,
   PRIMARY_TAG_LABELS,
@@ -13,16 +14,18 @@ import {
   type PrimaryTag,
   type TraderSubTags,
 } from "@shared/tagConstants";
+import type { MarketCategory } from "@shared/schema";
 
 interface TraderTaggingDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   traderName: string;
   actionLabel: string;
-  onConfirm: (primaryTag: PrimaryTag, subTags: TraderSubTags) => void;
+  onConfirm: (primaryTag: PrimaryTag, subTags: TraderSubTags, marketCategoryIds: string[]) => void;
   isPending?: boolean;
   initialPrimaryTag?: string | null;
   initialSubTags?: string | null;
+  initialMarketCategoryIds?: string[] | null;
 }
 
 export default function TraderTaggingDialog({
@@ -34,9 +37,21 @@ export default function TraderTaggingDialog({
   isPending = false,
   initialPrimaryTag,
   initialSubTags,
+  initialMarketCategoryIds,
 }: TraderTaggingDialogProps) {
   const [primaryTag, setPrimaryTag] = useState<PrimaryTag | "">("");
   const [subTags, setSubTags] = useState<TraderSubTags>({});
+  const [selectedMarketCategoryIds, setSelectedMarketCategoryIds] = useState<string[]>([]);
+
+  const { data: marketCategories = [] } = useQuery<MarketCategory[]>({
+    queryKey: ['/api/market-categories'],
+    queryFn: async () => {
+      const response = await fetch('/api/market-categories', { credentials: 'include' });
+      if (!response.ok) throw new Error('Failed to fetch market categories');
+      return response.json();
+    },
+    enabled: open,
+  });
 
   useEffect(() => {
     if (open) {
@@ -54,8 +69,9 @@ export default function TraderTaggingDialog({
       } else {
         setSubTags({});
       }
+      setSelectedMarketCategoryIds(initialMarketCategoryIds || []);
     }
-  }, [open, initialPrimaryTag, initialSubTags]);
+  }, [open, initialPrimaryTag, initialSubTags, initialMarketCategoryIds]);
 
   const handlePrimaryTagChange = useCallback((value: string) => {
     setPrimaryTag(value as PrimaryTag);
@@ -75,14 +91,23 @@ export default function TraderTaggingDialog({
     });
   }, []);
 
+  const toggleMarketCategory = useCallback((categoryId: string) => {
+    setSelectedMarketCategoryIds((prev) =>
+      prev.includes(categoryId)
+        ? prev.filter((id) => id !== categoryId)
+        : [...prev, categoryId]
+    );
+  }, []);
+
   const handleConfirm = () => {
     if (!primaryTag) return;
-    onConfirm(primaryTag, subTags);
+    onConfirm(primaryTag, subTags, selectedMarketCategoryIds);
   };
 
   const handleClose = () => {
     setPrimaryTag("");
     setSubTags({});
+    setSelectedMarketCategoryIds([]);
     onOpenChange(false);
   };
 
@@ -163,10 +188,43 @@ export default function TraderTaggingDialog({
             </>
           )}
 
-          {totalSelectedTags > 0 && (
+          {marketCategories.length > 0 && (
+            <>
+              <Separator />
+              <div>
+                <Label className="text-sm font-medium mb-2 flex items-center gap-1.5">
+                  <MapPin className="h-4 w-4" />
+                  Markets
+                </Label>
+                <div className="flex flex-wrap gap-2">
+                  {marketCategories.map((market) => {
+                    const isSelected = selectedMarketCategoryIds.includes(market.id);
+                    return (
+                      <Badge
+                        key={market.id}
+                        variant={isSelected ? "default" : "outline"}
+                        className={`cursor-pointer transition-colors text-xs py-1 px-2.5 ${
+                          isSelected
+                            ? "bg-primary text-primary-foreground hover:bg-primary/90"
+                            : "hover:bg-muted"
+                        }`}
+                        onClick={() => toggleMarketCategory(market.id)}
+                        data-testid={`market-tag-${market.id}`}
+                      >
+                        {isSelected && <Check className="h-3 w-3 mr-1" />}
+                        {market.name}
+                      </Badge>
+                    );
+                  })}
+                </div>
+              </div>
+            </>
+          )}
+
+          {(totalSelectedTags > 0 || selectedMarketCategoryIds.length > 0) && (
             <div className="bg-muted/50 rounded-lg p-3">
               <p className="text-xs text-muted-foreground mb-1">
-                {totalSelectedTags} tag{totalSelectedTags !== 1 ? "s" : ""} selected
+                {totalSelectedTags + selectedMarketCategoryIds.length} tag{totalSelectedTags + selectedMarketCategoryIds.length !== 1 ? "s" : ""} selected
               </p>
               <div className="flex flex-wrap gap-1">
                 {Object.entries(subTags).map(([key, values]) =>
@@ -184,6 +242,23 @@ export default function TraderTaggingDialog({
                     </Badge>
                   ))
                 )}
+                {selectedMarketCategoryIds.map((id) => {
+                  const market = marketCategories.find((m) => m.id === id);
+                  return market ? (
+                    <Badge
+                      key={`market-${id}`}
+                      variant="secondary"
+                      className="text-xs gap-1"
+                    >
+                      <MapPin className="h-3 w-3" />
+                      {market.name}
+                      <X
+                        className="h-3 w-3 cursor-pointer hover:text-destructive"
+                        onClick={() => toggleMarketCategory(id)}
+                      />
+                    </Badge>
+                  ) : null;
+                })}
               </div>
             </div>
           )}

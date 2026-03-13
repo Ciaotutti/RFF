@@ -663,6 +663,7 @@ export const traderApplications = pgTable("trader_applications", {
   // Tags (assigned by organiser during approval/save to repository)
   primaryTag: text("primary_tag"), // 'produce' | 'food' | 'crafts'
   subTags: text("sub_tags"), // JSON string of selected sub-category tags
+  marketCategoryIds: text("market_category_ids").array().notNull().default(sql`ARRAY[]::text[]`),
   
   // Metadata
   createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -705,6 +706,7 @@ export const insertTraderApplicationSchema = createInsertSchema(traderApplicatio
   vehicleDimensions: true,
   primaryTag: true,
   subTags: true,
+  marketCategoryIds: true,
 });
 
 export type InsertTraderApplication = z.infer<typeof insertTraderApplicationSchema>;

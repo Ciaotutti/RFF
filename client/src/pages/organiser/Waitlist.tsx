@@ -171,10 +171,11 @@ export default function Waitlist() {
   const [approvedTraderId, setApprovedTraderId] = useState<string | null>(null);
 
   const approveMutation = useMutation({
-    mutationFn: async ({ id, primaryTag, subTags }: { id: string; application: TraderApplication; primaryTag?: string; subTags?: Record<string, string[]> }) => {
+    mutationFn: async ({ id, primaryTag, subTags, marketCategoryIds }: { id: string; application: TraderApplication; primaryTag?: string; subTags?: Record<string, string[]>; marketCategoryIds?: string[] }) => {
       const res = await apiRequest('POST', `/api/trader-applications/${id}/approve`, {
         primaryTag,
         subTags: subTags ? JSON.stringify(subTags) : undefined,
+        marketCategoryIds,
       });
       return await res.json();
     },
@@ -219,13 +220,14 @@ export default function Waitlist() {
   });
 
   const saveToRepositoryMutation = useMutation({
-    mutationFn: async ({ id, application, primaryTag, subTags }: { id: string; application: TraderApplication; primaryTag?: string; subTags?: Record<string, string[]> }) => {
+    mutationFn: async ({ id, application, primaryTag, subTags, marketCategoryIds }: { id: string; application: TraderApplication; primaryTag?: string; subTags?: Record<string, string[]>; marketCategoryIds?: string[] }) => {
       const automatedMessage = getRepositoryMessage(application.contactName);
       const res = await apiRequest('PATCH', `/api/trader-applications/${id}/status`, { 
         status: 'saved',
         automatedMessage,
         primaryTag,
         subTags: subTags ? JSON.stringify(subTags) : undefined,
+        marketCategoryIds,
       });
       return res.json();
     },
@@ -351,7 +353,7 @@ export default function Waitlist() {
     setTaggingDialogOpen(true);
   };
 
-  const handleTaggingConfirm = (primaryTag: PrimaryTag, subTags: TraderSubTags) => {
+  const handleTaggingConfirm = (primaryTag: PrimaryTag, subTags: TraderSubTags, marketCategoryIds: string[]) => {
     if (!taggingApplication) return;
     if (taggingAction === 'approve') {
       approveMutation.mutate({
@@ -359,6 +361,7 @@ export default function Waitlist() {
         application: taggingApplication,
         primaryTag,
         subTags,
+        marketCategoryIds,
       });
     } else {
       saveToRepositoryMutation.mutate({
@@ -366,6 +369,7 @@ export default function Waitlist() {
         application: taggingApplication,
         primaryTag,
         subTags,
+        marketCategoryIds,
       });
     }
     setTaggingDialogOpen(false);
@@ -1086,6 +1090,7 @@ export default function Waitlist() {
         isPending={approveMutation.isPending || saveToRepositoryMutation.isPending}
         initialPrimaryTag={taggingApplication?.primaryTag}
         initialSubTags={taggingApplication?.subTags}
+        initialMarketCategoryIds={taggingApplication?.marketCategoryIds}
       />
     </OrganiserLayout>
   );

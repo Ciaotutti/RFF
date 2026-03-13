@@ -154,8 +154,9 @@ export function registerApplicationRoutes(app: Express): void {
         }).optional(),
         primaryTag: z.string().max(100).optional(),
         subTags: z.union([z.string().max(2000), z.array(z.string().max(100))]).optional(),
+        marketCategoryIds: z.array(z.string().max(100)).optional(),
       });
-      const { status, automatedMessage, primaryTag, subTags } = statusUpdateSchema.parse(req.body);
+      const { status, automatedMessage, primaryTag, subTags, marketCategoryIds } = statusUpdateSchema.parse(req.body);
       
       const existingApplication = await storage.getTraderApplicationById(req.params.id);
       if (!existingApplication) {
@@ -163,7 +164,7 @@ export function registerApplicationRoutes(app: Express): void {
       }
 
       const tagData = primaryTag ? { primaryTag: sanitizeString(primaryTag), subTags: typeof subTags === 'string' ? sanitizeString(subTags) : JSON.stringify(subTags?.map(t => sanitizeString(t))) } : undefined;
-      const application = await storage.updateTraderApplicationStatus(req.params.id, status, tagData);
+      const application = await storage.updateTraderApplicationStatus(req.params.id, status, tagData, marketCategoryIds);
       if (!application) {
         return res.status(404).json({ error: "Application not found" });
       }
@@ -197,8 +198,9 @@ export function registerApplicationRoutes(app: Express): void {
       const approveSchema = z.object({
         primaryTag: z.string().max(100).optional(),
         subTags: z.union([z.string().max(2000), z.array(z.string().max(100))]).optional(),
+        marketCategoryIds: z.array(z.string().max(100)).optional(),
       });
-      const { primaryTag, subTags } = approveSchema.parse(req.body || {});
+      const { primaryTag, subTags, marketCategoryIds } = approveSchema.parse(req.body || {});
 
       const stallSizeMap: Record<string, string> = {
         'stall': 'medium',
@@ -251,9 +253,15 @@ export function registerApplicationRoutes(app: Express): void {
       }
 
       const trader = await storage.createTrader(traderData);
+
+      if (marketCategoryIds && marketCategoryIds.length > 0) {
+        for (const categoryId of marketCategoryIds) {
+          await storage.createCategoryAccess({ traderId: trader.id, categoryId });
+        }
+      }
       
       const tagData = primaryTag ? { primaryTag, subTags: typeof subTags === 'string' ? subTags : JSON.stringify(subTags) } : undefined;
-      await storage.updateTraderApplicationStatus(req.params.id, 'approved', tagData);
+      await storage.updateTraderApplicationStatus(req.params.id, 'approved', tagData, marketCategoryIds);
 
       try {
         await sendTraderInviteEmail({
