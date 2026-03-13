@@ -3,7 +3,7 @@ export type PrimaryTag = typeof PRIMARY_TAGS[number];
 
 export const PRIMARY_TAG_LABELS: Record<PrimaryTag, string> = {
   produce: 'Produce',
-  food: 'Food',
+  food: 'Street Food',
   crafts: 'Crafts',
 };
 
