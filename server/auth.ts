@@ -54,7 +54,11 @@ export const sessionStore = new PgSession({
   pruneSessionInterval: 60 * 15,
 });
 
-export const sessionSecret = AUTH0_CLIENT_SECRET;
+const SESSION_SECRET = process.env.SESSION_SECRET;
+if (!SESSION_SECRET) {
+  console.warn("[auth] WARNING: SESSION_SECRET is not set. Falling back to AUTH0_CLIENT_SECRET for session signing. Set a dedicated SESSION_SECRET to decouple session management from Auth0 credentials.");
+}
+export const sessionSecret = SESSION_SECRET || AUTH0_CLIENT_SECRET;
 
 export const sessionMiddleware = session({
   store: sessionStore,
