@@ -364,7 +364,7 @@ export default function OrganiserTraders() {
             {filteredTraders.map((trader) => (
             <div key={trader.id} className="bg-white border rounded-lg shadow-sm hover:shadow-md transition-all duration-200">
 
-              <div className="md:hidden p-2.5" data-testid={`trader-card-mobile-${trader.id}`}>
+              <div className="sm:hidden p-2.5" data-testid={`trader-card-mobile-${trader.id}`}>
                 <div className="flex items-center gap-2">
                   <Link href={`/organiser/traders/${trader.id}`} className="flex-1 min-w-0">
                     <h3 className="text-sm font-bold text-gray-900 hover:text-primary truncate transition-colors" data-testid={`text-business-${trader.id}`}>
@@ -431,7 +431,7 @@ export default function OrganiserTraders() {
                 </div>
               </div>
 
-              <div className="hidden md:block px-4 py-3">
+              <div className="hidden sm:block px-4 py-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="flex items-center gap-2 min-w-0 shrink">
                     <Link href={`/organiser/traders/${trader.id}`}>
