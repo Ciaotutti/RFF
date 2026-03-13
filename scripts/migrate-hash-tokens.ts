@@ -2,25 +2,31 @@ import crypto from "crypto";
 import { db as defaultDb } from "../server/db";
 import { traders, staffMembers, passwordResetTokens } from "../shared/schema";
 import { isNotNull, and, ne, eq, sql } from "drizzle-orm";
-import fs from "fs";
-import path from "path";
 
 function hashToken(token: string): string {
   return crypto.createHash("sha256").update(token).digest("hex");
 }
 
-const MIGRATION_FLAG_PATH = path.join(process.cwd(), ".token-migration-complete");
-
 async function migrateTokens() {
-  if (fs.existsSync(MIGRATION_FLAG_PATH)) {
-    console.log("Migration has already been run (flag file exists). Exiting safely.");
-    console.log("To force re-run, delete the file:", MIGRATION_FLAG_PATH);
+  const database = defaultDb;
+
+  const migrationCheck = await database.execute(sql`
+    CREATE TABLE IF NOT EXISTS _migrations (
+      name TEXT PRIMARY KEY,
+      executed_at TIMESTAMP NOT NULL DEFAULT NOW()
+    )
+  `);
+
+  const [existing] = await database.execute(sql`
+    SELECT name FROM _migrations WHERE name = 'hash_tokens_v1'
+  `);
+
+  if (existing) {
+    console.log("Migration 'hash_tokens_v1' has already been applied. Exiting safely.");
     return;
   }
 
-  const database = defaultDb;
-
-  console.log("Starting one-time token hash migration...");
+  console.log("Starting one-time token hash migration (hash_tokens_v1)...");
   console.log("This hashes all stored raw tokens so they are not stored in plain text.");
   console.log("Outstanding invite/reset links will continue to work after migration");
   console.log("because the lookup code also hashes the incoming token before querying.\n");
@@ -76,9 +82,12 @@ async function migrateTokens() {
   }
   console.log(`Password reset tokens: hashed ${resetCount} token(s).`);
 
-  fs.writeFileSync(MIGRATION_FLAG_PATH, new Date().toISOString());
-  console.log("\nMigration complete. Flag file written to prevent re-runs.");
-  console.log("Existing outstanding invite and reset links will still work.");
+  await database.execute(sql`
+    INSERT INTO _migrations (name) VALUES ('hash_tokens_v1')
+  `);
+
+  console.log("\nMigration complete. Recorded in _migrations table to prevent re-runs.");
+  console.log("Outstanding invite/reset links will still work (lookup hashes incoming token).");
 }
 
 migrateTokens()
