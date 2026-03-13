@@ -11,8 +11,7 @@ import {
   MessageSquare,
   CalendarCheck,
   Bell,
-  Home,
-  MapPin
+  Home
 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -63,7 +62,7 @@ export default function Layout({ children }: LayoutProps) {
 
   const navItems = [
     { icon: LayoutDashboard, label: "Dashboard", href: "/dashboard" },
-    { icon: Calendar, label: "Market Schedule", href: "/schedule" },
+    { icon: Calendar, label: "Schedule", href: "/schedule" },
     { icon: CalendarCheck, label: "Stall Booking", href: "/booking", badge: pendingInviteCount > 0 ? pendingInviteCount : undefined },
     { icon: MessageSquare, label: "Messages", href: "/messages", badge: unreadCount > 0 ? unreadCount : undefined },
     { icon: Bell, label: "Notifications", href: "/notifications" },
@@ -189,7 +188,7 @@ export default function Layout({ children }: LayoutProps) {
           <div className="flex items-center justify-around h-16">
             {[
               { icon: Home, label: "Home", href: "/dashboard" },
-              { icon: MapPin, label: "Markets", href: "/schedule" },
+              { icon: Calendar, label: "Schedule", href: "/schedule" },
               { icon: MessageSquare, label: "Messages", href: "/messages" },
               { icon: FileText, label: "Docs", href: "/documents" },
               { icon: User, label: "Profile", href: "/profile" },
