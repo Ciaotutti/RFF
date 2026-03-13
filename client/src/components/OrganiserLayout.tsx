@@ -211,7 +211,7 @@ export default function OrganiserLayout({ children }: LayoutProps) {
             {[
               { icon: Home, label: "Home", href: "/organiser/dashboard" },
               { icon: Users, label: "Traders", href: "/organiser/traders" },
-              { icon: Store, label: "Market Schedule", href: "/organiser/events" },
+              { icon: Store, label: "Schedule", href: "/organiser/events" },
               { icon: MessageSquare, label: "Messages", href: "/organiser/messaging" },
               { icon: FileText, label: "Approvals", href: "/organiser/approvals" },
             ].map((item) => {
