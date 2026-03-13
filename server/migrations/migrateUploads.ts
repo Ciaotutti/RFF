@@ -3,9 +3,10 @@ import path from "path";
 import { uploadBuffer } from "../objectStorage";
 import { eq, like } from "drizzle-orm";
 import { complianceDocuments, marketDocuments, marketCategories } from "@shared/schema";
+import type * as schema from "@shared/schema";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
-export async function migrateUploadsToObjectStorage(db: NodePgDatabase) {
+export async function migrateUploadsToObjectStorage(db: NodePgDatabase<typeof schema>) {
   const uploadsDir = path.join(process.cwd(), "uploads");
   if (!fs.existsSync(uploadsDir)) {
     console.log("[migration] No uploads/ directory found, skipping file migration.");
@@ -58,13 +59,15 @@ export async function migrateUploadsToObjectStorage(db: NodePgDatabase) {
   const categories = await db.select().from(marketCategories);
   for (const cat of categories) {
     try {
-      const updates: Record<string, string | null> = {};
+      let newManualUrl: string | undefined;
+      let newConductUrl: string | undefined;
+
       if (cat.marketManualUrl?.startsWith("/uploads/")) {
         const filename = path.basename(cat.marketManualUrl);
         const filePath = path.join(uploadsDir, filename);
         if (fs.existsSync(filePath)) {
           const buffer = fs.readFileSync(filePath);
-          updates.marketManualUrl = await uploadBuffer(buffer, filename, getContentType(filename));
+          newManualUrl = await uploadBuffer(buffer, filename, getContentType(filename));
           migratedCount++;
         }
       }
@@ -73,12 +76,15 @@ export async function migrateUploadsToObjectStorage(db: NodePgDatabase) {
         const filePath = path.join(uploadsDir, filename);
         if (fs.existsSync(filePath)) {
           const buffer = fs.readFileSync(filePath);
-          updates.codeOfConductUrl = await uploadBuffer(buffer, filename, getContentType(filename));
+          newConductUrl = await uploadBuffer(buffer, filename, getContentType(filename));
           migratedCount++;
         }
       }
-      if (Object.keys(updates).length > 0) {
-        await db.update(marketCategories).set(updates as any).where(eq(marketCategories.id, cat.id));
+      if (newManualUrl || newConductUrl) {
+        await db.update(marketCategories).set({
+          ...(newManualUrl ? { marketManualUrl: newManualUrl } : {}),
+          ...(newConductUrl ? { codeOfConductUrl: newConductUrl } : {}),
+        }).where(eq(marketCategories.id, cat.id));
       }
     } catch (err) {
       console.error(`[migration] Failed to migrate category ${cat.id}:`, err);

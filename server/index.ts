@@ -272,7 +272,7 @@ import { startDocumentExpiryScheduler } from "./services/documentExpiryScheduler
   }
 
   try {
-    await migrateUploadsToObjectStorage(defaultDb as any);
+    await migrateUploadsToObjectStorage(defaultDb);
   } catch (err) {
     console.error("[migration] File upload migration failed:", err);
   }
