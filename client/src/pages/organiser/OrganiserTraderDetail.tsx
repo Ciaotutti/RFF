@@ -18,11 +18,6 @@ import {
   Loader2,
   Calendar,
   MapPin,
-  CalendarDays,
-  TrendingUp,
-  ShieldCheck,
-  ShieldAlert,
-  ShieldX,
   Send,
   Plus,
   MessageSquare,
@@ -789,21 +784,6 @@ export default function OrganiserTraderDetail() {
               <div className="flex items-center gap-3 flex-wrap">
                 <h1 className="text-2xl font-serif font-bold">{trader.businessName}</h1>
                 <Badge>{trader.status}</Badge>
-                {trader.primaryTag && (
-                  <Badge
-                    variant="outline"
-                    className={cn(
-                      "text-xs border",
-                      trader.primaryTag === 'produce' && "bg-green-50 text-green-800 border-green-300",
-                      trader.primaryTag === 'food' && "bg-amber-50 text-amber-800 border-amber-300",
-                      trader.primaryTag === 'crafts' && "bg-purple-50 text-purple-800 border-purple-300",
-                    )}
-                    data-testid="badge-primary-tag"
-                  >
-                    <Tag className="h-3 w-3 mr-1" />
-                    {PRIMARY_TAG_LABELS[trader.primaryTag as PrimaryTag] || trader.primaryTag}
-                  </Badge>
-                )}
               </div>
             </div>
           </div>
@@ -819,55 +799,55 @@ export default function OrganiserTraderDetail() {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div className="space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Stats</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-3 gap-2 text-center">
-                  <div data-testid="stat-date-joined" className="space-y-1">
-                    <div className="mx-auto bg-muted p-1.5 rounded w-fit">
-                      <CalendarDays className="h-4 w-4 text-muted-foreground" />
-                    </div>
-                    <p className="text-sm font-semibold">
-                      {trader.createdAt ? new Date(trader.createdAt).toLocaleDateString('en-GB', { 
-                        day: 'numeric', 
-                        month: 'short', 
-                        year: 'numeric' 
-                      }) : '—'}
-                    </p>
-                    <p className="text-xs text-muted-foreground">Joined</p>
-                  </div>
-                  <div data-testid="stat-markets-attended" className="space-y-1">
-                    <div className="mx-auto bg-muted p-1.5 rounded w-fit">
-                      <TrendingUp className="h-4 w-4 text-muted-foreground" />
-                    </div>
-                    <p className="text-sm font-semibold">{marketsAttended}</p>
-                    <p className="text-xs text-muted-foreground">Markets Attended</p>
-                  </div>
-                  <div data-testid="stat-compliance" className="space-y-1">
-                    <div className="mx-auto p-1.5 rounded w-fit bg-muted">
-                      {stats.approved === stats.total ? (
-                        <ShieldCheck className="h-4 w-4 text-green-600" />
-                      ) : stats.approved > 0 || stats.pending > 0 ? (
-                        <ShieldAlert className="h-4 w-4 text-amber-600" />
-                      ) : (
-                        <ShieldX className="h-4 w-4 text-red-600" />
+            <Card className="px-4 py-3">
+              <div className="grid grid-cols-4 gap-2 items-center text-center">
+                <div data-testid="badge-primary-tag-wrapper">
+                  {trader.primaryTag ? (
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        "text-xs border",
+                        trader.primaryTag === 'produce' && "bg-green-50 text-green-800 border-green-300",
+                        trader.primaryTag === 'food' && "bg-amber-50 text-amber-800 border-amber-300",
+                        trader.primaryTag === 'crafts' && "bg-purple-50 text-purple-800 border-purple-300",
                       )}
-                    </div>
-                    <p className="text-sm font-semibold">
-                      {stats.approved === stats.total ? (
-                        <span className="text-green-600">Full</span>
-                      ) : stats.approved > 0 || stats.pending > 0 ? (
-                        <span className="text-amber-600">{stats.approved}/{stats.total}</span>
-                      ) : (
-                        <span className="text-red-600">None</span>
-                      )}
-                    </p>
-                    <p className="text-xs text-muted-foreground">Compliance</p>
-                  </div>
+                      data-testid="badge-primary-tag"
+                    >
+                      <Tag className="h-3 w-3 mr-1" />
+                      {PRIMARY_TAG_LABELS[trader.primaryTag as PrimaryTag] || trader.primaryTag}
+                    </Badge>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">—</span>
+                  )}
+                  <p className="text-xs text-muted-foreground mt-1">Category</p>
                 </div>
-              </CardContent>
+                <div data-testid="stat-date-joined">
+                  <p className="text-sm font-semibold">
+                    {trader.createdAt ? new Date(trader.createdAt).toLocaleDateString('en-GB', { 
+                      day: 'numeric', 
+                      month: 'short', 
+                      year: 'numeric' 
+                    }) : '—'}
+                  </p>
+                  <p className="text-xs text-muted-foreground">Joined</p>
+                </div>
+                <div data-testid="stat-markets-attended">
+                  <p className="text-sm font-semibold">{marketsAttended}</p>
+                  <p className="text-xs text-muted-foreground">Attended</p>
+                </div>
+                <div data-testid="stat-compliance">
+                  <p className="text-sm font-semibold">
+                    {stats.approved === stats.total ? (
+                      <span className="text-green-600">Full</span>
+                    ) : stats.approved > 0 || stats.pending > 0 ? (
+                      <span className="text-amber-600">{stats.approved}/{stats.total}</span>
+                    ) : (
+                      <span className="text-red-600">None</span>
+                    )}
+                  </p>
+                  <p className="text-xs text-muted-foreground">Compliance</p>
+                </div>
+              </div>
             </Card>
 
           </div>
