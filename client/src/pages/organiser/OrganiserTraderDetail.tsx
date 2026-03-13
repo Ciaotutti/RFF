@@ -1101,7 +1101,7 @@ export default function OrganiserTraderDetail() {
                             <p className="text-xs text-muted-foreground mb-2">Additional Contacts</p>
                             <div className="space-y-2">
                               {Array.from({ length: maxLen }, (_, i) => (
-                                <div key={`contact-${i}`} className="flex items-center gap-4 text-sm" data-testid={`text-additional-contact-${i}`}>
+                                <div key={`contact-${i}`} className="flex flex-col gap-0.5 text-sm" data-testid={`text-additional-contact-${i}`}>
                                   {trader.contactNames?.[i] && <span className="font-medium">{trader.contactNames[i]}</span>}
                                   {trader.emails?.[i] && (
                                     <a href={`mailto:${trader.emails[i]}`} className="text-primary hover:underline">{trader.emails[i]}</a>
