@@ -777,40 +777,44 @@ export default function OrganiserTraderDetail() {
 
   return (
     <OrganiserLayout>
-      <div className="space-y-6">
-        <div className="flex items-center gap-4">
-          <Link href="/organiser/traders">
-            <Button variant="ghost" size="icon" aria-label="Go back">
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
-          </Link>
-          <div className="flex-1">
-            <div className="flex items-center gap-3 flex-wrap">
-              <h1 className="text-2xl font-serif font-bold">{trader.businessName}</h1>
-              <Badge>{trader.status}</Badge>
-              {trader.primaryTag && (
-                <Badge
-                  variant="outline"
-                  className={cn(
-                    "text-xs border",
-                    trader.primaryTag === 'produce' && "bg-green-50 text-green-800 border-green-300",
-                    trader.primaryTag === 'food' && "bg-amber-50 text-amber-800 border-amber-300",
-                    trader.primaryTag === 'crafts' && "bg-purple-50 text-purple-800 border-purple-300",
-                  )}
-                  data-testid="badge-primary-tag"
-                >
-                  <Tag className="h-3 w-3 mr-1" />
-                  {PRIMARY_TAG_LABELS[trader.primaryTag as PrimaryTag] || trader.primaryTag}
-                </Badge>
-              )}
+      <div className="space-y-6 overflow-x-hidden">
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center gap-4">
+            <Link href="/organiser/traders">
+              <Button variant="ghost" size="icon" aria-label="Go back">
+                <ArrowLeft className="h-4 w-4" />
+              </Button>
+            </Link>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-3 flex-wrap">
+                <h1 className="text-2xl font-serif font-bold">{trader.businessName}</h1>
+                <Badge>{trader.status}</Badge>
+                {trader.primaryTag && (
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      "text-xs border",
+                      trader.primaryTag === 'produce' && "bg-green-50 text-green-800 border-green-300",
+                      trader.primaryTag === 'food' && "bg-amber-50 text-amber-800 border-amber-300",
+                      trader.primaryTag === 'crafts' && "bg-purple-50 text-purple-800 border-purple-300",
+                    )}
+                    data-testid="badge-primary-tag"
+                  >
+                    <Tag className="h-3 w-3 mr-1" />
+                    {PRIMARY_TAG_LABELS[trader.primaryTag as PrimaryTag] || trader.primaryTag}
+                  </Badge>
+                )}
+              </div>
             </div>
           </div>
-          <Button variant="outline" onClick={() => setBookingSummaryDialogOpen(true)} data-testid="button-send-booking-summary">
-            <Calendar className="mr-2 h-4 w-4" /> Send Booking Summary
-          </Button>
-          <Button variant="outline" onClick={openMessageDialog} data-testid="button-message-trader">
-            <Mail className="mr-2 h-4 w-4" /> Message Trader
-          </Button>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <Button variant="outline" size="sm" onClick={() => setBookingSummaryDialogOpen(true)} data-testid="button-send-booking-summary">
+              <Calendar className="mr-2 h-4 w-4" /> Send Booking Summary
+            </Button>
+            <Button variant="outline" size="sm" onClick={openMessageDialog} data-testid="button-message-trader">
+              <Mail className="mr-2 h-4 w-4" /> Message Trader
+            </Button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
