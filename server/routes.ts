@@ -3886,6 +3886,34 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/staff-members/:id/resend-invite", requireOrganiser, validateParams(idParamsSchema), async (req, res) => {
+    try {
+      const staff = await storage.getStaffMemberById(req.params.id);
+      if (!staff) {
+        return res.status(404).json({ error: "Staff member not found" });
+      }
+      if (staff.inviteStatus === "accepted") {
+        return res.status(400).json({ error: "This staff member has already accepted their invite" });
+      }
+
+      const crypto = await import("crypto");
+      const rawInviteToken = crypto.randomBytes(32).toString("hex");
+      await storage.updateStaffMember(staff.id, { inviteToken: hashToken(rawInviteToken) });
+
+      await sendStaffInviteEmail({
+        to: staff.email,
+        staffName: staff.name,
+        role: staff.role,
+        inviteToken: rawInviteToken,
+      });
+
+      res.json({ inviteToken: rawInviteToken, message: "Invite regenerated successfully" });
+    } catch (error) {
+      console.error("Error resending staff invite:", error);
+      res.status(500).json({ error: "Failed to resend invite" });
+    }
+  });
+
   app.patch("/api/staff-members/:id", requireOrganiser, validateParams(idParamsSchema), async (req, res) => {
     try {
       const updateSchema = z.object({

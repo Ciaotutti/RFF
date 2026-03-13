@@ -95,11 +95,26 @@ export default function Staffing() {
     },
   });
 
-  const copyInviteLink = (token: string) => {
-    const link = `${window.location.origin}/staff-invite/${token}`;
-    navigator.clipboard.writeText(link);
-    toast({ title: "Link copied", description: "Invite link has been copied to clipboard." });
-  };
+  const resendInviteMutation = useMutation({
+    mutationFn: async (staffId: string) => {
+      const res = await fetch(`/api/staff-members/${staffId}/resend-invite`, {
+        method: "POST",
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error || "Failed to resend invite");
+      }
+      return res.json();
+    },
+    onSuccess: (data) => {
+      const link = `${window.location.origin}/staff-invite/${data.inviteToken}`;
+      navigator.clipboard.writeText(link);
+      toast({ title: "Invite resent & link copied", description: "A fresh invite email has been sent and the link copied to clipboard." });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
 
   const filteredStaff = staffMembers.filter(s =>
     s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -339,8 +354,8 @@ export default function Staffing() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        onClick={() => copyInviteLink(staff.inviteToken)}
-                        title="Copy invite link"
+                        onClick={() => resendInviteMutation.mutate(staff.id)}
+                        title="Resend invite & copy link"
                         data-testid={`button-copy-link-${staff.id}`}
                       >
                         <Copy className="h-4 w-4" />
@@ -497,11 +512,12 @@ export default function Staffing() {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => copyInviteLink(selectedStaff.inviteToken)}
+                  onClick={() => resendInviteMutation.mutate(selectedStaff.id)}
                   data-testid="button-copy-invite-link"
+                  disabled={resendInviteMutation.isPending}
                 >
                   <Copy className="h-4 w-4 mr-2" />
-                  Copy Invite Link
+                  {resendInviteMutation.isPending ? "Sending..." : "Resend Invite & Copy Link"}
                 </Button>
                 <Button
                   variant="destructive"

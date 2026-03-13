@@ -10,18 +10,18 @@ function hashToken(token: string): string {
 async function migrateTokens() {
   const database = defaultDb;
 
-  const migrationCheck = await database.execute(sql`
+  await database.execute(sql`
     CREATE TABLE IF NOT EXISTS _migrations (
       name TEXT PRIMARY KEY,
       executed_at TIMESTAMP NOT NULL DEFAULT NOW()
     )
   `);
 
-  const [existing] = await database.execute(sql`
+  const checkResult = await database.execute(sql`
     SELECT name FROM _migrations WHERE name = 'hash_tokens_v1'
   `);
 
-  if (existing) {
+  if (checkResult.rows && checkResult.rows.length > 0) {
     console.log("Migration 'hash_tokens_v1' has already been applied. Exiting safely.");
     return;
   }
@@ -31,60 +31,62 @@ async function migrateTokens() {
   console.log("Outstanding invite/reset links will continue to work after migration");
   console.log("because the lookup code also hashes the incoming token before querying.\n");
 
-  const allTraders = await database
-    .select({ id: traders.id, inviteToken: traders.inviteToken })
-    .from(traders)
-    .where(isNotNull(traders.inviteToken));
+  await database.transaction(async (tx) => {
+    const allTraders = await tx
+      .select({ id: traders.id, inviteToken: traders.inviteToken })
+      .from(traders)
+      .where(isNotNull(traders.inviteToken));
 
-  let traderCount = 0;
-  for (const trader of allTraders) {
-    if (!trader.inviteToken) continue;
-    const hashed = hashToken(trader.inviteToken);
-    await database
-      .update(traders)
-      .set({ inviteToken: hashed })
-      .where(eq(traders.id, trader.id));
-    traderCount++;
-  }
-  console.log(`Traders: hashed ${traderCount} invite token(s).`);
+    let traderCount = 0;
+    for (const trader of allTraders) {
+      if (!trader.inviteToken) continue;
+      const hashed = hashToken(trader.inviteToken);
+      await tx
+        .update(traders)
+        .set({ inviteToken: hashed })
+        .where(eq(traders.id, trader.id));
+      traderCount++;
+    }
+    console.log(`Traders: hashed ${traderCount} invite token(s).`);
 
-  const allStaff = await database
-    .select({ id: staffMembers.id, inviteToken: staffMembers.inviteToken })
-    .from(staffMembers)
-    .where(isNotNull(staffMembers.inviteToken));
+    const allStaff = await tx
+      .select({ id: staffMembers.id, inviteToken: staffMembers.inviteToken })
+      .from(staffMembers)
+      .where(isNotNull(staffMembers.inviteToken));
 
-  let staffCount = 0;
-  for (const staff of allStaff) {
-    if (!staff.inviteToken) continue;
-    const hashed = hashToken(staff.inviteToken);
-    await database
-      .update(staffMembers)
-      .set({ inviteToken: hashed })
-      .where(eq(staffMembers.id, staff.id));
-    staffCount++;
-  }
-  console.log(`Staff: hashed ${staffCount} invite token(s).`);
+    let staffCount = 0;
+    for (const staff of allStaff) {
+      if (!staff.inviteToken) continue;
+      const hashed = hashToken(staff.inviteToken);
+      await tx
+        .update(staffMembers)
+        .set({ inviteToken: hashed })
+        .where(eq(staffMembers.id, staff.id));
+      staffCount++;
+    }
+    console.log(`Staff: hashed ${staffCount} invite token(s).`);
 
-  const allResetTokens = await database
-    .select({ id: passwordResetTokens.id, token: passwordResetTokens.token })
-    .from(passwordResetTokens)
-    .where(and(isNotNull(passwordResetTokens.token), ne(passwordResetTokens.token, "")));
+    const allResetTokens = await tx
+      .select({ id: passwordResetTokens.id, token: passwordResetTokens.token })
+      .from(passwordResetTokens)
+      .where(and(isNotNull(passwordResetTokens.token), ne(passwordResetTokens.token, "")));
 
-  let resetCount = 0;
-  for (const rt of allResetTokens) {
-    if (!rt.token) continue;
-    const hashed = hashToken(rt.token);
-    await database
-      .update(passwordResetTokens)
-      .set({ token: hashed })
-      .where(eq(passwordResetTokens.id, rt.id));
-    resetCount++;
-  }
-  console.log(`Password reset tokens: hashed ${resetCount} token(s).`);
+    let resetCount = 0;
+    for (const rt of allResetTokens) {
+      if (!rt.token) continue;
+      const hashed = hashToken(rt.token);
+      await tx
+        .update(passwordResetTokens)
+        .set({ token: hashed })
+        .where(eq(passwordResetTokens.id, rt.id));
+      resetCount++;
+    }
+    console.log(`Password reset tokens: hashed ${resetCount} token(s).`);
 
-  await database.execute(sql`
-    INSERT INTO _migrations (name) VALUES ('hash_tokens_v1')
-  `);
+    await tx.execute(sql`
+      INSERT INTO _migrations (name) VALUES ('hash_tokens_v1')
+    `);
+  });
 
   console.log("\nMigration complete. Recorded in _migrations table to prevent re-runs.");
   console.log("Outstanding invite/reset links will still work (lookup hashes incoming token).");
