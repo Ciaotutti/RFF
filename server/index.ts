@@ -14,6 +14,8 @@ import path from "path";
 import fs from "fs";
 import crypto from "crypto";
 import { storage } from "./storage";
+import { runTokenHashMigration } from "./migrations/hashTokens";
+import { db as defaultDb } from "./db";
 
 registerRlsProvider(getRlsDb);
 
@@ -273,10 +275,12 @@ import { startDocumentExpiryScheduler } from "./services/documentExpiryScheduler
     await setupVite(httpServer, app);
   }
 
-  // ALWAYS serve the app on the port specified in the environment variable PORT
-  // Other ports are firewalled. Default to 5000 if not specified.
-  // this serves both the API and the client.
-  // It is the only port that is not firewalled.
+  try {
+    await runTokenHashMigration(defaultDb);
+  } catch (err) {
+    console.error("[migration] Token hash migration failed:", err);
+  }
+
   const port = parseInt(process.env.PORT || "5000", 10);
   httpServer.listen(
     {
