@@ -50,3 +50,7 @@ integrations = ["javascript_database:1.0.0", "javascript_openai_ai_integrations:
 VAPID_PUBLIC_KEY = "BDua0c0hb7N8KjKGj8w25yMTdws29ngbZxgnt7EHo4YgJQdvZ9qyU-V11y46Z1Hl51r2B6V28buLb6NBDl2X9cA"
 VAPID_PRIVATE_KEY = "p8-LTmythGgVkRxoDzLHxwznX2hOIaOe7-PSyAdR7vA"
 VAPID_SUBJECT = "mailto:info@realfoodfestival.co.uk"
+
+[postMerge]
+path = "scripts/post-merge.sh"
+timeoutMs = 120000
