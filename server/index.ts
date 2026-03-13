@@ -121,12 +121,12 @@ app.use((req: Request, res: Response, next: NextFunction) => {
     : `'self' wss: ws: https://*.push.services.mozilla.com https://fcm.googleapis.com https://*.notify.windows.com`;
 
   const isReplit = !!process.env.REPL_ID;
-  const frameAncestors = isReplit
-    ? `'self' https://*.replit.com https://*.replit.dev https://*.repl.co https://*.replit.app`
-    : `'self'`;
+  const frameAncestorsPart = isReplit
+    ? ''
+    : '; frame-ancestors \'self\'';
 
   res.setHeader('Content-Security-Policy',
-    `default-src 'self'; script-src ${scriptSrc}; style-src ${styleSrc}; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src ${connectSrc}; object-src 'none'; base-uri 'self'; frame-ancestors ${frameAncestors}`
+    `default-src 'self'; script-src ${scriptSrc}; style-src ${styleSrc}; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src ${connectSrc}; object-src 'none'; base-uri 'self'${frameAncestorsPart}`
   );
   res.setHeader('X-Content-Type-Options', 'nosniff');
   if (!isReplit) {
