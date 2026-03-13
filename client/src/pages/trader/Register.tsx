@@ -68,15 +68,9 @@ export default function Register() {
       setSubmitted(true);
     },
     onError: (error: Error) => {
-      let description = "There was an error submitting your application. Please try again.";
-      try {
-        const jsonStr = error.message.replace(/^\d+:\s*/, "");
-        const parsed = JSON.parse(jsonStr);
-        if (parsed.error) description = parsed.error;
-      } catch {}
       toast({
         title: "Submission Failed",
-        description,
+        description: error.message || "There was an error submitting your application. Please try again.",
         variant: "destructive",
       });
     },

@@ -1,4 +1,5 @@
 import OrganiserLayout from "@/components/OrganiserLayout";
+import { throwIfFetchFailed } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -47,10 +48,7 @@ export default function Staffing() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.error || "Failed to create staff member");
-      }
+      await throwIfFetchFailed(res, "Failed to create staff member");
       return res.json();
     },
     onSuccess: () => {
@@ -71,7 +69,7 @@ export default function Staffing() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      if (!res.ok) throw new Error("Failed to update staff member");
+      await throwIfFetchFailed(res, "Failed to update staff member");
       return res.json();
     },
     onSuccess: (updated) => {
@@ -79,12 +77,15 @@ export default function Staffing() {
       setSelectedStaff(updated);
       toast({ title: "Updated", description: "Staff member details updated." });
     },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
   });
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
       const res = await fetch(`/api/staff-members/${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Failed to delete staff member");
+      await throwIfFetchFailed(res, "Failed to delete staff member");
       return res.json();
     },
     onSuccess: () => {
@@ -93,6 +94,9 @@ export default function Staffing() {
       setSelectedStaff(null);
       toast({ title: "Removed", description: "Staff member has been removed." });
     },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
   });
 
   const resendInviteMutation = useMutation({
@@ -100,10 +104,7 @@ export default function Staffing() {
       const res = await fetch(`/api/staff-members/${staffId}/resend-invite`, {
         method: "POST",
       });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.error || "Failed to resend invite");
-      }
+      await throwIfFetchFailed(res, "Failed to resend invite");
       return res.json();
     },
     onSuccess: (data) => {

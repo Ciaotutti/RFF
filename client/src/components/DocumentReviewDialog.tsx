@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { throwIfFetchFailed } from "@/lib/queryClient";
 import {
   Dialog,
   DialogContent,
@@ -150,7 +151,7 @@ export default function DocumentReviewDialog({
         method: "POST",
         body: formData,
       });
-      if (!res.ok) throw new Error("Upload failed");
+      await throwIfFetchFailed(res, "Upload failed");
       return res.json();
     },
     onSuccess: (data) => {
@@ -161,10 +162,10 @@ export default function DocumentReviewDialog({
         description: "Now you can analyze it with AI or fill in the details manually.",
       });
     },
-    onError: () => {
+    onError: (error: Error) => {
       toast({
         title: "Upload failed",
-        description: "Could not upload the document. Please try again.",
+        description: error.message,
         variant: "destructive",
       });
     },
@@ -177,7 +178,7 @@ export default function DocumentReviewDialog({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ traderId }),
       });
-      if (!res.ok) throw new Error("Failed to parse document");
+      await throwIfFetchFailed(res, "Failed to parse document");
       return res.json();
     },
     onSuccess: (data) => {
@@ -200,10 +201,10 @@ export default function DocumentReviewDialog({
         description: "AI has extracted the document information. Please review and confirm.",
       });
     },
-    onError: () => {
+    onError: (error: Error) => {
       toast({
         title: "Analysis failed",
-        description: "Could not analyze the document. Please enter information manually.",
+        description: error.message,
         variant: "destructive",
       });
     },
@@ -216,7 +217,7 @@ export default function DocumentReviewDialog({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ traderId, ...data }),
       });
-      if (!res.ok) throw new Error("Failed to confirm document");
+      await throwIfFetchFailed(res, "Failed to confirm document");
       return res.json();
     },
     onSuccess: () => {
@@ -227,10 +228,10 @@ export default function DocumentReviewDialog({
       });
       onOpenChange(false);
     },
-    onError: () => {
+    onError: (error: Error) => {
       toast({
         title: "Error",
-        description: "Failed to save document information.",
+        description: error.message,
         variant: "destructive",
       });
     },

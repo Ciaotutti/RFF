@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { throwIfFetchFailed } from "@/lib/queryClient";
 import { useRoute } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -40,10 +41,7 @@ export default function TraderInvite() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password: data.password }),
       });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || "Failed to create account");
-      }
+      await throwIfFetchFailed(res, "Failed to create account");
       return res.json();
     },
     onSuccess: () => {

@@ -52,6 +52,25 @@ export async function createAuth0User(params: {
   return { user_id: userId };
 }
 
+export function extractAuth0ErrorMessage(error: any): string {
+  const msg =
+    error?.message ||
+    error?.error_description ||
+    error?.body?.message ||
+    error?.body?.error_description ||
+    error?.response?.data?.message ||
+    error?.response?.data?.error_description ||
+    "";
+
+  if (/password/i.test(msg) || /PasswordStrengthError/i.test(msg) || /policy/i.test(msg)) {
+    if (/at least/i.test(msg)) return msg;
+    return "Password must include at least one uppercase letter, one lowercase letter, one number, and one special character, and be at least 8 characters long.";
+  }
+
+  if (msg) return msg;
+  return "";
+}
+
 export async function updateAuth0UserPassword(auth0UserId: string, newPassword: string): Promise<void> {
   const client = getManagementClient();
   await client.users.update(

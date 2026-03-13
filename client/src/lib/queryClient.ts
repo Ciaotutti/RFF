@@ -1,9 +1,42 @@
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
 
+function extractErrorFromJson(json: Record<string, unknown>): string | null {
+  if (!json.error) return null;
+  let message = String(json.error);
+  if (json.details && Array.isArray(json.details)) {
+    const fieldMessages = json.details
+      .map((d: Record<string, unknown>) => d.message)
+      .filter(Boolean)
+      .join(". ");
+    if (fieldMessages) {
+      message = fieldMessages;
+    }
+  }
+  return message;
+}
+
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
     const text = (await res.text()) || res.statusText;
-    throw new Error(`${res.status}: ${text}`);
+    let message = text;
+    try {
+      const json = JSON.parse(text);
+      const extracted = extractErrorFromJson(json);
+      if (extracted) message = extracted;
+    } catch {}
+    throw new Error(message);
+  }
+}
+
+export async function throwIfFetchFailed(res: Response, fallback: string): Promise<void> {
+  if (!res.ok) {
+    let message = fallback;
+    try {
+      const json = await res.json();
+      const extracted = extractErrorFromJson(json);
+      if (extracted) message = extracted;
+    } catch {}
+    throw new Error(message);
   }
 }
 

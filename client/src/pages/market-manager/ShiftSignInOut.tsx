@@ -123,8 +123,8 @@ export default function ShiftSignInOutPage() {
       queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/shift-sign-ins`] });
       toast({ title: "Signed in successfully" });
     },
-    onError: () => {
-      toast({ title: "Failed to sign in", variant: "destructive" });
+    onError: (error: Error) => {
+      toast({ title: "Failed to sign in", description: error.message, variant: "destructive" });
     },
   });
 
@@ -139,8 +139,8 @@ export default function ShiftSignInOutPage() {
       queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/shift-sign-ins`] });
       toast({ title: "Signed out successfully" });
     },
-    onError: () => {
-      toast({ title: "Failed to sign out", variant: "destructive" });
+    onError: (error: Error) => {
+      toast({ title: "Failed to sign out", description: error.message, variant: "destructive" });
     },
   });
 

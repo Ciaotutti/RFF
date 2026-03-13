@@ -189,8 +189,8 @@ export default function Waitlist() {
       setCustomApprovalMessage(getDefaultApprovalMessage(application.contactName));
       setInviteDialogOpen(true);
     },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to approve application.", variant: "destructive" });
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
     }
   });
 
@@ -199,8 +199,8 @@ export default function Waitlist() {
       const res = await apiRequest('POST', `/api/traders/${traderId}/resend-invite`);
       return res.json();
     },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to resend invite email.", variant: "destructive" });
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
     }
   });
 
@@ -236,8 +236,8 @@ export default function Waitlist() {
       queryClient.invalidateQueries({ queryKey: ['/api/trader-applications'] });
       setDetailsDialogOpen(false);
     },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to save application.", variant: "destructive" });
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
     }
   });
 
@@ -255,8 +255,8 @@ export default function Waitlist() {
       queryClient.invalidateQueries({ queryKey: ['/api/trader-applications'] });
       setDetailsDialogOpen(false);
     },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to reject application.", variant: "destructive" });
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
     }
   });
 
@@ -270,8 +270,8 @@ export default function Waitlist() {
       queryClient.invalidateQueries({ queryKey: ['/api/trader-applications'] });
       setDetailsDialogOpen(false);
     },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to restore application.", variant: "destructive" });
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
     }
   });
 

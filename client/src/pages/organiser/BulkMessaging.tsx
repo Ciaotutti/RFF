@@ -1,4 +1,5 @@
 import OrganiserLayout from "@/components/OrganiserLayout";
+import { throwIfFetchFailed } from "@/lib/queryClient";
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
@@ -162,10 +163,10 @@ export default function BulkMessaging() {
       setScheduleDialogOpen(false);
       resetForm();
     },
-    onError: () => {
+    onError: (error: Error) => {
       toast({
         title: "Error",
-        description: "Failed to send message. Please try again.",
+        description: error.message,
         variant: "destructive",
       });
     },
@@ -178,7 +179,7 @@ export default function BulkMessaging() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       });
-      if (!res.ok) throw new Error('Failed to create template');
+      await throwIfFetchFailed(res, 'Failed to create template');
       return res.json();
     },
     onSuccess: () => {
@@ -186,6 +187,9 @@ export default function BulkMessaging() {
       toast({ title: "Template Created", description: "Template saved successfully." });
       setTemplateDialogOpen(false);
       resetTemplateForm();
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
     },
   });
 
@@ -196,7 +200,7 @@ export default function BulkMessaging() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       });
-      if (!res.ok) throw new Error('Failed to update template');
+      await throwIfFetchFailed(res, 'Failed to update template');
       return res.json();
     },
     onSuccess: () => {
@@ -205,16 +209,22 @@ export default function BulkMessaging() {
       setTemplateDialogOpen(false);
       resetTemplateForm();
     },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
   });
 
   const deleteTemplateMutation = useMutation({
     mutationFn: async (id: string) => {
       const res = await fetch(`/api/message-templates/${id}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error('Failed to delete template');
+      await throwIfFetchFailed(res, 'Failed to delete template');
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/message-templates"] });
       toast({ title: "Template Deleted", description: "Template deleted successfully." });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
     },
   });
 
@@ -289,13 +299,15 @@ export default function BulkMessaging() {
         setBulkSummaryEndDate('');
         setTradersWithSelection(prev => prev.map(t => ({ ...t, selected: false })));
       } else {
-        throw new Error('Failed');
+        const errJson = await res.json().catch(() => null);
+        throw new Error(errJson?.error || 'Failed to send booking summaries');
       }
-    } catch (error) {
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Failed to send booking summaries. Please try again.";
       toast({
         variant: "destructive",
         title: "Error",
-        description: "Failed to send booking summaries. Please try again.",
+        description: message,
       });
     } finally {
       setSendingBulkSummary(false);
@@ -369,15 +381,16 @@ export default function BulkMessaging() {
         }),
       });
       
-      if (!res.ok) throw new Error('Failed to send reply');
+      await throwIfFetchFailed(res, 'Failed to send reply');
       
       setReplyContent("");
       queryClient.invalidateQueries({ queryKey: ["/api/conversations", selectedConversationId, "messages"] });
       queryClient.invalidateQueries({ queryKey: ["/api/conversations/organiser"] });
-    } catch (error) {
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Failed to send reply. Please try again.";
       toast({
         title: "Error",
-        description: "Failed to send reply. Please try again.",
+        description: message,
         variant: "destructive",
       });
     } finally {
@@ -401,7 +414,7 @@ export default function BulkMessaging() {
         }),
       });
       
-      if (!res.ok) throw new Error('Failed to create conversation');
+      await throwIfFetchFailed(res, 'Failed to create conversation');
       const data = await res.json();
       
       toast({
@@ -415,10 +428,11 @@ export default function BulkMessaging() {
       setNewConvoMessage('');
       queryClient.invalidateQueries({ queryKey: ["/api/conversations/organiser"] });
       setSelectedConversationId(data.thread.id);
-    } catch (error) {
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Failed to start conversation. Please try again.";
       toast({
         title: "Error",
-        description: "Failed to start conversation. Please try again.",
+        description: message,
         variant: "destructive",
       });
     } finally {

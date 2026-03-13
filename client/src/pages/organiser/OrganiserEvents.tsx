@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { throwIfFetchFailed } from "@/lib/queryClient";
 import OrganiserLayout from "@/components/OrganiserLayout";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -216,12 +217,13 @@ export default function OrganiserEvents() {
           description: `${newMarket.name} event has been successfully added.`,
         });
       } else {
-        throw new Error('Failed to create event');
+        await throwIfFetchFailed(response, 'Failed to create event');
       }
-    } catch (error) {
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Failed to create event. Please check all details are filled in and try again.";
       toast({
         title: "Error",
-        description: "Failed to create event. Please check all details are filled in and try again.",
+        description: message,
         variant: "destructive"
       });
     } finally {
@@ -339,12 +341,13 @@ export default function OrganiserEvents() {
           });
         }
       } else {
-        throw new Error('Failed to repeat event');
+        await throwIfFetchFailed(response, 'Failed to repeat event');
       }
-    } catch (error) {
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Failed to repeat event. Please try again.";
       toast({
         title: "Error",
-        description: "Failed to repeat event. Please try again.",
+        description: message,
         variant: "destructive"
       });
     } finally {
@@ -418,12 +421,13 @@ export default function OrganiserEvents() {
             : `${updatedMarket.name} has been cancelled.`,
         });
       } else {
-        throw new Error('Failed to cancel event');
+        await throwIfFetchFailed(response, 'Failed to cancel event');
       }
-    } catch {
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Failed to cancel event. Please try again.";
       toast({
         title: "Error",
-        description: "Failed to cancel event. Please try again.",
+        description: message,
         variant: "destructive"
       });
     } finally {

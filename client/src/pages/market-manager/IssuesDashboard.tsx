@@ -1,4 +1,5 @@
 import MarketManagerLayout from "@/components/MarketManagerLayout";
+import { throwIfFetchFailed } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -295,7 +296,7 @@ export function IssuesView({ marketId }: { marketId: string }) {
           notes,
         }),
       });
-      if (!res.ok) throw new Error("Failed to update issue");
+      await throwIfFetchFailed(res, "Failed to update issue");
       return res.json();
     },
     onSuccess: () => {
@@ -307,8 +308,8 @@ export function IssuesView({ marketId }: { marketId: string }) {
       setActionType(null);
       setActionNotes("");
     },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to update issue.", variant: "destructive" });
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
     },
   });
 

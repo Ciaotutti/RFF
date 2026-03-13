@@ -8,7 +8,7 @@ import { storage } from "./storage";
 import { authLimiter } from "./rateLimit";
 import { pool } from "./db";
 import { sendPasswordResetEmail } from "./resend";
-import { getAuth0UserByEmail, updateAuth0UserPassword } from "./auth0Management";
+import { getAuth0UserByEmail, updateAuth0UserPassword, extractAuth0ErrorMessage } from "./auth0Management";
 
 declare module "express-session" {
   interface SessionData {
@@ -351,6 +351,10 @@ export function setupAuth(app: Express) {
         return res.status(400).json({ error: error.errors?.[0]?.message || "Invalid input" });
       }
       console.error("Reset password error:", error);
+      const friendlyMessage = extractAuth0ErrorMessage(error);
+      if (friendlyMessage) {
+        return res.status(400).json({ error: friendlyMessage });
+      }
       res.status(500).json({ error: "Something went wrong. Please try again." });
     }
   });

@@ -1,4 +1,5 @@
 import OrganiserLayout from "@/components/OrganiserLayout";
+import { throwIfFetchFailed } from "@/lib/queryClient";
 import { useState, useRef } from "react";
 import { useParams, Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
@@ -130,17 +131,15 @@ export default function StallMap() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(updates),
       });
-      if (!response.ok) {
-        throw new Error('Failed to update stall');
-      }
+      await throwIfFetchFailed(response, 'Failed to update stall');
       return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['stalls', categoryId] });
       toast({ title: 'Stall updated', description: 'Changes have been saved.' });
     },
-    onError: () => {
-      toast({ title: 'Error', description: 'Failed to save changes.', variant: 'destructive' });
+    onError: (error: Error) => {
+      toast({ title: 'Error', description: error.message, variant: 'destructive' });
     },
   });
 
@@ -151,9 +150,7 @@ export default function StallMap() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(stall),
       });
-      if (!response.ok) {
-        throw new Error('Failed to create stall');
-      }
+      await throwIfFetchFailed(response, 'Failed to create stall');
       return response.json();
     },
     onSuccess: () => {
@@ -167,9 +164,7 @@ export default function StallMap() {
       const response = await fetch(`/api/stalls/${id}`, {
         method: 'DELETE',
       });
-      if (!response.ok) {
-        throw new Error('Failed to delete stall');
-      }
+      await throwIfFetchFailed(response, 'Failed to delete stall');
       return { success: true };
     },
     onSuccess: () => {
@@ -177,8 +172,8 @@ export default function StallMap() {
       toast({ title: 'Stall deleted', description: 'Stall has been removed.' });
       setDialogOpen(false);
     },
-    onError: () => {
-      toast({ title: 'Error', description: 'Failed to delete stall.', variant: 'destructive' });
+    onError: (error: Error) => {
+      toast({ title: 'Error', description: error.message, variant: 'destructive' });
     },
   });
 

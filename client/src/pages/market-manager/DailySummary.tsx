@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useToast } from "@/hooks/use-toast";
 import { useParams } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { jsPDF } from "jspdf";
@@ -55,6 +56,7 @@ interface SummaryData {
 export default function DailySummaryPage() {
   const { marketId } = useParams<{ marketId: string }>();
   const queryClient = useQueryClient();
+  const { toast } = useToast();
   
   const [highlights, setHighlights] = useState<string[]>([]);
   const [issues, setIssues] = useState<string[]>([]);
@@ -94,6 +96,9 @@ export default function DailySummaryPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/summary-data`] });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
     },
   });
 

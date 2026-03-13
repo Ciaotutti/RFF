@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { throwIfFetchFailed } from "@/lib/queryClient";
 import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
@@ -36,10 +37,7 @@ export default function Setup() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || "Setup failed");
-      }
+      await throwIfFetchFailed(res, "Setup failed");
       return res.json();
     },
     onSuccess: () => {

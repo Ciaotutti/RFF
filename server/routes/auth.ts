@@ -3,7 +3,7 @@ import { storage } from "../storage";
 import { requiresAuth, requireOrganiser, requireStaff, verifyAuth0Credentials } from "../auth";
 import { authLimiter, reauthLimiter } from "../rateLimit";
 import { insertStaffMemberSchema } from "@shared/schema";
-import { createAuth0User, getAuth0UserByEmail } from "../auth0Management";
+import { createAuth0User, getAuth0UserByEmail, extractAuth0ErrorMessage } from "../auth0Management";
 import { z } from "zod";
 import { sanitizeString, sanitizeObject } from "../validation";
 import { hashToken } from "../utils/tokenHash";
@@ -59,7 +59,8 @@ export function registerAuthRoutes(app: Express): void {
             return res.status(500).json({ error: "Account exists in Auth0 but could not be retrieved. Please try again." });
           }
         } else {
-          return res.status(500).json({ error: "Failed to create account. Please try again." });
+          const friendlyMessage = extractAuth0ErrorMessage(auth0Error) || "Failed to create account. Please try again.";
+          return res.status(400).json({ error: friendlyMessage });
         }
       }
 

@@ -7,7 +7,7 @@ import { z } from "zod";
 import { sanitizeObject, validateParams, idParamsSchema, tokenParamsSchema } from "../validation";
 import { hashToken } from "../utils/tokenHash";
 import { sendStaffInviteEmail, sendTraderInviteEmail } from "../resend";
-import { createAuth0User, getAuth0UserByEmail } from "../auth0Management";
+import { createAuth0User, getAuth0UserByEmail, extractAuth0ErrorMessage } from "../auth0Management";
 import { logActivity } from "./shared";
 
 export function registerStaffMemberRoutes(app: Express): void {
@@ -231,7 +231,8 @@ export function registerStaffMemberRoutes(app: Express): void {
         if (message.includes("already exists")) {
           return res.status(409).json({ error: "An account with this email already exists. Please sign in instead." });
         }
-        return res.status(500).json({ error: "Failed to create your account. Please try again." });
+        const friendlyMessage = extractAuth0ErrorMessage(auth0Error) || "Failed to create your account. Please try again.";
+        return res.status(400).json({ error: friendlyMessage });
       }
 
       const updated = await storage.updateStaffMember(staff.id, {
@@ -307,7 +308,8 @@ export function registerStaffMemberRoutes(app: Express): void {
             return res.status(409).json({ error: "An account with this email already exists. Please sign in instead." });
           }
         } else {
-          return res.status(500).json({ error: "Failed to create your account. Please try again." });
+          const friendlyMessage = extractAuth0ErrorMessage(auth0Error) || "Failed to create your account. Please try again.";
+          return res.status(400).json({ error: friendlyMessage });
         }
       }
 

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { throwIfFetchFailed } from "@/lib/queryClient";
 import OrganiserLayout from "@/components/OrganiserLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -175,7 +176,7 @@ export default function TraderScorecardDetail() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      if (!res.ok) throw new Error("Failed to submit feedback");
+      await throwIfFetchFailed(res, "Failed to submit feedback");
       return res.json();
     },
     onSuccess: () => {
@@ -186,6 +187,9 @@ export default function TraderScorecardDetail() {
       setShowFeedbackDialog(false);
       setFeedbackData({ attitudeRating: 0, presentationRating: 0, rulesRating: 0, comment: "" });
     },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
   });
 
   const submitNoteMutation = useMutation({
@@ -195,7 +199,7 @@ export default function TraderScorecardDetail() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      if (!res.ok) throw new Error("Failed to add note");
+      await throwIfFetchFailed(res, "Failed to add note");
       return res.json();
     },
     onSuccess: () => {
@@ -204,16 +208,22 @@ export default function TraderScorecardDetail() {
       setShowNoteDialog(false);
       setNoteData({ noteType: "general", content: "" });
     },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
   });
 
   const deleteNoteMutation = useMutation({
     mutationFn: async (noteId: string) => {
       const res = await fetch(`/api/scorecard-notes/${noteId}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Failed to delete note");
+      await throwIfFetchFailed(res, "Failed to delete note");
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/scorecard-notes/trader", traderId] });
       toast({ title: "Note Deleted" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
     },
   });
 

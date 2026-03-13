@@ -1,3 +1,4 @@
+import { throwIfFetchFailed } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -63,22 +64,13 @@ export default function ResetPassword({ token }: { token: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token, password }),
       });
-      const data = await res.json();
-
-      if (!res.ok) {
-        toast({
-          title: "Error",
-          description: data.error || "Something went wrong.",
-          variant: "destructive",
-        });
-        return;
-      }
+      await throwIfFetchFailed(res, "Something went wrong.");
 
       setIsComplete(true);
-    } catch {
+    } catch (error: unknown) {
       toast({
         title: "Error",
-        description: "Something went wrong. Please try again.",
+        description: error instanceof Error ? error.message : "Something went wrong. Please try again.",
         variant: "destructive",
       });
     } finally {

@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
+import { throwIfFetchFailed } from "@/lib/queryClient";
 import MarketManagerLayout from "@/components/MarketManagerLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -177,14 +178,14 @@ export default function TraderChecks() {
           notes,
         }),
       });
-      if (!res.ok) throw new Error("Failed to update check-in");
+      await throwIfFetchFailed(res, "Failed to update check-in");
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/check-ins`] });
     },
-    onError: () => {
-      toast({ variant: "destructive", title: "Error", description: "Failed to update check-in status." });
+    onError: (error: Error) => {
+      toast({ variant: "destructive", title: "Error", description: error.message });
     },
   });
 
@@ -201,14 +202,14 @@ export default function TraderChecks() {
           notes,
         }),
       });
-      if (!res.ok) throw new Error("Failed to create check-in");
+      await throwIfFetchFailed(res, "Failed to create check-in");
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/check-ins`] });
     },
-    onError: () => {
-      toast({ variant: "destructive", title: "Error", description: "Failed to record check-in status." });
+    onError: (error: Error) => {
+      toast({ variant: "destructive", title: "Error", description: error.message });
     },
   });
 

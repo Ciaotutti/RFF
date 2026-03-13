@@ -1,4 +1,6 @@
 import Layout from "@/components/Layout";
+import { throwIfFetchFailed } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Info, ArrowLeft, Plus, Trash2, CheckCircle2, Clock, AlertCircle, User } from "lucide-react";
 import { Link } from "wouter";
@@ -14,6 +16,7 @@ import type { TraderStaff, StaffInduction, MarketCategory, Trader } from "@share
 
 export default function StaffInductions() {
   const queryClient = useQueryClient();
+  const { toast } = useToast();
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [newStaffName, setNewStaffName] = useState("");
   const [newStaffEmail, setNewStaffEmail] = useState("");
@@ -51,7 +54,7 @@ export default function StaffInductions() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      if (!response.ok) throw new Error("Failed to create staff");
+      await throwIfFetchFailed(response, "Failed to create staff");
       return response.json();
     },
     onSuccess: () => {
@@ -62,24 +65,28 @@ export default function StaffInductions() {
       setNewStaffPhone("");
       setNewStaffRole("");
     },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
   });
 
-  // Delete staff mutation
   const deleteStaffMutation = useMutation({
     mutationFn: async (staffId: string) => {
       const response = await fetch(`/api/staff/${staffId}`, {
         method: "DELETE",
       });
-      if (!response.ok) throw new Error("Failed to delete staff");
+      await throwIfFetchFailed(response, "Failed to delete staff");
       return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/traders/${traderId}/staff`] });
       queryClient.invalidateQueries({ queryKey: [`/api/traders/${traderId}/inductions`] });
     },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
   });
 
-  // Update induction status mutation
   const updateInductionMutation = useMutation({
     mutationFn: async (params: { inductionId?: string; staffId: string; categoryId: string; status: string }) => {
       const { inductionId, staffId, categoryId, status } = params;
@@ -89,7 +96,7 @@ export default function StaffInductions() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ status }),
         });
-        if (!response.ok) throw new Error("Failed to update induction");
+        await throwIfFetchFailed(response, "Failed to update induction");
         return response.json();
       } else {
         const response = await fetch(`/api/inductions`, {
@@ -97,12 +104,15 @@ export default function StaffInductions() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ staffId, categoryId, status }),
         });
-        if (!response.ok) throw new Error("Failed to create induction");
+        await throwIfFetchFailed(response, "Failed to create induction");
         return response.json();
       }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/traders/${traderId}/inductions`] });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
     },
   });
 

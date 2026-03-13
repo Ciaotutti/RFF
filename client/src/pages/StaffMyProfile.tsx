@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { throwIfFetchFailed } from "@/lib/queryClient";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -56,15 +57,15 @@ export default function StaffMyProfile({ staffId, layout: Layout }: StaffMyProfi
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      if (!res.ok) throw new Error("Failed to update profile");
+      await throwIfFetchFailed(res, "Failed to update profile");
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/staff-members", staffId] });
       toast({ title: "Profile updated", description: "Your details have been saved." });
     },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to update profile.", variant: "destructive" });
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
     },
   });
 

@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { throwIfFetchFailed } from "@/lib/queryClient";
 import OrganiserLayout from "@/components/OrganiserLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -344,7 +345,7 @@ export default function Markets() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      if (!res.ok) throw new Error("Failed to create market");
+      await throwIfFetchFailed(res, "Failed to create market");
       return res.json();
     },
     onSuccess: () => {
@@ -355,8 +356,8 @@ export default function Markets() {
       setCreateQuickReference({ ...DEFAULT_QUICK_REFERENCE });
       toast({ title: "Market Created", description: "New market has been added successfully." });
     },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to create market.", variant: "destructive" });
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
     },
   });
 
@@ -367,7 +368,7 @@ export default function Markets() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      if (!res.ok) throw new Error("Failed to update market");
+      await throwIfFetchFailed(res, "Failed to update market");
       return res.json();
     },
     onSuccess: () => {
@@ -376,8 +377,8 @@ export default function Markets() {
       setEditForm({});
       toast({ title: "Market Updated", description: "Market details have been updated." });
     },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to update market.", variant: "destructive" });
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
     },
   });
 
@@ -389,7 +390,7 @@ export default function Markets() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ locked }),
       });
-      if (!res.ok) throw new Error("Failed to update market");
+      await throwIfFetchFailed(res, "Failed to update market");
       return res.json();
     },
     onSuccess: (_, { locked }) => {
@@ -402,9 +403,9 @@ export default function Markets() {
           : "Events can now be created for this market."
       });
     },
-    onError: () => {
+    onError: (error: Error) => {
       setTogglingLockId(null);
-      toast({ title: "Error", description: "Failed to update market.", variant: "destructive" });
+      toast({ title: "Error", description: error.message, variant: "destructive" });
     },
   });
 

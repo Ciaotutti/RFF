@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { throwIfFetchFailed } from "@/lib/queryClient";
 import { useRoute } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -61,10 +62,7 @@ export default function StaffInvite() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(submitData),
       });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || "Failed to complete profile");
-      }
+      await throwIfFetchFailed(res, "Failed to complete profile");
       return res.json();
     },
     onSuccess: () => {

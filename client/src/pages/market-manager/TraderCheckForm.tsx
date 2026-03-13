@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { throwIfFetchFailed } from "@/lib/queryClient";
 import MarketManagerLayout from "@/components/MarketManagerLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -447,7 +448,7 @@ export default function TraderCheckForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (!res.ok) throw new Error("Failed to save");
+      await throwIfFetchFailed(res, "Failed to save");
       return res.json();
     },
     onSuccess: (_, status) => {
@@ -460,8 +461,8 @@ export default function TraderCheckForm() {
         toast({ title: "Draft saved", description: "Your progress has been saved." });
       }
     },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to save. Please try again.", variant: "destructive" });
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
     },
   });
 
@@ -484,15 +485,15 @@ export default function TraderCheckForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (!res.ok) throw new Error("Failed to update issue");
+      await throwIfFetchFailed(res, "Failed to update issue");
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/issues`] });
       toast({ title: "Issue updated", description: "The issue status has been updated." });
     },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to update issue.", variant: "destructive" });
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
     },
   });
 

@@ -1,4 +1,5 @@
 import MarketManagerLayout from "@/components/MarketManagerLayout";
+import { throwIfFetchFailed } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -117,7 +118,7 @@ export default function QuickComms() {
           urgency: data.urgency
         }),
       });
-      if (!res.ok) throw new Error("Failed to send broadcast");
+      await throwIfFetchFailed(res, "Failed to send broadcast");
       return res.json();
     },
     onSuccess: () => {
@@ -129,10 +130,10 @@ export default function QuickComms() {
         description: `Your message has been sent to ${recipientCount} traders.`,
       });
     },
-    onError: () => {
+    onError: (error: Error) => {
       toast({
         title: "Failed to send message",
-        description: "Please try again.",
+        description: error.message,
         variant: "destructive",
       });
     },

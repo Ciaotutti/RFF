@@ -1,4 +1,5 @@
 import Layout from "@/components/Layout";
+import { throwIfFetchFailed } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -294,7 +295,7 @@ export default function Documents() {
       const res = await fetch(`/api/documents/${docId}`, {
         method: 'DELETE'
       });
-      if (!res.ok) throw new Error('Failed to delete document');
+      await throwIfFetchFailed(res, 'Failed to delete document');
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/documents/trader', traderId] });
@@ -303,10 +304,10 @@ export default function Documents() {
         description: "Your document has been removed.",
       });
     },
-    onError: () => {
+    onError: (error: Error) => {
       toast({
         title: "Delete Failed",
-        description: "There was a problem deleting your document. Please try again.",
+        description: error.message,
         variant: "destructive"
       });
     }
