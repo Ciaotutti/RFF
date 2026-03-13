@@ -1,0 +1,103 @@
+import fs from "fs";
+import path from "path";
+import { uploadBuffer } from "../objectStorage";
+import { eq, like } from "drizzle-orm";
+import { complianceDocuments, marketDocuments, marketCategories } from "@shared/schema";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+
+export async function migrateUploadsToObjectStorage(db: NodePgDatabase) {
+  const uploadsDir = path.join(process.cwd(), "uploads");
+  if (!fs.existsSync(uploadsDir)) {
+    console.log("[migration] No uploads/ directory found, skipping file migration.");
+    return;
+  }
+
+  let migratedCount = 0;
+  let errorCount = 0;
+
+  const compDocs = await db.select().from(complianceDocuments).where(like(complianceDocuments.fileUrl, "/uploads/%"));
+  for (const doc of compDocs) {
+    try {
+      const filename = path.basename(doc.fileUrl);
+      const filePath = path.join(uploadsDir, filename);
+      if (!fs.existsSync(filePath)) {
+        console.warn(`[migration] File not found for compliance doc ${doc.id}: ${filePath}`);
+        continue;
+      }
+      const buffer = fs.readFileSync(filePath);
+      const contentType = getContentType(filename);
+      const newUrl = await uploadBuffer(buffer, filename, contentType);
+      await db.update(complianceDocuments).set({ fileUrl: newUrl }).where(eq(complianceDocuments.id, doc.id));
+      migratedCount++;
+    } catch (err) {
+      console.error(`[migration] Failed to migrate compliance doc ${doc.id}:`, err);
+      errorCount++;
+    }
+  }
+
+  const mktDocs = await db.select().from(marketDocuments).where(like(marketDocuments.fileUrl, "/uploads/%"));
+  for (const doc of mktDocs) {
+    try {
+      const filename = path.basename(doc.fileUrl);
+      const filePath = path.join(uploadsDir, filename);
+      if (!fs.existsSync(filePath)) {
+        console.warn(`[migration] File not found for market doc ${doc.id}: ${filePath}`);
+        continue;
+      }
+      const buffer = fs.readFileSync(filePath);
+      const contentType = getContentType(filename);
+      const newUrl = await uploadBuffer(buffer, filename, contentType);
+      await db.update(marketDocuments).set({ fileUrl: newUrl }).where(eq(marketDocuments.id, doc.id));
+      migratedCount++;
+    } catch (err) {
+      console.error(`[migration] Failed to migrate market doc ${doc.id}:`, err);
+      errorCount++;
+    }
+  }
+
+  const categories = await db.select().from(marketCategories);
+  for (const cat of categories) {
+    try {
+      const updates: Record<string, string | null> = {};
+      if (cat.marketManualUrl?.startsWith("/uploads/")) {
+        const filename = path.basename(cat.marketManualUrl);
+        const filePath = path.join(uploadsDir, filename);
+        if (fs.existsSync(filePath)) {
+          const buffer = fs.readFileSync(filePath);
+          updates.marketManualUrl = await uploadBuffer(buffer, filename, getContentType(filename));
+          migratedCount++;
+        }
+      }
+      if (cat.codeOfConductUrl?.startsWith("/uploads/")) {
+        const filename = path.basename(cat.codeOfConductUrl);
+        const filePath = path.join(uploadsDir, filename);
+        if (fs.existsSync(filePath)) {
+          const buffer = fs.readFileSync(filePath);
+          updates.codeOfConductUrl = await uploadBuffer(buffer, filename, getContentType(filename));
+          migratedCount++;
+        }
+      }
+      if (Object.keys(updates).length > 0) {
+        await db.update(marketCategories).set(updates as any).where(eq(marketCategories.id, cat.id));
+      }
+    } catch (err) {
+      console.error(`[migration] Failed to migrate category ${cat.id}:`, err);
+      errorCount++;
+    }
+  }
+
+  console.log(`[migration] File migration complete: ${migratedCount} files migrated, ${errorCount} errors.`);
+}
+
+function getContentType(filename: string): string {
+  const ext = path.extname(filename).toLowerCase();
+  const mimeTypes: Record<string, string> = {
+    ".pdf": "application/pdf",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".doc": "application/msword",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  };
+  return mimeTypes[ext] || "application/octet-stream";
+}

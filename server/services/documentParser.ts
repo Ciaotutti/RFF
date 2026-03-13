@@ -100,21 +100,20 @@ function isPdfFile(filePath: string): boolean {
   return getFileExtension(filePath) === '.pdf';
 }
 
-function getAbsolutePath(filePath: string): string {
-  return filePath.startsWith('/uploads') 
-    ? path.join(process.cwd(), filePath) 
-    : filePath;
-}
+import { downloadToBuffer } from "../objectStorage";
 
-async function readFileAsBase64(filePath: string): Promise<string> {
-  const absolutePath = getAbsolutePath(filePath);
-  
+async function readFileAsBase64(fileUrl: string): Promise<string> {
+  if (fileUrl.startsWith('/objects/')) {
+    const { buffer } = await downloadToBuffer(fileUrl);
+    return buffer.toString('base64');
+  }
+  const absolutePath = fileUrl.startsWith('/uploads')
+    ? path.join(process.cwd(), fileUrl)
+    : fileUrl;
   if (!fs.existsSync(absolutePath)) {
     throw new Error(`File not found: ${absolutePath}`);
   }
-  
-  const fileBuffer = fs.readFileSync(absolutePath);
-  return fileBuffer.toString('base64');
+  return fs.readFileSync(absolutePath).toString('base64');
 }
 
 function cleanupTempFiles(filePaths: string[]): void {
@@ -128,16 +127,24 @@ function cleanupTempFiles(filePaths: string[]): void {
   }
 }
 
-async function convertPdfToImageBase64(filePath: string): Promise<string[]> {
-  const absolutePath = getAbsolutePath(filePath);
-  
-  if (!fs.existsSync(absolutePath)) {
-    throw new Error(`File not found: ${absolutePath}`);
-  }
-
-  const tempDir = path.join(process.cwd(), 'uploads', 'temp');
+async function convertPdfToImageBase64(fileUrl: string): Promise<string[]> {
+  const tempDir = path.join(process.cwd(), 'tmp', 'pdf-convert');
   if (!fs.existsSync(tempDir)) {
     fs.mkdirSync(tempDir, { recursive: true });
+  }
+
+  let localPath: string;
+  if (fileUrl.startsWith('/objects/')) {
+    const { buffer } = await downloadToBuffer(fileUrl);
+    localPath = path.join(tempDir, `src-${Date.now()}.pdf`);
+    fs.writeFileSync(localPath, buffer);
+  } else {
+    localPath = fileUrl.startsWith('/uploads')
+      ? path.join(process.cwd(), fileUrl)
+      : fileUrl;
+    if (!fs.existsSync(localPath)) {
+      throw new Error(`File not found: ${localPath}`);
+    }
   }
 
   const uniqueId = `pdf-convert-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
@@ -154,7 +161,7 @@ async function convertPdfToImageBase64(filePath: string): Promise<string[]> {
   const base64Images: string[] = [];
 
   try {
-    const convert = fromPath(absolutePath, options);
+    const convert = fromPath(localPath, options);
     
     const result = await convert(1);
     
@@ -186,6 +193,9 @@ async function convertPdfToImageBase64(filePath: string): Promise<string[]> {
     }
     throw new Error("Failed to convert PDF to image. Please try uploading an image file instead.");
   } finally {
+    if (fileUrl.startsWith('/objects/')) {
+      createdFiles.push(localPath);
+    }
     cleanupTempFiles(createdFiles);
   }
 }

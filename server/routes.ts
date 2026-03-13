@@ -118,29 +118,11 @@ async function logActivity(data: Omit<InsertActivityLog, 'actorType'> & { actorT
 
 import multer from "multer";
 import path from "path";
-import fs from "fs";
 import { hashToken } from "./utils/tokenHash";
-
-// Configure multer for file uploads
-const uploadsDir = path.join(process.cwd(), 'uploads');
-if (!fs.existsSync(uploadsDir)) {
-  fs.mkdirSync(uploadsDir, { recursive: true });
-}
-
-const storage_config = multer.diskStorage({
-  destination: (_req, _file, cb) => {
-    cb(null, uploadsDir);
-  },
-  filename: (_req, file, cb) => {
-    // Generate unique filename with timestamp
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    const ext = path.extname(file.originalname);
-    cb(null, `doc-${uniqueSuffix}${ext}`);
-  }
-});
+import { uploadBuffer, deleteObject } from "./objectStorage";
 
 const upload = multer({ 
-  storage: storage_config,
+  storage: multer.memoryStorage(),
   limits: {
     fileSize: 10 * 1024 * 1024, // 10MB limit
   },
@@ -497,23 +479,20 @@ export async function registerRoutes(
 
       const { documentType } = req.body;
       if (!documentType || !['market_manual', 'code_of_conduct'].includes(documentType)) {
-        try { fs.unlinkSync(req.file.path); } catch (e) { /* ignore */ }
         return res.status(400).json({ error: "documentType must be 'market_manual' or 'code_of_conduct'" });
       }
 
       const category = await storage.getMarketCategoryById(req.params.id);
       if (!category) {
-        try { fs.unlinkSync(req.file.path); } catch (e) { /* ignore */ }
         return res.status(404).json({ error: "Market category not found" });
       }
 
-      const fileUrl = `/uploads/${req.file.filename}`;
+      const fileUrl = await uploadBuffer(req.file.buffer, req.file.originalname, req.file.mimetype);
       const fileName = req.file.originalname;
 
       const oldUrl = documentType === 'market_manual' ? category.marketManualUrl : category.codeOfConductUrl;
-      if (oldUrl) {
-        const oldPath = path.join(uploadsDir, path.basename(oldUrl));
-        try { if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath); } catch (e) { /* ignore */ }
+      if (oldUrl && oldUrl.startsWith('/objects/')) {
+        try { await deleteObject(oldUrl); } catch (e) { /* ignore */ }
       }
 
       const updateData = documentType === 'market_manual'
@@ -541,9 +520,8 @@ export async function registerRoutes(
       }
 
       const fileUrl = documentType === 'market_manual' ? category.marketManualUrl : category.codeOfConductUrl;
-      if (fileUrl) {
-        const filePath = path.join(uploadsDir, path.basename(fileUrl));
-        try { if (fs.existsSync(filePath)) fs.unlinkSync(filePath); } catch (e) { /* ignore */ }
+      if (fileUrl && fileUrl.startsWith('/objects/')) {
+        try { await deleteObject(fileUrl); } catch (e) { /* ignore */ }
       }
 
       const updateData = documentType === 'market_manual'
@@ -859,7 +837,7 @@ export async function registerRoutes(
       if (!documentType) {
         return res.status(400).json({ error: "Document type is required" });
       }
-      const fileUrl = `/uploads/${req.file.filename}`;
+      const fileUrl = await uploadBuffer(req.file.buffer, req.file.originalname, req.file.mimetype);
       const doc = await storage.createMarketDocument({
         marketId: req.params.marketId,
         documentType,
@@ -875,6 +853,11 @@ export async function registerRoutes(
 
   app.delete("/api/markets/:marketId/documents/:docId", requireStaff, validateParams(marketIdAndDocIdParamsSchema), async (req, res) => {
     try {
+      const docs = await storage.getMarketDocuments(req.params.marketId);
+      const doc = docs.find(d => d.id === req.params.docId);
+      if (doc?.fileUrl?.startsWith('/objects/')) {
+        try { await deleteObject(doc.fileUrl); } catch (e) { /* ignore */ }
+      }
       const success = await storage.deleteMarketDocument(req.params.docId);
       if (!success) {
         return res.status(404).json({ error: "Document not found" });
@@ -2804,41 +2787,29 @@ export async function registerRoutes(
       });
       const parseResult = uploadDocSchema.safeParse(req.body);
       if (!parseResult.success) {
-        try { fs.unlinkSync(req.file.path); } catch (e) { /* ignore */ }
         return res.status(400).json({ error: "Invalid upload data", details: parseResult.error.issues.map(i => ({ field: i.path.join('.'), message: i.message })) });
       }
       const { traderId, documentType, expiryDate } = parseResult.data;
       
       if (isTraderRole(req) && traderId !== req.session.user!.entityId) {
-        try { fs.unlinkSync(req.file.path); } catch (e) { /* ignore */ }
         return denyAccess(res);
       }
 
-      // Verify trader exists
       const trader = await storage.getTraderById(traderId);
       if (!trader) {
-        try { fs.unlinkSync(req.file.path); } catch (e) { /* ignore */ }
         return res.status(404).json({ error: "Trader not found" });
       }
 
-      const fileUrl = `/uploads/${req.file.filename}`;
+      const fileUrl = await uploadBuffer(req.file.buffer, req.file.originalname, req.file.mimetype);
       const fileName = req.file.originalname;
 
-      // Check if document of this type already exists for trader
       const existing = await storage.getDocumentByTraderAndType(traderId, documentType);
 
       if (existing) {
-        // Delete old file if it exists
-        if (existing.fileUrl) {
-          const oldPath = path.join(uploadsDir, path.basename(existing.fileUrl));
-          try {
-            if (fs.existsSync(oldPath)) {
-              fs.unlinkSync(oldPath);
-            }
-          } catch (e) { /* ignore file cleanup errors */ }
+        if (existing.fileUrl?.startsWith('/objects/')) {
+          try { await deleteObject(existing.fileUrl); } catch (e) { /* ignore */ }
         }
 
-        // Update existing document and reset expiry alert flags
         const updated = await storage.updateDocument(existing.id, {
           fileName,
           fileUrl,
@@ -2901,12 +2872,6 @@ export async function registerRoutes(
       res.status(201).json(document);
     } catch (error) {
       console.error("Error uploading document:", error);
-      // Clean up file on error
-      try {
-        if (req.file && fs.existsSync(req.file.path)) {
-          fs.unlinkSync(req.file.path);
-        }
-      } catch (e) { /* ignore file cleanup errors */ }
       res.status(500).json({ error: "Failed to upload document" });
     }
   });

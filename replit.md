@@ -89,6 +89,15 @@ PostgreSQL RLS is enabled as a second layer of defense beneath application-level
 
 **Migration**: `server/migrations/add-rls-policies.sql` — creates the `app_user` role, grants permissions, enables RLS, and defines all policies. Run via `psql $DATABASE_URL -f server/migrations/add-rls-policies.sql`.
 
+### File Storage
+- **Provider**: Replit Object Storage (Google Cloud Storage via `@google-cloud/storage`)
+- **Client**: `server/objectStorage.ts` wraps the GCS client with `uploadBuffer`, `downloadToBuffer`, `streamToResponse`, `deleteObject` utilities
+- **Upload Flow**: Files are received via multer (memory storage), validated for type/size, then uploaded to Object Storage. Database stores `/objects/uploads/{uuid}.{ext}` paths.
+- **Serving**: Auth-gated `GET /objects/*` route in `server/index.ts` streams files from Object Storage with trader ownership checks
+- **Document Parser**: `server/services/documentParser.ts` downloads files from Object Storage to temp directory for PDF-to-image conversion
+- **Migration**: `server/migrations/migrateUploads.ts` runs on startup, migrating any remaining `/uploads/` paths in the database to Object Storage
+- **Integration Files**: `server/replit_integrations/object_storage/` contains the blueprint boilerplate (ACL, presigned URL routes, React components)
+
 ### Key Design Patterns
 - **Shared Types**: Centralized schema definitions for client and server.
 - **Storage Interface**: Abstracted database operations (`server/storage.ts`).
@@ -96,7 +105,7 @@ PostgreSQL RLS is enabled as a second layer of defense beneath application-level
 - **Error Boundary**: Global React error boundary (`client/src/components/ErrorBoundary.tsx`) wraps the app to catch render crashes and show a friendly fallback UI.
 - **Toast Error Notifications**: All data-fetching catch blocks show user-facing toast notifications (destructive variant) instead of silently logging errors.
 - **Route Authorization**: All API routes protected with role-based middleware (`requiresAuth`, `requireStaff`, `requireOrganiser`). Public routes: `/api/auth/*`, `/api/staff-invite/:token` (rate-limited), `/api/trader-invite/:token` (rate-limited), `/api/trader-applications` POST (rate-limited). All URL parameters (`:id`, `:traderId`, `:marketId`, `:threadId`, `:categoryId`, `:staffId`, `:token`, etc.) are validated via `validateParams()` middleware with strict UUID or hex-token format schemas before reaching storage queries.
-- **Trader Data Isolation**: `enforceTraderScope` middleware ensures traders can only access their own data via URL params. Inline ownership checks on resource-by-ID routes (staff, inductions, invitations, documents, messages, notifications, conversations, interest requests) verify the resource belongs to the requesting trader. POST routes enforce `body.traderId` matches session. PATCH routes strip `traderId`/`marketId`/`staffId` from the body when the user is a trader to prevent cross-tenant data reassignment. Scorecards and trader-checks are staff-only. Uploaded files are served through an auth-gated route (`/uploads/:filename`) that verifies trader ownership of the file. Invite GET routes return only the fields needed for the UI (no PII, no internal IDs, no tokens).
+- **Trader Data Isolation**: `enforceTraderScope` middleware ensures traders can only access their own data via URL params. Inline ownership checks on resource-by-ID routes (staff, inductions, invitations, documents, messages, notifications, conversations, interest requests) verify the resource belongs to the requesting trader. POST routes enforce `body.traderId` matches session. PATCH routes strip `traderId`/`marketId`/`staffId` from the body when the user is a trader to prevent cross-tenant data reassignment. Scorecards and trader-checks are staff-only. Uploaded files are served through an auth-gated route (`/objects/*`) that verifies trader ownership via Object Storage. Invite GET routes return only the fields needed for the UI (no PII, no internal IDs, no tokens).
 - **PATCH Validation**: All PATCH routes validate input with Zod `.partial()` schemas, returning 400 with details on validation failure.
 - **Input Validation & Sanitization** (`server/validation.ts`): All API endpoints use Zod schemas for request body, params, and query validation. XSS sanitization via the `xss` package strips HTML tags from all user-submitted text before storage (`sanitizeString`, `sanitizeObject`). Drizzle-Zod insert schemas enforce max lengths (emails 254, names 200, content 5000-10000 chars), format patterns (`.email()`, `.url()`), and enum constraints. File uploads check both extension and MIME type. A global `zodErrorHandler` middleware returns consistent 400 errors for validation failures. JSON body size limited to 1MB. Upload filenames validated with safe character regex.
 - **Security Headers** (`server/index.ts`): Comprehensive security headers applied globally to all responses via early Express middleware:

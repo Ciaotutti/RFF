@@ -10,11 +10,10 @@ import { rlsMiddleware, getRlsDb } from "./rls";
 import { registerRlsProvider } from "./db";
 import { createServer } from "http";
 import { Server as SocketIOServer } from "socket.io";
-import path from "path";
-import fs from "fs";
 import crypto from "crypto";
 import { storage } from "./storage";
 import { runTokenHashMigration } from "./migrations/hashTokens";
+import { migrateUploadsToObjectStorage } from "./migrations/migrateUploads";
 import { db as defaultDb } from "./db";
 
 registerRlsProvider(getRlsDb);
@@ -153,28 +152,17 @@ setupAuth(app);
 app.use("/api", rlsMiddleware);
 app.use("/api", generalLimiter);
 
-const uploadsDir = path.join(process.cwd(), 'uploads');
-app.get('/uploads/:filename', requiresAuth, rlsMiddleware, async (req, res) => {
-  try {
-    const filename = path.basename(req.params.filename);
-    
-    const SAFE_FILENAME_REGEX = /^[a-zA-Z0-9._-]+$/;
-    if (!SAFE_FILENAME_REGEX.test(filename) || filename.includes('..')) {
-      return res.status(400).json({ error: "Invalid filename" });
-    }
-    
-    const filePath = path.join(uploadsDir, filename);
+import { streamToResponse } from "./objectStorage";
 
-    if (!fs.existsSync(filePath)) {
-      return res.status(404).json({ error: "File not found" });
-    }
+app.get('/objects/*', requiresAuth, rlsMiddleware, async (req, res) => {
+  try {
+    const objectPath = req.path;
 
     const userRole = req.session.user?.role;
     if (userRole === 'trader') {
       const traderId = req.session.user!.entityId;
-      const fileUrl = `/uploads/${filename}`;
       const traderDocs = await storage.getDocumentsByTraderId(traderId);
-      const ownsFile = traderDocs.some(doc => doc.fileUrl === fileUrl);
+      const ownsFile = traderDocs.some(doc => doc.fileUrl === objectPath);
 
       if (!ownsFile) {
         const acceptedMarkets = await storage.getAcceptedMarketsForTrader(traderId);
@@ -182,7 +170,7 @@ app.get('/uploads/:filename', requiresAuth, rlsMiddleware, async (req, res) => {
 
         for (const market of acceptedMarkets) {
           const marketDocs = await storage.getMarketDocuments(market.id);
-          if (marketDocs.some(doc => doc.fileUrl === fileUrl)) {
+          if (marketDocs.some(doc => doc.fileUrl === objectPath)) {
             isMarketOrCategoryFile = true;
             break;
           }
@@ -192,7 +180,7 @@ app.get('/uploads/:filename', requiresAuth, rlsMiddleware, async (req, res) => {
           const categoryAccess = await storage.getCategoryAccessByTraderId(traderId);
           for (const access of categoryAccess) {
             const cat = await storage.getMarketCategoryById(access.categoryId);
-            if (cat && (cat.marketManualUrl === fileUrl || cat.codeOfConductUrl === fileUrl)) {
+            if (cat && (cat.marketManualUrl === objectPath || cat.codeOfConductUrl === objectPath)) {
               isMarketOrCategoryFile = true;
               break;
             }
@@ -205,7 +193,7 @@ app.get('/uploads/:filename', requiresAuth, rlsMiddleware, async (req, res) => {
       }
     }
 
-    res.sendFile(filePath);
+    await streamToResponse(objectPath, res);
   } catch (error) {
     console.error("Error serving uploaded file:", error);
     res.status(500).json({ error: "Failed to serve file" });
@@ -281,6 +269,12 @@ import { startDocumentExpiryScheduler } from "./services/documentExpiryScheduler
     await runTokenHashMigration(defaultDb);
   } catch (err) {
     console.error("[migration] Token hash migration failed:", err);
+  }
+
+  try {
+    await migrateUploadsToObjectStorage(defaultDb as any);
+  } catch (err) {
+    console.error("[migration] File upload migration failed:", err);
   }
 
   const port = parseInt(process.env.PORT || "5000", 10);
