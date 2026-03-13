@@ -994,7 +994,7 @@ export default function DailySummaryPage() {
               />
             </div>
 
-            <div className="pt-6 border-t flex items-center justify-between text-sm text-muted-foreground">
+            <div className="pt-6 border-t flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-sm text-muted-foreground">
               <div>
                 <p>Market: {market.name}</p>
                 <p>Date: {formatDate(market.date)}</p>
@@ -1003,7 +1003,7 @@ export default function DailySummaryPage() {
                 )}
               </div>
               <Button 
-                className="gap-2" 
+                className="gap-2 w-full sm:w-auto" 
                 onClick={handleSaveSummary}
                 disabled={saveMutation.isPending}
                 data-testid="button-save-summary-bottom"

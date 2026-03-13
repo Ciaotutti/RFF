@@ -314,7 +314,7 @@ export default function Booking() {
                             </Badge>
                           </div>
                           {market && (
-                            <div className="flex items-center gap-4 mt-2 text-sm text-muted-foreground">
+                            <div className="flex items-center gap-4 mt-2 text-sm text-muted-foreground flex-wrap">
                               <span className="flex items-center gap-1">
                                 <MapPin className="h-4 w-4" />
                                 {market.location}
@@ -336,7 +336,7 @@ export default function Booking() {
                         </div>
                         
                         {isPending ? (
-                          <div className="flex gap-2">
+                          <div className="flex flex-wrap gap-2">
                             <Button
                               size="sm"
                               variant="outline"
@@ -411,7 +411,7 @@ export default function Booking() {
                             </Badge>
                           </div>
                           {market && (
-                            <div className="flex items-center gap-4 mt-2 text-sm text-muted-foreground">
+                            <div className="flex items-center gap-4 mt-2 text-sm text-muted-foreground flex-wrap">
                               <span className="flex items-center gap-1">
                                 <MapPin className="h-4 w-4" />
                                 {market.location}

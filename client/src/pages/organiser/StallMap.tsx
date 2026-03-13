@@ -302,7 +302,7 @@ export default function StallMap() {
 
   return (
     <OrganiserLayout>
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <Link href="/organiser/stall-map">
             <Button variant="ghost" size="sm" className="mb-2 -ml-2 text-muted-foreground hover:text-foreground" data-testid="button-back-to-maps">
@@ -319,7 +319,7 @@ export default function StallMap() {
           )}
           <p className="text-muted-foreground mt-1">Visual floor plan and stall management</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" data-testid="button-print">
             <Printer className="h-4 w-4 mr-2" />
             Print
@@ -401,7 +401,7 @@ export default function StallMap() {
         <div className="lg:col-span-3">
           <Card>
             <CardHeader className="border-b">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <CardTitle>{category?.name || 'Floor Plan'}</CardTitle>
                   <CardDescription className="flex items-center gap-1 mt-1">
@@ -674,7 +674,7 @@ export default function StallMap() {
           </DialogHeader>
           {selectedStall && (
             <div className="space-y-4 py-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="text-sm font-medium text-muted-foreground">Status</label>
                   <Select value={editedStatus} onValueChange={setEditedStatus}>
@@ -721,7 +721,7 @@ export default function StallMap() {
 
               <div>
                 <label className="text-sm font-medium text-muted-foreground mb-2 block">Amenities</label>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Badge 
                     variant={selectedStall.amenities.includes('power') ? 'default' : 'outline'} 
                     className="cursor-pointer"
@@ -754,7 +754,7 @@ export default function StallMap() {
               </div>
             </div>
           )}
-          <DialogFooter className="flex justify-between sm:justify-between">
+          <DialogFooter className="flex flex-col-reverse sm:flex-row sm:justify-between gap-2">
             <Button 
               variant="destructive" 
               onClick={() => selectedStall && deleteStallMutation.mutate(selectedStall.id)}

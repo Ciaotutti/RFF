@@ -197,12 +197,12 @@ export default function Messages() {
   return (
     <Layout>
       <div className="bg-primary/5 border-l-4 border-primary rounded-lg p-4 mb-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 className="text-3xl font-serif font-bold text-foreground">Messages</h1>
             <p className="text-muted-foreground mt-1">Conversations with organisers</p>
           </div>
-          <Button onClick={() => setComposeDialogOpen(true)} data-testid="button-contact-organiser">
+          <Button onClick={() => setComposeDialogOpen(true)} data-testid="button-contact-organiser" className="w-full sm:w-auto">
             <Plus className="h-4 w-4 mr-2" />
             New Message
           </Button>

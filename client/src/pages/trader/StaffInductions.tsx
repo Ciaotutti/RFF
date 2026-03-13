@@ -352,7 +352,7 @@ export default function StaffInductions() {
             )}
 
             {staff.length > 0 && (
-              <div className="mt-6 flex items-center gap-6 text-sm text-muted-foreground border-t pt-4">
+              <div className="mt-6 flex flex-wrap items-center gap-4 sm:gap-6 text-sm text-muted-foreground border-t pt-4">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                   <span>Completed</span>

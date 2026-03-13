@@ -1451,7 +1451,7 @@ export default function OrganiserTraderDetail() {
                               )}
                             </div>
                           </div>
-                          <div className="flex gap-2">
+                          <div className="flex flex-wrap gap-2">
                             {doc && doc.status === 'pending' && (
                               <>
                                 <Button 

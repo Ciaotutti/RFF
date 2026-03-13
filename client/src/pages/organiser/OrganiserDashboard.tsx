@@ -310,16 +310,18 @@ export default function OrganiserDashboard() {
         </div>
 
         {attentionItems > 0 && (
-          <div className="flex items-center gap-3 rounded-lg border border-amber-200 bg-amber-50/60 px-4 py-3">
-            <div className="flex items-center justify-center h-8 w-8 rounded-full bg-amber-100 text-amber-700">
-              <Bell className="h-4 w-4" />
-            </div>
-            <div className="flex-1">
-              <p className="text-sm font-medium text-amber-900">{attentionItems} items needing attention</p>
-              <p className="text-xs text-amber-700">{documentStats.pending} pending approvals, {documentStats.expired} expired documents</p>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-lg border border-amber-200 bg-amber-50/60 px-4 py-3">
+            <div className="flex items-center gap-3 flex-1 min-w-0">
+              <div className="flex items-center justify-center h-8 w-8 rounded-full bg-amber-100 text-amber-700 shrink-0">
+                <Bell className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-amber-900">{attentionItems} items needing attention</p>
+                <p className="text-xs text-amber-700">{documentStats.pending} pending approvals, {documentStats.expired} expired documents</p>
+              </div>
             </div>
             <Link href="/organiser/approvals">
-              <Button size="sm" className="bg-primary hover:bg-primary/90" data-testid="button-review-now">
+              <Button size="sm" className="bg-primary hover:bg-primary/90 w-full sm:w-auto" data-testid="button-review-now">
                 Review Now
                 <ChevronRight className="h-4 w-4 ml-1" />
               </Button>

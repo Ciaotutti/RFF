@@ -474,7 +474,7 @@ export default function TraderChecks() {
           </p>
         </div>
 
-        <div className="flex gap-1 p-1 bg-muted rounded-lg w-fit" data-testid="view-toggle">
+        <div className="flex gap-1 p-1 bg-muted rounded-lg w-fit overflow-x-auto max-w-full" data-testid="view-toggle">
           <button
             onClick={() => switchView("checklist")}
             className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors ${

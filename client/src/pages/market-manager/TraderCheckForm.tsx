@@ -652,7 +652,7 @@ export default function TraderCheckForm() {
             <IssueHistorySection issues={issues} />
 
             {!isSubmitted && (
-              <div className="flex gap-3 sticky bottom-4 bg-background/95 backdrop-blur-sm p-4 rounded-lg border shadow-lg">
+              <div className="flex flex-col sm:flex-row gap-3 sticky bottom-4 bg-background/95 backdrop-blur-sm p-4 rounded-lg border shadow-lg">
                 <Button
                   variant="outline"
                   className="flex-1"
@@ -768,7 +768,7 @@ export default function TraderCheckForm() {
             <IssueHistorySection issues={issues} />
 
             {!isSubmitted && (
-              <div className="flex gap-3 sticky bottom-4 bg-background/95 backdrop-blur-sm p-4 rounded-lg border shadow-lg">
+              <div className="flex flex-col sm:flex-row gap-3 sticky bottom-4 bg-background/95 backdrop-blur-sm p-4 rounded-lg border shadow-lg">
                 <Button
                   variant="outline"
                   className="flex-1"

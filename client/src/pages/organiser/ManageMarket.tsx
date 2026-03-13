@@ -690,12 +690,12 @@ export default function ManageMarket() {
 
           <TabsContent value="traders" className="space-y-6 pt-6">
             <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
+              <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <CardTitle>Trader Bookings</CardTitle>
                   <CardDescription>Manage approvals and rejections for this event.</CardDescription>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button variant="outline" size="sm">Download List</Button>
                   <Dialog open={inviteOpen} onOpenChange={(open) => {
                       setInviteOpen(open);

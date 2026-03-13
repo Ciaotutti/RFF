@@ -409,7 +409,7 @@ export default function Dashboard() {
                     </div>
                   </div>
                   
-                  <div className="flex gap-4">
+                  <div className="flex flex-wrap gap-4">
                     <div className="bg-muted/50 p-3 rounded-lg border">
                       <div className="text-xs text-muted-foreground uppercase tracking-wider font-semibold mb-1">Date</div>
                       <div className="flex items-center gap-2 font-medium">

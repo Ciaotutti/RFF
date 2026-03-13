@@ -211,7 +211,7 @@ export default function TraderStallMap() {
           <div className="lg:col-span-3">
             <Card>
               <CardHeader className="border-b">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <CardTitle>{category?.name || market?.name || 'Floor Plan'}</CardTitle>
                     <CardDescription className="flex items-center gap-1 mt-1">
