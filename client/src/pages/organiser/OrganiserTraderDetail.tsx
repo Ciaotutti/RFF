@@ -162,7 +162,7 @@ export default function OrganiserTraderDetail() {
   const [messageSubject, setMessageSubject] = useState("");
   const [messageContent, setMessageContent] = useState("");
   const [sendingMessage, setSendingMessage] = useState(false);
-  const validTabs = ["profile", "documents", "markets", "messages", "bookings", "notes"];
+  const validTabs = ["profile", "notes", "documents", "bookings", "scorecard", "market-access"];
   const urlTab = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tab') : null;
   const [activeDetailTab, setActiveDetailTab] = useState(urlTab && validTabs.includes(urlTab) ? urlTab : "profile");
   const [conversationThreads, setConversationThreads] = useState<ConversationThread[]>([]);
@@ -870,66 +870,6 @@ export default function OrganiserTraderDetail() {
               </CardContent>
             </Card>
 
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <MapPin className="h-5 w-5" />
-                  Market Access
-                </CardTitle>
-                <CardDescription>
-                  Toggle venues on or off to control which events this trader can request spots for.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                {categories.length === 0 ? (
-                  <p className="text-sm text-muted-foreground text-center py-4">
-                    No market venues configured yet.
-                  </p>
-                ) : (
-                  <div className="space-y-3">
-                    {categories.map((category) => {
-                      const isAssigned = isCategoryAssigned(category.id);
-                      const isToggling = togglingCategory === category.id;
-                      
-                      return (
-                        <div 
-                          key={category.id} 
-                          className={`flex items-center justify-between p-3 rounded-lg border transition-colors ${
-                            isAssigned ? 'bg-green-50 border-green-200' : 'bg-muted/30'
-                          }`}
-                          data-testid={`category-row-${category.id}`}
-                        >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <div className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
-                              isAssigned ? 'bg-green-100' : 'bg-muted'
-                            }`}>
-                              <MapPin className={`h-4 w-4 ${isAssigned ? 'text-green-600' : 'text-muted-foreground'}`} />
-                            </div>
-                            <div className="min-w-0">
-                              <h4 className="font-medium text-sm truncate">{category.name}</h4>
-                              {category.location && (
-                                <p className="text-xs text-muted-foreground truncate">{category.location}</p>
-                              )}
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <Switch
-                              checked={isAssigned}
-                              onCheckedChange={() => toggleCategoryAccess(category)}
-                              disabled={isToggling}
-                              data-testid={`toggle-category-${category.id}`}
-                            />
-                            {isToggling && (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
           </div>
 
           <div className="lg:col-span-2">
@@ -947,6 +887,7 @@ export default function OrganiserTraderDetail() {
                     <SelectItem value="documents" data-testid="option-tab-documents">Documents & Compliance</SelectItem>
                     <SelectItem value="bookings" data-testid="option-tab-bookings">Booking History</SelectItem>
                     <SelectItem value="scorecard" data-testid="option-tab-scorecard">Scorecard</SelectItem>
+                    <SelectItem value="market-access" data-testid="option-tab-market-access">Market Access</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -988,6 +929,13 @@ export default function OrganiserTraderDetail() {
                   data-testid="tab-scorecard"
                 >
                   Scorecard
+                </TabsTrigger>
+                <TabsTrigger 
+                  value="market-access" 
+                  className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3"
+                  data-testid="tab-market-access"
+                >
+                  Market Access
                 </TabsTrigger>
               </TabsList>
 
@@ -1797,6 +1745,69 @@ export default function OrganiserTraderDetail() {
                     </CardContent>
                   </Card>
                 )}
+              </TabsContent>
+
+              <TabsContent value="market-access" className="space-y-6 mt-6">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <MapPin className="h-5 w-5" />
+                      Market Access
+                    </CardTitle>
+                    <CardDescription>
+                      Toggle venues on or off to control which events this trader can request spots for.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {categories.length === 0 ? (
+                      <p className="text-sm text-muted-foreground text-center py-4">
+                        No market venues configured yet.
+                      </p>
+                    ) : (
+                      <div className="space-y-3">
+                        {categories.map((category) => {
+                          const isAssigned = isCategoryAssigned(category.id);
+                          const isToggling = togglingCategory === category.id;
+                          
+                          return (
+                            <div 
+                              key={category.id} 
+                              className={`flex items-center justify-between p-3 rounded-lg border transition-colors ${
+                                isAssigned ? 'bg-green-50 border-green-200' : 'bg-muted/30'
+                              }`}
+                              data-testid={`category-row-${category.id}`}
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
+                                  isAssigned ? 'bg-green-100' : 'bg-muted'
+                                }`}>
+                                  <MapPin className={`h-4 w-4 ${isAssigned ? 'text-green-600' : 'text-muted-foreground'}`} />
+                                </div>
+                                <div className="min-w-0">
+                                  <h4 className="font-medium text-sm truncate">{category.name}</h4>
+                                  {category.location && (
+                                    <p className="text-xs text-muted-foreground truncate">{category.location}</p>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <Switch
+                                  checked={isAssigned}
+                                  onCheckedChange={() => toggleCategoryAccess(category)}
+                                  disabled={isToggling}
+                                  data-testid={`toggle-category-${category.id}`}
+                                />
+                                {isToggling && (
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
               </TabsContent>
             </Tabs>
           </div>
