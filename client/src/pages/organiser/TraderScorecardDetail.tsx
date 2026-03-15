@@ -115,6 +115,8 @@ export default function TraderScorecardDetail() {
     attitudeRating: 0,
     presentationRating: 0,
     rulesRating: 0,
+    overallQualityRating: 0,
+    produceRating: 0,
     comment: "",
   });
   const [noteData, setNoteData] = useState({
@@ -134,7 +136,7 @@ export default function TraderScorecardDetail() {
   const { data: summary, isLoading: summaryLoading } = useQuery<{
     attendance: { total: number; onTime: number; late: number; noShow: number; rate: number; punctualityRate: number };
     compliance: { total: number; approved: number; expired: number; rate: number };
-    feedback: { count: number; avgAttitude: number; avgPresentation: number; avgRules: number };
+    feedback: { count: number; avgAttitude: number; avgPresentation: number; avgRules: number; avgOverallQuality: number; avgProduce: number };
     overallScore: number;
   }>({
     queryKey: ["/api/scorecard-summary/trader", traderId],
@@ -187,7 +189,7 @@ export default function TraderScorecardDetail() {
       queryClient.invalidateQueries({ queryKey: ["/api/scorecard-feedback"] });
       toast({ title: "Feedback Submitted", description: "Your rating has been recorded" });
       setShowFeedbackDialog(false);
-      setFeedbackData({ attitudeRating: 0, presentationRating: 0, rulesRating: 0, comment: "" });
+      setFeedbackData({ attitudeRating: 0, presentationRating: 0, rulesRating: 0, overallQualityRating: 0, produceRating: 0, comment: "" });
     },
     onError: (error: Error) => {
       toast({ title: "Error", description: error.message, variant: "destructive" });
@@ -230,7 +232,7 @@ export default function TraderScorecardDetail() {
   });
 
   const handleSubmitFeedback = () => {
-    const hasRating = feedbackData.attitudeRating > 0 || feedbackData.presentationRating > 0 || feedbackData.rulesRating > 0;
+    const hasRating = feedbackData.attitudeRating > 0 || feedbackData.presentationRating > 0 || feedbackData.rulesRating > 0 || feedbackData.overallQualityRating > 0 || feedbackData.produceRating > 0;
     if (!hasRating && !feedbackData.comment.trim()) {
       toast({ title: "Error", description: "Please provide at least one rating or comment", variant: "destructive" });
       return;
@@ -242,6 +244,8 @@ export default function TraderScorecardDetail() {
       attitudeRating: feedbackData.attitudeRating || undefined,
       presentationRating: feedbackData.presentationRating || undefined,
       rulesRating: feedbackData.rulesRating || undefined,
+      overallQualityRating: feedbackData.overallQualityRating || undefined,
+      produceRating: feedbackData.produceRating || undefined,
       comment: feedbackData.comment.trim() || undefined,
     });
   };
@@ -420,6 +424,14 @@ export default function TraderScorecardDetail() {
                       <span className="text-xs text-slate-500">Market Rules</span>
                       <DisplayStars rating={summary.feedback.avgRules} />
                     </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-slate-500">Overall Quality</span>
+                      <DisplayStars rating={summary.feedback.avgOverallQuality} />
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-slate-500">Produce</span>
+                      <DisplayStars rating={summary.feedback.avgProduce} />
+                    </div>
                   </div>
                   <p className="text-xs text-slate-400">{summary.feedback.count} review{summary.feedback.count !== 1 ? 's' : ''} total</p>
                 </div>
@@ -510,6 +522,26 @@ export default function TraderScorecardDetail() {
                             </div>
                           </div>
                         )}
+                        {fb.overallQualityRating && (
+                          <div>
+                            <span className="text-slate-500">Overall Quality</span>
+                            <div className="flex gap-0.5 mt-0.5">
+                              {[1,2,3,4,5].map(s => (
+                                <Star key={s} className={`h-3 w-3 ${s <= fb.overallQualityRating! ? "fill-amber-400 text-amber-400" : "text-slate-200"}`} />
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                        {fb.produceRating && (
+                          <div>
+                            <span className="text-slate-500">Produce</span>
+                            <div className="flex gap-0.5 mt-0.5">
+                              {[1,2,3,4,5].map(s => (
+                                <Star key={s} className={`h-3 w-3 ${s <= fb.produceRating! ? "fill-amber-400 text-amber-400" : "text-slate-200"}`} />
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
                       {fb.comment && (
                         <p className="text-sm text-slate-600 italic">"{fb.comment}"</p>
@@ -586,6 +618,14 @@ export default function TraderScorecardDetail() {
             <div className="space-y-2">
               <Label className="text-sm font-medium">Following Market Rules</Label>
               <StarRating value={feedbackData.rulesRating} onChange={(v) => setFeedbackData(d => ({ ...d, rulesRating: v }))} />
+            </div>
+            <div className="space-y-2">
+              <Label className="text-sm font-medium">Overall Quality</Label>
+              <StarRating value={feedbackData.overallQualityRating} onChange={(v) => setFeedbackData(d => ({ ...d, overallQualityRating: v }))} />
+            </div>
+            <div className="space-y-2">
+              <Label className="text-sm font-medium">Produce</Label>
+              <StarRating value={feedbackData.produceRating} onChange={(v) => setFeedbackData(d => ({ ...d, produceRating: v }))} />
             </div>
             <div className="space-y-2">
               <Label className="text-sm font-medium">Comment (optional)</Label>

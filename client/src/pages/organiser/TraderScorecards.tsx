@@ -24,7 +24,7 @@ interface TraderScorecard {
   trader: Trader;
   attendance: { total: number; onTime: number; late: number; noShow: number; rate: number };
   compliance: { total: number; approved: number; expired: number; rate: number };
-  feedback: { count: number; avgAttitude: number; avgPresentation: number; avgRules: number };
+  feedback: { count: number; avgAttitude: number; avgPresentation: number; avgRules: number; avgOverallQuality: number; avgProduce: number };
   overallScore: number;
 }
 
@@ -134,9 +134,13 @@ export default function TraderScorecards() {
         const feedbackWithAttitude = traderFeedback.filter(f => f.attitudeRating);
         const feedbackWithPresentation = traderFeedback.filter(f => f.presentationRating);
         const feedbackWithRules = traderFeedback.filter(f => f.rulesRating);
+        const feedbackWithOverallQuality = traderFeedback.filter(f => f.overallQualityRating);
+        const feedbackWithProduce = traderFeedback.filter(f => f.produceRating);
         const avgAttitude = feedbackWithAttitude.length > 0 ? feedbackWithAttitude.reduce((s, f) => s + (f.attitudeRating || 0), 0) / feedbackWithAttitude.length : 0;
         const avgPresentation = feedbackWithPresentation.length > 0 ? feedbackWithPresentation.reduce((s, f) => s + (f.presentationRating || 0), 0) / feedbackWithPresentation.length : 0;
         const avgRules = feedbackWithRules.length > 0 ? feedbackWithRules.reduce((s, f) => s + (f.rulesRating || 0), 0) / feedbackWithRules.length : 0;
+        const avgOverallQuality = feedbackWithOverallQuality.length > 0 ? feedbackWithOverallQuality.reduce((s, f) => s + (f.overallQualityRating || 0), 0) / feedbackWithOverallQuality.length : 0;
+        const avgProduce = feedbackWithProduce.length > 0 ? feedbackWithProduce.reduce((s, f) => s + (f.produceRating || 0), 0) / feedbackWithProduce.length : 0;
 
         const scores: number[] = [];
         if (totalCheckIns > 0) scores.push(attendanceRate / 20);
@@ -144,6 +148,8 @@ export default function TraderScorecards() {
         if (feedbackWithAttitude.length > 0) scores.push(avgAttitude);
         if (feedbackWithPresentation.length > 0) scores.push(avgPresentation);
         if (feedbackWithRules.length > 0) scores.push(avgRules);
+        if (feedbackWithOverallQuality.length > 0) scores.push(avgOverallQuality);
+        if (feedbackWithProduce.length > 0) scores.push(avgProduce);
         const overallScore = scores.length > 0 ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
 
         return {
@@ -155,6 +161,8 @@ export default function TraderScorecards() {
             avgAttitude: Math.round(avgAttitude * 10) / 10,
             avgPresentation: Math.round(avgPresentation * 10) / 10,
             avgRules: Math.round(avgRules * 10) / 10,
+            avgOverallQuality: Math.round(avgOverallQuality * 10) / 10,
+            avgProduce: Math.round(avgProduce * 10) / 10,
           },
           overallScore: Math.round(overallScore * 10) / 10,
         };
@@ -326,7 +334,7 @@ export default function TraderScorecards() {
                           </div>
                           {sc.feedback.count > 0 ? (
                             <div>
-                              <MiniStars rating={(sc.feedback.avgAttitude + sc.feedback.avgPresentation + sc.feedback.avgRules) / 3} />
+                              <MiniStars rating={(() => { const vals = [sc.feedback.avgAttitude, sc.feedback.avgPresentation, sc.feedback.avgRules, sc.feedback.avgOverallQuality, sc.feedback.avgProduce].filter(v => v > 0); return vals.length > 0 ? vals.reduce((a, b) => a + b, 0) / vals.length : 0; })()} />
                               <span className="text-[10px] text-slate-400 block">{sc.feedback.count} review{sc.feedback.count !== 1 ? 's' : ''}</span>
                             </div>
                           ) : (

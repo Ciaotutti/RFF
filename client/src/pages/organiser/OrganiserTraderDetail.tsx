@@ -193,7 +193,7 @@ export default function OrganiserTraderDetail() {
   const [scorecardSummary, setScorecardSummary] = useState<{
     attendance: { total: number; onTime: number; late: number; noShow: number; rate: number; punctualityRate: number };
     compliance: { total: number; approved: number; expired: number; rate: number };
-    feedback: { count: number; avgAttitude: number; avgPresentation: number; avgRules: number };
+    feedback: { count: number; avgAttitude: number; avgPresentation: number; avgRules: number; avgOverallQuality: number; avgProduce: number };
     overallScore: number;
   } | null>(null);
   const [scorecardFeedbackList, setScorecardFeedbackList] = useState<ScorecardFeedback[]>([]);
@@ -205,6 +205,8 @@ export default function OrganiserTraderDetail() {
     attitudeRating: 0,
     presentationRating: 0,
     rulesRating: 0,
+    overallQualityRating: 0,
+    produceRating: 0,
     comment: "",
   });
   const [scorecardNoteData, setScorecardNoteData] = useState({
@@ -307,7 +309,7 @@ export default function OrganiserTraderDetail() {
   };
 
   const handleSubmitScorecardFeedback = async () => {
-    const hasRating = scorecardFeedbackData.attitudeRating > 0 || scorecardFeedbackData.presentationRating > 0 || scorecardFeedbackData.rulesRating > 0;
+    const hasRating = scorecardFeedbackData.attitudeRating > 0 || scorecardFeedbackData.presentationRating > 0 || scorecardFeedbackData.rulesRating > 0 || scorecardFeedbackData.overallQualityRating > 0 || scorecardFeedbackData.produceRating > 0;
     if (!hasRating && !scorecardFeedbackData.comment.trim()) {
       toast({ title: "Error", description: "Please provide at least one rating or comment", variant: "destructive" });
       return;
@@ -324,13 +326,15 @@ export default function OrganiserTraderDetail() {
           attitudeRating: scorecardFeedbackData.attitudeRating || undefined,
           presentationRating: scorecardFeedbackData.presentationRating || undefined,
           rulesRating: scorecardFeedbackData.rulesRating || undefined,
+          overallQualityRating: scorecardFeedbackData.overallQualityRating || undefined,
+          produceRating: scorecardFeedbackData.produceRating || undefined,
           comment: scorecardFeedbackData.comment.trim() || undefined,
         }),
       });
       if (!res.ok) throw new Error("Failed to submit feedback");
       toast({ title: "Feedback Submitted", description: "Your rating has been recorded" });
       setShowScorecardFeedbackDialog(false);
-      setScorecardFeedbackData({ attitudeRating: 0, presentationRating: 0, rulesRating: 0, comment: "" });
+      setScorecardFeedbackData({ attitudeRating: 0, presentationRating: 0, rulesRating: 0, overallQualityRating: 0, produceRating: 0, comment: "" });
       fetchScorecardData();
     } catch (error) {
       toast({ title: "Error", description: "Failed to submit feedback", variant: "destructive" });
@@ -1593,6 +1597,14 @@ export default function OrganiserTraderDetail() {
                                   <span className="text-xs text-slate-500">Market Rules</span>
                                   <ScorecardDisplayStars rating={scorecardSummary.feedback.avgRules} />
                                 </div>
+                                <div className="flex items-center justify-between">
+                                  <span className="text-xs text-slate-500">Overall Quality</span>
+                                  <ScorecardDisplayStars rating={scorecardSummary.feedback.avgOverallQuality} />
+                                </div>
+                                <div className="flex items-center justify-between">
+                                  <span className="text-xs text-slate-500">Produce</span>
+                                  <ScorecardDisplayStars rating={scorecardSummary.feedback.avgProduce} />
+                                </div>
                               </div>
                               <p className="text-xs text-slate-400">{scorecardSummary.feedback.count} review{scorecardSummary.feedback.count !== 1 ? 's' : ''} total</p>
                             </div>
@@ -1660,6 +1672,26 @@ export default function OrganiserTraderDetail() {
                                         <div className="flex gap-0.5 mt-0.5">
                                           {[1,2,3,4,5].map(s => (
                                             <Star key={s} className={`h-3 w-3 ${s <= fb.rulesRating! ? "fill-amber-400 text-amber-400" : "text-slate-200"}`} />
+                                          ))}
+                                        </div>
+                                      </div>
+                                    )}
+                                    {fb.overallQualityRating && (
+                                      <div>
+                                        <span className="text-slate-500">Overall Quality</span>
+                                        <div className="flex gap-0.5 mt-0.5">
+                                          {[1,2,3,4,5].map(s => (
+                                            <Star key={s} className={`h-3 w-3 ${s <= fb.overallQualityRating! ? "fill-amber-400 text-amber-400" : "text-slate-200"}`} />
+                                          ))}
+                                        </div>
+                                      </div>
+                                    )}
+                                    {fb.produceRating && (
+                                      <div>
+                                        <span className="text-slate-500">Produce</span>
+                                        <div className="flex gap-0.5 mt-0.5">
+                                          {[1,2,3,4,5].map(s => (
+                                            <Star key={s} className={`h-3 w-3 ${s <= fb.produceRating! ? "fill-amber-400 text-amber-400" : "text-slate-200"}`} />
                                           ))}
                                         </div>
                                       </div>
@@ -2215,6 +2247,14 @@ export default function OrganiserTraderDetail() {
               <div className="space-y-2">
                 <Label className="text-sm font-medium">Following Market Rules</Label>
                 <ScorecardStarRating value={scorecardFeedbackData.rulesRating} onChange={(v) => setScorecardFeedbackData(d => ({ ...d, rulesRating: v }))} />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">Overall Quality</Label>
+                <ScorecardStarRating value={scorecardFeedbackData.overallQualityRating} onChange={(v) => setScorecardFeedbackData(d => ({ ...d, overallQualityRating: v }))} />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">Produce</Label>
+                <ScorecardStarRating value={scorecardFeedbackData.produceRating} onChange={(v) => setScorecardFeedbackData(d => ({ ...d, produceRating: v }))} />
               </div>
               <div className="space-y-2">
                 <Label className="text-sm font-medium">Comment (optional)</Label>

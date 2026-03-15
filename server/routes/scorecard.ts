@@ -185,6 +185,8 @@ export function registerScorecardRoutes(app: Express): void {
       const avgAttitude = feedbackCount > 0 ? feedback.reduce((sum, f) => sum + (f.attitudeRating || 0), 0) / feedback.filter(f => f.attitudeRating).length || 0 : 0;
       const avgPresentation = feedbackCount > 0 ? feedback.reduce((sum, f) => sum + (f.presentationRating || 0), 0) / feedback.filter(f => f.presentationRating).length || 0 : 0;
       const avgRules = feedbackCount > 0 ? feedback.reduce((sum, f) => sum + (f.rulesRating || 0), 0) / feedback.filter(f => f.rulesRating).length || 0 : 0;
+      const avgOverallQuality = feedbackCount > 0 ? feedback.reduce((sum, f) => sum + (f.overallQualityRating || 0), 0) / feedback.filter(f => f.overallQualityRating).length || 0 : 0;
+      const avgProduce = feedbackCount > 0 ? feedback.reduce((sum, f) => sum + (f.produceRating || 0), 0) / feedback.filter(f => f.produceRating).length || 0 : 0;
 
       const scores: number[] = [];
       if (totalCheckIns > 0) scores.push(attendanceRate / 20);
@@ -192,6 +194,8 @@ export function registerScorecardRoutes(app: Express): void {
       if (feedback.filter(f => f.attitudeRating).length > 0) scores.push(avgAttitude);
       if (feedback.filter(f => f.presentationRating).length > 0) scores.push(avgPresentation);
       if (feedback.filter(f => f.rulesRating).length > 0) scores.push(avgRules);
+      if (feedback.filter(f => f.overallQualityRating).length > 0) scores.push(avgOverallQuality);
+      if (feedback.filter(f => f.produceRating).length > 0) scores.push(avgProduce);
       const overallScore = scores.length > 0 ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
 
       res.json({
@@ -214,6 +218,8 @@ export function registerScorecardRoutes(app: Express): void {
           avgAttitude: Math.round(avgAttitude * 10) / 10,
           avgPresentation: Math.round(avgPresentation * 10) / 10,
           avgRules: Math.round(avgRules * 10) / 10,
+          avgOverallQuality: Math.round(avgOverallQuality * 10) / 10,
+          avgProduce: Math.round(avgProduce * 10) / 10,
         },
         overallScore: Math.round(overallScore * 10) / 10,
       });

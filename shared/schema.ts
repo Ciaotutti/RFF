@@ -1334,6 +1334,8 @@ export const scorecardFeedback = pgTable("scorecard_feedback", {
   attitudeRating: integer("attitude_rating"), // 1-5
   presentationRating: integer("presentation_rating"), // 1-5
   rulesRating: integer("rules_rating"), // 1-5
+  overallQualityRating: integer("overall_quality_rating"), // 1-5
+  produceRating: integer("produce_rating"), // 1-5
   comment: text("comment"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (table) => [

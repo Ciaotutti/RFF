@@ -770,6 +770,8 @@ async function seed() {
         attitudeRating: 5,
         presentationRating: 5,
         rulesRating: 5,
+        overallQualityRating: 5,
+        produceRating: 5,
         comment: "Marco and team are always professional. Stall looks fantastic, great customer engagement. Queue management is impressive.",
       },
       {
@@ -780,6 +782,8 @@ async function seed() {
         attitudeRating: 5,
         presentationRating: 5,
         rulesRating: 4,
+        overallQualityRating: 5,
+        produceRating: 5,
         comment: "Excellent as always. Minor note: signage slightly encroached on neighbouring pitch. Mentioned to Marco who adjusted immediately.",
       },
       {
@@ -790,6 +794,8 @@ async function seed() {
         attitudeRating: 5,
         presentationRating: 5,
         rulesRating: 5,
+        overallQualityRating: 4,
+        produceRating: 5,
         comment: "Outstanding evening service. Several customers specifically mentioned The Rolling Dough as a reason for visiting.",
       },
 
@@ -801,6 +807,8 @@ async function seed() {
         attitudeRating: 5,
         presentationRating: 4,
         rulesRating: 5,
+        overallQualityRating: 4,
+        produceRating: 4,
         comment: "Amara is a pleasure to work with. Stall was clean and well-organised. Suggested improving signage visibility from a distance.",
       },
       {
@@ -811,6 +819,8 @@ async function seed() {
         attitudeRating: 4,
         presentationRating: 5,
         rulesRating: 5,
+        overallQualityRating: 5,
+        produceRating: 5,
         comment: "New signage looks great - much more visible now. Good improvement. Steady trade throughout the day.",
       },
       {
@@ -821,6 +831,8 @@ async function seed() {
         attitudeRating: 5,
         presentationRating: 5,
         rulesRating: 5,
+        overallQualityRating: 5,
+        produceRating: 4,
         comment: "Fantastic setup at Camden. New branded backdrop really stands out. Excellent customer interaction and upselling.",
       },
 
@@ -832,6 +844,8 @@ async function seed() {
         attitudeRating: 4,
         presentationRating: 3,
         rulesRating: 3,
+        overallQualityRating: 3,
+        produceRating: 4,
         comment: "Food quality is excellent and customers love it. However, cleanup at end of day was not up to standard - grease marks left on pitch. Spoke to Darren about this.",
       },
       {
@@ -842,6 +856,8 @@ async function seed() {
         attitudeRating: 3,
         presentationRating: 3,
         rulesRating: 2,
+        overallQualityRating: 2,
+        produceRating: 3,
         comment: "Arrived late (10:45am). Smoker blocked part of the walkway initially until repositioned. End of day cleanup better than last time but still room for improvement. Need to have a conversation about standards.",
       },
     ]).onConflictDoNothing();
