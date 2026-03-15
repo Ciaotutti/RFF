@@ -935,12 +935,10 @@ export default function OrganiserEvents() {
                           <DropdownMenuItem onClick={() => setSelectedCalEvent(event)} data-testid={`button-view-cal-event-${event.id}`}>
                             View Details
                           </DropdownMenuItem>
-                          {!event.isOccurrence && (
-                            <DropdownMenuItem onClick={() => openEditCalEvent(event)} data-testid={`button-edit-cal-event-${event.id}`}>
-                              Edit Event
-                            </DropdownMenuItem>
-                          )}
-                          {event.recurrenceType !== 'none' && event.isOccurrence && (
+                          <DropdownMenuItem onClick={() => openEditCalEvent(event)} data-testid={`button-edit-cal-event-${event.id}`}>
+                            Edit Event
+                          </DropdownMenuItem>
+                          {event.recurrenceType !== 'none' && event.occurrenceDate && (
                             <DropdownMenuItem
                               className="text-destructive"
                               onClick={() => handleDeleteCalEvent(event.id, 'single', event.occurrenceDate)}
@@ -948,7 +946,7 @@ export default function OrganiserEvents() {
                               Remove This Occurrence
                             </DropdownMenuItem>
                           )}
-                          {event.recurrenceType !== 'none' && event.isOccurrence && (
+                          {event.recurrenceType !== 'none' && event.occurrenceDate && (
                             <DropdownMenuItem
                               className="text-destructive"
                               onClick={() => handleDeleteCalEvent(event.id, 'future', event.occurrenceDate)}
