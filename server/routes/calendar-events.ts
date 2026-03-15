@@ -121,7 +121,11 @@ export function registerCalendarEventRoutes(app: Express): void {
       if (validatedData.recurrenceEndDate && validatedData.startDate && validatedData.recurrenceEndDate < validatedData.startDate) {
         return res.status(400).json({ error: "Recurrence end date must not be before start date" });
       }
-      const event = await storage.createCalendarEvent(validatedData);
+      const staffId = req.session.user?.entityId;
+      const event = await storage.createCalendarEvent({
+        ...validatedData,
+        createdBy: staffId || undefined,
+      });
       res.status(201).json(event);
     } catch (error: any) {
       console.error("Error creating calendar event:", error);
@@ -132,7 +136,8 @@ export function registerCalendarEventRoutes(app: Express): void {
 
   app.patch("/api/calendar-events/:id", requireStaff, validateParams(idParamsSchema), async (req, res) => {
     try {
-      const validatedData = sanitizeObject(insertCalendarEventSchema.partial().parse(req.body));
+      const { createdBy, ...rest } = sanitizeObject(insertCalendarEventSchema.partial().parse(req.body));
+      const validatedData = rest;
       const event = await storage.updateCalendarEvent(req.params.id, validatedData);
       if (!event) {
         return res.status(404).json({ error: "Calendar event not found" });
