@@ -138,10 +138,17 @@ export function registerCalendarEventRoutes(app: Express): void {
     try {
       const { createdBy, ...rest } = sanitizeObject(insertCalendarEventSchema.partial().parse(req.body));
       const validatedData = rest;
-      if (validatedData.endDate && validatedData.startDate && validatedData.endDate < validatedData.startDate) {
+      const existing = await storage.getCalendarEventById(req.params.id);
+      if (!existing) {
+        return res.status(404).json({ error: "Calendar event not found" });
+      }
+      const mergedStart = validatedData.startDate ?? existing.startDate;
+      const mergedEnd = validatedData.endDate ?? existing.endDate;
+      const mergedRecEnd = validatedData.recurrenceEndDate ?? existing.recurrenceEndDate;
+      if (mergedEnd < mergedStart) {
         return res.status(400).json({ error: "End date must not be before start date" });
       }
-      if (validatedData.recurrenceEndDate && validatedData.startDate && validatedData.recurrenceEndDate < validatedData.startDate) {
+      if (mergedRecEnd && mergedRecEnd < mergedStart) {
         return res.status(400).json({ error: "Recurrence end date must not be before start date" });
       }
       const event = await storage.updateCalendarEvent(req.params.id, validatedData);

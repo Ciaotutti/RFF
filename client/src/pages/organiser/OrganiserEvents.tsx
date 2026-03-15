@@ -190,16 +190,23 @@ export default function OrganiserEvents() {
     setEditingCalendarEvent(null);
   };
 
-  const openEditCalEvent = (event: CalendarEvent) => {
-    setEditingCalendarEvent(event);
-    setCalEventTitle(event.title);
-    setCalEventDescription(event.description || "");
-    setCalEventStartDate(event.startDate);
-    setCalEventEndDate(event.endDate);
-    setCalEventVisibility(event.visibility);
-    setCalEventRecurrence(event.recurrenceType);
-    setCalEventRecurrenceEnd(event.recurrenceEndDate || "");
-    setIsCalendarEventOpen(true);
+  const openEditCalEvent = async (event: CalendarEvent & { isOccurrence?: boolean }) => {
+    try {
+      const res = await fetch(`/api/calendar-events/${event.id}`);
+      if (!res.ok) throw new Error("Failed to load event");
+      const baseEvent: CalendarEvent = await res.json();
+      setEditingCalendarEvent(baseEvent);
+      setCalEventTitle(baseEvent.title);
+      setCalEventDescription(baseEvent.description || "");
+      setCalEventStartDate(baseEvent.startDate);
+      setCalEventEndDate(baseEvent.endDate);
+      setCalEventVisibility(baseEvent.visibility as "everyone" | "organisers_only");
+      setCalEventRecurrence(baseEvent.recurrenceType as "none" | "weekly" | "fortnightly" | "monthly");
+      setCalEventRecurrenceEnd(baseEvent.recurrenceEndDate || "");
+      setIsCalendarEventOpen(true);
+    } catch {
+      toast({ title: "Error", description: "Could not load event details.", variant: "destructive" });
+    }
   };
 
   const handleCalEventSubmit = async (e: React.FormEvent) => {
