@@ -282,8 +282,8 @@ export default function OrganiserEvents() {
           : "The calendar event has been deleted.";
         toast({ title: "Done", description: msg });
       } else {
-        const err = await response.json().catch(() => ({}));
-        toast({ title: "Error", description: (err as any).error || "Failed to modify calendar event.", variant: "destructive" });
+        const err: { error?: string } = await response.json().catch(() => ({}));
+        toast({ title: "Error", description: err.error || "Failed to modify calendar event.", variant: "destructive" });
       }
       setSelectedCalEvent(null);
     } catch (error) {
