@@ -212,10 +212,13 @@ export default function DocumentReviewDialog({
 
   const confirmMutation = useMutation({
     mutationFn: async ({ docId, traderId, data }: { docId: string; traderId: string; data: typeof formData }) => {
+      const cleanedData = Object.fromEntries(
+        Object.entries(data).map(([key, value]) => [key, value === "" ? null : value])
+      );
       const res = await fetch(`/api/documents/${docId}/confirm`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ traderId, ...data }),
+        body: JSON.stringify({ traderId, ...cleanedData }),
       });
       await throwIfFetchFailed(res, "Failed to confirm document");
       return res.json();

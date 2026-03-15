@@ -56,18 +56,25 @@ export async function hasExpiredDocuments(traderId: string): Promise<{ hasExpire
   return { hasExpired: expiredDocs.length > 0, expiredDocs };
 }
 
+const optionalDateField = z.union([
+  z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be in YYYY-MM-DD format"),
+  z.literal(""),
+]).transform(val => val === "" ? null : val).optional().nullable();
+
+const optionalStringField = z.string().transform(val => val === "" ? null : val).optional().nullable();
+
 export const documentConfirmSchema = z.object({
-  expiryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "expiryDate must be in YYYY-MM-DD format").optional().nullable(),
-  issueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "issueDate must be in YYYY-MM-DD format").optional().nullable(),
-  extractedBusinessName: z.string().optional().nullable(),
-  coverageAmount: z.string().optional().nullable(),
-  insurerName: z.string().optional().nullable(),
-  policyNumber: z.string().optional().nullable(),
-  insuredPartyName: z.string().optional().nullable(),
-  certificateNumber: z.string().optional().nullable(),
-  issuingAuthority: z.string().optional().nullable(),
-  hygieneRating: z.string().optional().nullable(),
-  engineerName: z.string().optional().nullable(),
+  expiryDate: optionalDateField,
+  issueDate: optionalDateField,
+  extractedBusinessName: optionalStringField,
+  coverageAmount: optionalStringField,
+  insurerName: optionalStringField,
+  policyNumber: optionalStringField,
+  insuredPartyName: optionalStringField,
+  certificateNumber: optionalStringField,
+  issuingAuthority: optionalStringField,
+  hygieneRating: optionalStringField,
+  engineerName: optionalStringField,
 });
 
 export async function logActivity(data: Omit<InsertActivityLog, 'actorType'> & { actorType?: string }) {
