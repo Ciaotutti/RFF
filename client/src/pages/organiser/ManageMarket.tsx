@@ -950,7 +950,7 @@ export default function ManageMarket() {
                         <Button variant="outline" onClick={() => setInviteOpen(false)}>Cancel</Button>
                         <Button 
                           onClick={handleInviteTraders} 
-                          disabled={isInviting || selectedTraders.length === 0 || selectedTraders.some(id => !stallNumbers[id]?.trim())}
+                          disabled={isInviting || selectedTraders.length === 0}
                           data-testid="button-invite-traders"
                         >
                           {isInviting ? (

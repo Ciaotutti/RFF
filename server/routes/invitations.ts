@@ -36,10 +36,9 @@ export function registerInvitationRoutes(app: Express): void {
     try {
       const validatedData = sanitizeObject(insertTraderMarketInvitationSchema.parse(req.body));
       
-      if (!validatedData.stallNumber || !validatedData.stallNumber.trim()) {
-        return res.status(400).json({ error: "Stall number is required when inviting a trader" });
+      if (validatedData.stallNumber !== undefined) {
+        validatedData.stallNumber = validatedData.stallNumber.trim() || undefined;
       }
-      validatedData.stallNumber = validatedData.stallNumber.trim();
       
       const { hasExpired, expiredDocs } = await hasExpiredDocuments(validatedData.traderId);
       if (hasExpired) {
@@ -326,7 +325,9 @@ export function registerInvitationRoutes(app: Express): void {
         stallNumber: z.string().max(50).optional(),
         message: z.string().max(5000).optional(),
       });
-      const { stallNumber, message } = acceptSchema.parse(req.body);
+      const parsed = acceptSchema.parse(req.body);
+      const stallNumber = parsed.stallNumber?.trim() || undefined;
+      const message = parsed.message;
       
       const updatedRequest = await storage.updateInterestRequest(req.params.id, {
         status: 'accepted',
@@ -343,7 +344,8 @@ export function registerInvitationRoutes(app: Express): void {
       
       const market = await storage.getMarketById(request.marketId);
       if (market) {
-        const msgContent = message || `Great news! Your interest in ${market.name} has been accepted. You have been assigned stall ${stallNumber}. Please check your invitations to confirm.`;
+        const stallInfo = stallNumber ? ` You have been assigned stall ${stallNumber}.` : '';
+        const msgContent = message || `Great news! Your interest in ${market.name} has been accepted.${stallInfo} Please check your invitations to confirm.`;
         const newMessage = await storage.createMessage({
           subject: `Interest Accepted - ${market.name}`,
           content: msgContent,
@@ -361,7 +363,7 @@ export function registerInvitationRoutes(app: Express): void {
           traderId: request.traderId,
           type: 'market_invitation',
           title: `Market Request Accepted`,
-          content: `Your interest in ${market.name} has been accepted! You've been assigned stall ${stallNumber}.`,
+          content: `Your interest in ${market.name} has been accepted!${stallNumber ? ` You've been assigned stall ${stallNumber}.` : ''}`,
           relatedId: request.marketId,
           isRead: false
         });

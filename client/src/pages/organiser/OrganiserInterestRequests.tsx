@@ -139,15 +139,6 @@ export default function OrganiserInterestRequests() {
   const handleSubmitResponse = async () => {
     if (!selectedRequest) return;
     
-    if (responseType === 'accept' && !stallNumber.trim()) {
-      toast({
-        title: 'Stall number required',
-        description: 'Please enter a stall number to assign to this trader.',
-        variant: 'destructive'
-      });
-      return;
-    }
-    
     setIsSubmitting(true);
     try {
       const endpoint = responseType === 'accept' 
@@ -393,7 +384,7 @@ export default function OrganiserInterestRequests() {
             </DialogTitle>
             <DialogDescription>
               {responseType === 'accept' 
-                ? 'Accepting will create an invitation for the trader with the assigned stall.'
+                ? 'Accepting will create an invitation for the trader. You can optionally assign a stall number.'
                 : 'The trader will be notified that their request was not successful.'
               }
             </DialogDescription>
@@ -410,7 +401,7 @@ export default function OrganiserInterestRequests() {
               
               {responseType === 'accept' && (
                 <div className="space-y-2">
-                  <Label htmlFor="stall-number">Stall Number *</Label>
+                  <Label htmlFor="stall-number">Stall Number</Label>
                   <Input
                     id="stall-number"
                     placeholder="e.g. A1, B12, 15"
