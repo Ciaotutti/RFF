@@ -1,4 +1,5 @@
 import OrganiserLayout from "@/components/OrganiserLayout";
+import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -146,6 +147,7 @@ function getScorecardScoreColor(score: number): string {
 export default function OrganiserTraderDetail() {
   const [match, params] = useRoute("/organiser/traders/:id");
   const { toast } = useToast();
+  const { user } = useAuth();
   const [trader, setTrader] = useState<Trader | null>(null);
   const [categories, setCategories] = useState<MarketCategory[]>([]);
   const [categoryAccess, setCategoryAccess] = useState<TraderCategoryAccess[]>([]);
@@ -349,7 +351,7 @@ export default function OrganiserTraderDetail() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           traderId,
-          authorName: "Organiser",
+          authorName: user?.name || "Organiser",
           noteType: scorecardNoteData.noteType,
           content: scorecardNoteData.content.trim(),
         }),
@@ -657,8 +659,8 @@ export default function OrganiserTraderDetail() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
-          authorName: 'Organiser',
-          authorRole: 'organiser',
+          authorName: user?.name || 'Organiser',
+          authorRole: user?.role || 'organiser',
           content: noteContent.trim()
         })
       });

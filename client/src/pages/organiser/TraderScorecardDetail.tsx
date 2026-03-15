@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { throwIfFetchFailed } from "@/lib/queryClient";
+import { useAuth } from "@/hooks/useAuth";
 import OrganiserLayout from "@/components/OrganiserLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -106,6 +107,7 @@ function getNoteTypeBadge(type: string) {
 export default function TraderScorecardDetail() {
   const { id: traderId } = useParams<{ id: string }>();
   const { toast } = useToast();
+  const { user } = useAuth();
   const queryClient = useQueryClient();
   const [showFeedbackDialog, setShowFeedbackDialog] = useState(false);
   const [showNoteDialog, setShowNoteDialog] = useState(false);
@@ -251,7 +253,7 @@ export default function TraderScorecardDetail() {
     }
     submitNoteMutation.mutate({
       traderId,
-      authorName: "Organiser",
+      authorName: user?.name || "Organiser",
       noteType: noteData.noteType,
       content: noteData.content.trim(),
     });
