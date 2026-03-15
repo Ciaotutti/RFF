@@ -256,6 +256,17 @@ export function registerMarketRoutes(app: Express): void {
     }
   });
 
+  app.get("/api/markets/trader/:traderId/available", requiresAuth, validateParams(traderIdParamsSchema), enforceTraderScope(), async (req, res) => {
+    try {
+      const availableMarkets = await storage.getAvailableMarketsForTrader(req.params.traderId);
+      const enriched = availableMarkets.map(market => withAutoStatus(market));
+      res.json(enriched);
+    } catch (error) {
+      console.error("Error fetching available markets:", error);
+      res.status(500).json({ error: "Failed to fetch available markets" });
+    }
+  });
+
   app.post("/api/markets", requireStaff, async (req, res) => {
     try {
       const validatedData = sanitizeObject(insertMarketSchema.parse(req.body));
@@ -535,6 +546,31 @@ export function registerMarketRoutes(app: Express): void {
     try {
       const validatedData = sanitizeObject(insertTraderCategoryAccessSchema.parse(req.body));
       const access = await storage.createCategoryAccess(validatedData);
+
+      try {
+        const [trader, category] = await Promise.all([
+          storage.getTraderById(validatedData.traderId),
+          storage.getMarketCategoryById(validatedData.categoryId)
+        ]);
+        if (trader && category) {
+          await storage.createTraderNotification({
+            traderId: validatedData.traderId,
+            type: 'market_access',
+            title: 'Market Access Granted',
+            content: `You now have access to ${category.name}. You can browse available markets and submit interest requests.`,
+            relatedId: category.id,
+            isRead: false
+          });
+          io.to(`trader_${validatedData.traderId}`).emit('notifications:updated', {
+            type: 'trader',
+            traderId: validatedData.traderId
+          });
+        }
+      } catch (notifError) {
+        console.error("Error sending market access notification:", notifError);
+      }
+
+
       res.status(201).json(access);
     } catch (error) {
       console.error("Error creating category access:", error);

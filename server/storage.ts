@@ -56,7 +56,7 @@ import {
   type PushSubscription, type InsertPushSubscription,
 } from "@shared/schema";
 import { db as defaultDb, getDb } from "./db";
-import { eq, or, ilike, sql, inArray, and, desc, lt, isNotNull } from "drizzle-orm";
+import { eq, or, ilike, sql, inArray, and, desc, lt, isNotNull, not, exists } from "drizzle-orm";
 import { hashToken } from "./utils/tokenHash";
 import { cache, CACHE_KEYS, CACHE_TTL } from "./cache";
 
@@ -106,6 +106,7 @@ export interface IStorage {
   getMarketsForTrader(traderId: string): Promise<Market[]>;
   getAcceptedMarketsForTrader(traderId: string): Promise<Market[]>;
   getRelevantMarketsForTrader(traderId: string): Promise<{ market: Market; invitationStatus: string }[]>;
+  getAvailableMarketsForTrader(traderId: string): Promise<Market[]>;
   
   // Trader market invitation operations (for specific event bookings)
   getInvitationsByTraderId(traderId: string): Promise<TraderMarketInvitation[]>;
@@ -620,6 +621,34 @@ export class DatabaseStorage implements IStorage {
       market: r.market,
       invitationStatus: r.invitationStatus || 'pending',
     }));
+  }
+
+  async getAvailableMarketsForTrader(traderId: string): Promise<Market[]> {
+    const results = await db().select({ market: markets })
+      .from(traderCategoryAccess)
+      .innerJoin(markets, eq(markets.categoryId, traderCategoryAccess.categoryId))
+      .where(and(
+        eq(traderCategoryAccess.traderId, traderId),
+        not(exists(
+          db().select({ one: sql`1` })
+            .from(traderMarketInvitations)
+            .where(and(
+              eq(traderMarketInvitations.traderId, traderId),
+              eq(traderMarketInvitations.marketId, markets.id)
+            ))
+        )),
+        not(exists(
+          db().select({ one: sql`1` })
+            .from(traderInterestRequests)
+            .where(and(
+              eq(traderInterestRequests.traderId, traderId),
+              eq(traderInterestRequests.marketId, markets.id),
+              eq(traderInterestRequests.status, 'pending')
+            ))
+        ))
+      ))
+      .orderBy(markets.date);
+    return results.map(r => r.market);
   }
 
   // Trader market invitation operations (for specific event bookings)

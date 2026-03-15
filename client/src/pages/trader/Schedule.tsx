@@ -12,6 +12,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 import { 
   MapPin, 
   Clock, 
@@ -23,11 +33,14 @@ import {
   XCircle,
   Radio,
   FileText,
-  ExternalLink
+  ExternalLink,
+  Send,
+  Star,
+  AlertCircle
 } from "lucide-react";
 import { Link } from "wouter";
 import { format, parseISO } from "date-fns";
-import type { Market } from "@shared/schema";
+import type { Market, TraderInterestRequest } from "@shared/schema";
 import { Mail, UserCheck, UserX } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -89,6 +102,31 @@ const getInvitationBadge = (invitationStatus: string) => {
       return (
         <Badge variant="outline" className="border-gray-400 text-gray-500 flex items-center gap-1" data-testid="badge-invitation-declined">
           <UserX className="h-3 w-3" /> Declined
+        </Badge>
+      );
+    default:
+      return null;
+  }
+};
+
+const getInterestBadge = (status: string) => {
+  switch (status) {
+    case 'accepted':
+      return (
+        <Badge className="bg-green-100 text-green-800 flex items-center gap-1" data-testid="badge-interest-accepted">
+          <CheckCircle2 className="h-3 w-3" /> Interest Accepted
+        </Badge>
+      );
+    case 'pending':
+      return (
+        <Badge variant="outline" className="border-amber-500 text-amber-600 flex items-center gap-1" data-testid="badge-interest-pending">
+          <Clock className="h-3 w-3" /> Interest Pending
+        </Badge>
+      );
+    case 'rejected':
+      return (
+        <Badge variant="outline" className="border-red-400 text-red-500 flex items-center gap-1" data-testid="badge-interest-rejected">
+          <XCircle className="h-3 w-3" /> Interest Declined
         </Badge>
       );
     default:
@@ -187,12 +225,99 @@ const MarketCard = ({ market }: { market: MarketWithCategory }) => {
   );
 };
 
+const AvailableMarketCard = ({ 
+  market, 
+  interestRequest,
+  onRequestInterest 
+}: { 
+  market: Market; 
+  interestRequest?: TraderInterestRequest;
+  onRequestInterest: (market: Market) => void;
+}) => {
+  const isCancelled = market.status === 'cancelled';
+
+  return (
+    <Card className={`overflow-hidden transition-all hover:shadow-md border-blue-200 ${isCancelled ? 'opacity-60' : ''}`} data-testid={`available-market-${market.id}`}>
+      <div className="flex flex-col md:flex-row">
+        <div className="p-6 flex flex-col items-center justify-center min-w-[120px] bg-blue-50 text-blue-700">
+          <span className="text-3xl font-bold">{format(parseISO(market.date), 'dd')}</span>
+          <span className="text-sm font-medium uppercase tracking-wider">{format(parseISO(market.date), 'MMM')}</span>
+          <span className="text-xs opacity-75 mt-1">{format(parseISO(market.date), 'yyyy')}</span>
+        </div>
+
+        <div className="flex-1 p-6 flex flex-col justify-between gap-4">
+          <div>
+            <div className="flex flex-col md:flex-row md:items-start justify-between gap-2 mb-2">
+              <h3 className="text-xl font-bold text-foreground">{market.name}</h3>
+              <div className="flex items-center gap-2 flex-wrap">
+                {interestRequest ? (
+                  getInterestBadge(interestRequest.status)
+                ) : (
+                  <Badge variant="outline" className="border-blue-400 text-blue-600 flex items-center gap-1" data-testid={`badge-available-${market.id}`}>
+                    <Star className="h-3 w-3" /> Available
+                  </Badge>
+                )}
+                {getStatusBadge(market.status)}
+              </div>
+            </div>
+            
+            <div className="space-y-2 text-sm text-muted-foreground">
+              <div className="flex items-center gap-2">
+                <MapPin className="h-4 w-4 text-primary" />
+                {market.location}
+              </div>
+              <div className="flex items-center gap-2">
+                <Clock className="h-4 w-4 text-primary" />
+                {market.startTime} - {market.endTime}
+              </div>
+            </div>
+
+            {interestRequest?.organiserResponse && interestRequest.status !== 'pending' && (
+              <div className={`mt-3 rounded-lg p-3 text-sm ${
+                interestRequest.status === 'accepted' ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-800'
+              }`}>
+                <p className="font-medium mb-1">
+                  {interestRequest.status === 'accepted' ? 'Acceptance note:' : 'Response:'}
+                </p>
+                <p>{interestRequest.organiserResponse}</p>
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3 pt-2 flex-wrap">
+            <Link href={`/market/${market.id}`}>
+              <Button variant="outline" className="w-full md:w-auto" data-testid={`button-view-available-${market.id}`}>
+                View Details <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
+            </Link>
+            {(!interestRequest || interestRequest.status === 'rejected') && market.status !== 'cancelled' && market.status !== 'completed' && (
+              <Button 
+                onClick={() => onRequestInterest(market)}
+                className="w-full md:w-auto"
+                data-testid={`button-request-interest-${market.id}`}
+              >
+                <Send className="mr-2 h-4 w-4" /> {interestRequest?.status === 'rejected' ? 'Re-request Interest' : 'Request Interest'}
+              </Button>
+            )}
+          </div>
+        </div>
+      </div>
+    </Card>
+  );
+};
+
 export default function Schedule() {
   const { toast } = useToast();
   const [markets, setMarkets] = useState<MarketWithCategory[]>([]);
+  const [availableMarkets, setAvailableMarkets] = useState<Market[]>([]);
+  const [interestRequests, setInterestRequests] = useState<TraderInterestRequest[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [traderId, setTraderId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [interestDialogOpen, setInterestDialogOpen] = useState(false);
+  const [selectedMarket, setSelectedMarket] = useState<Market | null>(null);
+  const [interestMessage, setInterestMessage] = useState("");
+  const [submittingInterest, setSubmittingInterest] = useState(false);
 
   const { user } = useAuth();
 
@@ -206,24 +331,77 @@ export default function Schedule() {
 
   useEffect(() => {
     if (traderId) {
-      fetchTraderMarkets();
+      fetchAllData();
     }
   }, [traderId]);
 
-  const fetchTraderMarkets = async () => {
+  const fetchAllData = async () => {
     if (!traderId) return;
+    setIsLoading(true);
     try {
-      const response = await fetch(`/api/markets/trader/${traderId}/relevant`);
-      if (response.ok) {
-        const data = await response.json();
-        setMarkets(data);
-      }
+      const [marketsRes, availableRes, interestRes] = await Promise.all([
+        fetch(`/api/markets/trader/${traderId}/relevant`),
+        fetch(`/api/markets/trader/${traderId}/available`),
+        fetch(`/api/interest-requests/trader/${traderId}`)
+      ]);
+      if (marketsRes.ok) setMarkets(await marketsRes.json());
+      if (availableRes.ok) setAvailableMarkets(await availableRes.json());
+      if (interestRes.ok) setInterestRequests(await interestRes.json());
     } catch (error) {
-      console.error("Error fetching trader markets:", error);
+      console.error("Error fetching trader data:", error);
       toast({ variant: "destructive", title: "Error", description: "Failed to load markets. Please try again." });
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleRequestInterest = (market: Market) => {
+    setSelectedMarket(market);
+    setInterestMessage("");
+    setInterestDialogOpen(true);
+  };
+
+  const submitInterestRequest = async () => {
+    if (!selectedMarket || !traderId) return;
+    setSubmittingInterest(true);
+    try {
+      const res = await fetch('/api/interest-requests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          traderId,
+          marketId: selectedMarket.id,
+          status: 'pending',
+          traderMessage: interestMessage.trim() || undefined
+        })
+      });
+      if (res.ok) {
+        toast({ title: "Interest Submitted", description: `Your interest in ${selectedMarket.name} has been sent to the organiser.` });
+        setInterestDialogOpen(false);
+        setSelectedMarket(null);
+        fetchAllData();
+      } else {
+        const error = await res.json();
+        toast({ variant: "destructive", title: "Error", description: error.error || "Failed to submit interest request." });
+      }
+    } catch (error) {
+      console.error("Error submitting interest:", error);
+      toast({ variant: "destructive", title: "Error", description: "Failed to submit interest request." });
+    } finally {
+      setSubmittingInterest(false);
+    }
+  };
+
+  const getInterestForMarket = (marketId: string) => {
+    return interestRequests.find(r => r.marketId === marketId);
+  };
+
+  const getMarketName = (marketId: string): string => {
+    const fromInvited = markets.find(m => m.id === marketId);
+    if (fromInvited) return fromInvited.name;
+    const fromAvailable = availableMarkets.find(m => m.id === marketId);
+    if (fromAvailable) return fromAvailable.name;
+    return marketId;
   };
 
   const sortedMarkets = [...markets].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
@@ -243,6 +421,12 @@ export default function Schedule() {
   const pastMarkets = filteredMarkets.filter(market => 
     market.status === 'completed' || market.status === 'cancelled'
   ).reverse();
+
+  const marketsWithInterestRequests = interestRequests
+    .filter(r => !availableMarkets.find(m => m.id === r.marketId))
+    .filter(r => !markets.find(m => m.id === r.marketId));
+
+  const upcomingAvailable = availableMarkets.filter(m => m.status === 'upcoming' || m.status === 'live');
 
   return (
     <Layout>
@@ -285,8 +469,14 @@ export default function Schedule() {
           </div>
         ) : (
           <Tabs defaultValue="upcoming" className="w-full">
-            <TabsList className="grid w-full max-w-md grid-cols-2 mb-6">
+            <TabsList className="grid w-full max-w-lg grid-cols-3 mb-6">
               <TabsTrigger value="upcoming">Upcoming & Live</TabsTrigger>
+              <TabsTrigger value="available" data-testid="tab-available">
+                Available
+                {upcomingAvailable.length > 0 && (
+                  <Badge variant="secondary" className="ml-2">{upcomingAvailable.length}</Badge>
+                )}
+              </TabsTrigger>
               <TabsTrigger value="past">Past Events</TabsTrigger>
             </TabsList>
 
@@ -300,6 +490,72 @@ export default function Schedule() {
                   <Calendar className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
                   <h3 className="text-lg font-medium">No upcoming events</h3>
                   <p className="text-muted-foreground">You haven't been invited to any markets yet.</p>
+                </div>
+              )}
+
+              {interestRequests.length > 0 && (
+                <div className="mt-8">
+                  <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+                    <AlertCircle className="h-5 w-5 text-amber-500" />
+                    Your Interest Requests
+                  </h3>
+                  <div className="space-y-3">
+                    {interestRequests.map(request => (
+                      <Card key={request.id} className="p-4" data-testid={`interest-status-${request.id}`}>
+                        <div className="flex items-center justify-between gap-4 flex-wrap">
+                          <div className="flex items-center gap-3">
+                            <div className="text-sm">
+                              <Link href={`/market/${request.marketId}`}>
+                                <span className="font-medium text-primary hover:underline cursor-pointer">{getMarketName(request.marketId)}</span>
+                              </Link>
+                            </div>
+                            {request.traderMessage && (
+                              <span className="text-xs text-muted-foreground">"{request.traderMessage}"</span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {getInterestBadge(request.status)}
+                            <span className="text-xs text-muted-foreground">
+                              {new Date(request.createdAt).toLocaleDateString()}
+                            </span>
+                          </div>
+                        </div>
+                        {request.organiserResponse && request.status !== 'pending' && (
+                          <div className={`mt-2 rounded p-2 text-sm ${
+                            request.status === 'accepted' ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-800'
+                          }`}>
+                            {request.organiserResponse}
+                          </div>
+                        )}
+                      </Card>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </TabsContent>
+
+            <TabsContent value="available" className="space-y-4 animate-in fade-in-50">
+              {upcomingAvailable.length > 0 ? (
+                <>
+                  <div className="bg-blue-50 border-l-4 border-blue-400 rounded-lg p-4 mb-4">
+                    <p className="text-sm text-blue-700">
+                      These markets are in categories you have access to. Submit an interest request to let the organiser know you'd like to attend.
+                    </p>
+                  </div>
+                  {upcomingAvailable.map(market => (
+                    <AvailableMarketCard 
+                      key={market.id} 
+                      market={market}
+                      interestRequest={getInterestForMarket(market.id)}
+                      onRequestInterest={handleRequestInterest}
+                    />
+                  ))}
+                </>
+              ) : (
+                <div className="text-center py-12 bg-muted/20 rounded-lg border border-dashed">
+                  <Star className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
+                  <h3 className="text-lg font-medium">No available markets</h3>
+                  <p className="text-muted-foreground">Markets you have category access to will appear here.</p>
                 </div>
               )}
             </TabsContent>
@@ -320,6 +576,56 @@ export default function Schedule() {
           </Tabs>
         )}
       </div>
+
+      <Dialog open={interestDialogOpen} onOpenChange={setInterestDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Request Interest</DialogTitle>
+            <DialogDescription>
+              Let the organiser know you'd like to attend {selectedMarket?.name}. You can include an optional message.
+            </DialogDescription>
+          </DialogHeader>
+          
+          {selectedMarket && (
+            <div className="space-y-4">
+              <div className="bg-muted/50 p-3 rounded-lg">
+                <p className="font-medium">{selectedMarket.name}</p>
+                <p className="text-sm text-muted-foreground">
+                  {selectedMarket.location} &middot; {selectedMarket.date}
+                </p>
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="interest-message">Message (optional)</Label>
+                <Textarea
+                  id="interest-message"
+                  placeholder="e.g. I'd love to attend with my food stall..."
+                  value={interestMessage}
+                  onChange={(e) => setInterestMessage(e.target.value)}
+                  rows={3}
+                  data-testid="input-interest-message"
+                />
+              </div>
+            </div>
+          )}
+          
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setInterestDialogOpen(false)}>Cancel</Button>
+            <Button
+              onClick={submitInterestRequest}
+              disabled={submittingInterest}
+              data-testid="button-submit-interest"
+            >
+              {submittingInterest ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Send className="mr-2 h-4 w-4" />
+              )}
+              Submit Interest
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Layout>
   );
 }
