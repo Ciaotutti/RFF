@@ -148,6 +148,7 @@ export interface IStorage {
   markAsRead(id: string): Promise<TraderMessage | undefined>;
   markAsAcknowledged(id: string): Promise<TraderMessage | undefined>;
   getUnreadCount(traderId: string): Promise<number>;
+  markAllTraderMessagesAsRead(): Promise<void>;
   
   // Trader application operations
   getAllTraderApplications(limit?: number, offset?: number): Promise<TraderApplication[]>;
@@ -846,6 +847,13 @@ export class DatabaseStorage implements IStorage {
         eq(traderMessages.isRead, false)
       ));
     return Number(result[0]?.count) || 0;
+  }
+
+  async markAllTraderMessagesAsRead(): Promise<void> {
+    await db()
+      .update(traderMessages)
+      .set({ isRead: true, readAt: new Date(), isAcknowledged: true, acknowledgedAt: new Date() })
+      .where(eq(traderMessages.isRead, false));
   }
 
   // Trader application operations

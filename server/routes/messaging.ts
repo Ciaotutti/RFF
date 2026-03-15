@@ -98,69 +98,6 @@ export function registerMessagingRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/messages/send", requireStaff, async (req, res) => {
-    try {
-      const sendMessageSchema = z.object({
-        subject: z.string().min(1).max(500),
-        content: z.string().min(1).max(10000),
-        category: z.string().max(100).optional(),
-        traderIds: z.array(z.string().max(100)).min(1).max(1000),
-        scheduledFor: z.string().max(100).optional(),
-      });
-      const validated = sendMessageSchema.parse(req.body);
-      const subject = sanitizeString(validated.subject);
-      const content = sanitizeString(validated.content);
-      const category = validated.category || 'general';
-      const traderIds = validated.traderIds;
-      const scheduledFor = validated.scheduledFor;
-      
-      const messageData = {
-        subject,
-        content,
-        category,
-        recipientCount: traderIds.length,
-        status: scheduledFor ? 'scheduled' : 'sent',
-        scheduledFor: scheduledFor ? new Date(scheduledFor) : null,
-        sentAt: scheduledFor ? new Date(scheduledFor) : new Date(),
-      };
-      
-      const message = await storage.createMessage(messageData);
-      
-      for (const traderId of traderIds) {
-        await storage.createTraderMessage({
-          traderId,
-          messageId: message.id,
-          isRead: false,
-          isAcknowledged: false,
-        });
-        
-        await storage.createTraderNotification({
-          traderId,
-          type: 'message',
-          title: 'New Message',
-          content: subject.length > 50 ? subject.substring(0, 50) + '...' : subject,
-          relatedId: message.id,
-          isRead: false
-        });
-        
-        io.to(`trader_${traderId}`).emit('message:created', { traderId, messageId: message.id });
-        io.to(`trader_${traderId}`).emit('notifications:updated', { type: 'trader', traderId });
-      }
-      
-      await logActivity({
-        actionType: 'message_sent',
-        description: `Message "${subject}" sent to ${traderIds.length} trader${traderIds.length === 1 ? '' : 's'}`,
-        targetType: 'message',
-        targetId: message.id,
-        targetName: subject,
-      });
-      
-      res.status(201).json(message);
-    } catch (error) {
-      console.error("Error sending message:", error);
-      res.status(400).json({ error: "Failed to send message" });
-    }
-  });
 
   app.get("/api/trader-messages/:traderId", requiresAuth, validateParams(traderIdParamsSchema), enforceTraderScope(), async (req, res) => {
     try {

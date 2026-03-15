@@ -356,34 +356,29 @@ export function registerMarketRoutes(app: Express): void {
         const acceptedTraderIds = Array.from(traderIdSet);
 
         if (acceptedTraderIds.length > 0) {
-          const message = await storage.createMessage({
-            subject: `Event Cancelled: ${market.name}`,
-            content: messageContent,
-            category: "alert",
-            recipientCount: acceptedTraderIds.length,
-            status: "sent",
-            scheduledFor: null,
-            sentAt: new Date(),
-          });
+          const subject = `Event Cancelled: ${market.name}`;
 
           for (const traderId of acceptedTraderIds) {
-            await storage.createTraderMessage({
-              traderId,
-              messageId: message.id,
-              isRead: false,
-              isAcknowledged: false,
+            const thread = await storage.createConversationThread({ traderId, subject });
+            await storage.createConversationMessage({
+              threadId: thread.id,
+              senderType: 'organiser',
+              senderName: null,
+              content: messageContent,
             });
+            await storage.updateThreadLastMessage(thread.id);
+            await storage.incrementThreadUnread(thread.id, 'trader');
 
             await storage.createTraderNotification({
               traderId,
-              type: "message",
+              type: "cancellation_alert",
               title: "Event Cancelled",
               content: `${market.name} has been cancelled`,
-              relatedId: message.id,
+              relatedId: thread.id,
               isRead: false,
             });
 
-            io.to(`trader_${traderId}`).emit("message:created", { traderId, messageId: message.id });
+            io.to(`trader_${traderId}`).emit("conversation:updated", { threadId: thread.id, traderId });
             io.to(`trader_${traderId}`).emit("notifications:updated", { type: "trader", traderId });
           }
         }

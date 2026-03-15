@@ -12,12 +12,8 @@ import {
   X,
   ChevronLeft
 } from "lucide-react";
-import type { TraderMessage, Message } from "@shared/schema";
+import type { TraderNotification } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
-
-interface TraderMessageWithDetails extends TraderMessage {
-  message: Message;
-}
 
 export default function MessageNotifications() {
   const [, setLocation] = useLocation();
@@ -26,80 +22,74 @@ export default function MessageNotifications() {
   const [alertIndex, setAlertIndex] = useState(0);
   const [alertDialogOpen, setAlertDialogOpen] = useState(false);
   const [notificationDialogOpen, setNotificationDialogOpen] = useState(false);
-  const [shownMessageIds, setShownMessageIds] = useState<Set<string>>(() => {
+  const [shownNotificationIds, setShownNotificationIds] = useState<Set<string>>(() => {
     const stored = localStorage.getItem('shownMessageNotifications');
     return stored ? new Set(JSON.parse(stored)) : new Set();
   });
 
   const currentTraderId = user?.entityId;
 
-  const { data: unacknowledgedAlerts = [] } = useQuery<TraderMessageWithDetails[]>({
-    queryKey: ["/api/trader-messages", currentTraderId, "alerts"],
+  const { data: cancellationAlerts = [] } = useQuery<TraderNotification[]>({
+    queryKey: ["/api/trader-notifications", currentTraderId, "cancellation-alerts"],
     queryFn: async () => {
       if (!currentTraderId) return [];
-      const res = await fetch(`/api/trader-messages/${currentTraderId}/alerts`);
+      const res = await fetch(`/api/trader-notifications/${currentTraderId}`);
       if (!res.ok) return [];
-      return res.json();
+      const notifications: TraderNotification[] = await res.json();
+      return notifications.filter(n => n.type === 'cancellation_alert' && !n.isRead);
     },
     enabled: !!currentTraderId,
   });
 
-  const { data: unreadMessages = [] } = useQuery<TraderMessageWithDetails[]>({
-    queryKey: ["/api/trader-messages", currentTraderId, "unread"],
+  const { data: conversationUnreadCount = 0 } = useQuery<number>({
+    queryKey: ["/api/conversations/trader", currentTraderId, "unread-count"],
     queryFn: async () => {
-      if (!currentTraderId) return [];
-      const res = await fetch(`/api/trader-messages/${currentTraderId}/unread`);
-      if (!res.ok) return [];
-      return res.json();
+      if (!currentTraderId) return 0;
+      const res = await fetch(`/api/conversations/trader/${currentTraderId}/unread-count`);
+      if (!res.ok) return 0;
+      const data = await res.json();
+      return data.count;
     },
     enabled: !!currentTraderId,
   });
 
   const acknowledgeMutation = useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/trader-messages/${id}/acknowledge`, { method: 'PATCH' });
+      const res = await fetch(`/api/trader-notifications/${id}/read`, { method: 'PATCH' });
       if (!res.ok) throw new Error('Failed to acknowledge');
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/trader-messages"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/trader-notifications"] });
     },
   });
 
   useEffect(() => {
-    if (unacknowledgedAlerts.length > 0) {
+    if (cancellationAlerts.length > 0) {
       setAlertDialogOpen(true);
       setAlertIndex(0);
-    } else if (unreadMessages.length > 0) {
-      const nonAlertMessages = unreadMessages.filter(m => m.message.category !== 'alert');
-      const newMessages = nonAlertMessages.filter(m => !shownMessageIds.has(m.id));
-      if (newMessages.length > 0) {
+    } else if (conversationUnreadCount > 0) {
+      const notifKey = `unread_notif_${currentTraderId}_${conversationUnreadCount}`;
+      if (!shownNotificationIds.has(notifKey)) {
         setNotificationDialogOpen(true);
-        const existingIds = Array.from(shownMessageIds);
-        const newIds = new Set([...existingIds, ...newMessages.map(m => m.id)]);
-        setShownMessageIds(newIds);
+        const newIds = new Set([...Array.from(shownNotificationIds), notifKey]);
+        setShownNotificationIds(newIds);
         localStorage.setItem('shownMessageNotifications', JSON.stringify(Array.from(newIds)));
       }
     }
-  }, [unacknowledgedAlerts.length, unreadMessages]);
+  }, [cancellationAlerts.length, conversationUnreadCount]);
 
-  const currentAlert = unacknowledgedAlerts[alertIndex];
-  const nonAlertUnread = unreadMessages.filter(m => m.message.category !== 'alert');
+  const currentAlert = cancellationAlerts[alertIndex];
 
   const handleAcknowledge = () => {
     if (currentAlert) {
       acknowledgeMutation.mutate(currentAlert.id);
-      if (alertIndex < unacknowledgedAlerts.length - 1) {
+      if (alertIndex < cancellationAlerts.length - 1) {
         setAlertIndex(alertIndex + 1);
       } else {
         setAlertDialogOpen(false);
-        const newMessages = nonAlertUnread.filter(m => !shownMessageIds.has(m.id));
-        if (newMessages.length > 0) {
+        if (conversationUnreadCount > 0) {
           setNotificationDialogOpen(true);
-          const existingIds = Array.from(shownMessageIds);
-          const newIds = new Set([...existingIds, ...newMessages.map(m => m.id)]);
-          setShownMessageIds(newIds);
-          localStorage.setItem('shownMessageNotifications', JSON.stringify(Array.from(newIds)));
         }
       }
     }
@@ -126,14 +116,14 @@ export default function MessageNotifications() {
                   <Badge variant="destructive" className="mb-2">
                     URGENT ALERT
                   </Badge>
-                  {unacknowledgedAlerts.length > 1 && (
+                  {cancellationAlerts.length > 1 && (
                     <p className="text-xs text-muted-foreground mb-2">
-                      Alert {alertIndex + 1} of {unacknowledgedAlerts.length}
+                      Alert {alertIndex + 1} of {cancellationAlerts.length}
                     </p>
                   )}
                 </div>
                 <DialogTitle className="text-xl text-center">
-                  {currentAlert.message.subject}
+                  {currentAlert.title}
                 </DialogTitle>
                 <VisuallyHidden>
                   <span>Urgent alert requiring acknowledgment</span>
@@ -141,14 +131,14 @@ export default function MessageNotifications() {
               </DialogHeader>
               <div className="py-4">
                 <div className="border rounded-lg p-4 bg-red-50 whitespace-pre-wrap min-h-[150px] max-h-[300px] overflow-y-auto">
-                  {currentAlert.message.content}
+                  {currentAlert.content}
                 </div>
                 <p className="text-xs text-muted-foreground text-center mt-3">
-                  Sent on {new Date(currentAlert.message.sentAt).toLocaleString()}
+                  {new Date(currentAlert.createdAt).toLocaleString()}
                 </p>
               </div>
               <DialogFooter className="flex-col sm:flex-row gap-2">
-                {unacknowledgedAlerts.length > 1 && alertIndex > 0 && (
+                {cancellationAlerts.length > 1 && alertIndex > 0 && (
                   <Button 
                     variant="outline" 
                     onClick={() => setAlertIndex(alertIndex - 1)}
@@ -165,7 +155,7 @@ export default function MessageNotifications() {
                   data-testid="button-acknowledge-alert"
                 >
                   {acknowledgeMutation.isPending ? 'Acknowledging...' : 
-                   alertIndex < unacknowledgedAlerts.length - 1 ? 'Acknowledge & Next' : 'I Acknowledge'}
+                   alertIndex < cancellationAlerts.length - 1 ? 'Acknowledge & Next' : 'I Acknowledge'}
                 </Button>
               </DialogFooter>
             </>
@@ -185,29 +175,9 @@ export default function MessageNotifications() {
               You Have New Messages
             </DialogTitle>
             <DialogDescription className="text-center">
-              You have {nonAlertUnread.length} unread message{nonAlertUnread.length !== 1 ? 's' : ''} in your inbox.
+              You have {conversationUnreadCount} unread conversation{conversationUnreadCount !== 1 ? 's' : ''} in your inbox.
             </DialogDescription>
           </DialogHeader>
-          <div className="py-4">
-            <div className="border rounded-lg divide-y max-h-[200px] overflow-y-auto">
-              {nonAlertUnread.slice(0, 3).map((tm) => (
-                <div key={tm.id} className="p-3 hover:bg-muted/50">
-                  <div className="flex items-center gap-2 mb-1">
-                    <Badge variant="outline" className="text-xs">{tm.message.category}</Badge>
-                    <span className="text-xs text-muted-foreground">
-                      {new Date(tm.message.sentAt).toLocaleDateString()}
-                    </span>
-                  </div>
-                  <p className="text-sm font-medium truncate">{tm.message.subject}</p>
-                </div>
-              ))}
-              {nonAlertUnread.length > 3 && (
-                <div className="p-3 text-center text-sm text-muted-foreground">
-                  +{nonAlertUnread.length - 3} more messages
-                </div>
-              )}
-            </div>
-          </div>
           <DialogFooter className="flex-col sm:flex-row gap-2">
             <Button 
               variant="outline" 

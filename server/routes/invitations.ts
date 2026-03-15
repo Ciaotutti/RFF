@@ -53,19 +53,17 @@ export function registerInvitationRoutes(app: Express): void {
       if (market) {
         const stallInfo = invitation.stallNumber ? ` You have been assigned stall ${invitation.stallNumber}.` : '';
         const msgContent = `You have been invited to trade at ${market.name} on ${market.date}.${stallInfo} Please check your invitations to respond.`;
+        const subject = `Market Invitation - ${market.name}`;
         
-        const newMessage = await storage.createMessage({
-          subject: `Market Invitation - ${market.name}`,
+        const thread = await storage.createConversationThread({ traderId: invitation.traderId, subject });
+        await storage.createConversationMessage({
+          threadId: thread.id,
+          senderType: 'organiser',
+          senderName: null,
           content: msgContent,
-          category: 'general',
-          recipientCount: 1,
-          status: 'sent',
-          sentAt: new Date()
         });
-        await storage.createTraderMessage({
-          traderId: invitation.traderId,
-          messageId: newMessage.id
-        });
+        await storage.updateThreadLastMessage(thread.id);
+        await storage.incrementThreadUnread(thread.id, 'trader');
         
         await storage.createTraderNotification({
           traderId: invitation.traderId,
@@ -76,6 +74,7 @@ export function registerInvitationRoutes(app: Express): void {
           isRead: false
         });
         
+        io.to(`trader_${invitation.traderId}`).emit('conversation:updated', { threadId: thread.id, traderId: invitation.traderId });
         io.to(`trader_${invitation.traderId}`).emit('notifications:updated', { type: 'trader', traderId: invitation.traderId });
       }
       
@@ -346,18 +345,17 @@ export function registerInvitationRoutes(app: Express): void {
       if (market) {
         const stallInfo = stallNumber ? ` You have been assigned stall ${stallNumber}.` : '';
         const msgContent = message || `Great news! Your interest in ${market.name} has been accepted.${stallInfo} Please check your invitations to confirm.`;
-        const newMessage = await storage.createMessage({
-          subject: `Interest Accepted - ${market.name}`,
+        const subject = `Interest Accepted - ${market.name}`;
+        
+        const thread = await storage.createConversationThread({ traderId: request.traderId, subject });
+        await storage.createConversationMessage({
+          threadId: thread.id,
+          senderType: 'organiser',
+          senderName: null,
           content: msgContent,
-          category: 'general',
-          recipientCount: 1,
-          status: 'sent',
-          sentAt: new Date()
         });
-        await storage.createTraderMessage({
-          traderId: request.traderId,
-          messageId: newMessage.id
-        });
+        await storage.updateThreadLastMessage(thread.id);
+        await storage.incrementThreadUnread(thread.id, 'trader');
         
         await storage.createTraderNotification({
           traderId: request.traderId,
@@ -368,6 +366,7 @@ export function registerInvitationRoutes(app: Express): void {
           isRead: false
         });
         
+        io.to(`trader_${request.traderId}`).emit('conversation:updated', { threadId: thread.id, traderId: request.traderId });
         io.to(`trader_${request.traderId}`).to('staff').emit('interest-request:updated', { traderId: request.traderId, requestId: request.id, status: 'accepted' });
         io.to(`trader_${request.traderId}`).emit('notifications:updated', { type: 'trader', traderId: request.traderId });
       }
@@ -409,18 +408,17 @@ export function registerInvitationRoutes(app: Express): void {
       const market = await storage.getMarketById(request.marketId);
       if (market) {
         const msgContent = message || `We regret to inform you that your interest request for ${market.name} could not be accommodated at this time.`;
-        const newMessage = await storage.createMessage({
-          subject: `Interest Request Update - ${market.name}`,
+        const subject = `Interest Request Update - ${market.name}`;
+        
+        const thread = await storage.createConversationThread({ traderId: request.traderId, subject });
+        await storage.createConversationMessage({
+          threadId: thread.id,
+          senderType: 'organiser',
+          senderName: null,
           content: msgContent,
-          category: 'general',
-          recipientCount: 1,
-          status: 'sent',
-          sentAt: new Date()
         });
-        await storage.createTraderMessage({
-          traderId: request.traderId,
-          messageId: newMessage.id
-        });
+        await storage.updateThreadLastMessage(thread.id);
+        await storage.incrementThreadUnread(thread.id, 'trader');
         
         await storage.createTraderNotification({
           traderId: request.traderId,
@@ -431,6 +429,7 @@ export function registerInvitationRoutes(app: Express): void {
           isRead: false
         });
         
+        io.to(`trader_${request.traderId}`).emit('conversation:updated', { threadId: thread.id, traderId: request.traderId });
         io.to(`trader_${request.traderId}`).to('staff').emit('interest-request:updated', { traderId: request.traderId, requestId: request.id, status: 'rejected' });
         io.to(`trader_${request.traderId}`).emit('notifications:updated', { type: 'trader', traderId: request.traderId });
       }

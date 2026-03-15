@@ -74,8 +74,9 @@ export function useLiveSync(options: LiveSyncOptions = {}) {
 
     socket.on("message:created", (data: { traderId: string; messageId: string }) => {
       if (traderId === data.traderId) {
-        queryClient.invalidateQueries({ queryKey: ['/api/trader-messages', data.traderId] });
-        queryClient.invalidateQueries({ queryKey: ['/api/trader-messages', data.traderId, 'count'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/conversations'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/conversations/trader', data.traderId] });
+        queryClient.invalidateQueries({ queryKey: ['/api/conversations/trader', data.traderId, 'unread-count'] });
       }
     });
 

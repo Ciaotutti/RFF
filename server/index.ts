@@ -287,6 +287,14 @@ import { startDocumentExpiryScheduler } from "./services/documentExpiryScheduler
     console.error("[migration] File upload migration failed:", err);
   }
 
+  try {
+    const { storage } = await import("./storage");
+    await storage.markAllTraderMessagesAsRead();
+    log("[migration] Marked all old-style trader messages as read");
+  } catch (err) {
+    console.error("[migration] Trader messages cleanup failed:", err);
+  }
+
   const port = parseInt(process.env.PORT || "5000", 10);
   httpServer.listen(
     {

@@ -37,10 +37,10 @@ export default function Layout({ children }: LayoutProps) {
   usePushNotifications();
 
   const { data: unreadCount = 0 } = useQuery<number>({
-    queryKey: ["/api/trader-messages", currentTraderId, "count"],
+    queryKey: ["/api/conversations/trader", currentTraderId, "unread-count"],
     queryFn: async () => {
       if (!currentTraderId) return 0;
-      const res = await fetch(`/api/trader-messages/${currentTraderId}/count`);
+      const res = await fetch(`/api/conversations/trader/${currentTraderId}/unread-count`);
       if (!res.ok) return 0;
       const data = await res.json();
       return data.count;
