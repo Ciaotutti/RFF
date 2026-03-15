@@ -136,26 +136,26 @@ export default function OrganiserDashboard() {
       const activities: ActivityItem[] = [];
       
       // Create activity items from pending documents
-      pendingData.slice(0, 5).forEach((doc: PendingDocument, index: number) => {
+      pendingData.slice(0, 5).forEach((doc: PendingDocument) => {
         activities.push({
           id: `doc-${doc.id}`,
           type: 'document',
           title: 'Document Submitted',
           description: `${doc.trader.businessName} uploaded ${DOCUMENT_TYPE_LABELS[doc.documentType] || doc.documentType}`,
-          timestamp: new Date(Date.now() - (index * 3600000)),
+          timestamp: new Date(doc.uploadedAt),
           traderId: doc.traderId,
           traderName: doc.trader.businessName
         });
       });
       
       // Add some application activities from traders
-      tradersData.slice(0, 3).forEach((trader: Trader, index: number) => {
+      tradersData.slice(0, 3).forEach((trader: Trader) => {
         activities.push({
           id: `app-${trader.id}`,
           type: 'application',
           title: 'New Application',
           description: `${trader.businessName} applied to join`,
-          timestamp: new Date(Date.now() - ((index + 5) * 3600000)),
+          timestamp: new Date(trader.createdAt),
           traderId: trader.id,
           traderName: trader.businessName
         });
