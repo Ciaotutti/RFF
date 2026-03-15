@@ -12,6 +12,7 @@ import { registerDocumentRoutes } from "./routes/documents";
 import { registerMarketManagerRoutes } from "./routes/market-manager";
 import { registerStaffMemberRoutes } from "./routes/staff-members";
 import { registerScorecardRoutes } from "./routes/scorecard";
+import { registerCalendarEventRoutes } from "./routes/calendar-events";
 
 export async function registerRoutes(_httpServer: Server, app: Express) {
   registerAuthRoutes(app);
@@ -26,4 +27,5 @@ export async function registerRoutes(_httpServer: Server, app: Express) {
   registerMarketManagerRoutes(app);
   registerStaffMemberRoutes(app);
   registerScorecardRoutes(app);
+  registerCalendarEventRoutes(app);
 }

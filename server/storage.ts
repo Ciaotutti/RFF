@@ -54,6 +54,8 @@ import {
   type TraderListItem, type TraderApplicationListItem,
   pushSubscriptions,
   type PushSubscription, type InsertPushSubscription,
+  calendarEvents,
+  type CalendarEvent, type InsertCalendarEvent,
 } from "@shared/schema";
 import { db as defaultDb, getDb } from "./db";
 import { eq, or, ilike, sql, inArray, and, desc, lt, isNotNull, not, exists } from "drizzle-orm";
@@ -320,6 +322,16 @@ export interface IStorage {
   getPasswordResetToken(token: string): Promise<PasswordResetToken | undefined>;
   markPasswordResetTokenUsed(token: string): Promise<void>;
   deleteExpiredPasswordResetTokens(): Promise<void>;
+
+  // Calendar event operations
+  getAllCalendarEvents(): Promise<CalendarEvent[]>;
+  getCalendarEventById(id: string): Promise<CalendarEvent | undefined>;
+  getCalendarEventsByVisibility(visibility: string): Promise<CalendarEvent[]>;
+  createCalendarEvent(event: InsertCalendarEvent): Promise<CalendarEvent>;
+  updateCalendarEvent(id: string, event: Partial<InsertCalendarEvent>): Promise<CalendarEvent | undefined>;
+  deleteCalendarEvent(id: string): Promise<boolean>;
+  addExcludedDate(id: string, date: string): Promise<CalendarEvent | undefined>;
+  deleteCalendarEventAndFuture(id: string, fromDate: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1930,6 +1942,71 @@ export class DatabaseStorage implements IStorage {
 
   async deleteExpiredPasswordResetTokens(): Promise<void> {
     await db().delete(passwordResetTokens).where(lt(passwordResetTokens.expiresAt, new Date()));
+  }
+
+  async getAllCalendarEvents(): Promise<CalendarEvent[]> {
+    return await db().select().from(calendarEvents).orderBy(calendarEvents.startDate);
+  }
+
+  async getCalendarEventById(id: string): Promise<CalendarEvent | undefined> {
+    const [event] = await db().select().from(calendarEvents).where(eq(calendarEvents.id, id));
+    return event || undefined;
+  }
+
+  async getCalendarEventsByVisibility(visibility: string): Promise<CalendarEvent[]> {
+    return await db().select().from(calendarEvents)
+      .where(eq(calendarEvents.visibility, visibility))
+      .orderBy(calendarEvents.startDate);
+  }
+
+  async createCalendarEvent(event: InsertCalendarEvent): Promise<CalendarEvent> {
+    const [newEvent] = await db().insert(calendarEvents).values(event).returning();
+    return newEvent;
+  }
+
+  async updateCalendarEvent(id: string, event: Partial<InsertCalendarEvent>): Promise<CalendarEvent | undefined> {
+    const [updated] = await db()
+      .update(calendarEvents)
+      .set({ ...event, updatedAt: new Date() })
+      .where(eq(calendarEvents.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async deleteCalendarEvent(id: string): Promise<boolean> {
+    const result = await db().delete(calendarEvents).where(eq(calendarEvents.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async addExcludedDate(id: string, date: string): Promise<CalendarEvent | undefined> {
+    const event = await this.getCalendarEventById(id);
+    if (!event) return undefined;
+    const newExcluded = [...(event.excludedDates || []), date];
+    const [updated] = await db()
+      .update(calendarEvents)
+      .set({ excludedDates: newExcluded, updatedAt: new Date() })
+      .where(eq(calendarEvents.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async deleteCalendarEventAndFuture(id: string, fromDate: string): Promise<boolean> {
+    const event = await this.getCalendarEventById(id);
+    if (!event) return false;
+    if (event.recurrenceType === 'none') {
+      return this.deleteCalendarEvent(id);
+    }
+    const dayBefore = new Date(fromDate);
+    dayBefore.setDate(dayBefore.getDate() - 1);
+    const newEndDate = dayBefore.toISOString().split('T')[0];
+    if (newEndDate < event.startDate) {
+      return this.deleteCalendarEvent(id);
+    }
+    await db()
+      .update(calendarEvents)
+      .set({ recurrenceEndDate: newEndDate, updatedAt: new Date() })
+      .where(eq(calendarEvents.id, id));
+    return true;
   }
 }
 

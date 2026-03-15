@@ -32,7 +32,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Link } from "wouter";
-import type { Market, Trader, ComplianceDocument } from "@shared/schema";
+import type { Market, Trader, ComplianceDocument, CalendarEvent } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 
 interface PendingDocument extends ComplianceDocument {
@@ -73,6 +73,7 @@ export default function OrganiserDashboard() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [markets, setMarkets] = useState<Market[]>([]);
+  const [calendarEvents, setCalendarEvents] = useState<any[]>([]);
   const [traders, setTraders] = useState<Trader[]>([]);
   const [documentStats, setDocumentStats] = useState<DocumentStats>({ pending: 0, expired: 0, approved: 0, total: 0 });
   const [pendingDocuments, setPendingDocuments] = useState<PendingDocument[]>([]);
@@ -91,11 +92,12 @@ export default function OrganiserDashboard() {
 
   const fetchData = async () => {
     try {
-      const [marketsRes, tradersRes, statsRes, pendingRes] = await Promise.all([
+      const [marketsRes, tradersRes, statsRes, pendingRes, calEventsRes] = await Promise.all([
         fetch(`/api/markets?organiserId=${organiserId}`),
         fetch('/api/traders'),
         fetch('/api/documents/stats'),
-        fetch('/api/documents/pending')
+        fetch('/api/documents/pending'),
+        fetch('/api/calendar-events')
       ]);
       
       let tradersData: Trader[] = [];
@@ -104,6 +106,11 @@ export default function OrganiserDashboard() {
       if (marketsRes.ok) {
         const marketsData = await marketsRes.json();
         setMarkets(marketsData);
+      }
+      
+      if (calEventsRes.ok) {
+        const calData = await calEventsRes.json();
+        setCalendarEvents(calData);
       }
       
       if (tradersRes.ok) {
@@ -173,6 +180,13 @@ export default function OrganiserDashboard() {
   const attentionItems = documentStats.pending + documentStats.expired;
 
   // Generate 7-day calendar starting from currentDate
+  const getCalendarEventsForDate = (date: Date) => {
+    const dateStr = date.toISOString().split('T')[0];
+    return calendarEvents.filter(ev => {
+      return dateStr >= ev.startDate && dateStr <= ev.endDate;
+    });
+  };
+
   const generateWeekCalendar = () => {
     const days = [];
     const today = new Date();
@@ -183,19 +197,21 @@ export default function OrganiserDashboard() {
         const marketDate = new Date(m.date);
         return marketDate.toDateString() === date.toDateString();
       });
+      const dayCalEvents = getCalendarEventsForDate(date);
       days.push({
         date,
         dayName: date.toLocaleDateString('en-GB', { weekday: 'short' }),
         dayNumber: date.getDate(),
         isToday: date.toDateString() === today.toDateString(),
         hasMarket: dayMarkets.length > 0,
-        markets: dayMarkets
+        hasCalendarEvent: dayCalEvents.length > 0,
+        markets: dayMarkets,
+        calendarEvents: dayCalEvents
       });
     }
     return days;
   };
 
-  // Generate month calendar
   const generateMonthCalendar = () => {
     const today = new Date();
     const year = currentDate.getFullYear();
@@ -207,24 +223,25 @@ export default function OrganiserDashboard() {
     
     const days = [];
     
-    // Add empty slots for days before the first of the month
     for (let i = 0; i < startDayOfWeek; i++) {
       days.push(null);
     }
     
-    // Add all days of the month
     for (let day = 1; day <= lastDay.getDate(); day++) {
       const date = new Date(year, month, day);
       const dayMarkets = markets.filter(m => {
         const marketDate = new Date(m.date);
         return marketDate.toDateString() === date.toDateString();
       });
+      const dayCalEvents = getCalendarEventsForDate(date);
       days.push({
         date,
         dayNumber: day,
         isToday: date.toDateString() === today.toDateString(),
         hasMarket: dayMarkets.length > 0,
-        markets: dayMarkets
+        hasCalendarEvent: dayCalEvents.length > 0,
+        markets: dayMarkets,
+        calendarEvents: dayCalEvents
       });
     }
     
@@ -438,6 +455,7 @@ export default function OrganiserDashboard() {
               <div className={isCalendarExpanded ? "overflow-x-auto" : ""}>
               <div className={`grid grid-cols-7 ${isCalendarExpanded ? "min-w-[500px] gap-2" : "gap-1"}`}>
                 {weekDays.map((day, index) => {
+                  const hasAny = day.hasMarket || day.hasCalendarEvent;
                   const dayContent = (
                     <div 
                       data-testid={`calendar-day-${index}`}
@@ -448,8 +466,10 @@ export default function OrganiserDashboard() {
                           ? 'bg-primary text-white shadow-md' 
                           : day.hasMarket 
                             ? `bg-primary/5 ${isCalendarExpanded ? 'border-2' : 'border'} border-primary/20`
-                            : 'bg-muted/30 hover:bg-muted/50'
-                      } ${day.hasMarket ? 'cursor-pointer hover:shadow-lg' : ''}`}
+                            : day.hasCalendarEvent
+                              ? `bg-amber-50 ${isCalendarExpanded ? 'border-2' : 'border'} border-amber-200`
+                              : 'bg-muted/30 hover:bg-muted/50'
+                      } ${hasAny ? 'cursor-pointer hover:shadow-lg' : ''}`}
                     >
                       <span className={`font-medium ${isCalendarExpanded ? 'text-xs' : 'text-[10px]'} ${day.isToday ? 'text-white/80' : 'text-muted-foreground'}`}>
                         {day.dayName}
@@ -457,11 +477,18 @@ export default function OrganiserDashboard() {
                       <span className={`font-bold ${isCalendarExpanded ? 'text-xl mt-1' : 'text-sm'}`}>
                         {day.dayNumber}
                       </span>
-                      {day.hasMarket && (
-                        <div className={`${isCalendarExpanded ? 'absolute -bottom-1 left-1/2 transform -translate-x-1/2 w-2 h-2' : 'w-1.5 h-1.5 mt-0.5'} rounded-full ${
-                          day.isToday ? 'bg-white' : 'bg-primary'
-                        }`}></div>
-                      )}
+                      <div className={`flex gap-0.5 ${isCalendarExpanded ? 'absolute -bottom-1 left-1/2 transform -translate-x-1/2' : 'mt-0.5'}`}>
+                        {day.hasMarket && (
+                          <div className={`${isCalendarExpanded ? 'w-2 h-2' : 'w-1.5 h-1.5'} rounded-full ${
+                            day.isToday ? 'bg-white' : 'bg-primary'
+                          }`}></div>
+                        )}
+                        {day.hasCalendarEvent && (
+                          <div className={`${isCalendarExpanded ? 'w-2 h-2' : 'w-1.5 h-1.5'} rounded-full ${
+                            day.isToday ? 'bg-amber-200' : 'bg-amber-500'
+                          }`}></div>
+                        )}
+                      </div>
                       {isCalendarExpanded && day.hasMarket && (
                         <span className={`text-[10px] mt-2 text-center truncate w-full ${
                           day.isToday ? 'text-white/90' : 'text-primary'
@@ -469,10 +496,17 @@ export default function OrganiserDashboard() {
                           {day.markets[0]?.name}
                         </span>
                       )}
+                      {isCalendarExpanded && !day.hasMarket && day.hasCalendarEvent && (
+                        <span className={`text-[10px] mt-2 text-center truncate w-full ${
+                          day.isToday ? 'text-white/90' : 'text-amber-600'
+                        }`}>
+                          {day.calendarEvents[0]?.title}
+                        </span>
+                      )}
                     </div>
                   );
                   
-                  return day.hasMarket ? (
+                  return hasAny ? (
                     <Link key={index} href="/organiser/events">
                       {dayContent}
                     </Link>
@@ -499,6 +533,7 @@ export default function OrganiserDashboard() {
                       return <div key={index} className={isCalendarExpanded ? "min-h-[60px]" : "min-h-[28px]"}></div>;
                     }
                     
+                    const hasAny = day.hasMarket || day.hasCalendarEvent;
                     const dayContent = (
                       <div 
                         data-testid={`calendar-month-day-${index}`}
@@ -509,17 +544,26 @@ export default function OrganiserDashboard() {
                             ? 'bg-primary text-white shadow-md' 
                             : day.hasMarket 
                               ? `bg-primary/5 border border-primary/20`
-                              : 'bg-muted/20 hover:bg-muted/40'
-                        } ${day.hasMarket ? 'cursor-pointer hover:shadow-md' : ''}`}
+                              : day.hasCalendarEvent
+                                ? `bg-amber-50 border border-amber-200`
+                                : 'bg-muted/20 hover:bg-muted/40'
+                        } ${hasAny ? 'cursor-pointer hover:shadow-md' : ''}`}
                       >
                         <span className={`font-medium leading-none ${isCalendarExpanded ? 'text-sm' : 'text-xs'}`}>
                           {day.dayNumber}
                         </span>
-                        {day.hasMarket && (
-                          <div className={`rounded-full mt-px ${isCalendarExpanded ? 'w-1.5 h-1.5 mt-1' : 'w-1 h-1'} ${
-                            day.isToday ? 'bg-white' : 'bg-primary'
-                          }`}></div>
-                        )}
+                        <div className="flex gap-0.5 mt-px">
+                          {day.hasMarket && (
+                            <div className={`rounded-full ${isCalendarExpanded ? 'w-1.5 h-1.5 mt-1' : 'w-1 h-1'} ${
+                              day.isToday ? 'bg-white' : 'bg-primary'
+                            }`}></div>
+                          )}
+                          {day.hasCalendarEvent && (
+                            <div className={`rounded-full ${isCalendarExpanded ? 'w-1.5 h-1.5 mt-1' : 'w-1 h-1'} ${
+                              day.isToday ? 'bg-amber-200' : 'bg-amber-500'
+                            }`}></div>
+                          )}
+                        </div>
                         {isCalendarExpanded && day.hasMarket && (
                           <span className={`text-[8px] mt-1 text-center truncate w-full ${
                             day.isToday ? 'text-white/90' : 'text-primary'
@@ -527,10 +571,17 @@ export default function OrganiserDashboard() {
                             {day.markets[0]?.name}
                           </span>
                         )}
+                        {isCalendarExpanded && !day.hasMarket && day.hasCalendarEvent && (
+                          <span className={`text-[8px] mt-1 text-center truncate w-full ${
+                            day.isToday ? 'text-white/90' : 'text-amber-600'
+                          }`}>
+                            {day.calendarEvents[0]?.title}
+                          </span>
+                        )}
                       </div>
                     );
                     
-                    return day.hasMarket ? (
+                    return hasAny ? (
                       <Link key={index} href="/organiser/events">
                         {dayContent}
                       </Link>

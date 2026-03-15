@@ -318,6 +318,7 @@ export default function Schedule() {
   const [selectedMarket, setSelectedMarket] = useState<Market | null>(null);
   const [interestMessage, setInterestMessage] = useState("");
   const [submittingInterest, setSubmittingInterest] = useState(false);
+  const [calendarEvents, setCalendarEvents] = useState<any[]>([]);
 
   const { user } = useAuth();
 
@@ -339,14 +340,16 @@ export default function Schedule() {
     if (!traderId) return;
     setIsLoading(true);
     try {
-      const [marketsRes, availableRes, interestRes] = await Promise.all([
+      const [marketsRes, availableRes, interestRes, calEventsRes] = await Promise.all([
         fetch(`/api/markets/trader/${traderId}/relevant`),
         fetch(`/api/markets/trader/${traderId}/available`),
-        fetch(`/api/interest-requests/trader/${traderId}`)
+        fetch(`/api/interest-requests/trader/${traderId}`),
+        fetch('/api/calendar-events')
       ]);
       if (marketsRes.ok) setMarkets(await marketsRes.json());
       if (availableRes.ok) setAvailableMarkets(await availableRes.json());
       if (interestRes.ok) setInterestRequests(await interestRes.json());
+      if (calEventsRes.ok) setCalendarEvents(await calEventsRes.json());
     } catch (error) {
       console.error("Error fetching trader data:", error);
       toast({ variant: "destructive", title: "Error", description: "Failed to load markets. Please try again." });
@@ -527,6 +530,42 @@ export default function Schedule() {
                             {request.organiserResponse}
                           </div>
                         )}
+                      </Card>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {calendarEvents.length > 0 && (
+                <div className="mt-8">
+                  <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+                    <Calendar className="h-5 w-5 text-amber-500" />
+                    Calendar Notes
+                  </h3>
+                  <div className="space-y-3">
+                    {calendarEvents.map((event, idx) => (
+                      <Card key={`${event.id}-${event.occurrenceDate || idx}`} className="p-4 border-l-4 border-l-amber-400" data-testid={`trader-cal-event-${event.id}`}>
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="space-y-1">
+                            <h4 className="font-medium">{event.title}</h4>
+                            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                              <Calendar className="h-3.5 w-3.5" />
+                              <span>
+                                {event.startDate === event.endDate
+                                  ? event.startDate
+                                  : `${event.startDate} - ${event.endDate}`}
+                              </span>
+                            </div>
+                            {event.description && (
+                              <p className="text-sm text-muted-foreground mt-1">{event.description}</p>
+                            )}
+                          </div>
+                          {event.recurrenceType !== 'none' && (
+                            <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 capitalize shrink-0">
+                              {event.recurrenceType === 'fortnightly' ? 'Fortnightly' : event.recurrenceType}
+                            </Badge>
+                          )}
+                        </div>
                       </Card>
                     ))}
                   </div>

@@ -106,6 +106,7 @@ API routes are organized into domain-specific modules under `server/routes/`:
 - `notifications.ts` — push subscriptions, organiser & trader notifications
 - `invitations.ts` — market invitations, interest requests (CRUD + accept/reject)
 - `trader-staff.ts` — trader staff members and inductions
+- `calendar-events.ts` — custom calendar events CRUD, recurrence expansion, exclude-date, delete-future
 - `messaging.ts` — message templates, messages, conversations, broadcasts, booking summaries
 - `applications.ts` — trader applications (CRUD, duplicates, approve, status)
 - `documents.ts` — compliance documents (upload, review, parse, confirm, expiry alerts)

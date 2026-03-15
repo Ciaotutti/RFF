@@ -28,7 +28,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import type { Market, MarketCategory, DailySummary } from "@shared/schema";
+import type { Market, MarketCategory, DailySummary, CalendarEvent } from "@shared/schema";
+import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const DEFAULT_ORGANISER_ID = "00000000-0000-0000-0000-000000000001";
 
@@ -94,11 +96,24 @@ export default function OrganiserEvents() {
   const [cancelWantsMessage, setCancelWantsMessage] = useState<boolean | null>(null);
   const [cancelMessageContent, setCancelMessageContent] = useState("");
   const [isCancelling, setIsCancelling] = useState(false);
+  const [calendarEvents, setCalendarEvents] = useState<any[]>([]);
+  const [isCalendarEventOpen, setIsCalendarEventOpen] = useState(false);
+  const [editingCalendarEvent, setEditingCalendarEvent] = useState<any | null>(null);
+  const [calEventTitle, setCalEventTitle] = useState("");
+  const [calEventDescription, setCalEventDescription] = useState("");
+  const [calEventStartDate, setCalEventStartDate] = useState("");
+  const [calEventEndDate, setCalEventEndDate] = useState("");
+  const [calEventVisibility, setCalEventVisibility] = useState<"everyone" | "organisers_only">("everyone");
+  const [calEventRecurrence, setCalEventRecurrence] = useState<"none" | "weekly" | "fortnightly" | "monthly">("none");
+  const [calEventRecurrenceEnd, setCalEventRecurrenceEnd] = useState("");
+  const [isCalEventSubmitting, setIsCalEventSubmitting] = useState(false);
+  const [selectedCalEvent, setSelectedCalEvent] = useState<any | null>(null);
   const { toast } = useToast();
 
   useEffect(() => {
     fetchMarkets();
     fetchMarketCategories();
+    fetchCalendarEvents();
   }, []);
 
   useEffect(() => {
@@ -149,6 +164,123 @@ export default function OrganiserEvents() {
     } catch (error) {
       console.error("Error fetching market categories:", error);
       toast({ variant: "destructive", title: "Error", description: "Failed to load market categories. Please try again." });
+    }
+  };
+
+  const fetchCalendarEvents = async () => {
+    try {
+      const response = await fetch('/api/calendar-events');
+      if (response.ok) {
+        const data = await response.json();
+        setCalendarEvents(data);
+      }
+    } catch (error) {
+      console.error("Error fetching calendar events:", error);
+    }
+  };
+
+  const resetCalEventForm = () => {
+    setCalEventTitle("");
+    setCalEventDescription("");
+    setCalEventStartDate("");
+    setCalEventEndDate("");
+    setCalEventVisibility("everyone");
+    setCalEventRecurrence("none");
+    setCalEventRecurrenceEnd("");
+    setEditingCalendarEvent(null);
+  };
+
+  const openEditCalEvent = (event: any) => {
+    setEditingCalendarEvent(event);
+    setCalEventTitle(event.title);
+    setCalEventDescription(event.description || "");
+    setCalEventStartDate(event.startDate);
+    setCalEventEndDate(event.endDate);
+    setCalEventVisibility(event.visibility);
+    setCalEventRecurrence(event.recurrenceType);
+    setCalEventRecurrenceEnd(event.recurrenceEndDate || "");
+    setIsCalendarEventOpen(true);
+  };
+
+  const handleCalEventSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!calEventTitle || !calEventStartDate || !calEventEndDate) {
+      toast({ title: "Missing Details", description: "Please fill in the title and dates.", variant: "destructive" });
+      return;
+    }
+    setIsCalEventSubmitting(true);
+    try {
+      const body = {
+        title: calEventTitle,
+        description: calEventDescription || undefined,
+        startDate: calEventStartDate,
+        endDate: calEventEndDate,
+        visibility: calEventVisibility,
+        recurrenceType: calEventRecurrence,
+        recurrenceEndDate: calEventRecurrence !== 'none' ? calEventRecurrenceEnd || undefined : undefined,
+      };
+
+      const url = editingCalendarEvent
+        ? `/api/calendar-events/${editingCalendarEvent.id}`
+        : '/api/calendar-events';
+      const method = editingCalendarEvent ? 'PATCH' : 'POST';
+
+      const response = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+
+      if (response.ok) {
+        setIsCalendarEventOpen(false);
+        resetCalEventForm();
+        fetchCalendarEvents();
+        toast({
+          title: editingCalendarEvent ? "Event Updated" : "Event Created",
+          description: `"${calEventTitle}" has been ${editingCalendarEvent ? 'updated' : 'added to your calendar'}.`,
+        });
+      } else {
+        const err = await response.json();
+        toast({ title: "Error", description: err.error || "Failed to save event.", variant: "destructive" });
+      }
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to save calendar event.", variant: "destructive" });
+    } finally {
+      setIsCalEventSubmitting(false);
+    }
+  };
+
+  const handleDeleteCalEvent = async (eventId: string, deleteType: 'single' | 'future' | 'all', occurrenceDate?: string) => {
+    try {
+      let response: Response;
+      if (deleteType === 'single' && occurrenceDate) {
+        response = await fetch(`/api/calendar-events/${eventId}/exclude-date`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ date: occurrenceDate }),
+        });
+      } else if (deleteType === 'future' && occurrenceDate) {
+        response = await fetch(`/api/calendar-events/${eventId}/delete-future`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fromDate: occurrenceDate }),
+        });
+      } else {
+        response = await fetch(`/api/calendar-events/${eventId}`, { method: 'DELETE' });
+      }
+      if (response.ok || response.status === 204) {
+        fetchCalendarEvents();
+        const msg = deleteType === 'single' ? "This occurrence has been removed."
+          : deleteType === 'future' ? "This and all future occurrences have been removed."
+          : "The calendar event has been deleted.";
+        toast({ title: "Done", description: msg });
+      } else {
+        const err = await response.json().catch(() => ({}));
+        toast({ title: "Error", description: (err as any).error || "Failed to modify calendar event.", variant: "destructive" });
+      }
+      setSelectedCalEvent(null);
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to delete calendar event.", variant: "destructive" });
     }
   };
 
@@ -468,12 +600,16 @@ export default function OrganiserEvents() {
             <p className="text-muted-foreground mt-1">Manage market dates and trader allocations.</p>
           </div>
           
-          <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-            <DialogTrigger asChild>
-              <Button className="shadow-sm">
-                <Plus className="mr-2 h-4 w-4" /> Create Event
-              </Button>
-            </DialogTrigger>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => { resetCalEventForm(); setIsCalendarEventOpen(true); }} data-testid="button-add-calendar-event">
+              <Plus className="mr-2 h-4 w-4" /> Calendar Event
+            </Button>
+            <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+              <DialogTrigger asChild>
+                <Button className="shadow-sm">
+                  <Plus className="mr-2 h-4 w-4" /> Create Event
+                </Button>
+              </DialogTrigger>
             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>Create New Event</DialogTitle>
@@ -574,7 +710,8 @@ export default function OrganiserEvents() {
                 </DialogFooter>
               </form>
             </DialogContent>
-          </Dialog>
+            </Dialog>
+          </div>
         </div>
 
         <div className="flex items-center gap-3 flex-wrap">
@@ -761,6 +898,254 @@ export default function OrganiserEvents() {
             </Button>
           </div>
         )}
+
+        {calendarEvents.length > 0 && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-serif font-bold text-foreground">Calendar Events</h2>
+                <p className="text-sm text-muted-foreground">Non-market events and notes on your schedule</p>
+              </div>
+              <Button variant="outline" size="sm" onClick={() => { resetCalEventForm(); setIsCalendarEventOpen(true); }} data-testid="button-add-calendar-event-bottom">
+                <Plus className="mr-2 h-4 w-4" /> Add Event
+              </Button>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {calendarEvents.map((event, idx) => (
+                <Card key={`${event.id}-${event.occurrenceDate || idx}`} className="group hover:shadow-md transition-all border-l-4 border-l-amber-400">
+                  <CardHeader className="pb-3">
+                    <div className="flex justify-between items-start">
+                      <div className="flex gap-2">
+                        <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">
+                          {event.visibility === 'organisers_only' ? 'Organisers Only' : 'Everyone'}
+                        </Badge>
+                        {event.recurrenceType !== 'none' && (
+                          <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 capitalize">
+                            {event.recurrenceType === 'fortnightly' ? 'Fortnightly' : event.recurrenceType}
+                          </Badge>
+                        )}
+                      </div>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" className="h-8 w-8 -mr-2 -mt-2">
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => setSelectedCalEvent(event)} data-testid={`button-view-cal-event-${event.id}`}>
+                            View Details
+                          </DropdownMenuItem>
+                          {!event.isOccurrence && (
+                            <DropdownMenuItem onClick={() => openEditCalEvent(event)} data-testid={`button-edit-cal-event-${event.id}`}>
+                              Edit Event
+                            </DropdownMenuItem>
+                          )}
+                          {event.recurrenceType !== 'none' && event.isOccurrence && (
+                            <DropdownMenuItem
+                              className="text-destructive"
+                              onClick={() => handleDeleteCalEvent(event.id, 'single', event.occurrenceDate)}
+                            >
+                              Remove This Occurrence
+                            </DropdownMenuItem>
+                          )}
+                          {event.recurrenceType !== 'none' && event.isOccurrence && (
+                            <DropdownMenuItem
+                              className="text-destructive"
+                              onClick={() => handleDeleteCalEvent(event.id, 'future', event.occurrenceDate)}
+                            >
+                              Delete This & Future
+                            </DropdownMenuItem>
+                          )}
+                          <DropdownMenuItem
+                            className="text-destructive"
+                            onClick={() => handleDeleteCalEvent(event.id, 'all')}
+                            data-testid={`button-delete-cal-event-${event.id}`}
+                          >
+                            <X className="mr-2 h-4 w-4" />
+                            Delete {event.recurrenceType !== 'none' ? 'All Occurrences' : 'Event'}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                    <CardTitle className="text-lg">{event.title}</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2 text-sm">
+                        <CalendarIcon className="h-4 w-4 text-muted-foreground" />
+                        <span className="font-medium">
+                          {event.startDate === event.endDate
+                            ? event.startDate
+                            : `${event.startDate} - ${event.endDate}`}
+                        </span>
+                      </div>
+                      {event.description && (
+                        <p className="text-sm text-muted-foreground line-clamp-2">{event.description}</p>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <Dialog open={isCalendarEventOpen} onOpenChange={(open) => { if (!open) { setIsCalendarEventOpen(false); resetCalEventForm(); } }}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle>{editingCalendarEvent ? 'Edit Calendar Event' : 'Add Calendar Event'}</DialogTitle>
+              <DialogDescription>
+                Add a non-market event to your calendar. Choose who can see it.
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleCalEventSubmit} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="calEventTitle">Title</Label>
+                <Input
+                  id="calEventTitle"
+                  value={calEventTitle}
+                  onChange={(e) => setCalEventTitle(e.target.value)}
+                  placeholder="e.g. Borough Market, Access Blocked, Bank Holiday"
+                  required
+                  data-testid="input-cal-event-title"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="calEventDescription">Description (optional)</Label>
+                <Textarea
+                  id="calEventDescription"
+                  value={calEventDescription}
+                  onChange={(e) => setCalEventDescription(e.target.value)}
+                  placeholder="Add any useful details..."
+                  rows={3}
+                  data-testid="input-cal-event-description"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="calEventStartDate">Start Date</Label>
+                  <Input
+                    id="calEventStartDate"
+                    type="date"
+                    value={calEventStartDate}
+                    onChange={(e) => {
+                      setCalEventStartDate(e.target.value);
+                      if (!calEventEndDate || calEventEndDate < e.target.value) {
+                        setCalEventEndDate(e.target.value);
+                      }
+                    }}
+                    required
+                    data-testid="input-cal-event-start-date"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="calEventEndDate">End Date</Label>
+                  <Input
+                    id="calEventEndDate"
+                    type="date"
+                    value={calEventEndDate}
+                    onChange={(e) => setCalEventEndDate(e.target.value)}
+                    min={calEventStartDate}
+                    required
+                    data-testid="input-cal-event-end-date"
+                  />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label>Visibility</Label>
+                <Select value={calEventVisibility} onValueChange={(v: "everyone" | "organisers_only") => setCalEventVisibility(v)}>
+                  <SelectTrigger data-testid="select-cal-event-visibility">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="everyone">Everyone (Organisers & Traders)</SelectItem>
+                    <SelectItem value="organisers_only">Organisers Only</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Repeat</Label>
+                <Select value={calEventRecurrence} onValueChange={(v: "none" | "weekly" | "fortnightly" | "monthly") => setCalEventRecurrence(v)}>
+                  <SelectTrigger data-testid="select-cal-event-recurrence">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Does not repeat</SelectItem>
+                    <SelectItem value="weekly">Weekly</SelectItem>
+                    <SelectItem value="fortnightly">Fortnightly</SelectItem>
+                    <SelectItem value="monthly">Monthly</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {calEventRecurrence !== 'none' && (
+                <div className="space-y-2">
+                  <Label htmlFor="calEventRecurrenceEnd">Repeat Until</Label>
+                  <Input
+                    id="calEventRecurrenceEnd"
+                    type="date"
+                    value={calEventRecurrenceEnd}
+                    onChange={(e) => setCalEventRecurrenceEnd(e.target.value)}
+                    min={calEventStartDate}
+                    data-testid="input-cal-event-recurrence-end"
+                  />
+                  <p className="text-xs text-muted-foreground">Leave blank to repeat indefinitely (up to 1 year)</p>
+                </div>
+              )}
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => { setIsCalendarEventOpen(false); resetCalEventForm(); }}>Cancel</Button>
+                <Button type="submit" disabled={isCalEventSubmitting} data-testid="button-save-cal-event">
+                  {isCalEventSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : (editingCalendarEvent ? 'Update Event' : 'Add Event')}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={!!selectedCalEvent} onOpenChange={(open) => { if (!open) setSelectedCalEvent(null); }}>
+          <DialogContent className="max-w-md">
+            {selectedCalEvent && (
+              <>
+                <DialogHeader>
+                  <DialogTitle className="flex items-center gap-2">
+                    <CalendarIcon className="h-5 w-5 text-amber-500" />
+                    {selectedCalEvent.title}
+                  </DialogTitle>
+                  <DialogDescription>
+                    {selectedCalEvent.startDate === selectedCalEvent.endDate
+                      ? selectedCalEvent.startDate
+                      : `${selectedCalEvent.startDate} - ${selectedCalEvent.endDate}`}
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 py-4">
+                  <div className="flex gap-2">
+                    <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">
+                      {selectedCalEvent.visibility === 'organisers_only' ? 'Organisers Only' : 'Visible to Everyone'}
+                    </Badge>
+                    {selectedCalEvent.recurrenceType !== 'none' && (
+                      <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 capitalize">
+                        Repeats {selectedCalEvent.recurrenceType === 'fortnightly' ? 'Fortnightly' : selectedCalEvent.recurrenceType}
+                      </Badge>
+                    )}
+                  </div>
+                  {selectedCalEvent.description && (
+                    <div className="space-y-1">
+                      <h4 className="text-sm font-medium">Details</h4>
+                      <p className="text-sm text-muted-foreground whitespace-pre-wrap">{selectedCalEvent.description}</p>
+                    </div>
+                  )}
+                  {selectedCalEvent.recurrenceEndDate && (
+                    <div className="text-sm text-muted-foreground">
+                      Repeats until {selectedCalEvent.recurrenceEndDate}
+                    </div>
+                  )}
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setSelectedCalEvent(null)}>Close</Button>
+                </DialogFooter>
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
 
         <Dialog open={!!selectedSummary} onOpenChange={(open) => !open && setSelectedSummary(null)}>
           <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">

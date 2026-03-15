@@ -1547,6 +1547,45 @@ export const insertPushSubscriptionSchema = createInsertSchema(pushSubscriptions
 export type InsertPushSubscription = z.infer<typeof insertPushSubscriptionSchema>;
 export type PushSubscription = typeof pushSubscriptions.$inferSelect;
 
+// Calendar events table (non-market events added by organisers)
+export const calendarEvents = pgTable("calendar_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  title: text("title").notNull(),
+  description: text("description"),
+  startDate: text("start_date").notNull(),
+  endDate: text("end_date").notNull(),
+  visibility: text("visibility").notNull().default("everyone"),
+  recurrenceType: text("recurrence_type").notNull().default("none"),
+  recurrenceEndDate: text("recurrence_end_date"),
+  parentEventId: varchar("parent_event_id"),
+  excludedDates: text("excluded_dates").array().notNull().default(sql`ARRAY[]::text[]`),
+  createdBy: varchar("created_by").references(() => staffMembers.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (table) => [
+  index("calendar_events_start_date_idx").on(table.startDate),
+  index("calendar_events_visibility_idx").on(table.visibility),
+  index("calendar_events_parent_event_id_idx").on(table.parentEventId),
+]);
+
+export const insertCalendarEventSchema = createInsertSchema(calendarEvents, {
+  title: z.string().min(1).max(200),
+  description: z.string().max(5000).optional(),
+  startDate: z.string().max(50),
+  endDate: z.string().max(50),
+  visibility: z.enum(["organisers_only", "everyone"]),
+  recurrenceType: z.enum(["none", "weekly", "fortnightly", "monthly"]),
+  recurrenceEndDate: z.string().max(50).optional(),
+}).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  excludedDates: true,
+});
+
+export type InsertCalendarEvent = z.infer<typeof insertCalendarEventSchema>;
+export type CalendarEvent = typeof calendarEvents.$inferSelect;
+
 // Password reset tokens
 export const passwordResetTokens = pgTable("password_reset_tokens", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
