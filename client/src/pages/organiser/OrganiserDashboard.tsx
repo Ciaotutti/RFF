@@ -73,7 +73,7 @@ export default function OrganiserDashboard() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [markets, setMarkets] = useState<Market[]>([]);
-  const [calendarEvents, setCalendarEvents] = useState<any[]>([]);
+  const [calendarEvents, setCalendarEvents] = useState<{ id: string; title: string; startDate: string; endDate: string; recurrenceType: string }[]>([]);
   const [traders, setTraders] = useState<Trader[]>([]);
   const [documentStats, setDocumentStats] = useState<DocumentStats>({ pending: 0, expired: 0, approved: 0, total: 0 });
   const [pendingDocuments, setPendingDocuments] = useState<PendingDocument[]>([]);

@@ -1,16 +1,24 @@
 import type { Express } from "express";
 import { storage } from "../storage";
 import { requiresAuth, requireStaff } from "../auth";
-import { insertCalendarEventSchema } from "@shared/schema";
+import { insertCalendarEventSchema, type CalendarEvent } from "@shared/schema";
 import { z } from "zod";
 import { sanitizeObject, validateParams, idParamsSchema } from "../validation";
 import { isTraderRole } from "./shared";
 
-function expandRecurringEvents(events: any[], rangeStart?: string, rangeEnd?: string) {
-  const expanded: any[] = [];
+interface ExpandedCalendarEvent extends CalendarEvent {
+  occurrenceDate?: string;
+  isOccurrence?: boolean;
+  occurrenceIndex?: number;
+}
+
+function expandRecurringEvents(events: CalendarEvent[], rangeStart?: string, rangeEnd?: string): ExpandedCalendarEvent[] {
+  const expanded: ExpandedCalendarEvent[] = [];
 
   for (const event of events) {
     if (event.recurrenceType === 'none') {
+      if (rangeStart && event.endDate < rangeStart) continue;
+      if (rangeEnd && event.startDate > rangeEnd) continue;
       expanded.push(event);
       continue;
     }

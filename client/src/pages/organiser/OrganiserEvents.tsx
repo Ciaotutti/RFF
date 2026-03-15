@@ -96,9 +96,9 @@ export default function OrganiserEvents() {
   const [cancelWantsMessage, setCancelWantsMessage] = useState<boolean | null>(null);
   const [cancelMessageContent, setCancelMessageContent] = useState("");
   const [isCancelling, setIsCancelling] = useState(false);
-  const [calendarEvents, setCalendarEvents] = useState<any[]>([]);
+  const [calendarEvents, setCalendarEvents] = useState<(CalendarEvent & { occurrenceDate?: string; isOccurrence?: boolean })[]>([]);
   const [isCalendarEventOpen, setIsCalendarEventOpen] = useState(false);
-  const [editingCalendarEvent, setEditingCalendarEvent] = useState<any | null>(null);
+  const [editingCalendarEvent, setEditingCalendarEvent] = useState<CalendarEvent | null>(null);
   const [calEventTitle, setCalEventTitle] = useState("");
   const [calEventDescription, setCalEventDescription] = useState("");
   const [calEventStartDate, setCalEventStartDate] = useState("");
@@ -107,7 +107,7 @@ export default function OrganiserEvents() {
   const [calEventRecurrence, setCalEventRecurrence] = useState<"none" | "weekly" | "fortnightly" | "monthly">("none");
   const [calEventRecurrenceEnd, setCalEventRecurrenceEnd] = useState("");
   const [isCalEventSubmitting, setIsCalEventSubmitting] = useState(false);
-  const [selectedCalEvent, setSelectedCalEvent] = useState<any | null>(null);
+  const [selectedCalEvent, setSelectedCalEvent] = useState<(CalendarEvent & { occurrenceDate?: string; isOccurrence?: boolean }) | null>(null);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -190,7 +190,7 @@ export default function OrganiserEvents() {
     setEditingCalendarEvent(null);
   };
 
-  const openEditCalEvent = (event: any) => {
+  const openEditCalEvent = (event: CalendarEvent) => {
     setEditingCalendarEvent(event);
     setCalEventTitle(event.title);
     setCalEventDescription(event.description || "");

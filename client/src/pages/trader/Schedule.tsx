@@ -40,7 +40,7 @@ import {
 } from "lucide-react";
 import { Link } from "wouter";
 import { format, parseISO } from "date-fns";
-import type { Market, TraderInterestRequest } from "@shared/schema";
+import type { Market, TraderInterestRequest, CalendarEvent } from "@shared/schema";
 import { Mail, UserCheck, UserX } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -318,7 +318,8 @@ export default function Schedule() {
   const [selectedMarket, setSelectedMarket] = useState<Market | null>(null);
   const [interestMessage, setInterestMessage] = useState("");
   const [submittingInterest, setSubmittingInterest] = useState(false);
-  const [calendarEvents, setCalendarEvents] = useState<any[]>([]);
+  const [calendarEvents, setCalendarEvents] = useState<(CalendarEvent & { occurrenceDate?: string })[]>([]);
+  const [selectedCalEvent, setSelectedCalEvent] = useState<(CalendarEvent & { occurrenceDate?: string }) | null>(null);
 
   const { user } = useAuth();
 
@@ -544,7 +545,12 @@ export default function Schedule() {
                   </h3>
                   <div className="space-y-3">
                     {calendarEvents.map((event, idx) => (
-                      <Card key={`${event.id}-${event.occurrenceDate || idx}`} className="p-4 border-l-4 border-l-amber-400" data-testid={`trader-cal-event-${event.id}`}>
+                      <Card
+                        key={`${event.id}-${event.occurrenceDate || idx}`}
+                        className="p-4 border-l-4 border-l-amber-400 cursor-pointer hover:shadow-md transition-all"
+                        onClick={() => setSelectedCalEvent(event)}
+                        data-testid={`trader-cal-event-${event.id}`}
+                      >
                         <div className="flex items-start justify-between gap-4">
                           <div className="space-y-1">
                             <h4 className="font-medium">{event.title}</h4>
@@ -557,7 +563,7 @@ export default function Schedule() {
                               </span>
                             </div>
                             {event.description && (
-                              <p className="text-sm text-muted-foreground mt-1">{event.description}</p>
+                              <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{event.description}</p>
                             )}
                           </div>
                           {event.recurrenceType !== 'none' && (
@@ -615,6 +621,47 @@ export default function Schedule() {
           </Tabs>
         )}
       </div>
+
+      <Dialog open={!!selectedCalEvent} onOpenChange={(open) => { if (!open) setSelectedCalEvent(null); }}>
+        <DialogContent className="max-w-md">
+          {selectedCalEvent && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  <Calendar className="h-5 w-5 text-amber-500" />
+                  {selectedCalEvent.title}
+                </DialogTitle>
+                <DialogDescription>
+                  {selectedCalEvent.startDate === selectedCalEvent.endDate
+                    ? selectedCalEvent.startDate
+                    : `${selectedCalEvent.startDate} - ${selectedCalEvent.endDate}`}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 py-4">
+                {selectedCalEvent.recurrenceType !== 'none' && (
+                  <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 capitalize">
+                    Repeats {selectedCalEvent.recurrenceType === 'fortnightly' ? 'Fortnightly' : selectedCalEvent.recurrenceType}
+                  </Badge>
+                )}
+                {selectedCalEvent.description && (
+                  <div className="space-y-1">
+                    <h4 className="text-sm font-medium">Details</h4>
+                    <p className="text-sm text-muted-foreground whitespace-pre-wrap">{selectedCalEvent.description}</p>
+                  </div>
+                )}
+                {selectedCalEvent.recurrenceEndDate && (
+                  <div className="text-sm text-muted-foreground">
+                    Repeats until {selectedCalEvent.recurrenceEndDate}
+                  </div>
+                )}
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setSelectedCalEvent(null)}>Close</Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={interestDialogOpen} onOpenChange={setInterestDialogOpen}>
         <DialogContent>
