@@ -32,7 +32,7 @@ function DocumentUploadButton({
   onSuccess,
 }: {
   marketId: string;
-  documentType: 'market_manual' | 'code_of_conduct';
+  documentType: 'market_manual' | 'code_of_conduct' | 'floorplan';
   currentFileName: string | null;
   currentFileUrl: string | null;
   label: string;
@@ -653,6 +653,14 @@ export default function Markets() {
                       label="Code of Conduct"
                       onSuccess={invalidateMarkets}
                     />
+                    <DocumentUploadButton
+                      marketId={market.id}
+                      documentType="floorplan"
+                      currentFileName={market.floorplanFileName}
+                      currentFileUrl={market.floorplanUrl}
+                      label="Floorplan"
+                      onSuccess={invalidateMarkets}
+                    />
                   </div>
                   {!market.description && !market.siteContacts && (
                     <p className="text-sm text-muted-foreground italic">No details added yet.</p>
@@ -740,6 +748,14 @@ export default function Markets() {
                   currentFileName={editingMarket.codeOfConductFileName}
                   currentFileUrl={editingMarket.codeOfConductUrl}
                   label="Code of Conduct"
+                  onSuccess={invalidateMarkets}
+                />
+                <DocumentUploadButton
+                  marketId={editingMarket.id}
+                  documentType="floorplan"
+                  currentFileName={editingMarket.floorplanFileName}
+                  currentFileUrl={editingMarket.floorplanUrl}
+                  label="Floorplan"
                   onSuccess={invalidateMarkets}
                 />
               </div>

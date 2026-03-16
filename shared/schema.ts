@@ -251,6 +251,8 @@ export const marketCategories = pgTable("market_categories", {
   marketManualFileName: text("market_manual_file_name"),
   codeOfConductUrl: text("code_of_conduct_url"),
   codeOfConductFileName: text("code_of_conduct_file_name"),
+  floorplanUrl: text("floorplan_url"),
+  floorplanFileName: text("floorplan_file_name"),
   emergencyContacts: jsonb("emergency_contacts").$type<{ name: string; role: string; phone: string }[]>(),
   keyLocations: jsonb("key_locations").$type<{ name: string; location: string }[]>(),
   quickReference: jsonb("quick_reference").$type<{ assemblyPoint: string; evacuationSignal: string; allClearSignal: string }>(),
@@ -267,6 +269,8 @@ export const insertMarketCategorySchema = createInsertSchema(marketCategories, {
   marketManualFileName: z.string().max(500).optional(),
   codeOfConductUrl: z.string().max(2048).optional(),
   codeOfConductFileName: z.string().max(500).optional(),
+  floorplanUrl: z.string().max(2048).optional(),
+  floorplanFileName: z.string().max(500).optional(),
 }).omit({
   id: true,
   createdAt: true,

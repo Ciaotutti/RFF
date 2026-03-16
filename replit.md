@@ -95,6 +95,7 @@ PostgreSQL RLS is enabled as a second layer of defense beneath application-level
 - **Upload Flow**: Files are received via multer (memory storage), validated for type/size, then uploaded to Object Storage. Database stores `/objects/uploads/{uuid}.{ext}` paths.
 - **Serving**: Auth-gated `GET /objects/*` route in `server/index.ts` streams files from Object Storage with trader ownership checks
 - **Document Parser**: `server/services/documentParser.ts` downloads files from Object Storage to temp directory for PDF-to-image conversion
+- **Venue Documents**: Market categories (venues) support three document types uploaded via `POST /api/market-categories/:id/upload-document`: `market_manual`, `code_of_conduct`, and `floorplan`. Each stores a URL and filename in the `market_categories` table. Deletion via `DELETE /api/market-categories/:id/document/:documentType`.
 - **Migration**: `server/migrations/migrateUploads.ts` runs on startup, migrating any remaining `/uploads/` paths in the database to Object Storage
 - **Integration Files**: `server/replit_integrations/object_storage/` contains the blueprint boilerplate (ACL, presigned URL routes, React components)
 

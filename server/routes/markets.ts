@@ -88,8 +88,8 @@ export function registerMarketRoutes(app: Express): void {
       }
 
       const { documentType } = req.body;
-      if (!documentType || !['market_manual', 'code_of_conduct'].includes(documentType)) {
-        return res.status(400).json({ error: "documentType must be 'market_manual' or 'code_of_conduct'" });
+      if (!documentType || !['market_manual', 'code_of_conduct', 'floorplan'].includes(documentType)) {
+        return res.status(400).json({ error: "documentType must be 'market_manual', 'code_of_conduct', or 'floorplan'" });
       }
 
       const category = await storage.getMarketCategoryById(req.params.id);
@@ -100,14 +100,22 @@ export function registerMarketRoutes(app: Express): void {
       const fileUrl = await uploadBuffer(req.file.buffer, req.file.originalname, req.file.mimetype);
       const fileName = req.file.originalname;
 
-      const oldUrl = documentType === 'market_manual' ? category.marketManualUrl : category.codeOfConductUrl;
+      const oldUrlMap: Record<string, string | null> = {
+        market_manual: category.marketManualUrl,
+        code_of_conduct: category.codeOfConductUrl,
+        floorplan: category.floorplanUrl,
+      };
+      const oldUrl = oldUrlMap[documentType];
       if (oldUrl && oldUrl.startsWith('/objects/')) {
         try { await deleteObject(oldUrl); } catch (e) { /* ignore */ }
       }
 
-      const updateData = documentType === 'market_manual'
-        ? { marketManualUrl: fileUrl, marketManualFileName: fileName }
-        : { codeOfConductUrl: fileUrl, codeOfConductFileName: fileName };
+      const updateDataMap: Record<string, Record<string, string>> = {
+        market_manual: { marketManualUrl: fileUrl, marketManualFileName: fileName },
+        code_of_conduct: { codeOfConductUrl: fileUrl, codeOfConductFileName: fileName },
+        floorplan: { floorplanUrl: fileUrl, floorplanFileName: fileName },
+      };
+      const updateData = updateDataMap[documentType];
 
       const updated = await storage.updateMarketCategory(req.params.id, updateData);
       res.json(updated);
@@ -120,7 +128,7 @@ export function registerMarketRoutes(app: Express): void {
   app.delete("/api/market-categories/:id/document/:documentType", requireStaff, validateParams(idAndDocumentTypeParamsSchema), async (req, res) => {
     try {
       const { documentType } = req.params;
-      if (!['market_manual', 'code_of_conduct'].includes(documentType)) {
+      if (!['market_manual', 'code_of_conduct', 'floorplan'].includes(documentType)) {
         return res.status(400).json({ error: "Invalid document type" });
       }
 
@@ -129,14 +137,22 @@ export function registerMarketRoutes(app: Express): void {
         return res.status(404).json({ error: "Market category not found" });
       }
 
-      const fileUrl = documentType === 'market_manual' ? category.marketManualUrl : category.codeOfConductUrl;
+      const fileUrlMap: Record<string, string | null> = {
+        market_manual: category.marketManualUrl,
+        code_of_conduct: category.codeOfConductUrl,
+        floorplan: category.floorplanUrl,
+      };
+      const fileUrl = fileUrlMap[documentType];
       if (fileUrl && fileUrl.startsWith('/objects/')) {
         try { await deleteObject(fileUrl); } catch (e) { /* ignore */ }
       }
 
-      const updateData = documentType === 'market_manual'
-        ? { marketManualUrl: null, marketManualFileName: null }
-        : { codeOfConductUrl: null, codeOfConductFileName: null };
+      const clearDataMap: Record<string, Record<string, null>> = {
+        market_manual: { marketManualUrl: null, marketManualFileName: null },
+        code_of_conduct: { codeOfConductUrl: null, codeOfConductFileName: null },
+        floorplan: { floorplanUrl: null, floorplanFileName: null },
+      };
+      const updateData = clearDataMap[documentType];
 
       const updated = await storage.updateMarketCategory(req.params.id, updateData as any);
       res.json(updated);
@@ -174,6 +190,8 @@ export function registerMarketRoutes(app: Express): void {
           marketManualFileName: category.marketManualFileName,
           codeOfConductUrl: category.codeOfConductUrl,
           codeOfConductFileName: category.codeOfConductFileName,
+          floorplanUrl: category.floorplanUrl,
+          floorplanFileName: category.floorplanFileName,
         } : null,
       });
     } catch (error) {
@@ -216,6 +234,8 @@ export function registerMarketRoutes(app: Express): void {
                 marketManualFileName: category.marketManualFileName,
                 codeOfConductUrl: category.codeOfConductUrl,
                 codeOfConductFileName: category.codeOfConductFileName,
+                floorplanUrl: category.floorplanUrl,
+                floorplanFileName: category.floorplanFileName,
               };
             }
           }
@@ -243,6 +263,8 @@ export function registerMarketRoutes(app: Express): void {
                 marketManualFileName: category.marketManualFileName,
                 codeOfConductUrl: category.codeOfConductUrl,
                 codeOfConductFileName: category.codeOfConductFileName,
+                floorplanUrl: category.floorplanUrl,
+                floorplanFileName: category.floorplanFileName,
               };
             }
           }

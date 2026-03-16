@@ -1,11 +1,11 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { throwIfFetchFailed } from "@/lib/queryClient";
 import OrganiserLayout from "@/components/OrganiserLayout";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Calendar as CalendarIcon, MapPin, Users, Plus, MoreHorizontal, Loader2, FileText, CheckCircle2, Copy, X, Radio, XCircle, Lock, AlertTriangle, MessageSquare, Send } from "lucide-react";
+import { Calendar as CalendarIcon, MapPin, Users, Plus, MoreHorizontal, Loader2, FileText, CheckCircle2, Copy, X, Radio, XCircle, Lock, AlertTriangle, MessageSquare, Send, Upload, Download, Trash2, Map } from "lucide-react";
 import { Link, useSearch, useLocation } from "wouter";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
@@ -108,6 +108,10 @@ export default function OrganiserEvents() {
   const [calEventRecurrenceEnd, setCalEventRecurrenceEnd] = useState("");
   const [isCalEventSubmitting, setIsCalEventSubmitting] = useState(false);
   const [selectedCalEvent, setSelectedCalEvent] = useState<(CalendarEvent & { occurrenceDate?: string; isOccurrence?: boolean }) | null>(null);
+  const [floorplanMarket, setFloorplanMarket] = useState<Market | null>(null);
+  const [isFloorplanUploading, setIsFloorplanUploading] = useState(false);
+  const [isFloorplanDeleting, setIsFloorplanDeleting] = useState(false);
+  const floorplanFileRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -176,6 +180,65 @@ export default function OrganiserEvents() {
       }
     } catch (error) {
       console.error("Error fetching calendar events:", error);
+    }
+  };
+
+  const getCategoryForMarket = (market: Market): MarketCategory | undefined => {
+    return marketCategories.find(c => c.id === market.categoryId);
+  };
+
+  const handleFloorplanUpload = async (file: File) => {
+    if (!floorplanMarket) return;
+    const category = getCategoryForMarket(floorplanMarket);
+    if (!category) return;
+    setIsFloorplanUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('documentType', 'floorplan');
+      const res = await fetch(`/api/market-categories/${category.id}/upload-document`, {
+        method: 'POST',
+        body: formData,
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || 'Upload failed');
+      }
+      toast({ title: "Floorplan Uploaded", description: `${file.name} has been uploaded successfully.` });
+      await fetchMarketCategories();
+    } catch (error: any) {
+      toast({ title: "Upload Failed", description: error.message || "Failed to upload floorplan.", variant: "destructive" });
+    } finally {
+      setIsFloorplanUploading(false);
+      if (floorplanFileRef.current) floorplanFileRef.current.value = '';
+    }
+  };
+
+  const handleFloorplanDelete = async () => {
+    if (!floorplanMarket) return;
+    const category = getCategoryForMarket(floorplanMarket);
+    if (!category) return;
+    setIsFloorplanDeleting(true);
+    try {
+      const res = await fetch(`/api/market-categories/${category.id}/document/floorplan`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) throw new Error('Delete failed');
+      toast({ title: "Floorplan Removed" });
+      await fetchMarketCategories();
+    } catch {
+      toast({ title: "Error", description: "Failed to remove floorplan.", variant: "destructive" });
+    } finally {
+      setIsFloorplanDeleting(false);
+    }
+  };
+
+  const handleDownloadFloorplan = (market: Market) => {
+    const category = getCategoryForMarket(market);
+    if (category?.floorplanUrl) {
+      window.open(category.floorplanUrl, '_blank');
+    } else {
+      toast({ title: "No Floorplan", description: "No floorplan has been uploaded for this venue yet." });
     }
   };
 
@@ -827,7 +890,10 @@ export default function OrganiserEvents() {
                           <Copy className="mr-2 h-4 w-4" />
                           Repeat Event
                         </DropdownMenuItem>
-                        <DropdownMenuItem>Download Floorplan</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleDownloadFloorplan(market)} data-testid={`button-download-floorplan-${market.id}`}>
+                          <Download className="mr-2 h-4 w-4" />
+                          Download Floorplan
+                        </DropdownMenuItem>
                         <DropdownMenuItem className="text-destructive" onClick={() => openCancelDialog(market)} data-testid={`button-cancel-event-${market.id}`}>
                           <XCircle className="mr-2 h-4 w-4" />
                           Cancel Event
@@ -881,7 +947,9 @@ export default function OrganiserEvents() {
                     )}
 
                     <div className="pt-2 flex gap-2">
-                      <Button variant="outline" size="sm" className="w-full">Floorplan</Button>
+                      <Button variant="outline" size="sm" className="w-full" onClick={() => setFloorplanMarket(market)} data-testid={`button-floorplan-${market.id}`}>
+                        <Map className="mr-1 h-3 w-3" /> Floorplan
+                      </Button>
                       <Link href={`/organiser/market/${market.id}`} className="w-full">
                         <Button size="sm" className="w-full">Manage</Button>
                       </Link>
@@ -1499,6 +1567,98 @@ export default function OrganiserEvents() {
                 {isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creating...</> : 'Repeat Event'}
               </Button>
             </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={!!floorplanMarket} onOpenChange={(open) => { if (!open) setFloorplanMarket(null); }}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Map className="h-5 w-5" /> Venue Floorplan
+              </DialogTitle>
+              <DialogDescription>
+                {floorplanMarket && getCategoryForMarket(floorplanMarket)
+                  ? `Floorplan for ${getCategoryForMarket(floorplanMarket)!.name}`
+                  : 'Upload or view the venue floorplan'}
+              </DialogDescription>
+            </DialogHeader>
+            {(() => {
+              const category = floorplanMarket ? getCategoryForMarket(floorplanMarket) : undefined;
+              if (!category) {
+                return (
+                  <div className="text-center py-6 text-muted-foreground">
+                    <p>No venue assigned to this event.</p>
+                  </div>
+                );
+              }
+              if (category.floorplanUrl && category.floorplanFileName) {
+                return (
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-3 bg-muted/50 rounded-lg p-4">
+                      <FileText className="h-8 w-8 text-primary shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium truncate" data-testid="text-floorplan-filename">{category.floorplanFileName}</p>
+                        <p className="text-xs text-muted-foreground">Current floorplan</p>
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <a href={category.floorplanUrl} target="_blank" rel="noopener noreferrer" className="flex-1">
+                        <Button variant="outline" className="w-full" data-testid="button-view-floorplan">
+                          <Download className="mr-2 h-4 w-4" /> Download
+                        </Button>
+                      </a>
+                      <Button
+                        variant="outline"
+                        onClick={() => floorplanFileRef.current?.click()}
+                        disabled={isFloorplanUploading}
+                        data-testid="button-replace-floorplan"
+                      >
+                        {isFloorplanUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                        Replace
+                      </Button>
+                      <Button
+                        variant="outline"
+                        onClick={handleFloorplanDelete}
+                        disabled={isFloorplanDeleting}
+                        data-testid="button-delete-floorplan"
+                      >
+                        {isFloorplanDeleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4 text-destructive" />}
+                      </Button>
+                    </div>
+                  </div>
+                );
+              }
+              return (
+                <div className="text-center py-6 space-y-3">
+                  <div className="mx-auto w-12 h-12 rounded-full bg-muted flex items-center justify-center">
+                    <Map className="h-6 w-6 text-muted-foreground" />
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">No floorplan uploaded yet</p>
+                    <p className="text-xs text-muted-foreground mt-1">Upload a PDF, JPG, or PNG file</p>
+                  </div>
+                  <Button
+                    onClick={() => floorplanFileRef.current?.click()}
+                    disabled={isFloorplanUploading}
+                    data-testid="button-upload-floorplan"
+                  >
+                    {isFloorplanUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                    Upload Floorplan
+                  </Button>
+                </div>
+              );
+            })()}
+            <input
+              ref={floorplanFileRef}
+              type="file"
+              accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) handleFloorplanUpload(file);
+              }}
+              data-testid="input-floorplan-file"
+            />
           </DialogContent>
         </Dialog>
       </div>
