@@ -448,7 +448,7 @@ export class DatabaseStorage implements IStorage {
     return newCategory;
   }
 
-  async updateMarketCategory(id: string, category: Partial<InsertMarketCategory>): Promise<MarketCategory | undefined> {
+  async updateMarketCategory(id: string, category: Partial<Record<keyof InsertMarketCategory, string | null>>): Promise<MarketCategory | undefined> {
     const [updated] = await db()
       .update(marketCategories)
       .set({ ...category, updatedAt: new Date() })

@@ -154,7 +154,7 @@ export function registerMarketRoutes(app: Express): void {
       };
       const updateData = clearDataMap[documentType];
 
-      const updated = await storage.updateMarketCategory(req.params.id, updateData as any);
+      const updated = await storage.updateMarketCategory(req.params.id, updateData);
       res.json(updated);
     } catch (error) {
       console.error("Error deleting market category document:", error);
@@ -205,7 +205,7 @@ export function registerMarketRoutes(app: Express): void {
       const updated = await storage.updateMarketCategory(req.params.id, {
         floorplanUrl: null,
         floorplanFileName: null,
-      } as any);
+      });
       res.json(updated);
     } catch (error) {
       console.error("Error deleting floorplan:", error);
