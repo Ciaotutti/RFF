@@ -162,6 +162,57 @@ export function registerMarketRoutes(app: Express): void {
     }
   });
 
+  app.post("/api/market-categories/:id/upload-floorplan", requireStaff, validateParams(idParamsSchema), uploadLimiter, upload.single('file'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: "No file uploaded" });
+      }
+
+      const category = await storage.getMarketCategoryById(req.params.id);
+      if (!category) {
+        return res.status(404).json({ error: "Market category not found" });
+      }
+
+      const fileUrl = await uploadBuffer(req.file.buffer, req.file.originalname, req.file.mimetype);
+      const fileName = req.file.originalname;
+
+      if (category.floorplanUrl && category.floorplanUrl.startsWith('/objects/')) {
+        try { await deleteObject(category.floorplanUrl); } catch (e) { /* ignore */ }
+      }
+
+      const updated = await storage.updateMarketCategory(req.params.id, {
+        floorplanUrl: fileUrl,
+        floorplanFileName: fileName,
+      });
+      res.json(updated);
+    } catch (error) {
+      console.error("Error uploading floorplan:", error);
+      res.status(500).json({ error: "Failed to upload floorplan" });
+    }
+  });
+
+  app.delete("/api/market-categories/:id/floorplan", requireStaff, validateParams(idParamsSchema), async (req, res) => {
+    try {
+      const category = await storage.getMarketCategoryById(req.params.id);
+      if (!category) {
+        return res.status(404).json({ error: "Market category not found" });
+      }
+
+      if (category.floorplanUrl && category.floorplanUrl.startsWith('/objects/')) {
+        try { await deleteObject(category.floorplanUrl); } catch (e) { /* ignore */ }
+      }
+
+      const updated = await storage.updateMarketCategory(req.params.id, {
+        floorplanUrl: null,
+        floorplanFileName: null,
+      } as any);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error deleting floorplan:", error);
+      res.status(500).json({ error: "Failed to delete floorplan" });
+    }
+  });
+
   app.get("/api/markets", requiresAuth, async (req, res) => {
     try {
       const { limit, offset } = paginationSchema.parse(req.query);

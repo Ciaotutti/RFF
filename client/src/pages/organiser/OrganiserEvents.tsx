@@ -195,8 +195,7 @@ export default function OrganiserEvents() {
     try {
       const formData = new FormData();
       formData.append('file', file);
-      formData.append('documentType', 'floorplan');
-      const res = await fetch(`/api/market-categories/${category.id}/upload-document`, {
+      const res = await fetch(`/api/market-categories/${category.id}/upload-floorplan`, {
         method: 'POST',
         body: formData,
       });
@@ -220,7 +219,7 @@ export default function OrganiserEvents() {
     if (!category) return;
     setIsFloorplanDeleting(true);
     try {
-      const res = await fetch(`/api/market-categories/${category.id}/document/floorplan`, {
+      const res = await fetch(`/api/market-categories/${category.id}/floorplan`, {
         method: 'DELETE',
       });
       if (!res.ok) throw new Error('Delete failed');
