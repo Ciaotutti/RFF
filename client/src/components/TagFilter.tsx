@@ -1,7 +1,7 @@
 import { useState, useCallback } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Check, X, Filter, ChevronDown, ChevronUp } from "lucide-react";
+import { Check, X, Filter, ChevronDown, ChevronUp, MapPin } from "lucide-react";
 import {
   PRIMARY_TAGS,
   PRIMARY_TAG_LABELS,
@@ -9,12 +9,20 @@ import {
   type PrimaryTag,
 } from "@shared/tagConstants";
 
+interface MarketOption {
+  id: string;
+  name: string;
+}
+
 interface TagFilterProps {
   selectedPrimaryTag: PrimaryTag | "";
   selectedSubTags: Record<string, string[]>;
   onPrimaryTagChange: (tag: PrimaryTag | "") => void;
   onSubTagToggle: (categoryKey: string, option: string) => void;
   onClear: () => void;
+  markets?: MarketOption[];
+  selectedMarkets?: string[];
+  onMarketToggle?: (marketId: string) => void;
 }
 
 const PRIMARY_TAG_COLORS: Record<PrimaryTag, { active: string; inactive: string }> = {
@@ -38,6 +46,9 @@ export default function TagFilter({
   onPrimaryTagChange,
   onSubTagToggle,
   onClear,
+  markets = [],
+  selectedMarkets = [],
+  onMarketToggle,
 }: TagFilterProps) {
   const [expanded, setExpanded] = useState(false);
 
@@ -48,7 +59,7 @@ export default function TagFilter({
     0
   );
 
-  const hasFilters = selectedPrimaryTag !== "" || totalSelectedSubTags > 0;
+  const hasFilters = selectedPrimaryTag !== "" || totalSelectedSubTags > 0 || selectedMarkets.length > 0;
 
   const handlePrimaryClick = useCallback((tag: PrimaryTag) => {
     if (selectedPrimaryTag === tag) {
@@ -116,9 +127,9 @@ export default function TagFilter({
           >
             <X className="h-3 w-3 mr-1" />
             Clear filters
-            {totalSelectedSubTags > 0 && (
+            {(totalSelectedSubTags + selectedMarkets.length) > 0 && (
               <Badge variant="secondary" className="ml-1.5 text-[10px] px-1.5 py-0">
-                {totalSelectedSubTags}
+                {totalSelectedSubTags + selectedMarkets.length}
               </Badge>
             )}
           </Button>
@@ -155,6 +166,36 @@ export default function TagFilter({
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {markets.length > 0 && onMarketToggle && (
+        <div className="mt-3 flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            <MapPin className="h-3.5 w-3.5" />
+            <span className="font-medium">Filter by market:</span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {markets.map((market) => {
+              const isSelected = selectedMarkets.includes(market.name);
+              return (
+                <Badge
+                  key={market.id}
+                  variant={isSelected ? "default" : "outline"}
+                  className={`cursor-pointer transition-colors text-xs py-1.5 px-3.5 border ${
+                    isSelected
+                      ? "bg-sky-700 text-white hover:bg-sky-800 border-sky-700"
+                      : "bg-white text-sky-800 hover:bg-sky-50 border-sky-300"
+                  }`}
+                  onClick={() => onMarketToggle(market.name)}
+                  data-testid={`filter-market-${market.id}`}
+                >
+                  {isSelected && <Check className="h-3 w-3 mr-1" />}
+                  {market.name}
+                </Badge>
+              );
+            })}
+          </div>
         </div>
       )}
     </div>

@@ -112,6 +112,7 @@ export default function Waitlist() {
   const [taggingApplication, setTaggingApplication] = useState<TraderApplication | null>(null);
   const [filterPrimaryTag, setFilterPrimaryTag] = useState<PrimaryTag | "">("");
   const [filterSubTags, setFilterSubTags] = useState<Record<string, string[]>>({});
+  const [filterMarkets, setFilterMarkets] = useState<string[]>([]);
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -164,6 +165,14 @@ export default function Waitlist() {
     queryKey: ['/api/trader-applications/duplicates'],
     queryFn: async () => {
       const res = await fetch('/api/trader-applications/duplicates');
+      return res.json();
+    }
+  });
+
+  const { data: marketCategories = [] } = useQuery<{ id: string; name: string }[]>({
+    queryKey: ['/api/market-categories'],
+    queryFn: async () => {
+      const res = await fetch('/api/market-categories', { credentials: 'include' });
       return res.json();
     }
   });
@@ -302,9 +311,18 @@ export default function Waitlist() {
     });
   }, []);
 
+  const handleFilterMarketToggle = useCallback((marketName: string) => {
+    setFilterMarkets((prev) =>
+      prev.includes(marketName)
+        ? prev.filter((m) => m !== marketName)
+        : [...prev, marketName]
+    );
+  }, []);
+
   const handleFilterClear = useCallback(() => {
     setFilterPrimaryTag("");
     setFilterSubTags({});
+    setFilterMarkets([]);
   }, []);
 
   const filteredApplications = currentApplications.filter(app => {
@@ -313,6 +331,12 @@ export default function Waitlist() {
       app.email.toLowerCase().includes(searchQuery.toLowerCase());
 
     if (!matchesSearch) return false;
+
+    if (filterMarkets.length > 0) {
+      const appMarkets = app.selectedMarkets || [];
+      const matchesMarket = filterMarkets.some((m) => appMarkets.includes(m));
+      if (!matchesMarket) return false;
+    }
 
     if (!filterPrimaryTag) return true;
     if (app.primaryTag !== filterPrimaryTag) return false;
@@ -474,6 +498,9 @@ export default function Waitlist() {
           onPrimaryTagChange={handleFilterPrimaryTagChange}
           onSubTagToggle={handleFilterSubTagToggle}
           onClear={handleFilterClear}
+          markets={marketCategories}
+          selectedMarkets={filterMarkets}
+          onMarketToggle={handleFilterMarketToggle}
         />
         <CardContent className="p-0">
           {isLoading ? (
@@ -485,14 +512,14 @@ export default function Waitlist() {
             <div className="p-12 text-center">
               <FileText className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
               <p className="font-medium text-muted-foreground">
-                {(filterPrimaryTag || searchQuery) ? 'No matching applications' :
+                {(filterPrimaryTag || searchQuery || filterMarkets.length > 0) ? 'No matching applications' :
                  activeTab === 'pending' ? 'No pending applications' : 
                  activeTab === 'saved' ? 'No saved applications' :
                  activeTab === 'rejected' ? 'No rejected applications' :
                  'No approved applications'}
               </p>
               <p className="text-sm text-muted-foreground">
-                {(filterPrimaryTag || searchQuery)
+                {(filterPrimaryTag || searchQuery || filterMarkets.length > 0)
                   ? 'Try adjusting your search or filters'
                   : activeTab === 'pending' 
                   ? 'New trader registrations will appear here' 
