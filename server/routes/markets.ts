@@ -213,6 +213,25 @@ export function registerMarketRoutes(app: Express): void {
     }
   });
 
+  app.get("/api/public/markets", async (_req, res) => {
+    try {
+      const { REGISTRATION_MARKET_NAMES } = await import("../seedMarkets");
+      const allMarkets = await storage.getAllMarkets();
+      const seen = new Set<string>();
+      const registrationMarkets: { id: string; name: string }[] = [];
+      for (const m of allMarkets) {
+        if (REGISTRATION_MARKET_NAMES.includes(m.name) && !seen.has(m.name)) {
+          seen.add(m.name);
+          registrationMarkets.push({ id: m.id, name: m.name });
+        }
+      }
+      res.json(registrationMarkets);
+    } catch (error) {
+      console.error("Error fetching public markets:", error);
+      res.status(500).json({ error: "Failed to fetch markets" });
+    }
+  });
+
   app.get("/api/markets", requiresAuth, async (req, res) => {
     try {
       const { limit, offset } = paginationSchema.parse(req.query);

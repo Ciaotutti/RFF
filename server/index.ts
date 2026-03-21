@@ -295,6 +295,14 @@ import { startDocumentExpiryScheduler } from "./services/documentExpiryScheduler
     console.error("[migration] Trader messages cleanup failed:", err);
   }
 
+  try {
+    const { seedRegistrationMarkets } = await import("./seedMarkets");
+    await seedRegistrationMarkets();
+    log("[seed] Registration markets seeded");
+  } catch (err) {
+    console.error("[seed] Market seeding failed:", err);
+  }
+
   const port = parseInt(process.env.PORT || "5000", 10);
   httpServer.listen(
     {

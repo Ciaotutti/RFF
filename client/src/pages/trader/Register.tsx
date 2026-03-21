@@ -107,10 +107,10 @@ export default function Register() {
     submitMutation.mutate(formData);
   };
 
-  const { data: availableMarkets = [] } = useQuery<{ id: string; name: string; location: string }[]>({
-    queryKey: ["/api/markets"],
+  const { data: availableMarkets = [] } = useQuery<{ id: string; name: string }[]>({
+    queryKey: ["/api/public/markets"],
     queryFn: async () => {
-      const res = await fetch("/api/markets");
+      const res = await fetch("/api/public/markets");
       if (!res.ok) return [];
       return res.json();
     },
@@ -118,7 +118,7 @@ export default function Register() {
 
   const markets = availableMarkets.map(m => ({
     id: String(m.id),
-    label: `${m.name}${m.location ? `, ${m.location}` : ""}`,
+    label: m.name,
   }));
 
   const qualityOptions = [
@@ -379,7 +379,7 @@ export default function Register() {
                 <p className="text-sm text-muted-foreground mt-2">Hot food traders are expected to bring their own gazebos. If trading from a mobile unit, please provide dimensions (e.g. 2x4m):</p>
                 {formData.stallPreference === "mobile" && (
                   <Input 
-                    placeholder="Vehicle Dimensions" 
+                    placeholder="example 2x4m" 
                     className="max-w-xs"
                     value={formData.vehicleDimensions}
                     onChange={(e) => setFormData(prev => ({ ...prev, vehicleDimensions: e.target.value }))}
