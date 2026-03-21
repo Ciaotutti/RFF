@@ -279,18 +279,12 @@ export default function OrganiserDashboard() {
     return isNaN(d.getTime()) ? null : d;
   };
 
-  const formatTimeAgo = (date: Date | null) => {
-    if (!date || isNaN(date.getTime())) return 'Recently';
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMs / 3600000);
-    const diffDays = Math.floor(diffMs / 86400000);
-    
-    if (diffMins < 1) return 'Just now';
-    if (diffMins < 60) return `${diffMins}m ago`;
-    if (diffHours < 24) return `${diffHours}h ago`;
-    return `${diffDays}d ago`;
+  const formatActivityDate = (date: Date | null) => {
+    if (!date || isNaN(date.getTime())) return '-';
+    const day = String(date.getDate()).padStart(2, '0');
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const year = date.getFullYear();
+    return `${day}/${month}/${year}`;
   };
 
   const getActivityIcon = (type: string) => {
@@ -623,7 +617,7 @@ export default function OrganiserDashboard() {
                             <div className="flex items-center justify-between gap-2">
                               <p className="text-sm font-medium truncate" data-testid={`text-activity-title-${activity.id}`}>{activity.title}</p>
                               <span className="text-xs text-muted-foreground whitespace-nowrap">
-                                {formatTimeAgo(activity.timestamp)}
+                                {formatActivityDate(activity.timestamp)}
                               </span>
                             </div>
                             <p className="text-sm text-muted-foreground truncate">{activity.description}</p>
