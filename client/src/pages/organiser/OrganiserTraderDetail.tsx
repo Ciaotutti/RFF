@@ -166,6 +166,8 @@ export default function OrganiserTraderDetail() {
   const validTabs = ["profile", "notes", "documents", "bookings", "scorecard", "market-access", "calendar"];
   const urlTab = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tab') : null;
   const [activeDetailTab, setActiveDetailTab] = useState(urlTab && validTabs.includes(urlTab) ? urlTab : "profile");
+  const [leftSection, setLeftSection] = useState(urlTab && validTabs.includes(urlTab) ? urlTab : "profile");
+  const [rightSection, setRightSection] = useState("documents");
   const [conversationThreads, setConversationThreads] = useState<ConversationThread[]>([]);
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
   const [threadMessages, setThreadMessages] = useState<ConversationMessage[]>([]);
@@ -477,10 +479,10 @@ export default function OrganiserTraderDetail() {
   };
 
   useEffect(() => {
-    if (activeDetailTab === 'calendar' && traderId) {
+    if ((activeDetailTab === 'calendar' || leftSection === 'calendar' || rightSection === 'calendar') && traderId) {
       fetchCalendarData();
     }
-  }, [activeDetailTab, traderId]);
+  }, [activeDetailTab, leftSection, rightSection, traderId]);
 
   const isCategoryAssigned = (categoryId: string) => {
     return categoryAccess.some(access => access.categoryId === categoryId);
@@ -870,7 +872,1374 @@ export default function OrganiserTraderDetail() {
     );
   }
 
-  const assignedCount = categoryAccess.length;
+
+  const sectionLabels: Record<string, string> = {
+    "profile": "Trader Profile",
+    "notes": `Notes${traderNotes.length > 0 ? ` (${traderNotes.length})` : ''}`,
+    "documents": "Documents & Compliance",
+    "bookings": "Booking History",
+    "scorecard": "Scorecard",
+    "market-access": "Market Access",
+    "calendar": "Calendar",
+  };
+
+  const renderSectionContent = (section: string) => {
+    switch (section) {
+      case "profile":
+        return (
+          <>
+        {!isEditingProfile && (
+          <div className="flex justify-end">
+            <Button variant="outline" size="sm" onClick={startEditingProfile} data-testid="button-edit-profile">
+              <Pencil className="h-4 w-4 mr-1" />
+              Edit Profile
+            </Button>
+          </div>
+        )}
+
+        {isEditingProfile ? (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Pencil className="h-5 w-5" />
+                Edit Trader Profile
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div>
+                <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wide">Business Information</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <Label className="text-xs text-muted-foreground">Business Name *</Label>
+                    <Input value={profileEditForm.businessName || ''} onChange={(e) => setProfileEditForm({...profileEditForm, businessName: e.target.value})} autoComplete="organization" data-testid="input-edit-business-name" />
+                  </div>
+                  <div>
+                    <Label className="text-xs text-muted-foreground">Category</Label>
+                    <Input value={profileEditForm.category || ''} onChange={(e) => setProfileEditForm({...profileEditForm, category: e.target.value})} autoComplete="off" data-testid="input-edit-category" />
+                  </div>
+                </div>
+                <div className="mt-4">
+                  <Label className="text-xs text-muted-foreground">Business Description</Label>
+                  <Textarea value={profileEditForm.description || ''} onChange={(e) => setProfileEditForm({...profileEditForm, description: e.target.value})} className="min-h-[80px]" autoComplete="off" data-testid="input-edit-description" />
+                </div>
+              </div>
+
+              <Separator />
+
+              <div>
+                <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wide">Contact Information</p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3 gap-4">
+                  <div>
+                    <Label className="text-xs text-muted-foreground">Primary Contact *</Label>
+                    <Input value={profileEditForm.contactName || ''} onChange={(e) => setProfileEditForm({...profileEditForm, contactName: e.target.value})} autoComplete="name" data-testid="input-edit-contact-name" />
+                  </div>
+                  <div>
+                    <Label className="text-xs text-muted-foreground">Email *</Label>
+                    <Input type="email" value={profileEditForm.email || ''} onChange={(e) => setProfileEditForm({...profileEditForm, email: e.target.value})} autoComplete="email" data-testid="input-edit-email" />
+                  </div>
+                  <div>
+                    <Label className="text-xs text-muted-foreground">Phone</Label>
+                    <Input value={profileEditForm.phone || ''} onChange={(e) => setProfileEditForm({...profileEditForm, phone: e.target.value})} autoComplete="tel" data-testid="input-edit-phone" />
+                  </div>
+                </div>
+
+                {(profileEditForm.contactNames?.length > 1 || profileEditForm.emails?.length > 1 || profileEditForm.phones?.length > 1) && (
+                  <div className="mt-4 pt-3 border-t">
+                    <p className="text-xs text-muted-foreground mb-2">Additional Contacts</p>
+                    {Array.from({ length: Math.max((profileEditForm.contactNames?.length || 1) - 1, 0) }, (_, i) => {
+                      const idx = i + 1;
+                      return (
+                        <div key={idx} className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3 gap-4 mb-3">
+                          <div>
+                            <Label className="text-xs text-muted-foreground">Name</Label>
+                            <Input value={profileEditForm.contactNames?.[idx] || ''} onChange={(e) => {
+                              const updated = [...(profileEditForm.contactNames || [])];
+                              updated[idx] = e.target.value;
+                              setProfileEditForm({...profileEditForm, contactNames: updated});
+                            }} autoComplete="name" data-testid={`input-edit-additional-name-${i}`} />
+                          </div>
+                          <div>
+                            <Label className="text-xs text-muted-foreground">Email</Label>
+                            <Input value={profileEditForm.emails?.[idx] || ''} onChange={(e) => {
+                              const updated = [...(profileEditForm.emails || [])];
+                              updated[idx] = e.target.value;
+                              setProfileEditForm({...profileEditForm, emails: updated});
+                            }} autoComplete="email" data-testid={`input-edit-additional-email-${i}`} />
+                          </div>
+                          <div>
+                            <Label className="text-xs text-muted-foreground">Phone</Label>
+                            <Input value={profileEditForm.phones?.[idx] || ''} onChange={(e) => {
+                              const updated = [...(profileEditForm.phones || [])];
+                              updated[idx] = e.target.value;
+                              setProfileEditForm({...profileEditForm, phones: updated});
+                            }} autoComplete="tel" data-testid={`input-edit-additional-phone-${i}`} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <Separator />
+
+              <div>
+                <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wide">Online Presence</p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3 gap-4">
+                  <div>
+                    <Label className="text-xs text-muted-foreground">Website</Label>
+                    <Input value={profileEditForm.websiteUrl || ''} onChange={(e) => setProfileEditForm({...profileEditForm, websiteUrl: e.target.value})} autoComplete="url" data-testid="input-edit-website" />
+                  </div>
+                  <div>
+                    <Label className="text-xs text-muted-foreground">Instagram</Label>
+                    <Input value={profileEditForm.instagram || ''} onChange={(e) => setProfileEditForm({...profileEditForm, instagram: e.target.value})} autoComplete="off" data-testid="input-edit-instagram" />
+                  </div>
+                  <div>
+                    <Label className="text-xs text-muted-foreground">Facebook</Label>
+                    <Input value={profileEditForm.facebook || ''} onChange={(e) => setProfileEditForm({...profileEditForm, facebook: e.target.value})} autoComplete="off" data-testid="input-edit-facebook" />
+                  </div>
+                </div>
+              </div>
+
+              <Separator />
+
+              <div>
+                <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wide">Food & Menu</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <Label className="text-xs text-muted-foreground">Food Specialization</Label>
+                    <Input value={profileEditForm.foodSpecialization || ''} onChange={(e) => setProfileEditForm({...profileEditForm, foodSpecialization: e.target.value})} autoComplete="off" data-testid="input-edit-food-specialization" />
+                  </div>
+                  <div>
+                    <Label className="text-xs text-muted-foreground">Dietary Options</Label>
+                    <div className="flex flex-wrap gap-2 mt-1">
+                      {['vegan', 'vegetarian', 'gluten-free', 'halal', 'kosher', 'dairy-free', 'nut-free'].map(opt => (
+                        <label key={opt} className="flex items-center gap-1.5 text-sm">
+                          <Checkbox checked={(profileEditForm.dietaryOptions || []).includes(opt)} onCheckedChange={(checked) => {
+                            const current = profileEditForm.dietaryOptions || [];
+                            setProfileEditForm({...profileEditForm, dietaryOptions: checked ? [...current, opt] : current.filter((o: string) => o !== opt)});
+                          }} />
+                          <span className="capitalize">{opt}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <Separator />
+
+              <div>
+                <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wide">Operational Requirements</p>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+                  <div>
+                    <Label className="text-xs text-muted-foreground">Stall Size</Label>
+                    <Select value={profileEditForm.stallSize || ''} onValueChange={(v) => setProfileEditForm({...profileEditForm, stallSize: v})}>
+                      <SelectTrigger data-testid="select-edit-stall-size">
+                        <SelectValue placeholder="Select size" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="small">Small (2m x 2m)</SelectItem>
+                        <SelectItem value="medium">Medium (3m x 3m)</SelectItem>
+                        <SelectItem value="large">Large (4m x 3m)</SelectItem>
+                        <SelectItem value="extra-large">Extra Large (6m x 3m)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label className="text-xs text-muted-foreground">Power Requirements</Label>
+                    <Select value={profileEditForm.powerRequirements || ''} onValueChange={(v) => setProfileEditForm({...profileEditForm, powerRequirements: v})}>
+                      <SelectTrigger data-testid="select-edit-power">
+                        <SelectValue placeholder="Select power" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">No power needed</SelectItem>
+                        <SelectItem value="0-500w">0-500W</SelectItem>
+                        <SelectItem value="500-1000w">500W-1kW</SelectItem>
+                        <SelectItem value="1000-2000w">1kW-2kW</SelectItem>
+                        <SelectItem value="2000w+">2kW+</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label className="text-xs text-muted-foreground">Vehicle Dimensions</Label>
+                    <Input value={profileEditForm.vehicleDimensions || ''} onChange={(e) => setProfileEditForm({...profileEditForm, vehicleDimensions: e.target.value})} autoComplete="off" data-testid="input-edit-vehicle-dimensions" />
+                  </div>
+                </div>
+                <div className="flex items-center gap-6 mt-4">
+                  <label className="flex items-center gap-2 text-sm">
+                    <Switch checked={profileEditForm.waterRequired || false} onCheckedChange={(c) => setProfileEditForm({...profileEditForm, waterRequired: c})} />
+                    Water Required
+                  </label>
+                  <label className="flex items-center gap-2 text-sm">
+                    <Switch checked={profileEditForm.gasUsage || false} onCheckedChange={(c) => setProfileEditForm({...profileEditForm, gasUsage: c})} />
+                    Gas Usage
+                  </label>
+                </div>
+              </div>
+
+              <Separator />
+
+              <div>
+                <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wide">Experience & Standards</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <Label className="text-xs text-muted-foreground">Experience</Label>
+                    <Textarea value={profileEditForm.experience || ''} onChange={(e) => setProfileEditForm({...profileEditForm, experience: e.target.value})} className="min-h-[60px]" autoComplete="off" data-testid="input-edit-experience" />
+                  </div>
+                  <div>
+                    <Label className="text-xs text-muted-foreground">Preferred Trading Dates</Label>
+                    <Select value={profileEditForm.tradingDates || ''} onValueChange={(v) => setProfileEditForm({...profileEditForm, tradingDates: v})}>
+                      <SelectTrigger data-testid="select-edit-trading-dates">
+                        <SelectValue placeholder="Select preference" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="regular">Regular weekly trading</SelectItem>
+                        <SelectItem value="one-off">One-off dates only</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="mt-4">
+                  <Label className="text-xs text-muted-foreground">Quality Standards</Label>
+                  <div className="flex flex-wrap gap-2 mt-1">
+                    {['Organic or Biodynamic', 'Free-range', 'RSPCA Freedom Food Certified', 'Sustainable/MSC Fish', 'Fair Trade Certified'].map(std => (
+                      <label key={std} className="flex items-center gap-1.5 text-sm">
+                        <Checkbox checked={(profileEditForm.qualityStandards || []).includes(std)} onCheckedChange={(checked) => {
+                          const current = profileEditForm.qualityStandards || [];
+                          setProfileEditForm({...profileEditForm, qualityStandards: checked ? [...current, std] : current.filter((s: string) => s !== std)});
+                        }} />
+                        {std}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <Separator />
+
+              <div>
+                <Label className="text-xs text-muted-foreground">Trader Notes</Label>
+                <Textarea value={profileEditForm.notes || ''} onChange={(e) => setProfileEditForm({...profileEditForm, notes: e.target.value})} className="min-h-[60px]" autoComplete="off" data-testid="input-edit-notes" />
+              </div>
+
+              <div className="flex gap-2 justify-end">
+                <Button variant="outline" onClick={() => setIsEditingProfile(false)} data-testid="button-cancel-edit-profile">
+                  <X className="h-4 w-4 mr-1" />
+                  Cancel
+                </Button>
+                <Button onClick={saveProfileEdit} disabled={savingProfile} data-testid="button-save-edit-profile">
+                  {savingProfile ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Save className="h-4 w-4 mr-1" />}
+                  Save Changes
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        ) : (
+        <>
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <User className="h-5 w-5" />
+              Business Information
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {trader.logoUrl && (
+              <div className="flex items-center gap-4 mb-4">
+                <img 
+                  src={trader.logoUrl} 
+                  alt={`${trader.businessName} logo`} 
+                  className="h-20 w-20 rounded-lg object-cover border"
+                  data-testid="img-trader-logo"
+                />
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div data-testid="text-business-name">
+                <p className="text-xs text-muted-foreground mb-1">Business Name</p>
+                <p className="text-sm font-medium">{trader.businessName}</p>
+              </div>
+              <div data-testid="text-category">
+                <p className="text-xs text-muted-foreground mb-1">Category</p>
+                <p className="text-sm font-medium">{trader.category}</p>
+              </div>
+            </div>
+
+            {trader.primaryTag && (
+              <div data-testid="text-trader-tags" className="space-y-2">
+                <p className="text-xs text-muted-foreground mb-1">Tags</p>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      "text-xs border",
+                      trader.primaryTag === 'produce' && "bg-green-50 text-green-800 border-green-300",
+                      trader.primaryTag === 'food' && "bg-amber-50 text-amber-800 border-amber-300",
+                      trader.primaryTag === 'crafts' && "bg-purple-50 text-purple-800 border-purple-300",
+                    )}
+                  >
+                    {PRIMARY_TAG_LABELS[trader.primaryTag as PrimaryTag] || trader.primaryTag}
+                  </Badge>
+                  {trader.subTags && (() => {
+                    try {
+                      const parsed: Record<string, string[]> = JSON.parse(trader.subTags);
+                      const allTags = Object.values(parsed).flat();
+                      return allTags.map((tag) => (
+                        <Badge key={tag} variant="secondary" className="text-xs" data-testid={`badge-sub-tag-${tag.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase()}`}>
+                          {tag}
+                        </Badge>
+                      ));
+                    } catch {
+                      return null;
+                    }
+                  })()}
+                </div>
+              </div>
+            )}
+
+            {trader.description && (
+              <div data-testid="text-description">
+                <p className="text-xs text-muted-foreground mb-1">Business Description</p>
+                <p className="text-sm">{trader.description}</p>
+              </div>
+            )}
+
+            <Separator />
+
+            <div>
+              <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wide">Contact Information</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="flex items-start gap-2" data-testid="text-contact-name">
+                  <Users className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                  <div>
+                    <p className="text-xs text-muted-foreground">Primary Contact</p>
+                    <p className="text-sm font-medium">{trader.contactName}</p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2" data-testid="text-email">
+                  <Mail className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                  <div>
+                    <p className="text-xs text-muted-foreground">Email</p>
+                    <a href={`mailto:${trader.email}`} className="text-sm font-medium text-primary hover:underline break-all">{trader.email}</a>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2" data-testid="text-phone">
+                  <Phone className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                  <div>
+                    <p className="text-xs text-muted-foreground">Phone</p>
+                    <p className="text-sm font-medium">{trader.phone || 'Not provided'}</p>
+                  </div>
+                </div>
+              </div>
+
+              {(() => {
+                const maxLen = Math.max(
+                  trader.contactNames?.length || 0,
+                  trader.emails?.length || 0,
+                  trader.phones?.length || 0
+                );
+                if (maxLen === 0) return null;
+                return (
+                  <div className="mt-4 pt-3 border-t">
+                    <p className="text-xs text-muted-foreground mb-2">Additional Contacts</p>
+                    <div className="space-y-2">
+                      {Array.from({ length: maxLen }, (_, i) => (
+                        <div key={`contact-${i}`} className="flex flex-col gap-0.5 text-sm" data-testid={`text-additional-contact-${i}`}>
+                          {trader.contactNames?.[i] && <span className="font-medium">{trader.contactNames[i]}</span>}
+                          {trader.emails?.[i] && (
+                            <a href={`mailto:${trader.emails[i]}`} className="text-primary hover:underline">{trader.emails[i]}</a>
+                          )}
+                          {trader.phones?.[i] && <span className="text-muted-foreground">{trader.phones[i]}</span>}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+
+            {(trader.websiteUrl || trader.instagram || trader.facebook) && (
+              <>
+                <Separator />
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wide">Online Presence</p>
+                  <div className="flex flex-wrap gap-3">
+                    {trader.websiteUrl && (
+                      <a 
+                        href={trader.websiteUrl.startsWith('http') ? trader.websiteUrl : `https://${trader.websiteUrl}`} 
+                        target="_blank" 
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
+                        data-testid="link-website"
+                      >
+                        <Globe className="h-4 w-4" />
+                        {trader.websiteUrl}
+                      </a>
+                    )}
+                    {trader.instagram && (
+                      <a 
+                        href={`https://instagram.com/${trader.instagram.replace('@', '')}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
+                        data-testid="link-instagram"
+                      >
+                        <Instagram className="h-4 w-4" />
+                        {trader.instagram}
+                      </a>
+                    )}
+                    {trader.facebook && (
+                      <a 
+                        href={trader.facebook.startsWith('http') ? trader.facebook : `https://facebook.com/${trader.facebook}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
+                        data-testid="link-facebook"
+                      >
+                        <Facebook className="h-4 w-4" />
+                        {trader.facebook}
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
+
+            {trader.markets && trader.markets.length > 0 && (
+              <>
+                <Separator />
+                <div data-testid="text-markets">
+                  <p className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wide">Registered Markets</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {trader.markets.map((market, i) => (
+                      <Badge key={i} variant="secondary" className="text-xs">{market}</Badge>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+
+            {trader.notes && (
+              <>
+                <Separator />
+                <div data-testid="text-trader-notes">
+                  <p className="text-xs font-medium text-muted-foreground mb-1 uppercase tracking-wide">Trader Notes</p>
+                  <p className="text-sm">{trader.notes}</p>
+                </div>
+              </>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <UtensilsCrossed className="h-5 w-5" />
+              Food & Menu
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div data-testid="text-food-specialization">
+                <p className="text-xs text-muted-foreground mb-1">Food Specialization</p>
+                <p className="text-sm font-medium">{trader.foodSpecialization || 'Not specified'}</p>
+              </div>
+              <div data-testid="text-dietary-options">
+                <p className="text-xs text-muted-foreground mb-1">Dietary Options</p>
+                {trader.dietaryOptions && trader.dietaryOptions.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {trader.dietaryOptions.map((option, i) => (
+                      <Badge key={i} variant="secondary" className="text-xs">{option}</Badge>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">None specified</p>
+                )}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Truck className="h-5 w-5" />
+              Operational Requirements
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+              <div className="flex items-start gap-2" data-testid="text-stall-size">
+                <Ruler className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                <div>
+                  <p className="text-xs text-muted-foreground">Stall Size</p>
+                  <p className="text-sm font-medium capitalize">{trader.stallSize || 'Not specified'}</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-2" data-testid="text-power">
+                <Zap className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                <div>
+                  <p className="text-xs text-muted-foreground">Power</p>
+                  <p className="text-sm font-medium">{trader.powerRequirements || 'Not specified'}</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-2" data-testid="text-water">
+                <Droplets className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                <div>
+                  <p className="text-xs text-muted-foreground">Water Required</p>
+                  <p className="text-sm font-medium">{trader.waterRequired ? 'Yes' : 'No'}</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-2" data-testid="text-gas">
+                <Flame className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                <div>
+                  <p className="text-xs text-muted-foreground">Gas Usage</p>
+                  <p className="text-sm font-medium">{trader.gasUsage ? 'Yes' : 'No'}</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-2 col-span-2" data-testid="text-vehicle">
+                <Truck className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                <div>
+                  <p className="text-xs text-muted-foreground">Vehicle Dimensions</p>
+                  <p className="text-sm font-medium">{trader.vehicleDimensions || 'Not specified'}</p>
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Star className="h-5 w-5" />
+              Experience & Standards
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div data-testid="text-experience">
+                <p className="text-xs text-muted-foreground mb-1">Experience</p>
+                <p className="text-sm">{trader.experience || 'Not provided'}</p>
+              </div>
+              <div data-testid="text-trading-dates">
+                <p className="text-xs text-muted-foreground mb-1">Preferred Trading Dates</p>
+                <p className="text-sm">{trader.tradingDates || 'Not specified'}</p>
+              </div>
+            </div>
+            <div data-testid="text-quality-standards">
+              <p className="text-xs text-muted-foreground mb-1">Quality Standards</p>
+              {trader.qualityStandards && trader.qualityStandards.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {trader.qualityStandards.map((standard, i) => (
+                    <Badge key={i} variant="outline" className="text-xs">{standard}</Badge>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">None specified</p>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+        </>
+        )}
+          </>
+        );
+      case "notes":
+        return (
+          <>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0">
+            <div>
+              <CardTitle>Internal Notes</CardTitle>
+              <CardDescription>Add and review notes about this trader. Only organisers and market managers can see these.</CardDescription>
+            </div>
+            <Button 
+              variant="outline" 
+              onClick={() => setNoteDialogOpen(true)}
+              data-testid="button-add-note"
+            >
+              <Plus className="h-4 w-4 mr-2" /> Add Note
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {traderNotes.length === 0 ? (
+              <div className="text-center py-8">
+                <FileText className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
+                <p className="text-sm text-muted-foreground">No notes added for this trader yet.</p>
+                <p className="text-xs text-muted-foreground mt-1">Click "Add Note" to create the first one.</p>
+              </div>
+            ) : (
+              <div className="space-y-4" data-testid="notes-timeline">
+                {traderNotes.map((note) => (
+                  <div key={note.id} className="border-l-2 border-primary/20 pl-4 py-2" data-testid={`note-${note.id}`}>
+                    <div className="flex items-center gap-2 mb-1.5">
+                      <Badge variant="secondary" className="text-xs px-2 py-0.5">
+                        {note.authorRole === 'market_manager' ? 'Market Manager' : 'Organiser'}
+                      </Badge>
+                      <span className="text-xs text-muted-foreground">
+                        {note.authorName} &middot; {new Date(note.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    </div>
+                    <p className="text-sm">{note.content}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+          </>
+        );
+      case "documents":
+        return (
+          <>
+        <Card>
+          <CardHeader>
+            <CardTitle>Compliance Status</CardTitle>
+            <CardDescription>Overview of document compliance</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+              <div className="text-center p-3 bg-muted/50 rounded-lg">
+                <div className="text-2xl font-bold">{stats.total}</div>
+                <div className="text-xs text-muted-foreground">Total Required</div>
+              </div>
+              <div className="text-center p-3 bg-emerald-50 rounded-lg">
+                <div className="text-2xl font-bold text-emerald-600">{stats.approved}</div>
+                <div className="text-xs text-emerald-600">Approved</div>
+              </div>
+              <div className="text-center p-3 bg-blue-50 rounded-lg">
+                <div className="text-2xl font-bold text-blue-600">{stats.pending}</div>
+                <div className="text-xs text-blue-600">Pending</div>
+              </div>
+              <div className="text-center p-3 bg-red-50 rounded-lg">
+                <div className="text-2xl font-bold text-red-600">{stats.rejected}</div>
+                <div className="text-xs text-red-600">Rejected</div>
+              </div>
+              <div className="text-center p-3 bg-amber-50 rounded-lg">
+                <div className="text-2xl font-bold text-amber-600">{stats.missing}</div>
+                <div className="text-xs text-amber-600">Missing</div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Required Documents</CardTitle>
+            <CardDescription>Review and approve or reject uploaded documents</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {allDocumentTypes.map((docType) => {
+              const doc = getDocumentByType(docType);
+              const isReviewing = reviewingDocId === doc?.id;
+
+              const getDocExpiryStyle = (expiryDate: string | null | undefined) => {
+                if (!expiryDate) return null;
+                const expiry = new Date(expiryDate);
+                const now = new Date();
+                expiry.setHours(0, 0, 0, 0);
+                now.setHours(0, 0, 0, 0);
+                const daysLeft = Math.floor((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+                if (daysLeft <= 0) return { bg: 'bg-red-50 border-red-200', textClass: 'text-red-600', label: 'Expired' };
+                if (daysLeft <= 30) return { bg: 'bg-orange-50 border-orange-200', textClass: 'text-orange-600', label: `Expires in ${daysLeft} day${daysLeft === 1 ? '' : 's'}` };
+                return null;
+              };
+              const expiryStyle = doc ? getDocExpiryStyle(doc.expiryDate) : null;
+
+              return (
+                <div 
+                  key={docType}
+                  className={`flex flex-col p-4 border rounded-lg gap-4 ${expiryStyle ? expiryStyle.bg : ''}`}
+                  data-testid={`organiser-document-${docType}`}
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="p-2 bg-muted rounded-md mt-1">
+                      <FileText className="h-5 w-5 text-foreground/70" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h4 className="font-medium">
+                        {DOCUMENT_TYPE_LABELS[docType] || docType.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
+                      </h4>
+                        {doc ? (
+                          doc.status !== 'expired' && (
+                          <Badge 
+                            variant="outline" 
+                            className={
+                              doc.status === 'approved' 
+                                ? 'bg-emerald-50 text-emerald-600 border-emerald-200' 
+                                : doc.status === 'rejected'
+                                ? 'bg-red-50 text-red-600 border-red-200'
+                                : 'bg-blue-50 text-blue-600 border-blue-200'
+                            }
+                          >
+                            {doc.status === 'approved' && <CheckCircle2 className="h-3 w-3 mr-1" />}
+                            {doc.status === 'rejected' && <XCircle className="h-3 w-3 mr-1" />}
+                            {doc.status === 'pending' && <AlertTriangle className="h-3 w-3 mr-1" />}
+                            {doc.status.charAt(0).toUpperCase() + doc.status.slice(1)}
+                          </Badge>
+                          )
+                        ) : (
+                          <Badge variant="outline" className="bg-amber-50 text-amber-600 border-amber-200">
+                            Not Uploaded
+                          </Badge>
+                        )}
+                        {expiryStyle && (
+                          <Badge variant="outline" className={`${expiryStyle.textClass} border-current`}>
+                            <AlertTriangle className="h-3 w-3 mr-1" />
+                            {expiryStyle.label}
+                          </Badge>
+                        )}
+                      </div>
+                      {doc && (
+                        <div className="text-xs text-muted-foreground mt-1 space-y-0.5">
+                          <p>File: {doc.fileName}</p>
+                          {doc.expiryDate && <p className={expiryStyle ? expiryStyle.textClass : ''}>Expires: {doc.expiryDate}</p>}
+                          {doc.reviewNotes && (
+                            <p className={doc.status === 'rejected' ? 'text-red-600' : ''}>
+                              Notes: {doc.reviewNotes}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {doc && doc.status === 'pending' && (
+                      <>
+                        <Button 
+                          size="sm" 
+                          variant="outline"
+                          className="text-emerald-600 hover:bg-emerald-50"
+                          onClick={() => openReviewDialog(doc, 'approved')}
+                          disabled={isReviewing}
+                          data-testid={`approve-document-${docType}`}
+                        >
+                          <CheckCircle2 className="h-4 w-4 mr-1" />
+                          Approve
+                        </Button>
+                        <Button 
+                          size="sm" 
+                          variant="outline"
+                          className="text-red-600 hover:bg-red-50"
+                          onClick={() => openReviewDialog(doc, 'rejected')}
+                          disabled={isReviewing}
+                          data-testid={`reject-document-${docType}`}
+                        >
+                          <XCircle className="h-4 w-4 mr-1" />
+                          Reject
+                        </Button>
+                      </>
+                    )}
+                    {doc && doc.fileUrl && (
+                      <>
+                        <Button 
+                          size="sm" 
+                          variant="ghost"
+                          onClick={() => window.open(doc.fileUrl, '_blank')}
+                          data-testid={`view-document-${docType}`}
+                        >
+                          <ExternalLink className="h-4 w-4 mr-1" />
+                          View
+                        </Button>
+                        <Button 
+                          size="sm" 
+                          variant="ghost"
+                          onClick={() => {
+                            const link = document.createElement('a');
+                            link.href = doc.fileUrl;
+                            link.download = doc.fileName;
+                            link.click();
+                          }}
+                          data-testid={`download-document-${docType}`}
+                        >
+                          <Download className="h-4 w-4 mr-1" />
+                          Download
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </CardContent>
+        </Card>
+          </>
+        );
+      case "bookings":
+        return (
+          <>
+        <Card>
+          <CardHeader>
+            <CardTitle>Recent Bookings</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-muted-foreground text-center py-4">No booking history yet.</p>
+          </CardContent>
+        </Card>
+          </>
+        );
+      case "scorecard":
+        return (
+          <>
+        {scorecardSummary ? (
+          <>
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className={`text-3xl font-bold ${getScorecardScoreColor(scorecardSummary.overallScore)}`} data-testid="text-scorecard-overall-score">
+                  {scorecardSummary.overallScore > 0 ? scorecardSummary.overallScore.toFixed(1) : "-"}
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-slate-700">Overall Score</p>
+                  <p className="text-xs text-slate-500">out of 5.0</p>
+                </div>
+              </div>
+              <div className="flex gap-2 flex-wrap">
+                <Button
+                  size="sm"
+                  className="bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700"
+                  onClick={() => setShowScorecardFeedbackDialog(true)}
+                  data-testid="button-scorecard-add-feedback"
+                >
+                  <Star className="h-4 w-4 mr-2" />
+                  Add Rating
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowScorecardNoteDialog(true)}
+                  data-testid="button-scorecard-add-note"
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Note
+                </Button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3 gap-4">
+              <Card className="border-0 shadow-lg shadow-slate-200/50 overflow-hidden">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium flex items-center gap-2">
+                    <UserCheck className="h-4 w-4 text-blue-600 shrink-0" />
+                    <span className="truncate">Attendance</span>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {scorecardSummary.attendance.total > 0 ? (
+                    <div className="space-y-3">
+                      <div className="flex items-end gap-1 flex-wrap">
+                        <p className={`text-2xl sm:text-3xl font-bold ${scorecardSummary.attendance.rate >= 80 ? "text-emerald-600" : scorecardSummary.attendance.rate >= 60 ? "text-amber-600" : "text-red-600"}`} data-testid="text-scorecard-attendance-rate">
+                          {scorecardSummary.attendance.rate}%
+                        </p>
+                        <p className="text-xs sm:text-sm text-slate-500 pb-1">attendance rate</p>
+                      </div>
+                      <Progress value={scorecardSummary.attendance.rate} className="h-2" />
+                      <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                        <div>
+                          <p className="font-semibold text-emerald-600" data-testid="text-scorecard-ontime">{scorecardSummary.attendance.onTime}</p>
+                          <p className="text-slate-500">On Time</p>
+                        </div>
+                        <div>
+                          <p className="font-semibold text-amber-600" data-testid="text-scorecard-late">{scorecardSummary.attendance.late}</p>
+                          <p className="text-slate-500">Late</p>
+                        </div>
+                        <div>
+                          <p className="font-semibold text-red-600" data-testid="text-scorecard-noshow">{scorecardSummary.attendance.noShow}</p>
+                          <p className="text-slate-500">No Show</p>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-slate-400 py-4">No attendance data yet</p>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="border-0 shadow-lg shadow-slate-200/50 overflow-hidden">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium flex items-center gap-2">
+                    <Shield className="h-4 w-4 text-violet-600 shrink-0" />
+                    <span className="truncate">Document Compliance</span>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {scorecardSummary.compliance.total > 0 ? (
+                    <div className="space-y-3">
+                      <div className="flex items-end gap-1 flex-wrap">
+                        <p className={`text-2xl sm:text-3xl font-bold ${scorecardSummary.compliance.rate >= 80 ? "text-emerald-600" : scorecardSummary.compliance.rate >= 60 ? "text-amber-600" : "text-red-600"}`} data-testid="text-scorecard-compliance-rate">
+                          {scorecardSummary.compliance.rate}%
+                        </p>
+                        <p className="text-xs sm:text-sm text-slate-500 pb-1">approved</p>
+                      </div>
+                      <Progress value={scorecardSummary.compliance.rate} className="h-2" />
+                      <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                        <div>
+                          <p className="font-semibold text-emerald-600">{scorecardSummary.compliance.approved}</p>
+                          <p className="text-slate-500">Approved</p>
+                        </div>
+                        <div>
+                          <p className="font-semibold text-red-600">{scorecardSummary.compliance.expired}</p>
+                          <p className="text-slate-500">Expired</p>
+                        </div>
+                        <div>
+                          <p className="font-semibold text-slate-600">{scorecardSummary.compliance.total}</p>
+                          <p className="text-slate-500">Total</p>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-slate-400 py-4">No documents uploaded</p>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="border-0 shadow-lg shadow-slate-200/50 overflow-hidden">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium flex items-center gap-2">
+                    <Star className="h-4 w-4 text-amber-500 shrink-0" />
+                    <span className="truncate">Feedback Ratings</span>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {scorecardSummary.feedback.count > 0 ? (
+                    <div className="space-y-3">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs text-slate-500">Attitude</span>
+                          <ScorecardDisplayStars rating={scorecardSummary.feedback.avgAttitude} />
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs text-slate-500">Presentation</span>
+                          <ScorecardDisplayStars rating={scorecardSummary.feedback.avgPresentation} />
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs text-slate-500">Market Rules</span>
+                          <ScorecardDisplayStars rating={scorecardSummary.feedback.avgRules} />
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs text-slate-500">Overall Quality</span>
+                          <ScorecardDisplayStars rating={scorecardSummary.feedback.avgOverallQuality} />
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs text-slate-500">Produce</span>
+                          <ScorecardDisplayStars rating={scorecardSummary.feedback.avgProduce} />
+                        </div>
+                      </div>
+                      <p className="text-xs text-slate-400">{scorecardSummary.feedback.count} review{scorecardSummary.feedback.count !== 1 ? 's' : ''} total</p>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-slate-400 py-4">No feedback yet</p>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <Card className="border-0 shadow-lg shadow-slate-200/50">
+                <CardHeader>
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <MessageSquarePlus className="h-5 w-5 text-violet-600" />
+                    Feedback History
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {scorecardFeedbackList.length === 0 ? (
+                    <p className="text-sm text-slate-400 py-4">No feedback has been submitted yet</p>
+                  ) : (
+                    <div className="space-y-4">
+                      {scorecardFeedbackList.map((fb) => (
+                        <div key={fb.id} className="border rounded-lg p-3 space-y-2" data-testid={`scorecard-feedback-item-${fb.id}`}>
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <Badge variant="outline" className="text-xs">
+                                {fb.submitterRole === "organiser" ? "Organiser" : "Market Manager"}
+                              </Badge>
+                              <span className="text-sm font-medium text-slate-700">{fb.submittedBy}</span>
+                            </div>
+                            <div className="flex items-center gap-1 text-xs text-slate-400">
+                              <Clock className="h-3 w-3" />
+                              {new Date(fb.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                            </div>
+                          </div>
+                          {fb.marketId && (
+                            <p className="text-xs text-slate-500">Market: {getScorecardMarketName(fb.marketId)}</p>
+                          )}
+                          <div className="grid grid-cols-3 gap-2 text-xs">
+                            {fb.attitudeRating && (
+                              <div>
+                                <span className="text-slate-500">Attitude</span>
+                                <div className="flex gap-0.5 mt-0.5">
+                                  {[1,2,3,4,5].map(s => (
+                                    <Star key={s} className={`h-3 w-3 ${s <= fb.attitudeRating! ? "fill-amber-400 text-amber-400" : "text-slate-200"}`} />
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                            {fb.presentationRating && (
+                              <div>
+                                <span className="text-slate-500">Presentation</span>
+                                <div className="flex gap-0.5 mt-0.5">
+                                  {[1,2,3,4,5].map(s => (
+                                    <Star key={s} className={`h-3 w-3 ${s <= fb.presentationRating! ? "fill-amber-400 text-amber-400" : "text-slate-200"}`} />
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                            {fb.rulesRating && (
+                              <div>
+                                <span className="text-slate-500">Rules</span>
+                                <div className="flex gap-0.5 mt-0.5">
+                                  {[1,2,3,4,5].map(s => (
+                                    <Star key={s} className={`h-3 w-3 ${s <= fb.rulesRating! ? "fill-amber-400 text-amber-400" : "text-slate-200"}`} />
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                            {fb.overallQualityRating && (
+                              <div>
+                                <span className="text-slate-500">Overall Quality</span>
+                                <div className="flex gap-0.5 mt-0.5">
+                                  {[1,2,3,4,5].map(s => (
+                                    <Star key={s} className={`h-3 w-3 ${s <= fb.overallQualityRating! ? "fill-amber-400 text-amber-400" : "text-slate-200"}`} />
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                            {fb.produceRating && (
+                              <div>
+                                <span className="text-slate-500">Produce</span>
+                                <div className="flex gap-0.5 mt-0.5">
+                                  {[1,2,3,4,5].map(s => (
+                                    <Star key={s} className={`h-3 w-3 ${s <= fb.produceRating! ? "fill-amber-400 text-amber-400" : "text-slate-200"}`} />
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                          {fb.comment && (
+                            <p className="text-sm text-slate-600 italic">"{fb.comment}"</p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="border-0 shadow-lg shadow-slate-200/50">
+                <CardHeader>
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <Flag className="h-5 w-5 text-blue-600" />
+                    Notes & Flags
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {scorecardNotes.length === 0 ? (
+                    <p className="text-sm text-slate-400 py-4">No notes have been added yet</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {scorecardNotes.map((note) => (
+                        <div key={note.id} className="border rounded-lg p-3 space-y-2" data-testid={`scorecard-note-item-${note.id}`}>
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              {getScorecardNoteTypeIcon(note.noteType)}
+                              {getScorecardNoteTypeBadge(note.noteType)}
+                              <span className="text-sm text-slate-600">by {note.authorName}</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs text-slate-400">
+                                {new Date(note.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                              </span>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-6 w-6 text-slate-400 hover:text-red-600"
+                                onClick={() => handleDeleteScorecardNote(note.id)}
+                                disabled={deletingScorecardNote === note.id}
+                                data-testid={`button-scorecard-delete-note-${note.id}`}
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </Button>
+                            </div>
+                          </div>
+                          <p className="text-sm text-slate-700">{note.content}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          </>
+        ) : (
+          <Card>
+            <CardContent className="py-8">
+              <p className="text-sm text-muted-foreground text-center">No scorecard data available yet.</p>
+            </CardContent>
+          </Card>
+        )}
+          </>
+        );
+      case "market-access":
+        return (
+          <>
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <MapPin className="h-5 w-5" />
+              Market Access
+            </CardTitle>
+            <CardDescription>
+              Toggle venues on or off to control which events this trader can request spots for.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {categories.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-4">
+                No market venues configured yet.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {categories.map((category) => {
+                  const isAssigned = isCategoryAssigned(category.id);
+                  const isToggling = togglingCategory === category.id;
+
+                  return (
+                    <div 
+                      key={category.id} 
+                      className={`flex items-center justify-between p-3 rounded-lg border transition-colors ${
+                        isAssigned ? 'bg-green-50 border-green-200' : 'bg-muted/30'
+                      }`}
+                      data-testid={`category-row-${category.id}`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
+                          isAssigned ? 'bg-green-100' : 'bg-muted'
+                        }`}>
+                          <MapPin className={`h-4 w-4 ${isAssigned ? 'text-green-600' : 'text-muted-foreground'}`} />
+                        </div>
+                        <div className="min-w-0">
+                          <h4 className="font-medium text-sm truncate">{category.name}</h4>
+                          {category.location && (
+                            <p className="text-xs text-muted-foreground truncate">{category.location}</p>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Switch
+                          checked={isAssigned}
+                          onCheckedChange={() => toggleCategoryAccess(category)}
+                          disabled={isToggling}
+                          data-testid={`toggle-category-${category.id}`}
+                        />
+                        {isToggling && (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+          </>
+        );
+      case "calendar":
+        return (
+          <>
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Calendar className="h-5 w-5" />
+              Market Calendar
+            </CardTitle>
+            <CardDescription>
+              Overview of this trader's market schedule. Green = confirmed, Blue = available (has category access).
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {calendarLoading ? (
+              <div className="flex justify-center py-8">
+                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+              </div>
+            ) : (
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      if (calendarMonth === 0) {
+                        setCalendarMonth(11);
+                        setCalendarYear(calendarYear - 1);
+                      } else {
+                        setCalendarMonth(calendarMonth - 1);
+                      }
+                      setCalendarSelectedDate(null);
+                    }}
+                    data-testid="button-calendar-prev"
+                  >
+                    &larr; Prev
+                  </Button>
+                  <h3 className="text-lg font-semibold" data-testid="text-calendar-month">
+                    {new Date(calendarYear, calendarMonth).toLocaleString('default', { month: 'long', year: 'numeric' })}
+                  </h3>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      if (calendarMonth === 11) {
+                        setCalendarMonth(0);
+                        setCalendarYear(calendarYear + 1);
+                      } else {
+                        setCalendarMonth(calendarMonth + 1);
+                      }
+                      setCalendarSelectedDate(null);
+                    }}
+                    data-testid="button-calendar-next"
+                  >
+                    Next &rarr;
+                  </Button>
+                </div>
+
+                <div className="grid grid-cols-7 gap-1 mb-2">
+                  {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
+                    <div key={day} className="text-center text-xs font-medium text-muted-foreground py-2">
+                      {day}
+                    </div>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-7 gap-1">
+                  {(() => {
+                    const firstDay = new Date(calendarYear, calendarMonth, 1).getDay();
+                    const daysInMonth = new Date(calendarYear, calendarMonth + 1, 0).getDate();
+                    const cells = [];
+
+                    for (let i = 0; i < firstDay; i++) {
+                      cells.push(<div key={`empty-${i}`} className="h-12" />);
+                    }
+
+                    for (let day = 1; day <= daysInMonth; day++) {
+                      const dateStr = `${calendarYear}-${String(calendarMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+
+                      const confirmedMarkets = calendarInvitations.filter((inv: any) => {
+                        const mDate = inv.date || inv.market?.date;
+                        return mDate === dateStr && (inv.invitationStatus === 'accepted' || inv.status === 'accepted');
+                      });
+
+                      const availMarkets = calendarAvailable.filter((m: Market) => m.date === dateStr);
+
+                      const hasConfirmed = confirmedMarkets.length > 0;
+                      const hasAvailable = availMarkets.length > 0;
+                      const isSelected = calendarSelectedDate === dateStr;
+                      const isToday = dateStr === new Date().toISOString().split('T')[0];
+
+                      cells.push(
+                        <button
+                          key={day}
+                          onClick={() => setCalendarSelectedDate(isSelected ? null : dateStr)}
+                          className={`h-12 rounded-lg text-sm font-medium relative transition-all flex flex-col items-center justify-center gap-0.5
+                            ${isSelected ? 'ring-2 ring-primary bg-primary/5' : ''}
+                            ${isToday ? 'font-bold' : ''}
+                            ${(hasConfirmed || hasAvailable) ? 'hover:bg-muted/60 cursor-pointer' : 'text-muted-foreground'}
+                          `}
+                          data-testid={`calendar-day-${dateStr}`}
+                        >
+                          <span>{day}</span>
+                          <div className="flex gap-1">
+                            {hasConfirmed && (
+                              <span className="w-2 h-2 rounded-full bg-green-500" title="Confirmed" />
+                            )}
+                            {hasAvailable && (
+                              <span className="w-2 h-2 rounded-full bg-blue-500" title="Available" />
+                            )}
+                          </div>
+                        </button>
+                      );
+                    }
+
+                    return cells;
+                  })()}
+                </div>
+
+                <div className="flex items-center gap-6 mt-4 text-sm text-muted-foreground">
+                  <div className="flex items-center gap-2">
+                    <span className="w-3 h-3 rounded-full bg-green-500" />
+                    Confirmed (accepted invitation)
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-3 h-3 rounded-full bg-blue-500" />
+                    Available (category access)
+                  </div>
+                </div>
+
+                {calendarSelectedDate && (
+                  <div className="mt-6 border-t pt-4" data-testid="calendar-date-details">
+                    <h4 className="font-medium mb-3">
+                      Markets on {new Date(calendarSelectedDate + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+                    </h4>
+                    {(() => {
+                      const confirmedForDate = calendarInvitations.filter((inv: any) => {
+                        const mDate = inv.date || inv.market?.date;
+                        return mDate === calendarSelectedDate && (inv.invitationStatus === 'accepted' || inv.status === 'accepted');
+                      });
+                      const availForDate = calendarAvailable.filter((m: Market) => m.date === calendarSelectedDate);
+
+                      if (confirmedForDate.length === 0 && availForDate.length === 0) {
+                        return <p className="text-sm text-muted-foreground">No markets on this date.</p>;
+                      }
+
+                      return (
+                        <div className="space-y-2">
+                          {confirmedForDate.map((inv: any) => {
+                            const market = inv.market || inv;
+                            return (
+                              <div key={market.id || inv.id} className="flex items-center justify-between p-3 rounded-lg bg-green-50 border border-green-200" data-testid={`calendar-confirmed-${market.id}`}>
+                                <div>
+                                  <span className="font-medium">{market.name}</span>
+                                  <div className="text-sm text-muted-foreground flex items-center gap-2 mt-1">
+                                    <MapPin className="h-3 w-3" /> {market.location}
+                                    <span className="mx-1">&middot;</span>
+                                    <Clock className="h-3 w-3" /> {market.startTime} - {market.endTime}
+                                  </div>
+                                </div>
+                                <Badge className="bg-green-600">Confirmed</Badge>
+                              </div>
+                            );
+                          })}
+                          {availForDate.map((market: Market) => (
+                            <div key={market.id} className="flex items-center justify-between p-3 rounded-lg bg-blue-50 border border-blue-200" data-testid={`calendar-available-${market.id}`}>
+                              <div>
+                                <span className="font-medium">{market.name}</span>
+                                <div className="text-sm text-muted-foreground flex items-center gap-2 mt-1">
+                                  <MapPin className="h-3 w-3" /> {market.location}
+                                  <span className="mx-1">&middot;</span>
+                                  <Clock className="h-3 w-3" /> {market.startTime} - {market.endTime}
+                                </div>
+                              </div>
+                              <Badge variant="outline" className="border-blue-400 text-blue-600">Available</Badge>
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })()}
+                  </div>
+                )}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+          </>
+        );
+      default:
+        return null;
+    }
+  };
+
 
   return (
     <OrganiserLayout>
@@ -886,6 +2255,55 @@ export default function OrganiserTraderDetail() {
               <div className="flex items-center gap-3 flex-wrap">
                 <h1 className="text-2xl font-serif font-bold">{trader.businessName}</h1>
                 <Badge>{trader.status}</Badge>
+                <div className="hidden lg:flex items-center gap-4 ml-4" data-testid="inline-stats-desktop">
+                  <div className="flex items-center gap-1.5" data-testid="inline-stat-category">
+                    {trader.primaryTag ? (
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          "text-xs border",
+                          trader.primaryTag === 'produce' && "bg-green-50 text-green-800 border-green-300",
+                          trader.primaryTag === 'food' && "bg-amber-50 text-amber-800 border-amber-300",
+                          trader.primaryTag === 'crafts' && "bg-purple-50 text-purple-800 border-purple-300",
+                        )}
+                      >
+                        <Tag className="h-3 w-3 mr-1" />
+                        {PRIMARY_TAG_LABELS[trader.primaryTag as PrimaryTag] || trader.primaryTag}
+                      </Badge>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">—</span>
+                    )}
+                  </div>
+                  <div className="h-4 w-px bg-border" />
+                  <div className="flex items-center gap-1 text-sm" data-testid="inline-stat-joined">
+                    <span className="text-muted-foreground">Joined</span>
+                    <span className="font-medium">
+                      {trader.createdAt ? new Date(trader.createdAt).toLocaleDateString('en-GB', {
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric'
+                      }) : '—'}
+                    </span>
+                  </div>
+                  <div className="h-4 w-px bg-border" />
+                  <div className="flex items-center gap-1 text-sm" data-testid="inline-stat-attended">
+                    <span className="font-medium">{marketsAttended}</span>
+                    <span className="text-muted-foreground">Attended</span>
+                  </div>
+                  <div className="h-4 w-px bg-border" />
+                  <div className="flex items-center gap-1 text-sm" data-testid="inline-stat-compliance">
+                    <span className="text-muted-foreground">Compliance</span>
+                    <span className="font-medium">
+                      {stats.approved === stats.total ? (
+                        <span className="text-green-600">Full</span>
+                      ) : stats.approved > 0 || stats.pending > 0 ? (
+                        <span className="text-amber-600">{stats.approved}/{stats.total}</span>
+                      ) : (
+                        <span className="text-red-600">None</span>
+                      )}
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -899,1472 +2317,127 @@ export default function OrganiserTraderDetail() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          <div className="space-y-6">
-            <Card className="px-4 py-3">
-              <div className="grid grid-cols-4 gap-2 items-center text-center">
-                <div data-testid="badge-primary-tag-wrapper">
-                  {trader.primaryTag ? (
-                    <Badge
-                      variant="outline"
-                      className={cn(
-                        "text-xs border",
-                        trader.primaryTag === 'produce' && "bg-green-50 text-green-800 border-green-300",
-                        trader.primaryTag === 'food' && "bg-amber-50 text-amber-800 border-amber-300",
-                        trader.primaryTag === 'crafts' && "bg-purple-50 text-purple-800 border-purple-300",
-                      )}
-                      data-testid="badge-primary-tag"
-                    >
-                      <Tag className="h-3 w-3 mr-1" />
-                      {PRIMARY_TAG_LABELS[trader.primaryTag as PrimaryTag] || trader.primaryTag}
-                    </Badge>
-                  ) : (
-                    <span className="text-xs text-muted-foreground">—</span>
+        <Card className="px-4 py-3 lg:hidden">
+          <div className="grid grid-cols-4 gap-2 items-center text-center">
+            <div data-testid="badge-primary-tag-wrapper">
+              {trader.primaryTag ? (
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    "text-xs border",
+                    trader.primaryTag === 'produce' && "bg-green-50 text-green-800 border-green-300",
+                    trader.primaryTag === 'food' && "bg-amber-50 text-amber-800 border-amber-300",
+                    trader.primaryTag === 'crafts' && "bg-purple-50 text-purple-800 border-purple-300",
                   )}
-                  <p className="text-xs text-muted-foreground mt-1">Category</p>
-                </div>
-                <div data-testid="stat-date-joined">
-                  <p className="text-sm font-semibold">
-                    {trader.createdAt ? new Date(trader.createdAt).toLocaleDateString('en-GB', { 
-                      day: 'numeric', 
-                      month: 'short', 
-                      year: 'numeric' 
-                    }) : '—'}
-                  </p>
-                  <p className="text-xs text-muted-foreground">Joined</p>
-                </div>
-                <div data-testid="stat-markets-attended">
-                  <p className="text-sm font-semibold">{marketsAttended}</p>
-                  <p className="text-xs text-muted-foreground">Attended</p>
-                </div>
-                <div data-testid="stat-compliance">
-                  <p className="text-sm font-semibold">
-                    {stats.approved === stats.total ? (
-                      <span className="text-green-600">Full</span>
-                    ) : stats.approved > 0 || stats.pending > 0 ? (
-                      <span className="text-amber-600">{stats.approved}/{stats.total}</span>
-                    ) : (
-                      <span className="text-red-600">None</span>
-                    )}
-                  </p>
-                  <p className="text-xs text-muted-foreground">Compliance</p>
-                </div>
-              </div>
-            </Card>
-
+                  data-testid="badge-primary-tag"
+                >
+                  <Tag className="h-3 w-3 mr-1" />
+                  {PRIMARY_TAG_LABELS[trader.primaryTag as PrimaryTag] || trader.primaryTag}
+                </Badge>
+              ) : (
+                <span className="text-xs text-muted-foreground">—</span>
+              )}
+              <p className="text-xs text-muted-foreground mt-1">Category</p>
+            </div>
+            <div data-testid="stat-date-joined">
+              <p className="text-sm font-semibold">
+                {trader.createdAt ? new Date(trader.createdAt).toLocaleDateString('en-GB', { 
+                  day: 'numeric', 
+                  month: 'short', 
+                  year: 'numeric' 
+                }) : '—'}
+              </p>
+              <p className="text-xs text-muted-foreground">Joined</p>
+            </div>
+            <div data-testid="stat-markets-attended">
+              <p className="text-sm font-semibold">{marketsAttended}</p>
+              <p className="text-xs text-muted-foreground">Attended</p>
+            </div>
+            <div data-testid="stat-compliance">
+              <p className="text-sm font-semibold">
+                {stats.approved === stats.total ? (
+                  <span className="text-green-600">Full</span>
+                ) : stats.approved > 0 || stats.pending > 0 ? (
+                  <span className="text-amber-600">{stats.approved}/{stats.total}</span>
+                ) : (
+                  <span className="text-red-600">None</span>
+                )}
+              </p>
+              <p className="text-xs text-muted-foreground">Compliance</p>
+            </div>
           </div>
+        </Card>
 
-          <div className="lg:col-span-2">
-            <Tabs value={activeDetailTab} onValueChange={setActiveDetailTab}>
-              <div className="lg:hidden mb-4">
-                <Select value={activeDetailTab} onValueChange={setActiveDetailTab}>
-                  <SelectTrigger className="w-full" data-testid="select-trader-tab">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="profile" data-testid="option-tab-profile">Trader Profile</SelectItem>
-                    <SelectItem value="notes" data-testid="option-tab-notes">
-                      Notes{traderNotes.length > 0 ? ` (${traderNotes.length})` : ''}
+        <div className="lg:hidden">
+          <Tabs value={activeDetailTab} onValueChange={setActiveDetailTab}>
+            <div className="mb-4">
+              <Select value={activeDetailTab} onValueChange={setActiveDetailTab}>
+                <SelectTrigger className="w-full" data-testid="select-trader-tab">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {validTabs.map((tab) => (
+                    <SelectItem key={tab} value={tab} data-testid={`option-tab-${tab}`}>
+                      {sectionLabels[tab]}
                     </SelectItem>
-                    <SelectItem value="documents" data-testid="option-tab-documents">Documents & Compliance</SelectItem>
-                    <SelectItem value="bookings" data-testid="option-tab-bookings">Booking History</SelectItem>
-                    <SelectItem value="scorecard" data-testid="option-tab-scorecard">Scorecard</SelectItem>
-                    <SelectItem value="market-access" data-testid="option-tab-market-access">Market Access</SelectItem>
-                    <SelectItem value="calendar" data-testid="option-tab-calendar">Calendar</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <TabsList className="hidden lg:flex w-full justify-start border-b rounded-none h-auto p-0 bg-transparent overflow-x-auto">
-                <TabsTrigger 
-                  value="profile" 
-                  className="shrink-0 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-4 py-3"
-                  data-testid="tab-profile"
-                >
-                  Profile
-                </TabsTrigger>
-                <TabsTrigger 
-                  value="notes" 
-                  className="shrink-0 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-4 py-3"
-                  data-testid="tab-notes"
-                >
-                  Notes
-                  {traderNotes.length > 0 && (
-                    <Badge variant="secondary" className="ml-2">{traderNotes.length}</Badge>
-                  )}
-                </TabsTrigger>
-                <TabsTrigger 
-                  value="documents" 
-                  className="shrink-0 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-4 py-3"
-                  data-testid="tab-documents"
-                >
-                  Documents
-                </TabsTrigger>
-                <TabsTrigger 
-                  value="bookings" 
-                  className="shrink-0 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-4 py-3"
-                  data-testid="tab-bookings"
-                >
-                  Bookings
-                </TabsTrigger>
-                <TabsTrigger 
-                  value="scorecard" 
-                  className="shrink-0 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-4 py-3"
-                  data-testid="tab-scorecard"
-                >
-                  Scorecard
-                </TabsTrigger>
-                <TabsTrigger 
-                  value="market-access" 
-                  className="shrink-0 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-4 py-3"
-                  data-testid="tab-market-access"
-                >
-                  Markets
-                </TabsTrigger>
-                <TabsTrigger 
-                  value="calendar" 
-                  className="shrink-0 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-4 py-3"
-                  data-testid="tab-calendar"
-                >
-                  Calendar
-                </TabsTrigger>
-              </TabsList>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <TabsContent value="profile" className="space-y-6 mt-6">
+              {renderSectionContent("profile")}
+            </TabsContent>
+            <TabsContent value="notes" className="space-y-6 mt-6">
+              {renderSectionContent("notes")}
+            </TabsContent>
+            <TabsContent value="documents" className="space-y-6 mt-6">
+              {renderSectionContent("documents")}
+            </TabsContent>
+            <TabsContent value="bookings" className="space-y-6 mt-6">
+              {renderSectionContent("bookings")}
+            </TabsContent>
+            <TabsContent value="scorecard" className="space-y-6 mt-6">
+              {renderSectionContent("scorecard")}
+            </TabsContent>
+            <TabsContent value="market-access" className="space-y-6 mt-6">
+              {renderSectionContent("market-access")}
+            </TabsContent>
+            <TabsContent value="calendar" className="space-y-6 mt-6">
+              {renderSectionContent("calendar")}
+            </TabsContent>
+          </Tabs>
+        </div>
 
-              <TabsContent value="profile" className="space-y-6 mt-6">
-                {!isEditingProfile && (
-                  <div className="flex justify-end">
-                    <Button variant="outline" size="sm" onClick={startEditingProfile} data-testid="button-edit-profile">
-                      <Pencil className="h-4 w-4 mr-1" />
-                      Edit Profile
-                    </Button>
-                  </div>
-                )}
-
-                {isEditingProfile ? (
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="flex items-center gap-2">
-                        <Pencil className="h-5 w-5" />
-                        Edit Trader Profile
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-6">
-                      <div>
-                        <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wide">Business Information</p>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                          <div>
-                            <Label className="text-xs text-muted-foreground">Business Name *</Label>
-                            <Input value={profileEditForm.businessName || ''} onChange={(e) => setProfileEditForm({...profileEditForm, businessName: e.target.value})} autoComplete="organization" data-testid="input-edit-business-name" />
-                          </div>
-                          <div>
-                            <Label className="text-xs text-muted-foreground">Category</Label>
-                            <Input value={profileEditForm.category || ''} onChange={(e) => setProfileEditForm({...profileEditForm, category: e.target.value})} autoComplete="off" data-testid="input-edit-category" />
-                          </div>
-                        </div>
-                        <div className="mt-4">
-                          <Label className="text-xs text-muted-foreground">Business Description</Label>
-                          <Textarea value={profileEditForm.description || ''} onChange={(e) => setProfileEditForm({...profileEditForm, description: e.target.value})} className="min-h-[80px]" autoComplete="off" data-testid="input-edit-description" />
-                        </div>
-                      </div>
-
-                      <Separator />
-
-                      <div>
-                        <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wide">Contact Information</p>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                          <div>
-                            <Label className="text-xs text-muted-foreground">Primary Contact *</Label>
-                            <Input value={profileEditForm.contactName || ''} onChange={(e) => setProfileEditForm({...profileEditForm, contactName: e.target.value})} autoComplete="name" data-testid="input-edit-contact-name" />
-                          </div>
-                          <div>
-                            <Label className="text-xs text-muted-foreground">Email *</Label>
-                            <Input type="email" value={profileEditForm.email || ''} onChange={(e) => setProfileEditForm({...profileEditForm, email: e.target.value})} autoComplete="email" data-testid="input-edit-email" />
-                          </div>
-                          <div>
-                            <Label className="text-xs text-muted-foreground">Phone</Label>
-                            <Input value={profileEditForm.phone || ''} onChange={(e) => setProfileEditForm({...profileEditForm, phone: e.target.value})} autoComplete="tel" data-testid="input-edit-phone" />
-                          </div>
-                        </div>
-
-                        {(profileEditForm.contactNames?.length > 1 || profileEditForm.emails?.length > 1 || profileEditForm.phones?.length > 1) && (
-                          <div className="mt-4 pt-3 border-t">
-                            <p className="text-xs text-muted-foreground mb-2">Additional Contacts</p>
-                            {Array.from({ length: Math.max((profileEditForm.contactNames?.length || 1) - 1, 0) }, (_, i) => {
-                              const idx = i + 1;
-                              return (
-                                <div key={idx} className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-3">
-                                  <div>
-                                    <Label className="text-xs text-muted-foreground">Name</Label>
-                                    <Input value={profileEditForm.contactNames?.[idx] || ''} onChange={(e) => {
-                                      const updated = [...(profileEditForm.contactNames || [])];
-                                      updated[idx] = e.target.value;
-                                      setProfileEditForm({...profileEditForm, contactNames: updated});
-                                    }} autoComplete="name" data-testid={`input-edit-additional-name-${i}`} />
-                                  </div>
-                                  <div>
-                                    <Label className="text-xs text-muted-foreground">Email</Label>
-                                    <Input value={profileEditForm.emails?.[idx] || ''} onChange={(e) => {
-                                      const updated = [...(profileEditForm.emails || [])];
-                                      updated[idx] = e.target.value;
-                                      setProfileEditForm({...profileEditForm, emails: updated});
-                                    }} autoComplete="email" data-testid={`input-edit-additional-email-${i}`} />
-                                  </div>
-                                  <div>
-                                    <Label className="text-xs text-muted-foreground">Phone</Label>
-                                    <Input value={profileEditForm.phones?.[idx] || ''} onChange={(e) => {
-                                      const updated = [...(profileEditForm.phones || [])];
-                                      updated[idx] = e.target.value;
-                                      setProfileEditForm({...profileEditForm, phones: updated});
-                                    }} autoComplete="tel" data-testid={`input-edit-additional-phone-${i}`} />
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-
-                      <Separator />
-
-                      <div>
-                        <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wide">Online Presence</p>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                          <div>
-                            <Label className="text-xs text-muted-foreground">Website</Label>
-                            <Input value={profileEditForm.websiteUrl || ''} onChange={(e) => setProfileEditForm({...profileEditForm, websiteUrl: e.target.value})} autoComplete="url" data-testid="input-edit-website" />
-                          </div>
-                          <div>
-                            <Label className="text-xs text-muted-foreground">Instagram</Label>
-                            <Input value={profileEditForm.instagram || ''} onChange={(e) => setProfileEditForm({...profileEditForm, instagram: e.target.value})} autoComplete="off" data-testid="input-edit-instagram" />
-                          </div>
-                          <div>
-                            <Label className="text-xs text-muted-foreground">Facebook</Label>
-                            <Input value={profileEditForm.facebook || ''} onChange={(e) => setProfileEditForm({...profileEditForm, facebook: e.target.value})} autoComplete="off" data-testid="input-edit-facebook" />
-                          </div>
-                        </div>
-                      </div>
-
-                      <Separator />
-
-                      <div>
-                        <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wide">Food & Menu</p>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                          <div>
-                            <Label className="text-xs text-muted-foreground">Food Specialization</Label>
-                            <Input value={profileEditForm.foodSpecialization || ''} onChange={(e) => setProfileEditForm({...profileEditForm, foodSpecialization: e.target.value})} autoComplete="off" data-testid="input-edit-food-specialization" />
-                          </div>
-                          <div>
-                            <Label className="text-xs text-muted-foreground">Dietary Options</Label>
-                            <div className="flex flex-wrap gap-2 mt-1">
-                              {['vegan', 'vegetarian', 'gluten-free', 'halal', 'kosher', 'dairy-free', 'nut-free'].map(opt => (
-                                <label key={opt} className="flex items-center gap-1.5 text-sm">
-                                  <Checkbox checked={(profileEditForm.dietaryOptions || []).includes(opt)} onCheckedChange={(checked) => {
-                                    const current = profileEditForm.dietaryOptions || [];
-                                    setProfileEditForm({...profileEditForm, dietaryOptions: checked ? [...current, opt] : current.filter((o: string) => o !== opt)});
-                                  }} />
-                                  <span className="capitalize">{opt}</span>
-                                </label>
-                              ))}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-
-                      <Separator />
-
-                      <div>
-                        <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wide">Operational Requirements</p>
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-                          <div>
-                            <Label className="text-xs text-muted-foreground">Stall Size</Label>
-                            <Select value={profileEditForm.stallSize || ''} onValueChange={(v) => setProfileEditForm({...profileEditForm, stallSize: v})}>
-                              <SelectTrigger data-testid="select-edit-stall-size">
-                                <SelectValue placeholder="Select size" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="small">Small (2m x 2m)</SelectItem>
-                                <SelectItem value="medium">Medium (3m x 3m)</SelectItem>
-                                <SelectItem value="large">Large (4m x 3m)</SelectItem>
-                                <SelectItem value="extra-large">Extra Large (6m x 3m)</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div>
-                            <Label className="text-xs text-muted-foreground">Power Requirements</Label>
-                            <Select value={profileEditForm.powerRequirements || ''} onValueChange={(v) => setProfileEditForm({...profileEditForm, powerRequirements: v})}>
-                              <SelectTrigger data-testid="select-edit-power">
-                                <SelectValue placeholder="Select power" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="none">No power needed</SelectItem>
-                                <SelectItem value="0-500w">0-500W</SelectItem>
-                                <SelectItem value="500-1000w">500W-1kW</SelectItem>
-                                <SelectItem value="1000-2000w">1kW-2kW</SelectItem>
-                                <SelectItem value="2000w+">2kW+</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div>
-                            <Label className="text-xs text-muted-foreground">Vehicle Dimensions</Label>
-                            <Input value={profileEditForm.vehicleDimensions || ''} onChange={(e) => setProfileEditForm({...profileEditForm, vehicleDimensions: e.target.value})} autoComplete="off" data-testid="input-edit-vehicle-dimensions" />
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-6 mt-4">
-                          <label className="flex items-center gap-2 text-sm">
-                            <Switch checked={profileEditForm.waterRequired || false} onCheckedChange={(c) => setProfileEditForm({...profileEditForm, waterRequired: c})} />
-                            Water Required
-                          </label>
-                          <label className="flex items-center gap-2 text-sm">
-                            <Switch checked={profileEditForm.gasUsage || false} onCheckedChange={(c) => setProfileEditForm({...profileEditForm, gasUsage: c})} />
-                            Gas Usage
-                          </label>
-                        </div>
-                      </div>
-
-                      <Separator />
-
-                      <div>
-                        <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wide">Experience & Standards</p>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                          <div>
-                            <Label className="text-xs text-muted-foreground">Experience</Label>
-                            <Textarea value={profileEditForm.experience || ''} onChange={(e) => setProfileEditForm({...profileEditForm, experience: e.target.value})} className="min-h-[60px]" autoComplete="off" data-testid="input-edit-experience" />
-                          </div>
-                          <div>
-                            <Label className="text-xs text-muted-foreground">Preferred Trading Dates</Label>
-                            <Select value={profileEditForm.tradingDates || ''} onValueChange={(v) => setProfileEditForm({...profileEditForm, tradingDates: v})}>
-                              <SelectTrigger data-testid="select-edit-trading-dates">
-                                <SelectValue placeholder="Select preference" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="regular">Regular weekly trading</SelectItem>
-                                <SelectItem value="one-off">One-off dates only</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                        </div>
-                        <div className="mt-4">
-                          <Label className="text-xs text-muted-foreground">Quality Standards</Label>
-                          <div className="flex flex-wrap gap-2 mt-1">
-                            {['Organic or Biodynamic', 'Free-range', 'RSPCA Freedom Food Certified', 'Sustainable/MSC Fish', 'Fair Trade Certified'].map(std => (
-                              <label key={std} className="flex items-center gap-1.5 text-sm">
-                                <Checkbox checked={(profileEditForm.qualityStandards || []).includes(std)} onCheckedChange={(checked) => {
-                                  const current = profileEditForm.qualityStandards || [];
-                                  setProfileEditForm({...profileEditForm, qualityStandards: checked ? [...current, std] : current.filter((s: string) => s !== std)});
-                                }} />
-                                {std}
-                              </label>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-
-                      <Separator />
-
-                      <div>
-                        <Label className="text-xs text-muted-foreground">Trader Notes</Label>
-                        <Textarea value={profileEditForm.notes || ''} onChange={(e) => setProfileEditForm({...profileEditForm, notes: e.target.value})} className="min-h-[60px]" autoComplete="off" data-testid="input-edit-notes" />
-                      </div>
-
-                      <div className="flex gap-2 justify-end">
-                        <Button variant="outline" onClick={() => setIsEditingProfile(false)} data-testid="button-cancel-edit-profile">
-                          <X className="h-4 w-4 mr-1" />
-                          Cancel
-                        </Button>
-                        <Button onClick={saveProfileEdit} disabled={savingProfile} data-testid="button-save-edit-profile">
-                          {savingProfile ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Save className="h-4 w-4 mr-1" />}
-                          Save Changes
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ) : (
-                <>
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <User className="h-5 w-5" />
-                      Business Information
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    {trader.logoUrl && (
-                      <div className="flex items-center gap-4 mb-4">
-                        <img 
-                          src={trader.logoUrl} 
-                          alt={`${trader.businessName} logo`} 
-                          className="h-20 w-20 rounded-lg object-cover border"
-                          data-testid="img-trader-logo"
-                        />
-                      </div>
-                    )}
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div data-testid="text-business-name">
-                        <p className="text-xs text-muted-foreground mb-1">Business Name</p>
-                        <p className="text-sm font-medium">{trader.businessName}</p>
-                      </div>
-                      <div data-testid="text-category">
-                        <p className="text-xs text-muted-foreground mb-1">Category</p>
-                        <p className="text-sm font-medium">{trader.category}</p>
-                      </div>
-                    </div>
-
-                    {trader.primaryTag && (
-                      <div data-testid="text-trader-tags" className="space-y-2">
-                        <p className="text-xs text-muted-foreground mb-1">Tags</p>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <Badge
-                            variant="outline"
-                            className={cn(
-                              "text-xs border",
-                              trader.primaryTag === 'produce' && "bg-green-50 text-green-800 border-green-300",
-                              trader.primaryTag === 'food' && "bg-amber-50 text-amber-800 border-amber-300",
-                              trader.primaryTag === 'crafts' && "bg-purple-50 text-purple-800 border-purple-300",
-                            )}
-                          >
-                            {PRIMARY_TAG_LABELS[trader.primaryTag as PrimaryTag] || trader.primaryTag}
-                          </Badge>
-                          {trader.subTags && (() => {
-                            try {
-                              const parsed: Record<string, string[]> = JSON.parse(trader.subTags);
-                              const allTags = Object.values(parsed).flat();
-                              return allTags.map((tag) => (
-                                <Badge key={tag} variant="secondary" className="text-xs" data-testid={`badge-sub-tag-${tag.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase()}`}>
-                                  {tag}
-                                </Badge>
-                              ));
-                            } catch {
-                              return null;
-                            }
-                          })()}
-                        </div>
-                      </div>
-                    )}
-
-                    {trader.description && (
-                      <div data-testid="text-description">
-                        <p className="text-xs text-muted-foreground mb-1">Business Description</p>
-                        <p className="text-sm">{trader.description}</p>
-                      </div>
-                    )}
-
-                    <Separator />
-
-                    <div>
-                      <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wide">Contact Information</p>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div className="flex items-start gap-2" data-testid="text-contact-name">
-                          <Users className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
-                          <div>
-                            <p className="text-xs text-muted-foreground">Primary Contact</p>
-                            <p className="text-sm font-medium">{trader.contactName}</p>
-                          </div>
-                        </div>
-                        <div className="flex items-start gap-2" data-testid="text-email">
-                          <Mail className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
-                          <div>
-                            <p className="text-xs text-muted-foreground">Email</p>
-                            <a href={`mailto:${trader.email}`} className="text-sm font-medium text-primary hover:underline break-all">{trader.email}</a>
-                          </div>
-                        </div>
-                        <div className="flex items-start gap-2" data-testid="text-phone">
-                          <Phone className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
-                          <div>
-                            <p className="text-xs text-muted-foreground">Phone</p>
-                            <p className="text-sm font-medium">{trader.phone || 'Not provided'}</p>
-                          </div>
-                        </div>
-                      </div>
-
-                      {(() => {
-                        const maxLen = Math.max(
-                          trader.contactNames?.length || 0,
-                          trader.emails?.length || 0,
-                          trader.phones?.length || 0
-                        );
-                        if (maxLen === 0) return null;
-                        return (
-                          <div className="mt-4 pt-3 border-t">
-                            <p className="text-xs text-muted-foreground mb-2">Additional Contacts</p>
-                            <div className="space-y-2">
-                              {Array.from({ length: maxLen }, (_, i) => (
-                                <div key={`contact-${i}`} className="flex flex-col gap-0.5 text-sm" data-testid={`text-additional-contact-${i}`}>
-                                  {trader.contactNames?.[i] && <span className="font-medium">{trader.contactNames[i]}</span>}
-                                  {trader.emails?.[i] && (
-                                    <a href={`mailto:${trader.emails[i]}`} className="text-primary hover:underline">{trader.emails[i]}</a>
-                                  )}
-                                  {trader.phones?.[i] && <span className="text-muted-foreground">{trader.phones[i]}</span>}
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        );
-                      })()}
-                    </div>
-
-                    {(trader.websiteUrl || trader.instagram || trader.facebook) && (
-                      <>
-                        <Separator />
-                        <div>
-                          <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wide">Online Presence</p>
-                          <div className="flex flex-wrap gap-3">
-                            {trader.websiteUrl && (
-                              <a 
-                                href={trader.websiteUrl.startsWith('http') ? trader.websiteUrl : `https://${trader.websiteUrl}`} 
-                                target="_blank" 
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
-                                data-testid="link-website"
-                              >
-                                <Globe className="h-4 w-4" />
-                                {trader.websiteUrl}
-                              </a>
-                            )}
-                            {trader.instagram && (
-                              <a 
-                                href={`https://instagram.com/${trader.instagram.replace('@', '')}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
-                                data-testid="link-instagram"
-                              >
-                                <Instagram className="h-4 w-4" />
-                                {trader.instagram}
-                              </a>
-                            )}
-                            {trader.facebook && (
-                              <a 
-                                href={trader.facebook.startsWith('http') ? trader.facebook : `https://facebook.com/${trader.facebook}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
-                                data-testid="link-facebook"
-                              >
-                                <Facebook className="h-4 w-4" />
-                                {trader.facebook}
-                              </a>
-                            )}
-                          </div>
-                        </div>
-                      </>
-                    )}
-
-                    {trader.markets && trader.markets.length > 0 && (
-                      <>
-                        <Separator />
-                        <div data-testid="text-markets">
-                          <p className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wide">Registered Markets</p>
-                          <div className="flex flex-wrap gap-1.5">
-                            {trader.markets.map((market, i) => (
-                              <Badge key={i} variant="secondary" className="text-xs">{market}</Badge>
-                            ))}
-                          </div>
-                        </div>
-                      </>
-                    )}
-
-                    {trader.notes && (
-                      <>
-                        <Separator />
-                        <div data-testid="text-trader-notes">
-                          <p className="text-xs font-medium text-muted-foreground mb-1 uppercase tracking-wide">Trader Notes</p>
-                          <p className="text-sm">{trader.notes}</p>
-                        </div>
-                      </>
-                    )}
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <UtensilsCrossed className="h-5 w-5" />
-                      Food & Menu
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div data-testid="text-food-specialization">
-                        <p className="text-xs text-muted-foreground mb-1">Food Specialization</p>
-                        <p className="text-sm font-medium">{trader.foodSpecialization || 'Not specified'}</p>
-                      </div>
-                      <div data-testid="text-dietary-options">
-                        <p className="text-xs text-muted-foreground mb-1">Dietary Options</p>
-                        {trader.dietaryOptions && trader.dietaryOptions.length > 0 ? (
-                          <div className="flex flex-wrap gap-1.5">
-                            {trader.dietaryOptions.map((option, i) => (
-                              <Badge key={i} variant="secondary" className="text-xs">{option}</Badge>
-                            ))}
-                          </div>
-                        ) : (
-                          <p className="text-sm text-muted-foreground">None specified</p>
-                        )}
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <Truck className="h-5 w-5" />
-                      Operational Requirements
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-                      <div className="flex items-start gap-2" data-testid="text-stall-size">
-                        <Ruler className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
-                        <div>
-                          <p className="text-xs text-muted-foreground">Stall Size</p>
-                          <p className="text-sm font-medium capitalize">{trader.stallSize || 'Not specified'}</p>
-                        </div>
-                      </div>
-                      <div className="flex items-start gap-2" data-testid="text-power">
-                        <Zap className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
-                        <div>
-                          <p className="text-xs text-muted-foreground">Power</p>
-                          <p className="text-sm font-medium">{trader.powerRequirements || 'Not specified'}</p>
-                        </div>
-                      </div>
-                      <div className="flex items-start gap-2" data-testid="text-water">
-                        <Droplets className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
-                        <div>
-                          <p className="text-xs text-muted-foreground">Water Required</p>
-                          <p className="text-sm font-medium">{trader.waterRequired ? 'Yes' : 'No'}</p>
-                        </div>
-                      </div>
-                      <div className="flex items-start gap-2" data-testid="text-gas">
-                        <Flame className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
-                        <div>
-                          <p className="text-xs text-muted-foreground">Gas Usage</p>
-                          <p className="text-sm font-medium">{trader.gasUsage ? 'Yes' : 'No'}</p>
-                        </div>
-                      </div>
-                      <div className="flex items-start gap-2 col-span-2" data-testid="text-vehicle">
-                        <Truck className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
-                        <div>
-                          <p className="text-xs text-muted-foreground">Vehicle Dimensions</p>
-                          <p className="text-sm font-medium">{trader.vehicleDimensions || 'Not specified'}</p>
-                        </div>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <Star className="h-5 w-5" />
-                      Experience & Standards
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div data-testid="text-experience">
-                        <p className="text-xs text-muted-foreground mb-1">Experience</p>
-                        <p className="text-sm">{trader.experience || 'Not provided'}</p>
-                      </div>
-                      <div data-testid="text-trading-dates">
-                        <p className="text-xs text-muted-foreground mb-1">Preferred Trading Dates</p>
-                        <p className="text-sm">{trader.tradingDates || 'Not specified'}</p>
-                      </div>
-                    </div>
-                    <div data-testid="text-quality-standards">
-                      <p className="text-xs text-muted-foreground mb-1">Quality Standards</p>
-                      {trader.qualityStandards && trader.qualityStandards.length > 0 ? (
-                        <div className="flex flex-wrap gap-1.5">
-                          {trader.qualityStandards.map((standard, i) => (
-                            <Badge key={i} variant="outline" className="text-xs">{standard}</Badge>
-                          ))}
-                        </div>
-                      ) : (
-                        <p className="text-sm text-muted-foreground">None specified</p>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-                </>
-                )}
-              </TabsContent>
-
-              <TabsContent value="notes" className="space-y-4 mt-6">
-                <Card>
-                  <CardHeader className="flex flex-row items-center justify-between space-y-0">
-                    <div>
-                      <CardTitle>Internal Notes</CardTitle>
-                      <CardDescription>Add and review notes about this trader. Only organisers and market managers can see these.</CardDescription>
-                    </div>
-                    <Button 
-                      variant="outline" 
-                      onClick={() => setNoteDialogOpen(true)}
-                      data-testid="button-add-note"
-                    >
-                      <Plus className="h-4 w-4 mr-2" /> Add Note
-                    </Button>
-                  </CardHeader>
-                  <CardContent>
-                    {traderNotes.length === 0 ? (
-                      <div className="text-center py-8">
-                        <FileText className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-                        <p className="text-sm text-muted-foreground">No notes added for this trader yet.</p>
-                        <p className="text-xs text-muted-foreground mt-1">Click "Add Note" to create the first one.</p>
-                      </div>
-                    ) : (
-                      <div className="space-y-4" data-testid="notes-timeline">
-                        {traderNotes.map((note) => (
-                          <div key={note.id} className="border-l-2 border-primary/20 pl-4 py-2" data-testid={`note-${note.id}`}>
-                            <div className="flex items-center gap-2 mb-1.5">
-                              <Badge variant="secondary" className="text-xs px-2 py-0.5">
-                                {note.authorRole === 'market_manager' ? 'Market Manager' : 'Organiser'}
-                              </Badge>
-                              <span className="text-xs text-muted-foreground">
-                                {note.authorName} &middot; {new Date(note.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                              </span>
-                            </div>
-                            <p className="text-sm">{note.content}</p>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              </TabsContent>
-
-              <TabsContent value="documents" className="space-y-6 mt-6">
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Compliance Status</CardTitle>
-                    <CardDescription>Overview of document compliance</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
-                      <div className="text-center p-3 bg-muted/50 rounded-lg">
-                        <div className="text-2xl font-bold">{stats.total}</div>
-                        <div className="text-xs text-muted-foreground">Total Required</div>
-                      </div>
-                      <div className="text-center p-3 bg-emerald-50 rounded-lg">
-                        <div className="text-2xl font-bold text-emerald-600">{stats.approved}</div>
-                        <div className="text-xs text-emerald-600">Approved</div>
-                      </div>
-                      <div className="text-center p-3 bg-blue-50 rounded-lg">
-                        <div className="text-2xl font-bold text-blue-600">{stats.pending}</div>
-                        <div className="text-xs text-blue-600">Pending</div>
-                      </div>
-                      <div className="text-center p-3 bg-red-50 rounded-lg">
-                        <div className="text-2xl font-bold text-red-600">{stats.rejected}</div>
-                        <div className="text-xs text-red-600">Rejected</div>
-                      </div>
-                      <div className="text-center p-3 bg-amber-50 rounded-lg">
-                        <div className="text-2xl font-bold text-amber-600">{stats.missing}</div>
-                        <div className="text-xs text-amber-600">Missing</div>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Required Documents</CardTitle>
-                    <CardDescription>Review and approve or reject uploaded documents</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    {allDocumentTypes.map((docType) => {
-                      const doc = getDocumentByType(docType);
-                      const isReviewing = reviewingDocId === doc?.id;
-                      
-                      const getDocExpiryStyle = (expiryDate: string | null | undefined) => {
-                        if (!expiryDate) return null;
-                        const expiry = new Date(expiryDate);
-                        const now = new Date();
-                        expiry.setHours(0, 0, 0, 0);
-                        now.setHours(0, 0, 0, 0);
-                        const daysLeft = Math.floor((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-                        if (daysLeft <= 0) return { bg: 'bg-red-50 border-red-200', textClass: 'text-red-600', label: 'Expired' };
-                        if (daysLeft <= 30) return { bg: 'bg-orange-50 border-orange-200', textClass: 'text-orange-600', label: `Expires in ${daysLeft} day${daysLeft === 1 ? '' : 's'}` };
-                        return null;
-                      };
-                      const expiryStyle = doc ? getDocExpiryStyle(doc.expiryDate) : null;
-                      
-                      return (
-                        <div 
-                          key={docType}
-                          className={`flex flex-col sm:flex-row sm:items-center justify-between p-4 border rounded-lg gap-4 ${expiryStyle ? expiryStyle.bg : ''}`}
-                          data-testid={`organiser-document-${docType}`}
-                        >
-                          <div className="flex items-start gap-3">
-                            <div className="p-2 bg-muted rounded-md mt-1">
-                              <FileText className="h-5 w-5 text-foreground/70" />
-                            </div>
-                            <div>
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <h4 className="font-medium">
-                                {DOCUMENT_TYPE_LABELS[docType] || docType.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
-                              </h4>
-                                {doc ? (
-                                  doc.status !== 'expired' && (
-                                  <Badge 
-                                    variant="outline" 
-                                    className={
-                                      doc.status === 'approved' 
-                                        ? 'bg-emerald-50 text-emerald-600 border-emerald-200' 
-                                        : doc.status === 'rejected'
-                                        ? 'bg-red-50 text-red-600 border-red-200'
-                                        : 'bg-blue-50 text-blue-600 border-blue-200'
-                                    }
-                                  >
-                                    {doc.status === 'approved' && <CheckCircle2 className="h-3 w-3 mr-1" />}
-                                    {doc.status === 'rejected' && <XCircle className="h-3 w-3 mr-1" />}
-                                    {doc.status === 'pending' && <AlertTriangle className="h-3 w-3 mr-1" />}
-                                    {doc.status.charAt(0).toUpperCase() + doc.status.slice(1)}
-                                  </Badge>
-                                  )
-                                ) : (
-                                  <Badge variant="outline" className="bg-amber-50 text-amber-600 border-amber-200">
-                                    Not Uploaded
-                                  </Badge>
-                                )}
-                                {expiryStyle && (
-                                  <Badge variant="outline" className={`${expiryStyle.textClass} border-current`}>
-                                    <AlertTriangle className="h-3 w-3 mr-1" />
-                                    {expiryStyle.label}
-                                  </Badge>
-                                )}
-                              </div>
-                              {doc && (
-                                <div className="text-xs text-muted-foreground mt-1 space-y-0.5">
-                                  <p>File: {doc.fileName}</p>
-                                  {doc.expiryDate && <p className={expiryStyle ? expiryStyle.textClass : ''}>Expires: {doc.expiryDate}</p>}
-                                  {doc.reviewNotes && (
-                                    <p className={doc.status === 'rejected' ? 'text-red-600' : ''}>
-                                      Notes: {doc.reviewNotes}
-                                    </p>
-                                  )}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                          <div className="flex flex-wrap gap-2">
-                            {doc && doc.status === 'pending' && (
-                              <>
-                                <Button 
-                                  size="sm" 
-                                  variant="outline"
-                                  className="text-emerald-600 hover:bg-emerald-50"
-                                  onClick={() => openReviewDialog(doc, 'approved')}
-                                  disabled={isReviewing}
-                                  data-testid={`approve-document-${docType}`}
-                                >
-                                  <CheckCircle2 className="h-4 w-4 mr-1" />
-                                  Approve
-                                </Button>
-                                <Button 
-                                  size="sm" 
-                                  variant="outline"
-                                  className="text-red-600 hover:bg-red-50"
-                                  onClick={() => openReviewDialog(doc, 'rejected')}
-                                  disabled={isReviewing}
-                                  data-testid={`reject-document-${docType}`}
-                                >
-                                  <XCircle className="h-4 w-4 mr-1" />
-                                  Reject
-                                </Button>
-                              </>
-                            )}
-                            {doc && doc.fileUrl && (
-                              <>
-                                <Button 
-                                  size="sm" 
-                                  variant="ghost"
-                                  onClick={() => window.open(doc.fileUrl, '_blank')}
-                                  data-testid={`view-document-${docType}`}
-                                >
-                                  <ExternalLink className="h-4 w-4 mr-1" />
-                                  View
-                                </Button>
-                                <Button 
-                                  size="sm" 
-                                  variant="ghost"
-                                  onClick={() => {
-                                    const link = document.createElement('a');
-                                    link.href = doc.fileUrl;
-                                    link.download = doc.fileName;
-                                    link.click();
-                                  }}
-                                  data-testid={`download-document-${docType}`}
-                                >
-                                  <Download className="h-4 w-4 mr-1" />
-                                  Download
-                                </Button>
-                              </>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </CardContent>
-                </Card>
-              </TabsContent>
-
-              <TabsContent value="bookings" className="mt-6">
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Recent Bookings</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-sm text-muted-foreground text-center py-4">No booking history yet.</p>
-                  </CardContent>
-                </Card>
-              </TabsContent>
-
-              <TabsContent value="scorecard" className="space-y-6 mt-6">
-                {scorecardSummary ? (
-                  <>
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <div className={`text-3xl font-bold ${getScorecardScoreColor(scorecardSummary.overallScore)}`} data-testid="text-scorecard-overall-score">
-                          {scorecardSummary.overallScore > 0 ? scorecardSummary.overallScore.toFixed(1) : "-"}
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium text-slate-700">Overall Score</p>
-                          <p className="text-xs text-slate-500">out of 5.0</p>
-                        </div>
-                      </div>
-                      <div className="flex gap-2 flex-wrap">
-                        <Button
-                          size="sm"
-                          className="bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700"
-                          onClick={() => setShowScorecardFeedbackDialog(true)}
-                          data-testid="button-scorecard-add-feedback"
-                        >
-                          <Star className="h-4 w-4 mr-2" />
-                          Add Rating
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setShowScorecardNoteDialog(true)}
-                          data-testid="button-scorecard-add-note"
-                        >
-                          <Plus className="h-4 w-4 mr-2" />
-                          Add Note
-                        </Button>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                      <Card className="border-0 shadow-lg shadow-slate-200/50 overflow-hidden">
-                        <CardHeader className="pb-2">
-                          <CardTitle className="text-sm font-medium flex items-center gap-2">
-                            <UserCheck className="h-4 w-4 text-blue-600 shrink-0" />
-                            <span className="truncate">Attendance</span>
-                          </CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                          {scorecardSummary.attendance.total > 0 ? (
-                            <div className="space-y-3">
-                              <div className="flex items-end gap-1 flex-wrap">
-                                <p className={`text-2xl sm:text-3xl font-bold ${scorecardSummary.attendance.rate >= 80 ? "text-emerald-600" : scorecardSummary.attendance.rate >= 60 ? "text-amber-600" : "text-red-600"}`} data-testid="text-scorecard-attendance-rate">
-                                  {scorecardSummary.attendance.rate}%
-                                </p>
-                                <p className="text-xs sm:text-sm text-slate-500 pb-1">attendance rate</p>
-                              </div>
-                              <Progress value={scorecardSummary.attendance.rate} className="h-2" />
-                              <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                                <div>
-                                  <p className="font-semibold text-emerald-600" data-testid="text-scorecard-ontime">{scorecardSummary.attendance.onTime}</p>
-                                  <p className="text-slate-500">On Time</p>
-                                </div>
-                                <div>
-                                  <p className="font-semibold text-amber-600" data-testid="text-scorecard-late">{scorecardSummary.attendance.late}</p>
-                                  <p className="text-slate-500">Late</p>
-                                </div>
-                                <div>
-                                  <p className="font-semibold text-red-600" data-testid="text-scorecard-noshow">{scorecardSummary.attendance.noShow}</p>
-                                  <p className="text-slate-500">No Show</p>
-                                </div>
-                              </div>
-                            </div>
-                          ) : (
-                            <p className="text-sm text-slate-400 py-4">No attendance data yet</p>
-                          )}
-                        </CardContent>
-                      </Card>
-
-                      <Card className="border-0 shadow-lg shadow-slate-200/50 overflow-hidden">
-                        <CardHeader className="pb-2">
-                          <CardTitle className="text-sm font-medium flex items-center gap-2">
-                            <Shield className="h-4 w-4 text-violet-600 shrink-0" />
-                            <span className="truncate">Document Compliance</span>
-                          </CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                          {scorecardSummary.compliance.total > 0 ? (
-                            <div className="space-y-3">
-                              <div className="flex items-end gap-1 flex-wrap">
-                                <p className={`text-2xl sm:text-3xl font-bold ${scorecardSummary.compliance.rate >= 80 ? "text-emerald-600" : scorecardSummary.compliance.rate >= 60 ? "text-amber-600" : "text-red-600"}`} data-testid="text-scorecard-compliance-rate">
-                                  {scorecardSummary.compliance.rate}%
-                                </p>
-                                <p className="text-xs sm:text-sm text-slate-500 pb-1">approved</p>
-                              </div>
-                              <Progress value={scorecardSummary.compliance.rate} className="h-2" />
-                              <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                                <div>
-                                  <p className="font-semibold text-emerald-600">{scorecardSummary.compliance.approved}</p>
-                                  <p className="text-slate-500">Approved</p>
-                                </div>
-                                <div>
-                                  <p className="font-semibold text-red-600">{scorecardSummary.compliance.expired}</p>
-                                  <p className="text-slate-500">Expired</p>
-                                </div>
-                                <div>
-                                  <p className="font-semibold text-slate-600">{scorecardSummary.compliance.total}</p>
-                                  <p className="text-slate-500">Total</p>
-                                </div>
-                              </div>
-                            </div>
-                          ) : (
-                            <p className="text-sm text-slate-400 py-4">No documents uploaded</p>
-                          )}
-                        </CardContent>
-                      </Card>
-
-                      <Card className="border-0 shadow-lg shadow-slate-200/50 overflow-hidden">
-                        <CardHeader className="pb-2">
-                          <CardTitle className="text-sm font-medium flex items-center gap-2">
-                            <Star className="h-4 w-4 text-amber-500 shrink-0" />
-                            <span className="truncate">Feedback Ratings</span>
-                          </CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                          {scorecardSummary.feedback.count > 0 ? (
-                            <div className="space-y-3">
-                              <div className="space-y-2">
-                                <div className="flex items-center justify-between">
-                                  <span className="text-xs text-slate-500">Attitude</span>
-                                  <ScorecardDisplayStars rating={scorecardSummary.feedback.avgAttitude} />
-                                </div>
-                                <div className="flex items-center justify-between">
-                                  <span className="text-xs text-slate-500">Presentation</span>
-                                  <ScorecardDisplayStars rating={scorecardSummary.feedback.avgPresentation} />
-                                </div>
-                                <div className="flex items-center justify-between">
-                                  <span className="text-xs text-slate-500">Market Rules</span>
-                                  <ScorecardDisplayStars rating={scorecardSummary.feedback.avgRules} />
-                                </div>
-                                <div className="flex items-center justify-between">
-                                  <span className="text-xs text-slate-500">Overall Quality</span>
-                                  <ScorecardDisplayStars rating={scorecardSummary.feedback.avgOverallQuality} />
-                                </div>
-                                <div className="flex items-center justify-between">
-                                  <span className="text-xs text-slate-500">Produce</span>
-                                  <ScorecardDisplayStars rating={scorecardSummary.feedback.avgProduce} />
-                                </div>
-                              </div>
-                              <p className="text-xs text-slate-400">{scorecardSummary.feedback.count} review{scorecardSummary.feedback.count !== 1 ? 's' : ''} total</p>
-                            </div>
-                          ) : (
-                            <p className="text-sm text-slate-400 py-4">No feedback yet</p>
-                          )}
-                        </CardContent>
-                      </Card>
-                    </div>
-
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                      <Card className="border-0 shadow-lg shadow-slate-200/50">
-                        <CardHeader>
-                          <CardTitle className="text-lg flex items-center gap-2">
-                            <MessageSquarePlus className="h-5 w-5 text-violet-600" />
-                            Feedback History
-                          </CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                          {scorecardFeedbackList.length === 0 ? (
-                            <p className="text-sm text-slate-400 py-4">No feedback has been submitted yet</p>
-                          ) : (
-                            <div className="space-y-4">
-                              {scorecardFeedbackList.map((fb) => (
-                                <div key={fb.id} className="border rounded-lg p-3 space-y-2" data-testid={`scorecard-feedback-item-${fb.id}`}>
-                                  <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-2">
-                                      <Badge variant="outline" className="text-xs">
-                                        {fb.submitterRole === "organiser" ? "Organiser" : "Market Manager"}
-                                      </Badge>
-                                      <span className="text-sm font-medium text-slate-700">{fb.submittedBy}</span>
-                                    </div>
-                                    <div className="flex items-center gap-1 text-xs text-slate-400">
-                                      <Clock className="h-3 w-3" />
-                                      {new Date(fb.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
-                                    </div>
-                                  </div>
-                                  {fb.marketId && (
-                                    <p className="text-xs text-slate-500">Market: {getScorecardMarketName(fb.marketId)}</p>
-                                  )}
-                                  <div className="grid grid-cols-3 gap-2 text-xs">
-                                    {fb.attitudeRating && (
-                                      <div>
-                                        <span className="text-slate-500">Attitude</span>
-                                        <div className="flex gap-0.5 mt-0.5">
-                                          {[1,2,3,4,5].map(s => (
-                                            <Star key={s} className={`h-3 w-3 ${s <= fb.attitudeRating! ? "fill-amber-400 text-amber-400" : "text-slate-200"}`} />
-                                          ))}
-                                        </div>
-                                      </div>
-                                    )}
-                                    {fb.presentationRating && (
-                                      <div>
-                                        <span className="text-slate-500">Presentation</span>
-                                        <div className="flex gap-0.5 mt-0.5">
-                                          {[1,2,3,4,5].map(s => (
-                                            <Star key={s} className={`h-3 w-3 ${s <= fb.presentationRating! ? "fill-amber-400 text-amber-400" : "text-slate-200"}`} />
-                                          ))}
-                                        </div>
-                                      </div>
-                                    )}
-                                    {fb.rulesRating && (
-                                      <div>
-                                        <span className="text-slate-500">Rules</span>
-                                        <div className="flex gap-0.5 mt-0.5">
-                                          {[1,2,3,4,5].map(s => (
-                                            <Star key={s} className={`h-3 w-3 ${s <= fb.rulesRating! ? "fill-amber-400 text-amber-400" : "text-slate-200"}`} />
-                                          ))}
-                                        </div>
-                                      </div>
-                                    )}
-                                    {fb.overallQualityRating && (
-                                      <div>
-                                        <span className="text-slate-500">Overall Quality</span>
-                                        <div className="flex gap-0.5 mt-0.5">
-                                          {[1,2,3,4,5].map(s => (
-                                            <Star key={s} className={`h-3 w-3 ${s <= fb.overallQualityRating! ? "fill-amber-400 text-amber-400" : "text-slate-200"}`} />
-                                          ))}
-                                        </div>
-                                      </div>
-                                    )}
-                                    {fb.produceRating && (
-                                      <div>
-                                        <span className="text-slate-500">Produce</span>
-                                        <div className="flex gap-0.5 mt-0.5">
-                                          {[1,2,3,4,5].map(s => (
-                                            <Star key={s} className={`h-3 w-3 ${s <= fb.produceRating! ? "fill-amber-400 text-amber-400" : "text-slate-200"}`} />
-                                          ))}
-                                        </div>
-                                      </div>
-                                    )}
-                                  </div>
-                                  {fb.comment && (
-                                    <p className="text-sm text-slate-600 italic">"{fb.comment}"</p>
-                                  )}
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </CardContent>
-                      </Card>
-
-                      <Card className="border-0 shadow-lg shadow-slate-200/50">
-                        <CardHeader>
-                          <CardTitle className="text-lg flex items-center gap-2">
-                            <Flag className="h-5 w-5 text-blue-600" />
-                            Notes & Flags
-                          </CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                          {scorecardNotes.length === 0 ? (
-                            <p className="text-sm text-slate-400 py-4">No notes have been added yet</p>
-                          ) : (
-                            <div className="space-y-3">
-                              {scorecardNotes.map((note) => (
-                                <div key={note.id} className="border rounded-lg p-3 space-y-2" data-testid={`scorecard-note-item-${note.id}`}>
-                                  <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-2">
-                                      {getScorecardNoteTypeIcon(note.noteType)}
-                                      {getScorecardNoteTypeBadge(note.noteType)}
-                                      <span className="text-sm text-slate-600">by {note.authorName}</span>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                      <span className="text-xs text-slate-400">
-                                        {new Date(note.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
-                                      </span>
-                                      <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        className="h-6 w-6 text-slate-400 hover:text-red-600"
-                                        onClick={() => handleDeleteScorecardNote(note.id)}
-                                        disabled={deletingScorecardNote === note.id}
-                                        data-testid={`button-scorecard-delete-note-${note.id}`}
-                                      >
-                                        <Trash2 className="h-3 w-3" />
-                                      </Button>
-                                    </div>
-                                  </div>
-                                  <p className="text-sm text-slate-700">{note.content}</p>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </CardContent>
-                      </Card>
-                    </div>
-                  </>
-                ) : (
-                  <Card>
-                    <CardContent className="py-8">
-                      <p className="text-sm text-muted-foreground text-center">No scorecard data available yet.</p>
-                    </CardContent>
-                  </Card>
-                )}
-              </TabsContent>
-
-              <TabsContent value="market-access" className="space-y-6 mt-6">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <MapPin className="h-5 w-5" />
-                      Market Access
-                    </CardTitle>
-                    <CardDescription>
-                      Toggle venues on or off to control which events this trader can request spots for.
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    {categories.length === 0 ? (
-                      <p className="text-sm text-muted-foreground text-center py-4">
-                        No market venues configured yet.
-                      </p>
-                    ) : (
-                      <div className="space-y-3">
-                        {categories.map((category) => {
-                          const isAssigned = isCategoryAssigned(category.id);
-                          const isToggling = togglingCategory === category.id;
-                          
-                          return (
-                            <div 
-                              key={category.id} 
-                              className={`flex items-center justify-between p-3 rounded-lg border transition-colors ${
-                                isAssigned ? 'bg-green-50 border-green-200' : 'bg-muted/30'
-                              }`}
-                              data-testid={`category-row-${category.id}`}
-                            >
-                              <div className="flex items-center gap-3 min-w-0">
-                                <div className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
-                                  isAssigned ? 'bg-green-100' : 'bg-muted'
-                                }`}>
-                                  <MapPin className={`h-4 w-4 ${isAssigned ? 'text-green-600' : 'text-muted-foreground'}`} />
-                                </div>
-                                <div className="min-w-0">
-                                  <h4 className="font-medium text-sm truncate">{category.name}</h4>
-                                  {category.location && (
-                                    <p className="text-xs text-muted-foreground truncate">{category.location}</p>
-                                  )}
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-2 shrink-0">
-                                <Switch
-                                  checked={isAssigned}
-                                  onCheckedChange={() => toggleCategoryAccess(category)}
-                                  disabled={isToggling}
-                                  data-testid={`toggle-category-${category.id}`}
-                                />
-                                {isToggling && (
-                                  <Loader2 className="h-4 w-4 animate-spin" />
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              </TabsContent>
-
-              <TabsContent value="calendar" className="space-y-6 mt-6">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <Calendar className="h-5 w-5" />
-                      Market Calendar
-                    </CardTitle>
-                    <CardDescription>
-                      Overview of this trader's market schedule. Green = confirmed, Blue = available (has category access).
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    {calendarLoading ? (
-                      <div className="flex justify-center py-8">
-                        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                      </div>
-                    ) : (
-                      <div>
-                        <div className="flex items-center justify-between mb-4">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              if (calendarMonth === 0) {
-                                setCalendarMonth(11);
-                                setCalendarYear(calendarYear - 1);
-                              } else {
-                                setCalendarMonth(calendarMonth - 1);
-                              }
-                              setCalendarSelectedDate(null);
-                            }}
-                            data-testid="button-calendar-prev"
-                          >
-                            &larr; Prev
-                          </Button>
-                          <h3 className="text-lg font-semibold" data-testid="text-calendar-month">
-                            {new Date(calendarYear, calendarMonth).toLocaleString('default', { month: 'long', year: 'numeric' })}
-                          </h3>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              if (calendarMonth === 11) {
-                                setCalendarMonth(0);
-                                setCalendarYear(calendarYear + 1);
-                              } else {
-                                setCalendarMonth(calendarMonth + 1);
-                              }
-                              setCalendarSelectedDate(null);
-                            }}
-                            data-testid="button-calendar-next"
-                          >
-                            Next &rarr;
-                          </Button>
-                        </div>
-
-                        <div className="grid grid-cols-7 gap-1 mb-2">
-                          {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
-                            <div key={day} className="text-center text-xs font-medium text-muted-foreground py-2">
-                              {day}
-                            </div>
-                          ))}
-                        </div>
-
-                        <div className="grid grid-cols-7 gap-1">
-                          {(() => {
-                            const firstDay = new Date(calendarYear, calendarMonth, 1).getDay();
-                            const daysInMonth = new Date(calendarYear, calendarMonth + 1, 0).getDate();
-                            const cells = [];
-                            
-                            for (let i = 0; i < firstDay; i++) {
-                              cells.push(<div key={`empty-${i}`} className="h-12" />);
-                            }
-                            
-                            for (let day = 1; day <= daysInMonth; day++) {
-                              const dateStr = `${calendarYear}-${String(calendarMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-                              
-                              const confirmedMarkets = calendarInvitations.filter((inv: any) => {
-                                const mDate = inv.date || inv.market?.date;
-                                return mDate === dateStr && (inv.invitationStatus === 'accepted' || inv.status === 'accepted');
-                              });
-                              
-                              const availMarkets = calendarAvailable.filter((m: Market) => m.date === dateStr);
-                              
-                              const hasConfirmed = confirmedMarkets.length > 0;
-                              const hasAvailable = availMarkets.length > 0;
-                              const isSelected = calendarSelectedDate === dateStr;
-                              const isToday = dateStr === new Date().toISOString().split('T')[0];
-                              
-                              cells.push(
-                                <button
-                                  key={day}
-                                  onClick={() => setCalendarSelectedDate(isSelected ? null : dateStr)}
-                                  className={`h-12 rounded-lg text-sm font-medium relative transition-all flex flex-col items-center justify-center gap-0.5
-                                    ${isSelected ? 'ring-2 ring-primary bg-primary/5' : ''}
-                                    ${isToday ? 'font-bold' : ''}
-                                    ${(hasConfirmed || hasAvailable) ? 'hover:bg-muted/60 cursor-pointer' : 'text-muted-foreground'}
-                                  `}
-                                  data-testid={`calendar-day-${dateStr}`}
-                                >
-                                  <span>{day}</span>
-                                  <div className="flex gap-1">
-                                    {hasConfirmed && (
-                                      <span className="w-2 h-2 rounded-full bg-green-500" title="Confirmed" />
-                                    )}
-                                    {hasAvailable && (
-                                      <span className="w-2 h-2 rounded-full bg-blue-500" title="Available" />
-                                    )}
-                                  </div>
-                                </button>
-                              );
-                            }
-                            
-                            return cells;
-                          })()}
-                        </div>
-
-                        <div className="flex items-center gap-6 mt-4 text-sm text-muted-foreground">
-                          <div className="flex items-center gap-2">
-                            <span className="w-3 h-3 rounded-full bg-green-500" />
-                            Confirmed (accepted invitation)
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="w-3 h-3 rounded-full bg-blue-500" />
-                            Available (category access)
-                          </div>
-                        </div>
-
-                        {calendarSelectedDate && (
-                          <div className="mt-6 border-t pt-4" data-testid="calendar-date-details">
-                            <h4 className="font-medium mb-3">
-                              Markets on {new Date(calendarSelectedDate + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-                            </h4>
-                            {(() => {
-                              const confirmedForDate = calendarInvitations.filter((inv: any) => {
-                                const mDate = inv.date || inv.market?.date;
-                                return mDate === calendarSelectedDate && (inv.invitationStatus === 'accepted' || inv.status === 'accepted');
-                              });
-                              const availForDate = calendarAvailable.filter((m: Market) => m.date === calendarSelectedDate);
-                              
-                              if (confirmedForDate.length === 0 && availForDate.length === 0) {
-                                return <p className="text-sm text-muted-foreground">No markets on this date.</p>;
-                              }
-                              
-                              return (
-                                <div className="space-y-2">
-                                  {confirmedForDate.map((inv: any) => {
-                                    const market = inv.market || inv;
-                                    return (
-                                      <div key={market.id || inv.id} className="flex items-center justify-between p-3 rounded-lg bg-green-50 border border-green-200" data-testid={`calendar-confirmed-${market.id}`}>
-                                        <div>
-                                          <span className="font-medium">{market.name}</span>
-                                          <div className="text-sm text-muted-foreground flex items-center gap-2 mt-1">
-                                            <MapPin className="h-3 w-3" /> {market.location}
-                                            <span className="mx-1">&middot;</span>
-                                            <Clock className="h-3 w-3" /> {market.startTime} - {market.endTime}
-                                          </div>
-                                        </div>
-                                        <Badge className="bg-green-600">Confirmed</Badge>
-                                      </div>
-                                    );
-                                  })}
-                                  {availForDate.map((market: Market) => (
-                                    <div key={market.id} className="flex items-center justify-between p-3 rounded-lg bg-blue-50 border border-blue-200" data-testid={`calendar-available-${market.id}`}>
-                                      <div>
-                                        <span className="font-medium">{market.name}</span>
-                                        <div className="text-sm text-muted-foreground flex items-center gap-2 mt-1">
-                                          <MapPin className="h-3 w-3" /> {market.location}
-                                          <span className="mx-1">&middot;</span>
-                                          <Clock className="h-3 w-3" /> {market.startTime} - {market.endTime}
-                                        </div>
-                                      </div>
-                                      <Badge variant="outline" className="border-blue-400 text-blue-600">Available</Badge>
-                                    </div>
-                                  ))}
-                                </div>
-                              );
-                            })()}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              </TabsContent>
-            </Tabs>
+        <div className="hidden lg:grid lg:grid-cols-2 gap-6">
+          <div className="space-y-4">
+            <Select value={leftSection} onValueChange={setLeftSection}>
+              <SelectTrigger className="w-full" data-testid="select-left-panel">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {validTabs.map((tab) => (
+                  <SelectItem key={tab} value={tab} data-testid={`option-left-${tab}`}>
+                    {sectionLabels[tab]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <div>{renderSectionContent(leftSection)}</div>
+          </div>
+          <div className="space-y-4">
+            <Select value={rightSection} onValueChange={setRightSection}>
+              <SelectTrigger className="w-full" data-testid="select-right-panel">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {validTabs.map((tab) => (
+                  <SelectItem key={tab} value={tab} data-testid={`option-right-${tab}`}>
+                    {sectionLabels[tab]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <div>{renderSectionContent(rightSection)}</div>
           </div>
         </div>
       </div>
