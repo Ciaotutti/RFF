@@ -974,17 +974,17 @@ export default function OrganiserTraderDetail() {
                   </SelectContent>
                 </Select>
               </div>
-              <TabsList className="hidden lg:flex w-full justify-start border-b rounded-none h-auto p-0 bg-transparent">
+              <TabsList className="hidden lg:flex w-full justify-start border-b rounded-none h-auto p-0 bg-transparent overflow-x-auto">
                 <TabsTrigger 
                   value="profile" 
-                  className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3"
+                  className="shrink-0 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-4 py-3"
                   data-testid="tab-profile"
                 >
-                  Trader Profile
+                  Profile
                 </TabsTrigger>
                 <TabsTrigger 
                   value="notes" 
-                  className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3"
+                  className="shrink-0 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-4 py-3"
                   data-testid="tab-notes"
                 >
                   Notes
@@ -994,35 +994,35 @@ export default function OrganiserTraderDetail() {
                 </TabsTrigger>
                 <TabsTrigger 
                   value="documents" 
-                  className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3"
+                  className="shrink-0 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-4 py-3"
                   data-testid="tab-documents"
                 >
-                  Documents & Compliance
+                  Documents
                 </TabsTrigger>
                 <TabsTrigger 
                   value="bookings" 
-                  className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3"
+                  className="shrink-0 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-4 py-3"
                   data-testid="tab-bookings"
                 >
-                  Booking History
+                  Bookings
                 </TabsTrigger>
                 <TabsTrigger 
                   value="scorecard" 
-                  className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3"
+                  className="shrink-0 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-4 py-3"
                   data-testid="tab-scorecard"
                 >
                   Scorecard
                 </TabsTrigger>
                 <TabsTrigger 
                   value="market-access" 
-                  className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3"
+                  className="shrink-0 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-4 py-3"
                   data-testid="tab-market-access"
                 >
-                  Market Access
+                  Markets
                 </TabsTrigger>
                 <TabsTrigger 
                   value="calendar" 
-                  className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3"
+                  className="shrink-0 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-4 py-3"
                   data-testid="tab-calendar"
                 >
                   Calendar
