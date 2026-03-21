@@ -540,7 +540,7 @@ export default function TraderChecks() {
                   placeholder="Search traders..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-9"
+                  className="pl-9 text-[16px] sm:text-sm"
                   data-testid="input-search-traders"
                 />
               </div>
@@ -717,7 +717,7 @@ export default function TraderChecks() {
       </div>
 
       <Dialog open={profileDialogOpen} onOpenChange={setProfileDialogOpen}>
-        <DialogContent className="sm:max-w-[600px] max-h-[85vh] overflow-y-auto w-[calc(100%-2rem)] rounded-lg">
+        <DialogContent className="sm:max-w-[600px] max-h-[85vh] overflow-y-auto overflow-x-hidden w-[calc(100%-2rem)] rounded-lg">
           {selectedTrader && (
             <>
               <DialogHeader>
@@ -727,14 +727,14 @@ export default function TraderChecks() {
                       {selectedTrader.businessName.split(' ').slice(0, 2).map(n => n[0]).join('')}
                     </span>
                   </div>
-                  <div>
-                    <DialogTitle className="text-xl font-serif">{selectedTrader.businessName}</DialogTitle>
-                    <p className="text-muted-foreground">{selectedTrader.contactName}</p>
+                  <div className="min-w-0">
+                    <DialogTitle className="text-xl font-serif truncate">{selectedTrader.businessName}</DialogTitle>
+                    <p className="text-muted-foreground truncate">{selectedTrader.contactName}</p>
                   </div>
                 </div>
               </DialogHeader>
 
-              <Tabs defaultValue="details" className="mt-4">
+              <Tabs defaultValue="details" className="mt-4 overflow-hidden">
                 <TabsList className="w-full">
                   <TabsTrigger value="details" className="flex-1">Details</TabsTrigger>
                   <TabsTrigger value="documents" className="flex-1">Documents</TabsTrigger>
@@ -772,9 +772,9 @@ export default function TraderChecks() {
                         <Phone className="h-4 w-4 text-muted-foreground" />
                         <span>{selectedTrader.phone}</span>
                       </a>
-                      <a href={`mailto:${selectedTrader.email}`} className="flex items-center gap-3 p-3 rounded-lg bg-muted/50 hover:bg-muted transition-colors">
-                        <Mail className="h-4 w-4 text-muted-foreground" />
-                        <span>{selectedTrader.email}</span>
+                      <a href={`mailto:${selectedTrader.email}`} className="flex items-center gap-3 p-3 rounded-lg bg-muted/50 hover:bg-muted transition-colors min-w-0">
+                        <Mail className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                        <span className="truncate">{selectedTrader.email}</span>
                       </a>
                     </div>
                   </div>
@@ -828,9 +828,9 @@ export default function TraderChecks() {
                                     doc.documentType.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
                                 </p>
                                 <p className="text-xs sm:text-sm text-muted-foreground truncate">{doc.fileName}</p>
-                                {doc.expiryDate && <p className={`text-xs ${expiryInfo.textClass || 'text-muted-foreground'}`}>Expires: {doc.expiryDate}{expiryInfo.label ? ` (${expiryInfo.label})` : ''}</p>}
-                                <div className="flex items-center gap-2 mt-1.5">
-                                  <Badge className={statusInfo?.color || 'bg-gray-100 text-gray-700'}>
+                                {doc.expiryDate && <p className={`text-xs truncate ${expiryInfo.textClass || 'text-muted-foreground'}`}>Expires: {doc.expiryDate}{expiryInfo.label ? ` (${expiryInfo.label})` : ''}</p>}
+                                <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                                  <Badge className={`${statusInfo?.color || 'bg-gray-100 text-gray-700'} shrink-0`}>
                                     <StatusIcon className="h-3 w-3 mr-1" />
                                     {statusInfo?.label || doc.status}
                                   </Badge>
@@ -839,7 +839,7 @@ export default function TraderChecks() {
                                       <Button 
                                         variant="ghost" 
                                         size="icon"
-                                        className="h-7 w-7"
+                                        className="h-7 w-7 shrink-0"
                                         onClick={(e) => {
                                           e.stopPropagation();
                                           window.open(doc.fileUrl, '_blank');
@@ -852,7 +852,7 @@ export default function TraderChecks() {
                                       <Button 
                                         variant="ghost" 
                                         size="icon"
-                                        className="h-7 w-7"
+                                        className="h-7 w-7 shrink-0"
                                         onClick={(e) => {
                                           e.stopPropagation();
                                           const link = document.createElement('a');
@@ -884,7 +884,7 @@ export default function TraderChecks() {
                       rows={2}
                       value={newNoteContent}
                       onChange={(e) => setNewNoteContent(e.target.value)}
-                      className="text-sm"
+                      className="text-[16px] sm:text-sm"
                       data-testid="input-mm-note"
                     />
                     <Button 

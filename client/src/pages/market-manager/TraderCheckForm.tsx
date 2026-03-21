@@ -201,7 +201,7 @@ function PreviousIssuesSection({
                 onChange={(e) =>
                   setActionNotes((prev) => ({ ...prev, [issue.id]: e.target.value }))
                 }
-                className="text-sm min-h-[40px] h-10"
+                className="text-[16px] sm:text-sm min-h-[40px] h-10"
                 data-testid={`textarea-issue-notes-${issue.id}`}
               />
               <div className="flex gap-2">
@@ -644,6 +644,7 @@ export default function TraderCheckForm() {
                     onChange={(e) => setVisualCheckNotes(e.target.value)}
                     rows={4}
                     disabled={isSubmitted}
+                    className="text-[16px] sm:text-sm"
                     data-testid="textarea-visual-notes"
                   />
                 </div>
@@ -753,7 +754,7 @@ export default function TraderCheckForm() {
                               placeholder="Notes (optional)"
                               value={item.notes}
                               onChange={(e) => updateItem(item.checkId, "notes", e.target.value)}
-                              className="flex-1"
+                              className="flex-1 text-[16px] sm:text-sm"
                               disabled={isSubmitted}
                               data-testid={`input-notes-${item.checkId}`}
                             />
