@@ -12,6 +12,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { 
   Send, 
   MessageSquare,
@@ -21,15 +23,22 @@ import {
   CheckCircle2,
   Zap,
   Bell,
-  Loader2
+  Loader2,
+  ChevronDown,
+  Users
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { useParams } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import type { MarketBroadcast, TraderMarketInvitation } from "@shared/schema";
+import type { MarketBroadcast, TraderMarketInvitation, Market } from "@shared/schema";
 import { format } from "date-fns";
+
+interface EnrichedInvitation extends TraderMarketInvitation {
+  traderBusinessName: string | null;
+  traderContactName: string | null;
+}
 
 interface QuickMessage {
   id: string;
@@ -83,18 +92,39 @@ export default function QuickComms() {
   const [selectedMessage, setSelectedMessage] = useState<QuickMessage | null>(null);
   const [customMessage, setCustomMessage] = useState("");
   const [customUrgency, setCustomUrgency] = useState<"normal" | "urgent" | "emergency">("normal");
+  const [selectedTraderIds, setSelectedTraderIds] = useState<Set<string>>(new Set());
+  const [recipientListOpen, setRecipientListOpen] = useState(false);
   const sendMethod = "push";
 
-  const { data: invitations = [] } = useQuery<TraderMarketInvitation[]>({
+  const { data: market } = useQuery<Market>({
+    queryKey: ["/api/markets", marketId],
+    queryFn: async () => {
+      const res = await fetch(`/api/markets/${marketId}`);
+      if (!res.ok) throw new Error("Failed to fetch market");
+      return res.json();
+    },
+    enabled: !!marketId,
+  });
+
+  const { data: invitations = [] } = useQuery<EnrichedInvitation[]>({
     queryKey: ["/api/invitations/market", marketId],
     queryFn: async () => {
       const res = await fetch(`/api/invitations/market/${marketId}`);
       if (!res.ok) throw new Error("Failed to fetch invitations");
-      const all = await res.json();
-      return all.filter((inv: TraderMarketInvitation) => inv.status === 'accepted');
+      const all: EnrichedInvitation[] = await res.json();
+      return all.filter((inv) => inv.status === 'accepted');
     },
     enabled: !!marketId,
   });
+
+  const acceptedTraderIds = invitations.map(inv => inv.traderId).sort().join(",");
+  useEffect(() => {
+    if (invitations.length > 0) {
+      setSelectedTraderIds(new Set(invitations.map(inv => inv.traderId)));
+    } else {
+      setSelectedTraderIds(new Set());
+    }
+  }, [acceptedTraderIds]);
 
   const { data: broadcasts = [], isLoading: broadcastsLoading } = useQuery<MarketBroadcast[]>({
     queryKey: ["/api/markets", marketId, "broadcasts"],
@@ -106,16 +136,41 @@ export default function QuickComms() {
     enabled: !!marketId,
   });
 
+  const selectedCount = selectedTraderIds.size;
+  const allSelected = invitations.length > 0 && selectedCount === invitations.length;
+  const noneSelected = selectedCount === 0;
+
+  const toggleTrader = (traderId: string) => {
+    setSelectedTraderIds(prev => {
+      const next = new Set(prev);
+      if (next.has(traderId)) {
+        next.delete(traderId);
+      } else {
+        next.add(traderId);
+      }
+      return next;
+    });
+  };
+
+  const toggleAll = () => {
+    if (allSelected) {
+      setSelectedTraderIds(new Set());
+    } else {
+      setSelectedTraderIds(new Set(invitations.map(inv => inv.traderId)));
+    }
+  };
+
   const sendBroadcastMutation = useMutation({
-    mutationFn: async (data: { message: string; channel: string; urgency: string }) => {
+    mutationFn: async (data: { message: string; channel: string; urgency: string; traderIds?: string[] }) => {
       const res = await fetch(`/api/markets/${marketId}/broadcasts`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           message: data.message,
-          recipientGroup: "all",
+          recipientGroup: data.traderIds ? "selected" : "all",
           channel: data.channel,
-          urgency: data.urgency
+          urgency: data.urgency,
+          traderIds: data.traderIds,
         }),
       });
       await throwIfFetchFailed(res, "Failed to send broadcast");
@@ -127,7 +182,7 @@ export default function QuickComms() {
       setCustomMessage("");
       toast({
         title: "Message sent!",
-        description: `Your message has been sent to ${recipientCount} traders.`,
+        description: `Your message has been sent to ${selectedCount} traders.`,
       });
     },
     onError: (error: Error) => {
@@ -139,16 +194,17 @@ export default function QuickComms() {
     },
   });
 
-  const recipientCount = invitations.length;
   const messageToSend = selectedMessage?.message || customMessage;
   const urgency = selectedMessage?.urgency || customUrgency;
 
   const handleSend = () => {
-    if (!messageToSend.trim()) return;
+    if (!messageToSend.trim() || noneSelected) return;
+    const traderIds = allSelected ? undefined : Array.from(selectedTraderIds);
     sendBroadcastMutation.mutate({
       message: messageToSend,
       channel: sendMethod,
       urgency: urgency,
+      traderIds,
     });
   };
 
@@ -265,15 +321,75 @@ export default function QuickComms() {
                   </div>
                   <div className="flex-1">
                     <span className="text-sm font-medium block">Push Notification</span>
-                    <span className="text-xs text-muted-foreground">Sent to all traders via app notification</span>
+                    <span className="text-xs text-muted-foreground">
+                      {allSelected ? "Sent to all traders via app notification" : `Sent to ${selectedCount} selected trader${selectedCount !== 1 ? "s" : ""} via app notification`}
+                    </span>
                   </div>
                 </div>
 
                 <div className="pt-4 border-t space-y-3">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Recipients</span>
-                    <span className="font-medium">{recipientCount} traders</span>
+                  <div className="p-3 rounded-lg bg-muted/50" data-testid="text-recipient-summary">
+                    <div className="flex items-center gap-2 text-sm font-medium">
+                      <Users className="h-4 w-4 text-muted-foreground" />
+                      Sending to {selectedCount} of {invitations.length} accepted trader{invitations.length !== 1 ? "s" : ""}
+                      {market?.name ? ` for ${market.name}` : ""}
+                    </div>
                   </div>
+
+                  <Collapsible open={recipientListOpen} onOpenChange={setRecipientListOpen}>
+                    <CollapsibleTrigger asChild>
+                      <Button variant="ghost" size="sm" className="w-full justify-between px-3" data-testid="button-toggle-recipients">
+                        <span className="text-sm">
+                          {recipientListOpen ? "Hide" : "Show"} recipients
+                        </span>
+                        <ChevronDown className={cn("h-4 w-4 transition-transform", recipientListOpen && "rotate-180")} />
+                      </Button>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                      <div className="space-y-2 pt-2">
+                        <div className="flex items-center justify-between px-1">
+                          <button
+                            onClick={toggleAll}
+                            className="text-xs text-primary hover:underline font-medium"
+                            data-testid="button-toggle-all"
+                          >
+                            {allSelected ? "Deselect All" : "Select All"}
+                          </button>
+                          <span className="text-xs text-muted-foreground">{selectedCount} selected</span>
+                        </div>
+                        <div className="max-h-[200px] overflow-y-auto space-y-1 border rounded-md p-2" data-testid="list-recipients">
+                          {invitations.length === 0 ? (
+                            <p className="text-sm text-muted-foreground text-center py-2">No accepted traders</p>
+                          ) : (
+                            invitations.map((inv) => (
+                              <label
+                                key={inv.id}
+                                className="flex items-center gap-2 p-1.5 rounded hover:bg-muted/50 cursor-pointer"
+                                data-testid={`recipient-trader-${inv.traderId}`}
+                              >
+                                <Checkbox
+                                  checked={selectedTraderIds.has(inv.traderId)}
+                                  onCheckedChange={() => toggleTrader(inv.traderId)}
+                                  data-testid={`checkbox-trader-${inv.traderId}`}
+                                />
+                                <div className="flex-1 min-w-0">
+                                  <span className="text-sm font-medium block truncate">
+                                    {inv.traderBusinessName || "Unknown Business"}
+                                  </span>
+                                  {inv.traderContactName && (
+                                    <span className="text-xs text-muted-foreground truncate block">
+                                      {inv.traderContactName}
+                                    </span>
+                                  )}
+                                </div>
+                              </label>
+                            ))
+                          )}
+                        </div>
+                      </div>
+                    </CollapsibleContent>
+                  </Collapsible>
+
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-muted-foreground">Message length</span>
                     <span className="font-medium">{messageToSend.length} chars</span>
@@ -291,7 +407,7 @@ export default function QuickComms() {
                 <Button 
                   className="w-full gap-2" 
                   size="lg"
-                  disabled={!messageToSend.trim() || sendBroadcastMutation.isPending}
+                  disabled={!messageToSend.trim() || noneSelected || sendBroadcastMutation.isPending}
                   onClick={handleSend}
                   data-testid="button-send-message"
                 >
@@ -300,7 +416,7 @@ export default function QuickComms() {
                   ) : (
                     <Send className="h-4 w-4" />
                   )}
-                  Send to {recipientCount} Traders
+                  Send to {selectedCount} Trader{selectedCount !== 1 ? "s" : ""}
                 </Button>
               </CardContent>
             </Card>

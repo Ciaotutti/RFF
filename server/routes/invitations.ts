@@ -15,7 +15,17 @@ export function registerInvitationRoutes(app: Express): void {
   app.get("/api/invitations/market/:marketId", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
     try {
       const invitations = await storage.getInvitationsByMarketId(req.params.marketId);
-      res.json(invitations);
+      const enriched = await Promise.all(
+        invitations.map(async (inv) => {
+          const trader = await storage.getTraderById(inv.traderId);
+          return {
+            ...inv,
+            traderBusinessName: trader?.businessName ?? null,
+            traderContactName: trader?.contactName ?? null,
+          };
+        })
+      );
+      res.json(enriched);
     } catch (error) {
       console.error("Error fetching market invitations:", error);
       res.status(500).json({ error: "Failed to fetch market invitations" });

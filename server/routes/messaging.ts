@@ -191,19 +191,25 @@ export function registerMessagingRoutes(app: Express): void {
         recipientGroup: z.string().max(100).optional(),
         channel: z.enum(['all', 'sms', 'push', 'whatsapp']).optional(),
         urgency: z.enum(['normal', 'urgent', 'emergency']).optional(),
+        traderIds: z.array(z.string()).optional(),
       });
-      const { message: rawMessage, recipientGroup, channel, urgency } = broadcastSchema.parse(req.body);
+      const { message: rawMessage, recipientGroup, channel, urgency, traderIds } = broadcastSchema.parse(req.body);
       const message = sanitizeString(rawMessage);
       
       const invitations = await storage.getInvitationsByMarketId(marketId);
-      const confirmedInvitations = invitations.filter(inv => inv.status === 'accepted');
+      let confirmedInvitations = invitations.filter(inv => inv.status === 'accepted');
+      
+      if (traderIds && traderIds.length > 0) {
+        const traderIdSet = new Set(traderIds);
+        confirmedInvitations = confirmedInvitations.filter(inv => traderIdSet.has(inv.traderId));
+      }
       
       let recipientCount = confirmedInvitations.length;
       
       const broadcast = await storage.createBroadcast({
         marketId,
         message: message.trim(),
-        recipientGroup: recipientGroup || 'all',
+        recipientGroup: traderIds && traderIds.length > 0 ? 'selected' : (recipientGroup || 'all'),
         recipientCount,
         channel: channel || 'all',
         urgency: urgency || 'normal',
