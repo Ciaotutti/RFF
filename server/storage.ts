@@ -376,6 +376,12 @@ export class DatabaseStorage implements IStorage {
       status: traders.status,
       category: traders.category,
       primaryTag: traders.primaryTag,
+      dietaryOptions: traders.dietaryOptions,
+      powerRequirements: traders.powerRequirements,
+      stallSize: traders.stallSize,
+      qualityStandards: traders.qualityStandards,
+      waterRequired: traders.waterRequired,
+      gasUsage: traders.gasUsage,
     }).from(traders).orderBy(traders.businessName);
     if (limit !== undefined) query = query.limit(limit) as any;
     if (offset !== undefined) query = query.offset(offset) as any;

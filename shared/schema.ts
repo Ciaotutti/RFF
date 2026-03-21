@@ -125,7 +125,7 @@ export const insertTraderSchema = createInsertSchema(traders, {
 
 export type InsertTrader = z.infer<typeof insertTraderSchema>;
 export type Trader = typeof traders.$inferSelect;
-export type TraderListItem = Pick<Trader, 'id' | 'businessName' | 'contactName' | 'email' | 'status' | 'category' | 'primaryTag'>;
+export type TraderListItem = Pick<Trader, 'id' | 'businessName' | 'contactName' | 'email' | 'status' | 'category' | 'primaryTag' | 'dietaryOptions' | 'powerRequirements' | 'stallSize' | 'qualityStandards' | 'waterRequired' | 'gasUsage'>;
 
 // Official compliance document types
 export const DOCUMENT_TYPES = [

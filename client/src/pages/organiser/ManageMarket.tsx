@@ -36,11 +36,11 @@ import {
   Download
 } from "lucide-react";
 import { Link } from "wouter";
-import type { Market, Trader, TraderMarketInvitation, MarketDocument } from "@shared/schema";
+import type { Market, TraderListItem, TraderMarketInvitation, MarketDocument } from "@shared/schema";
 import { MARKET_DOCUMENT_TYPE_LABELS, type MarketDocumentType } from "@shared/schema";
 
 const FALLBACK_CATEGORY_OPTIONS = [
-  "Food", "Craft", "Produce", "Bakery", "Drinks", "Hot Food", "Street Food", "Desserts", "Other"
+  "Craft", "Produce", "Bakery", "Drinks", "Hot Food", "Street Food", "Desserts", "Other"
 ];
 
 const DIETARY_FILTER_OPTIONS = [
@@ -103,7 +103,7 @@ export default function ManageMarket() {
   const [inviteOpen, setInviteOpen] = useState(false);
   
   const [market, setMarket] = useState<Market | null>(null);
-  const [allTraders, setAllTraders] = useState<Trader[]>([]);
+  const [allTraders, setAllTraders] = useState<TraderListItem[]>([]);
   const [invitations, setInvitations] = useState<TraderMarketInvitation[]>([]);
   const [marketDocs, setMarketDocs] = useState<MarketDocument[]>([]);
   const [isLoading, setIsLoading] = useState(true);
