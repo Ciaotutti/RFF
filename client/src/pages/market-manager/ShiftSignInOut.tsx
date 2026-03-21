@@ -21,6 +21,9 @@ import {
   CheckCircle2,
   XCircle,
   Timer,
+  Pencil,
+  Check,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ShiftSignIn } from "@shared/schema";
@@ -82,6 +85,8 @@ export default function ShiftSignInOutPage() {
 
   const [selfSignInTime, setSelfSignInTime] = useState(getCurrentTime());
   const [signOutTimes, setSignOutTimes] = useState<Record<string, string>>({});
+  const [editingNameId, setEditingNameId] = useState<string | null>(null);
+  const [editingNameValue, setEditingNameValue] = useState("");
 
   const { data: signIns = [], isLoading } = useQuery<ShiftSignIn[]>({
     queryKey: [`/api/markets/${marketId}/shift-sign-ins`],
@@ -144,6 +149,24 @@ export default function ShiftSignInOutPage() {
     },
   });
 
+  const updateNameMutation = useMutation({
+    mutationFn: async (data: { signInId: string; personName: string }) => {
+      const res = await apiRequest("PATCH", `/api/markets/${marketId}/shift-sign-ins/${data.signInId}/name`, {
+        personName: data.personName,
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/shift-sign-ins`] });
+      setEditingNameId(null);
+      setEditingNameValue("");
+      toast({ title: "Name updated successfully" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to update name", description: error.message, variant: "destructive" });
+    },
+  });
+
   const handleSelfSignIn = () => {
     if (!user?.name) return;
     if (!selfSignInTime) {
@@ -203,6 +226,21 @@ export default function ShiftSignInOutPage() {
   const getSignOutTime = (entryId: string) => {
     if (signOutTimes[entryId] !== undefined) return signOutTimes[entryId];
     return getCurrentTime();
+  };
+
+  const handleStartEditName = (entry: ShiftSignIn) => {
+    setEditingNameId(entry.id);
+    setEditingNameValue(entry.personName);
+  };
+
+  const handleSaveEditName = () => {
+    if (!editingNameId || !editingNameValue.trim()) return;
+    updateNameMutation.mutate({ signInId: editingNameId, personName: editingNameValue.trim() });
+  };
+
+  const handleCancelEditName = () => {
+    setEditingNameId(null);
+    setEditingNameValue("");
   };
 
   const getRoleIcon = (role: string) => {
@@ -414,12 +452,60 @@ export default function ShiftSignInOutPage() {
                       className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg border bg-green-50 dark:bg-green-950/20"
                       data-testid={`shift-entry-${entry.id}`}
                     >
-                      <div className="flex items-center gap-3">
-                        <div className="h-9 w-9 rounded-full bg-green-100 dark:bg-green-900 flex items-center justify-center">
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div className="h-9 w-9 rounded-full bg-green-100 dark:bg-green-900 flex items-center justify-center shrink-0">
                           <RoleIcon className="h-4 w-4 text-green-700 dark:text-green-300" />
                         </div>
-                        <div>
-                          <p className="font-medium text-sm" data-testid={`text-name-${entry.id}`}>{entry.personName}</p>
+                        <div className="min-w-0">
+                          {editingNameId === entry.id ? (
+                            <div className="flex items-center gap-1.5 mb-1">
+                              <Input
+                                value={editingNameValue}
+                                onChange={(e) => setEditingNameValue(e.target.value)}
+                                className="h-7 text-sm w-40"
+                                autoFocus
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") handleSaveEditName();
+                                  if (e.key === "Escape") handleCancelEditName();
+                                }}
+                                data-testid={`input-edit-name-${entry.id}`}
+                              />
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="h-7 w-7 text-green-600 hover:text-green-700"
+                                onClick={handleSaveEditName}
+                                disabled={updateNameMutation.isPending}
+                                data-testid={`button-save-name-${entry.id}`}
+                              >
+                                {updateNameMutation.isPending ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <Check className="h-3.5 w-3.5" />
+                                )}
+                              </Button>
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                                onClick={handleCancelEditName}
+                                data-testid={`button-cancel-name-${entry.id}`}
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-1.5">
+                              <p className="font-medium text-sm" data-testid={`text-name-${entry.id}`}>{entry.personName}</p>
+                              <button
+                                onClick={() => handleStartEditName(entry)}
+                                className="text-muted-foreground hover:text-foreground transition-colors p-0.5 rounded"
+                                data-testid={`button-edit-name-${entry.id}`}
+                              >
+                                <Pencil className="h-3 w-3" />
+                              </button>
+                            </div>
+                          )}
                           <div className="flex items-center gap-2 flex-wrap">
                             <Badge variant="secondary" className="text-xs">
                               {entry.role}
@@ -484,15 +570,15 @@ export default function ShiftSignInOutPage() {
                   return (
                     <div
                       key={entry.id}
-                      className="flex items-center justify-between p-3 rounded-lg border bg-muted/30"
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-lg border bg-muted/30"
                       data-testid={`shift-history-${entry.id}`}
                     >
-                      <div className="flex items-center gap-3">
-                        <div className="h-9 w-9 rounded-full bg-muted flex items-center justify-center">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="h-9 w-9 rounded-full bg-muted flex items-center justify-center shrink-0">
                           <RoleIcon className="h-4 w-4 text-muted-foreground" />
                         </div>
-                        <div>
-                          <p className="font-medium text-sm">{entry.personName}</p>
+                        <div className="min-w-0">
+                          <p className="font-medium text-sm truncate">{entry.personName}</p>
                           <div className="flex items-center gap-2 flex-wrap">
                             <Badge variant="outline" className="text-xs">
                               {entry.role}
@@ -507,7 +593,7 @@ export default function ShiftSignInOutPage() {
                           </div>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 ml-12 sm:ml-0 shrink-0">
                         {hoursWorked && (
                           <Badge className="bg-blue-100 text-blue-700 hover:bg-blue-100 border-0">
                             <Timer className="h-3 w-3 mr-1" />

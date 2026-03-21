@@ -57,6 +57,10 @@ const shiftSignOutBodySchema = z.object({
   signOutTime: z.string().min(1).max(10),
 });
 
+const shiftUpdateNameBodySchema = z.object({
+  personName: z.string().min(1).max(200),
+});
+
 export function registerScorecardRoutes(app: Express): void {
   app.get("/api/check-ins/all", requireStaff, async (req, res) => {
     try {
@@ -404,6 +408,19 @@ export function registerScorecardRoutes(app: Express): void {
     } catch (error) {
       console.error("Error signing out:", error);
       res.status(500).json({ error: "Failed to sign out" });
+    }
+  });
+
+  app.patch("/api/markets/:marketId/shift-sign-ins/:signInId/name", requireStaff, validateParams(signInIdParamsSchema), validateBody(shiftUpdateNameBodySchema), async (req, res) => {
+    try {
+      const result = await storage.updateShiftSignInName(req.params.signInId, req.params.marketId, req.body.personName);
+      if (!result) {
+        return res.status(404).json({ error: "Shift sign-in not found" });
+      }
+      res.json(result);
+    } catch (error) {
+      console.error("Error updating shift sign-in name:", error);
+      res.status(500).json({ error: "Failed to update name" });
     }
   });
 }

@@ -302,6 +302,7 @@ export interface IStorage {
   getShiftSignInsByMarketId(marketId: string): Promise<ShiftSignIn[]>;
   createShiftSignIn(data: InsertShiftSignIn): Promise<ShiftSignIn>;
   updateShiftSignOut(id: string, signOutTime: string): Promise<ShiftSignIn | undefined>;
+  updateShiftSignInName(id: string, marketId: string, personName: string): Promise<ShiftSignIn | undefined>;
 
   // Site diary entry operations
   getDiaryEntriesByMarketId(marketId: string): Promise<SiteDiaryEntry[]>;
@@ -1897,6 +1898,14 @@ export class DatabaseStorage implements IStorage {
     const [result] = await db().update(shiftSignIns)
       .set({ signOutTime })
       .where(eq(shiftSignIns.id, id))
+      .returning();
+    return result || undefined;
+  }
+
+  async updateShiftSignInName(id: string, marketId: string, personName: string): Promise<ShiftSignIn | undefined> {
+    const [result] = await db().update(shiftSignIns)
+      .set({ personName })
+      .where(and(eq(shiftSignIns.id, id), eq(shiftSignIns.marketId, marketId)))
       .returning();
     return result || undefined;
   }
