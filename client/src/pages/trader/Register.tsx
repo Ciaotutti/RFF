@@ -26,6 +26,10 @@ interface ApplicationFormData {
   gasUsage: string;
   stallPreference: string;
   vehicleDimensions: string;
+  invoiceAddress: string;
+  invoiceCity: string;
+  invoiceCounty: string;
+  invoicePostcode: string;
   contactName: string;
   phone: string;
   email: string;
@@ -50,6 +54,10 @@ export default function Register() {
     gasUsage: "no",
     stallPreference: "stall",
     vehicleDimensions: "",
+    invoiceAddress: "",
+    invoiceCity: "",
+    invoiceCounty: "",
+    invoicePostcode: "",
     contactName: "",
     phone: "",
     email: "",
@@ -354,21 +362,70 @@ export default function Register() {
                   onValueChange={(value) => setFormData(prev => ({ ...prev, stallPreference: value }))}
                 >
                   <div className="flex items-center space-x-2">
-                    <RadioGroupItem value="mobile" id="mobile" />
-                    <Label htmlFor="mobile" className="font-normal">Mobile unit/ vehicle *</Label>
+                    <RadioGroupItem value="stall" id="stall" />
+                    <Label htmlFor="stall" className="font-normal">Market stall (provided)</Label>
                   </div>
                   <div className="flex items-center space-x-2">
-                    <RadioGroupItem value="stall" id="stall" />
-                    <Label htmlFor="stall" className="font-normal">Stall (3x3m)</Label>
+                    <RadioGroupItem value="mobile" id="mobile" />
+                    <Label htmlFor="mobile" className="font-normal">Mobile unit / vehicle</Label>
                   </div>
                 </RadioGroup>
-                <p className="text-sm text-muted-foreground mt-2">* If trading from a mobile unit, please provide dimensions (e.g. 2x4m):</p>
+                <p className="text-sm text-muted-foreground mt-2">Hot food traders are expected to bring their own gazebos. If trading from a mobile unit, please provide dimensions (e.g. 2x4m):</p>
+                {formData.stallPreference === "mobile" && (
+                  <Input 
+                    placeholder="Vehicle Dimensions" 
+                    className="max-w-xs"
+                    value={formData.vehicleDimensions}
+                    onChange={(e) => setFormData(prev => ({ ...prev, vehicleDimensions: e.target.value }))}
+                    data-testid="input-vehicle-dimensions"
+                  />
+                )}
+              </div>
+            </div>
+
+            {/* Invoicing Details */}
+            <div className="space-y-4">
+              <h3 className="font-medium text-lg border-b pb-2">Invoicing Details</h3>
+              <p className="text-sm text-muted-foreground">Please provide the registered business address for invoicing purposes.</p>
+              
+              <div className="space-y-2">
+                <Label htmlFor="invoiceAddress">Street Address</Label>
                 <Input 
-                  placeholder="Vehicle Dimensions" 
-                  className="max-w-xs"
-                  value={formData.vehicleDimensions}
-                  onChange={(e) => setFormData(prev => ({ ...prev, vehicleDimensions: e.target.value }))}
-                  data-testid="input-vehicle-dimensions"
+                  id="invoiceAddress" 
+                  value={formData.invoiceAddress}
+                  onChange={(e) => setFormData(prev => ({ ...prev, invoiceAddress: e.target.value }))}
+                  data-testid="input-invoice-address"
+                />
+              </div>
+
+              <div className="grid md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="invoiceCity">City</Label>
+                  <Input 
+                    id="invoiceCity" 
+                    value={formData.invoiceCity}
+                    onChange={(e) => setFormData(prev => ({ ...prev, invoiceCity: e.target.value }))}
+                    data-testid="input-invoice-city"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="invoiceCounty">County</Label>
+                  <Input 
+                    id="invoiceCounty" 
+                    value={formData.invoiceCounty}
+                    onChange={(e) => setFormData(prev => ({ ...prev, invoiceCounty: e.target.value }))}
+                    data-testid="input-invoice-county"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2 max-w-xs">
+                <Label htmlFor="invoicePostcode">Postcode</Label>
+                <Input 
+                  id="invoicePostcode" 
+                  value={formData.invoicePostcode}
+                  onChange={(e) => setFormData(prev => ({ ...prev, invoicePostcode: e.target.value }))}
+                  data-testid="input-invoice-postcode"
                 />
               </div>
             </div>

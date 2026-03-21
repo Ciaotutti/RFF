@@ -659,6 +659,12 @@ export const traderApplications = pgTable("trader_applications", {
   stallPreference: text("stall_preference").notNull().default("stall"),
   vehicleDimensions: text("vehicle_dimensions"),
   
+  // Invoicing details
+  invoiceAddress: text("invoice_address"),
+  invoiceCity: text("invoice_city"),
+  invoiceCounty: text("invoice_county"),
+  invoicePostcode: text("invoice_postcode"),
+
   // Contact details
   contactName: text("contact_name").notNull(),
   phone: text("phone").notNull(),
@@ -691,6 +697,10 @@ export const insertTraderApplicationSchema = createInsertSchema(traderApplicatio
   gasUsage: z.string().max(10).optional(),
   stallPreference: z.string().max(50).optional(),
   vehicleDimensions: z.string().max(200).optional(),
+  invoiceAddress: z.string().max(500).optional(),
+  invoiceCity: z.string().max(200).optional(),
+  invoiceCounty: z.string().max(200).optional(),
+  invoicePostcode: z.string().max(20).optional(),
   tradingDates: z.string().max(200).optional(),
   primaryTag: z.string().max(100).optional(),
   subTags: z.string().max(2000).optional(),
@@ -708,6 +718,10 @@ export const insertTraderApplicationSchema = createInsertSchema(traderApplicatio
   gasUsage: true,
   stallPreference: true,
   vehicleDimensions: true,
+  invoiceAddress: true,
+  invoiceCity: true,
+  invoiceCounty: true,
+  invoicePostcode: true,
   primaryTag: true,
   subTags: true,
   marketCategoryIds: true,

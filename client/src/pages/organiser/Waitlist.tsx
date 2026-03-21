@@ -67,6 +67,10 @@ interface TraderApplication {
   gasUsage: string;
   stallPreference: string;
   vehicleDimensions: string | null;
+  invoiceAddress: string | null;
+  invoiceCity: string | null;
+  invoiceCounty: string | null;
+  invoicePostcode: string | null;
   contactName: string;
   phone: string;
   email: string;
@@ -322,6 +326,10 @@ export default function Waitlist() {
       gasUsage: selectedApplication.gasUsage,
       stallPreference: selectedApplication.stallPreference,
       vehicleDimensions: selectedApplication.vehicleDimensions,
+      invoiceAddress: selectedApplication.invoiceAddress,
+      invoiceCity: selectedApplication.invoiceCity,
+      invoiceCounty: selectedApplication.invoiceCounty,
+      invoicePostcode: selectedApplication.invoicePostcode,
       qualityStandards: selectedApplication.qualityStandards,
       selectedMarkets: selectedApplication.selectedMarkets,
       tradingDates: selectedApplication.tradingDates,
@@ -808,14 +816,38 @@ export default function Waitlist() {
                           <SelectValue placeholder="Select stall type" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="stall">Stall (3x3m)</SelectItem>
-                          <SelectItem value="truck">Mobile Unit</SelectItem>
+                          <SelectItem value="stall">Market stall (provided)</SelectItem>
+                          <SelectItem value="mobile">Mobile unit / vehicle</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
                     <div>
                       <Label className="text-xs text-muted-foreground">Vehicle Dimensions</Label>
                       <Input value={editForm.vehicleDimensions || ''} onChange={(e) => setEditForm({...editForm, vehicleDimensions: e.target.value})} data-testid="input-edit-vehicle-dimensions" />
+                    </div>
+                  </div>
+                </div>
+
+                <Separator />
+
+                <div>
+                  <h4 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-3">Invoicing Details</h4>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="col-span-2">
+                      <Label className="text-xs text-muted-foreground">Street Address</Label>
+                      <Input value={editForm.invoiceAddress || ''} onChange={(e) => setEditForm({...editForm, invoiceAddress: e.target.value})} data-testid="input-edit-invoice-address" />
+                    </div>
+                    <div>
+                      <Label className="text-xs text-muted-foreground">City</Label>
+                      <Input value={editForm.invoiceCity || ''} onChange={(e) => setEditForm({...editForm, invoiceCity: e.target.value})} data-testid="input-edit-invoice-city" />
+                    </div>
+                    <div>
+                      <Label className="text-xs text-muted-foreground">County</Label>
+                      <Input value={editForm.invoiceCounty || ''} onChange={(e) => setEditForm({...editForm, invoiceCounty: e.target.value})} data-testid="input-edit-invoice-county" />
+                    </div>
+                    <div>
+                      <Label className="text-xs text-muted-foreground">Postcode</Label>
+                      <Input value={editForm.invoicePostcode || ''} onChange={(e) => setEditForm({...editForm, invoicePostcode: e.target.value})} data-testid="input-edit-invoice-postcode" />
                     </div>
                   </div>
                 </div>
@@ -1037,13 +1069,33 @@ export default function Waitlist() {
                       <div>
                         <p className="text-xs text-muted-foreground">Stall Preference</p>
                         <p className="font-medium capitalize">
-                          {selectedApplication.stallPreference === 'stall' ? 'Stall (3x3m)' : 'Mobile Unit'}
+                          {selectedApplication.stallPreference === 'stall' ? 'Market stall (provided)' : 'Mobile Unit'}
                           {selectedApplication.vehicleDimensions && ` - ${selectedApplication.vehicleDimensions}`}
                         </p>
                       </div>
                     </div>
                   </div>
                 </div>
+
+                {(selectedApplication.invoiceAddress || selectedApplication.invoiceCity || selectedApplication.invoiceCounty || selectedApplication.invoicePostcode) && (
+                  <>
+                    <Separator />
+                    <div>
+                      <h4 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-3">Invoicing Details</h4>
+                      <div className="flex items-start gap-2">
+                        <div className="h-8 w-8 rounded bg-muted flex items-center justify-center mt-0.5">
+                          <MapPin className="h-4 w-4 text-muted-foreground" />
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground">Registered Business Address</p>
+                          <p className="font-medium" data-testid="text-invoice-address">
+                            {[selectedApplication.invoiceAddress, selectedApplication.invoiceCity, selectedApplication.invoiceCounty, selectedApplication.invoicePostcode].filter(Boolean).join(', ')}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
             </ScrollArea>
           )}
