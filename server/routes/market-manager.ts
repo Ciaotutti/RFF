@@ -150,9 +150,12 @@ export function registerMarketManagerRoutes(app: Express): void {
       });
       const checklist = await storage.createChecklist(validatedData);
       res.status(201).json(checklist);
-    } catch (error) {
+    } catch (error: unknown) {
       console.error("Error creating checklist:", error);
-      res.status(400).json({ error: "Invalid checklist data" });
+      if (error instanceof Error && error.name === "ZodError") {
+        return res.status(400).json({ error: "Invalid checklist data", details: (error as Error & { errors: unknown[] }).errors });
+      }
+      res.status(500).json({ error: error instanceof Error ? error.message : "Failed to create checklist" });
     }
   });
 
@@ -164,10 +167,12 @@ export function registerMarketManagerRoutes(app: Express): void {
         return res.status(404).json({ error: "Checklist not found" });
       }
       res.json(checklist);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Error updating checklist:", error);
-      if (error.name === "ZodError") return res.status(400).json({ error: "Invalid data", details: error.errors });
-      res.status(500).json({ error: "Failed to update checklist" });
+      if (error instanceof Error && error.name === "ZodError") {
+        return res.status(400).json({ error: "Invalid data", details: (error as Error & { errors: unknown[] }).errors });
+      }
+      res.status(500).json({ error: error instanceof Error ? error.message : "Failed to update checklist" });
     }
   });
 

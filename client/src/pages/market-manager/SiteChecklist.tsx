@@ -3,7 +3,6 @@ import { useParams } from "wouter";
 import MarketManagerLayout from "@/components/MarketManagerLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -27,7 +26,10 @@ import {
   Lock,
   ChevronDown,
   Sun,
-  Loader2
+  Loader2,
+  XCircle,
+  ThumbsUp,
+  ThumbsDown
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
@@ -71,23 +73,33 @@ const closingCheckItems: CheckItem[] = [
   { id: "incidents-logged", label: "All incidents logged in diary", category: "Admin", icon: ClipboardList, requiresNote: true },
 ];
 
+type ItemStatus = "yes" | "no" | "unchecked";
+
 interface SavedChecklistData {
   checkedItems: string[];
+  itemStatuses: Record<string, ItemStatus>;
   notes: Record<string, string>;
   generalNotes: string;
 }
 
 function parseChecklistItems(items: string | null): SavedChecklistData {
-  if (!items) return { checkedItems: [], notes: {}, generalNotes: "" };
+  if (!items) return { checkedItems: [], itemStatuses: {}, notes: {}, generalNotes: "" };
   try {
     const parsed = JSON.parse(items);
+    const statuses: Record<string, ItemStatus> = parsed.itemStatuses || {};
+    if (parsed.checkedItems && !parsed.itemStatuses) {
+      for (const id of parsed.checkedItems) {
+        statuses[id] = "yes";
+      }
+    }
     return {
       checkedItems: parsed.checkedItems || [],
+      itemStatuses: statuses,
       notes: parsed.notes || {},
       generalNotes: parsed.generalNotes || "",
     };
   } catch {
-    return { checkedItems: [], notes: {}, generalNotes: "" };
+    return { checkedItems: [], itemStatuses: {}, notes: {}, generalNotes: "" };
   }
 }
 
@@ -95,8 +107,8 @@ function ChecklistSection({
   title,
   description,
   checkItems,
-  checkedItems,
-  onCheck,
+  itemStatuses,
+  onToggle,
   notes,
   onNoteChange,
   generalNotes,
@@ -113,8 +125,8 @@ function ChecklistSection({
   title: string;
   description: string;
   checkItems: CheckItem[];
-  checkedItems: Set<string>;
-  onCheck: (id: string) => void;
+  itemStatuses: Record<string, ItemStatus>;
+  onToggle: (id: string, status: ItemStatus) => void;
   notes: Record<string, string>;
   onNoteChange: (id: string, note: string) => void;
   generalNotes: string;
@@ -129,7 +141,6 @@ function ChecklistSection({
     checkedBg: string;
     checkedText: string;
     checkedIcon: string;
-    checkboxChecked: string;
     progressTextColor: string;
     progressSubColor: string;
   };
@@ -139,8 +150,16 @@ function ChecklistSection({
   isSaving: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const progress = Math.round((checkedItems.size / checkItems.length) * 100);
-  const isComplete = checkedItems.size === checkItems.length;
+  const respondedCount = checkItems.filter(item => itemStatuses[item.id] === "yes" || itemStatuses[item.id] === "no").length;
+  const yesCount = checkItems.filter(item => itemStatuses[item.id] === "yes").length;
+  const noCount = checkItems.filter(item => itemStatuses[item.id] === "no").length;
+  const progress = Math.round((respondedCount / checkItems.length) * 100);
+  const allResponded = respondedCount === checkItems.length;
+  const allNoItemsHaveNotes = checkItems.every(item => {
+    if (itemStatuses[item.id] !== "no") return true;
+    return (notes[item.id] || "").trim().length > 0;
+  });
+  const canSubmit = allResponded && allNoItemsHaveNotes;
   const categories = Array.from(new Set(checkItems.map(item => item.category)));
 
   return (
@@ -155,22 +174,27 @@ function ChecklistSection({
                   <div className="flex items-center gap-3">
                     <h2 className="text-xl font-bold">{title}</h2>
                     <Badge
-                      variant={isSubmitted ? "default" : isComplete ? "default" : "secondary"}
+                      variant={isSubmitted ? "default" : allResponded ? "default" : "secondary"}
                       className={isSubmitted 
                         ? "bg-white/30 text-white border-0" 
                         : "bg-white/20 text-white border-0"}
                     >
                       {isSubmitted ? (
                         <><CheckCircle2 className="h-3 w-3 mr-1" /> Submitted</>
-                      ) : isComplete ? (
+                      ) : allResponded ? (
                         <><CheckCircle2 className="h-3 w-3 mr-1" /> Complete</>
                       ) : (
-                        <><Clock className="h-3 w-3 mr-1" /> {checkedItems.size}/{checkItems.length}</>
+                        <><Clock className="h-3 w-3 mr-1" /> {respondedCount}/{checkItems.length}</>
                       )}
                     </Badge>
+                    {(isSubmitted || noCount > 0) && noCount > 0 && (
+                      <Badge className="bg-amber-500/80 text-white border-0">
+                        <XCircle className="h-3 w-3 mr-1" /> {noCount} flagged
+                      </Badge>
+                    )}
                   </div>
                   <p className={`text-sm mt-1 ${colorScheme.progressSubColor}`}>
-                    {isSubmitted ? "All checks completed and submitted" : description}
+                    {isSubmitted ? `Submitted — ${yesCount} confirmed, ${noCount} flagged` : description}
                   </p>
                 </div>
               </div>
@@ -199,7 +223,7 @@ function ChecklistSection({
               <div className="flex items-center gap-3 p-4 rounded-xl bg-emerald-50 border border-emerald-200">
                 <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
                 <p className="text-sm text-emerald-700 font-medium">
-                  These checks have been completed and submitted.
+                  These checks have been completed and submitted — {yesCount} confirmed, {noCount} flagged.
                 </p>
               </div>
             )}
@@ -207,70 +231,154 @@ function ChecklistSection({
             {summaryContent}
 
             <div className="grid lg:grid-cols-2 gap-6">
-              {categories.map((category) => (
-                <Card key={category} className="border shadow-sm">
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-lg font-semibold flex items-center gap-2">
-                      {category}
-                      <Badge variant="secondary" className="ml-auto">
-                        {checkItems.filter(i => i.category === category && checkedItems.has(i.id)).length}/
-                        {checkItems.filter(i => i.category === category).length}
-                      </Badge>
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    {checkItems
-                      .filter(item => item.category === category)
-                      .map((item) => (
-                        <div 
-                          key={item.id}
-                          className={`p-4 rounded-xl border-2 transition-all duration-200 ${
-                            checkedItems.has(item.id) 
-                              ? `${colorScheme.checkedBorder} ${colorScheme.checkedBg}` 
-                              : 'border-slate-100 bg-white hover:border-slate-200'
-                          } ${isSubmitted ? 'opacity-75' : ''}`}
-                          data-testid={`check-item-${item.id}`}
-                        >
-                          <div className="flex items-start gap-3">
-                            <Checkbox
-                              id={item.id}
-                              checked={checkedItems.has(item.id)}
-                              onCheckedChange={() => onCheck(item.id)}
-                              disabled={isSubmitted}
-                              className={`mt-1 ${colorScheme.checkboxChecked}`}
-                              data-testid={`checkbox-${item.id}`}
-                            />
-                            <div className="flex-1">
-                              <label 
-                                htmlFor={item.id}
-                                className={`flex items-center gap-2 cursor-pointer font-medium ${
-                                  checkedItems.has(item.id) ? colorScheme.checkedText : 'text-slate-700'
-                                } ${isSubmitted ? 'cursor-default' : ''}`}
-                              >
-                                <item.icon className={`h-4 w-4 ${
-                                  checkedItems.has(item.id) ? colorScheme.checkedIcon : 'text-slate-400'
-                                }`} />
-                                {item.label}
-                              </label>
-                              
-                              <div className="mt-2">
-                                <Textarea
-                                  placeholder="Add a comment..."
-                                  value={notes[item.id] || ""}
-                                  onChange={(e) => onNoteChange(item.id, e.target.value)}
-                                  disabled={isSubmitted}
-                                  className="text-sm min-h-[40px] resize-none"
-                                  data-testid={`textarea-${item.id}`}
-                                />
+              {categories.map((category) => {
+                const categoryItems = checkItems.filter(i => i.category === category);
+                const categoryResponded = categoryItems.filter(i => itemStatuses[i.id] === "yes" || itemStatuses[i.id] === "no").length;
+                return (
+                  <Card key={category} className="border shadow-sm">
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-lg font-semibold flex items-center gap-2">
+                        {category}
+                        <Badge variant="secondary" className="ml-auto">
+                          {categoryResponded}/{categoryItems.length}
+                        </Badge>
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                      {categoryItems.map((item) => {
+                        const status = itemStatuses[item.id] || "unchecked";
+                        const isNo = status === "no";
+                        const isYes = status === "yes";
+                        const needsNote = isNo && !(notes[item.id] || "").trim();
+
+                        let rowClasses = "border-slate-100 bg-white";
+                        if (isYes) {
+                          rowClasses = isSubmitted
+                            ? "border-emerald-200 bg-emerald-50"
+                            : `${colorScheme.checkedBorder} ${colorScheme.checkedBg}`;
+                        } else if (isNo) {
+                          rowClasses = "border-amber-300 bg-amber-50";
+                        }
+
+                        return (
+                          <div 
+                            key={item.id}
+                            className={`p-4 rounded-xl border-2 transition-all duration-200 ${rowClasses} ${isSubmitted ? 'opacity-90' : ''}`}
+                            data-testid={`check-item-${item.id}`}
+                          >
+                            <div className="flex items-start gap-3">
+                              <div className="flex-1">
+                                <div className="flex items-center gap-2 font-medium text-slate-700 mb-3">
+                                  <item.icon className={`h-4 w-4 ${
+                                    isYes ? (isSubmitted ? "text-emerald-500" : colorScheme.checkedIcon)
+                                    : isNo ? "text-amber-500"
+                                    : "text-slate-400"
+                                  }`} />
+                                  <span className={
+                                    isYes ? (isSubmitted ? "text-emerald-700" : colorScheme.checkedText)
+                                    : isNo ? "text-amber-700"
+                                    : "text-slate-700"
+                                  }>
+                                    {item.label}
+                                  </span>
+                                </div>
+
+                                {!isSubmitted && (
+                                  <div className="flex gap-2 mb-2">
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant={isYes ? "default" : "outline"}
+                                      className={`gap-1.5 ${isYes ? "bg-emerald-600 hover:bg-emerald-700 text-white" : "hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300"}`}
+                                      onClick={() => onToggle(item.id, isYes ? "unchecked" : "yes")}
+                                      data-testid={`toggle-yes-${item.id}`}
+                                    >
+                                      <ThumbsUp className="h-3.5 w-3.5" />
+                                      Yes
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant={isNo ? "default" : "outline"}
+                                      className={`gap-1.5 ${isNo ? "bg-amber-600 hover:bg-amber-700 text-white" : "hover:bg-amber-50 hover:text-amber-700 hover:border-amber-300"}`}
+                                      onClick={() => onToggle(item.id, isNo ? "unchecked" : "no")}
+                                      data-testid={`toggle-no-${item.id}`}
+                                    >
+                                      <ThumbsDown className="h-3.5 w-3.5" />
+                                      No
+                                    </Button>
+                                  </div>
+                                )}
+
+                                {isSubmitted && (
+                                  <div className="mb-2">
+                                    {isYes && (
+                                      <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200">
+                                        <CheckCircle2 className="h-3 w-3 mr-1" /> Confirmed
+                                      </Badge>
+                                    )}
+                                    {isNo && (
+                                      <Badge className="bg-amber-100 text-amber-700 border-amber-200">
+                                        <XCircle className="h-3 w-3 mr-1" /> Flagged
+                                      </Badge>
+                                    )}
+                                  </div>
+                                )}
+
+                                {isNo && !isSubmitted && (
+                                  <div className="mt-2">
+                                    <Textarea
+                                      placeholder="Please explain why this item could not be completed (required)..."
+                                      value={notes[item.id] || ""}
+                                      onChange={(e) => onNoteChange(item.id, e.target.value)}
+                                      className={`text-sm min-h-[60px] resize-none ${needsNote ? "border-amber-400 focus:border-amber-500" : ""}`}
+                                      data-testid={`textarea-${item.id}`}
+                                    />
+                                    {needsNote && (
+                                      <p className="text-xs text-amber-600 mt-1 flex items-center gap-1">
+                                        <AlertTriangle className="h-3 w-3" />
+                                        A note is required when flagging an item as No
+                                      </p>
+                                    )}
+                                  </div>
+                                )}
+
+                                {isNo && isSubmitted && notes[item.id] && (
+                                  <div className="mt-2 p-3 rounded-lg bg-amber-100/50 border border-amber-200">
+                                    <p className="text-sm text-amber-800">
+                                      <span className="font-medium">Note:</span> {notes[item.id]}
+                                    </p>
+                                  </div>
+                                )}
+
+                                {isYes && notes[item.id] && isSubmitted && (
+                                  <div className="mt-2 p-3 rounded-lg bg-slate-50 border border-slate-200">
+                                    <p className="text-sm text-slate-600">
+                                      <span className="font-medium">Note:</span> {notes[item.id]}
+                                    </p>
+                                  </div>
+                                )}
+
+                                {isYes && !isSubmitted && (item.requiresNote || notes[item.id]) && (
+                                  <div className="mt-2">
+                                    <Textarea
+                                      placeholder="Add a comment..."
+                                      value={notes[item.id] || ""}
+                                      onChange={(e) => onNoteChange(item.id, e.target.value)}
+                                      className="text-sm min-h-[40px] resize-none"
+                                      data-testid={`textarea-${item.id}`}
+                                    />
+                                  </div>
+                                )}
                               </div>
                             </div>
-                            
                           </div>
-                        </div>
-                      ))}
-                  </CardContent>
-                </Card>
-              ))}
+                        );
+                      })}
+                    </CardContent>
+                  </Card>
+                );
+              })}
             </div>
 
             <Card className="border shadow-sm">
@@ -307,7 +415,7 @@ function ChecklistSection({
                 </Button>
                 <Button 
                   className={`gap-2 ${colorScheme.gradient} ${colorScheme.hoverGradient}`}
-                  disabled={!isComplete || isSaving}
+                  disabled={!canSubmit || isSaving}
                   onClick={onSubmit}
                   data-testid={`button-submit-${title.toLowerCase().replace(/\s+/g, '-')}`}
                 >
@@ -328,13 +436,13 @@ export default function SiteChecklist() {
   const { toast } = useToast();
   const { user } = useAuth();
 
-  const [openingChecked, setOpeningChecked] = useState<Set<string>>(new Set());
+  const [openingStatuses, setOpeningStatuses] = useState<Record<string, ItemStatus>>({});
   const [openingNotes, setOpeningNotes] = useState<Record<string, string>>({});
   const [openingGeneralNotes, setOpeningGeneralNotes] = useState("");
   const [openingChecklistId, setOpeningChecklistId] = useState<string | null>(null);
   const [openingSubmitted, setOpeningSubmitted] = useState(false);
 
-  const [closingChecked, setClosingChecked] = useState<Set<string>>(new Set());
+  const [closingStatuses, setClosingStatuses] = useState<Record<string, ItemStatus>>({});
   const [closingNotes, setClosingNotes] = useState<Record<string, string>>({});
   const [closingGeneralNotes, setClosingGeneralNotes] = useState("");
   const [closingChecklistId, setClosingChecklistId] = useState<string | null>(null);
@@ -345,7 +453,8 @@ export default function SiteChecklist() {
     tradersAttended: 0,
     incidentsCount: 0
   });
-  const [isSaving, setIsSaving] = useState(false);
+  const [isSavingOpening, setIsSavingOpening] = useState(false);
+  const [isSavingClosing, setIsSavingClosing] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -383,7 +492,7 @@ export default function SiteChecklist() {
             setOpeningChecklistId(opening.id);
             setOpeningSubmitted(!!opening.completedAt);
             const saved = parseChecklistItems(opening.items);
-            setOpeningChecked(new Set(saved.checkedItems));
+            setOpeningStatuses(saved.itemStatuses);
             setOpeningNotes(saved.notes);
             setOpeningGeneralNotes(saved.generalNotes);
           }
@@ -393,7 +502,7 @@ export default function SiteChecklist() {
             setClosingChecklistId(closing.id);
             setClosingSubmitted(!!closing.completedAt);
             const saved = parseChecklistItems(closing.items);
-            setClosingChecked(new Set(saved.checkedItems));
+            setClosingStatuses(saved.itemStatuses);
             setClosingNotes(saved.notes);
             setClosingGeneralNotes(saved.generalNotes);
           }
@@ -411,21 +520,27 @@ export default function SiteChecklist() {
   const saveChecklist = useCallback(async (
     type: "opening" | "closing",
     existingId: string | null,
-    checkedItems: Set<string>,
+    statuses: Record<string, ItemStatus>,
     notes: Record<string, string>,
     generalNotes: string,
     submit: boolean,
   ) => {
     if (!marketId) return null;
+    const setIsSaving = type === "opening" ? setIsSavingOpening : setIsSavingClosing;
     setIsSaving(true);
 
+    const checkedItems = Object.entries(statuses)
+      .filter(([, s]) => s === "yes")
+      .map(([id]) => id);
+
     const itemsData: SavedChecklistData = {
-      checkedItems: Array.from(checkedItems),
+      checkedItems,
+      itemStatuses: statuses,
       notes,
       generalNotes,
     };
 
-    const payload: any = {
+    const payload: Record<string, string> = {
       type,
       items: JSON.stringify(itemsData),
       marketId,
@@ -453,16 +568,31 @@ export default function SiteChecklist() {
       }
 
       if (!res.ok) {
-        throw new Error("Failed to save checklist");
+        let errorMessage = "Failed to save checklist";
+        try {
+          const errorData: { error?: string; details?: Array<{ message?: string }> | string } = await res.json();
+          if (errorData.error) {
+            errorMessage = errorData.error;
+          }
+          if (errorData.details) {
+            const detailMessages = Array.isArray(errorData.details)
+              ? errorData.details.map((d) => d.message || String(d)).join("; ")
+              : String(errorData.details);
+            errorMessage += `: ${detailMessages}`;
+          }
+        } catch {
+          errorMessage = `Failed to save checklist (${res.status} ${res.statusText})`;
+        }
+        throw new Error(errorMessage);
       }
 
       const saved = await res.json();
       return saved;
-    } catch (error) {
+    } catch (error: unknown) {
       console.error("Error saving checklist:", error);
       toast({
         title: "Error",
-        description: "Failed to save checklist. Please try again.",
+        description: error instanceof Error ? error.message : "Failed to save checklist. Please try again.",
         variant: "destructive",
       });
       return null;
@@ -471,30 +601,34 @@ export default function SiteChecklist() {
     }
   }, [marketId, user, toast]);
 
-  const handleOpeningCheck = (id: string) => {
+  const handleOpeningToggle = (id: string, status: ItemStatus) => {
     if (openingSubmitted) return;
-    const newChecked = new Set(openingChecked);
-    if (newChecked.has(id)) {
-      newChecked.delete(id);
-    } else {
-      newChecked.add(id);
-    }
-    setOpeningChecked(newChecked);
+    setOpeningStatuses(prev => {
+      const next = { ...prev };
+      if (status === "unchecked") {
+        delete next[id];
+      } else {
+        next[id] = status;
+      }
+      return next;
+    });
   };
 
-  const handleClosingCheck = (id: string) => {
+  const handleClosingToggle = (id: string, status: ItemStatus) => {
     if (closingSubmitted) return;
-    const newChecked = new Set(closingChecked);
-    if (newChecked.has(id)) {
-      newChecked.delete(id);
-    } else {
-      newChecked.add(id);
-    }
-    setClosingChecked(newChecked);
+    setClosingStatuses(prev => {
+      const next = { ...prev };
+      if (status === "unchecked") {
+        delete next[id];
+      } else {
+        next[id] = status;
+      }
+      return next;
+    });
   };
 
   const handleOpeningSaveDraft = async () => {
-    const saved = await saveChecklist("opening", openingChecklistId, openingChecked, openingNotes, openingGeneralNotes, false);
+    const saved = await saveChecklist("opening", openingChecklistId, openingStatuses, openingNotes, openingGeneralNotes, false);
     if (saved) {
       setOpeningChecklistId(saved.id);
       toast({
@@ -505,19 +639,19 @@ export default function SiteChecklist() {
   };
 
   const handleOpeningSubmit = async () => {
-    const saved = await saveChecklist("opening", openingChecklistId, openingChecked, openingNotes, openingGeneralNotes, true);
+    const saved = await saveChecklist("opening", openingChecklistId, openingStatuses, openingNotes, openingGeneralNotes, true);
     if (saved) {
       setOpeningChecklistId(saved.id);
       setOpeningSubmitted(true);
       toast({
         title: "Opening Checks Submitted",
-        description: `All ${openingCheckItems.length} items verified at ${new Date().toLocaleTimeString()}`,
+        description: `All ${openingCheckItems.length} items reviewed at ${new Date().toLocaleTimeString()}`,
       });
     }
   };
 
   const handleClosingSaveDraft = async () => {
-    const saved = await saveChecklist("closing", closingChecklistId, closingChecked, closingNotes, closingGeneralNotes, false);
+    const saved = await saveChecklist("closing", closingChecklistId, closingStatuses, closingNotes, closingGeneralNotes, false);
     if (saved) {
       setClosingChecklistId(saved.id);
       toast({
@@ -528,7 +662,7 @@ export default function SiteChecklist() {
   };
 
   const handleClosingSubmit = async () => {
-    const saved = await saveChecklist("closing", closingChecklistId, closingChecked, closingNotes, closingGeneralNotes, true);
+    const saved = await saveChecklist("closing", closingChecklistId, closingStatuses, closingNotes, closingGeneralNotes, true);
     if (saved) {
       setClosingChecklistId(saved.id);
       setClosingSubmitted(true);
@@ -587,8 +721,8 @@ export default function SiteChecklist() {
           title="Opening Checks"
           description="Complete all safety and setup checks before traders arrive"
           checkItems={openingCheckItems}
-          checkedItems={openingChecked}
-          onCheck={handleOpeningCheck}
+          itemStatuses={openingStatuses}
+          onToggle={handleOpeningToggle}
           notes={openingNotes}
           onNoteChange={(id, note) => setOpeningNotes({ ...openingNotes, [id]: note })}
           generalNotes={openingGeneralNotes}
@@ -597,7 +731,7 @@ export default function SiteChecklist() {
           onSubmit={handleOpeningSubmit}
           submitLabel="Submit Opening Checks"
           isSubmitted={openingSubmitted}
-          isSaving={isSaving}
+          isSaving={isSavingOpening}
           colorScheme={{
             gradient: "bg-gradient-to-r from-emerald-500 to-teal-600",
             hoverGradient: "hover:from-emerald-600 hover:to-teal-700",
@@ -605,7 +739,6 @@ export default function SiteChecklist() {
             checkedBg: "bg-emerald-50",
             checkedText: "text-emerald-700",
             checkedIcon: "text-emerald-500",
-            checkboxChecked: "data-[state=checked]:bg-emerald-500 data-[state=checked]:border-emerald-500",
             progressTextColor: "text-emerald-100",
             progressSubColor: "text-emerald-100",
           }}
@@ -616,8 +749,8 @@ export default function SiteChecklist() {
           title="Closing Checks"
           description="Complete all end-of-day tasks before leaving the site"
           checkItems={closingCheckItems}
-          checkedItems={closingChecked}
-          onCheck={handleClosingCheck}
+          itemStatuses={closingStatuses}
+          onToggle={handleClosingToggle}
           notes={closingNotes}
           onNoteChange={(id, note) => setClosingNotes({ ...closingNotes, [id]: note })}
           generalNotes={closingGeneralNotes}
@@ -626,7 +759,7 @@ export default function SiteChecklist() {
           onSubmit={handleClosingSubmit}
           submitLabel="Close Market"
           isSubmitted={closingSubmitted}
-          isSaving={isSaving}
+          isSaving={isSavingClosing}
           colorScheme={{
             gradient: "bg-gradient-to-r from-indigo-500 to-purple-600",
             hoverGradient: "hover:from-indigo-600 hover:to-purple-700",
@@ -634,7 +767,6 @@ export default function SiteChecklist() {
             checkedBg: "bg-indigo-50",
             checkedText: "text-indigo-700",
             checkedIcon: "text-indigo-500",
-            checkboxChecked: "data-[state=checked]:bg-indigo-500 data-[state=checked]:border-indigo-500",
             progressTextColor: "text-indigo-100",
             progressSubColor: "text-indigo-100",
           }}
