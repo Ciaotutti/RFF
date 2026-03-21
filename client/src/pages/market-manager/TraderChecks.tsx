@@ -251,6 +251,22 @@ export default function TraderChecks() {
     traderChecks.filter(c => c.checkType === "visual" && c.status === "submitted").map(c => c.traderId)
   );
 
+  const traderNoItemsMap = useMemo(() => {
+    const map = new Map<string, { label: string; category: string }[]>();
+    for (const check of traderChecks) {
+      if (check.status !== "submitted" || check.checkType === "visual") continue;
+      const items = check.checkItems as { checkId: string; category: string; label: string; response: string | null; notes: string }[];
+      if (!Array.isArray(items)) continue;
+      const noItems = items
+        .filter(item => item.response === "no")
+        .map(item => ({ label: item.label, category: item.category }));
+      if (noItems.length > 0) {
+        map.set(check.traderId, noItems);
+      }
+    }
+    return map;
+  }, [traderChecks]);
+
   const traderList = useMemo(() => {
     const seenTraderIds = new Set<string>();
     const list: TraderListItem[] = [];
@@ -662,6 +678,30 @@ export default function TraderChecks() {
                             <Badge className="bg-amber-100 text-amber-700 text-xs">
                               Draft
                             </Badge>
+                          )}
+
+                          {traderNoItemsMap.has(trader.traderId) && (
+                            <div className="w-full mt-1">
+                              <div className="flex items-center gap-1 flex-wrap">
+                                <XCircle className="h-3 w-3 text-red-500 flex-shrink-0" />
+                                <span className="text-xs font-medium text-red-700">Failed:</span>
+                                {traderNoItemsMap.get(trader.traderId)!.slice(0, 3).map((item, idx) => (
+                                  <Badge
+                                    key={idx}
+                                    variant="outline"
+                                    className="text-[10px] px-1.5 py-0 h-5 border-red-200 text-red-600 bg-red-50 max-w-[200px] truncate"
+                                    data-testid={`badge-no-item-${trader.traderId}-${idx}`}
+                                  >
+                                    {item.label.length > 40 ? item.label.substring(0, 40) + "…" : item.label}
+                                  </Badge>
+                                ))}
+                                {traderNoItemsMap.get(trader.traderId)!.length > 3 && (
+                                  <span className="text-[10px] text-red-500 font-medium">
+                                    +{traderNoItemsMap.get(trader.traderId)!.length - 3} more
+                                  </span>
+                                )}
+                              </div>
+                            </div>
                           )}
 
                           {(isExpected || isNoShow) && (

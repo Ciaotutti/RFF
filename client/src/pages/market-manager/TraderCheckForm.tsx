@@ -11,7 +11,17 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible";
-import { Loader2, ArrowLeft, Save, SendHorizonal, AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Clock, History, Eye } from "lucide-react";
+import { Loader2, ArrowLeft, Save, SendHorizonal, AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Clock, History, Eye, Pencil, AlertCircle } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useParams, useLocation, useSearch } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
@@ -362,6 +372,9 @@ export default function TraderCheckForm() {
   const [loaded, setLoaded] = useState(false);
   const [visualCheckConfirmed, setVisualCheckConfirmed] = useState(false);
   const [visualCheckNotes, setVisualCheckNotes] = useState("");
+  const [isEditing, setIsEditing] = useState(false);
+  const [showValidationWarning, setShowValidationWarning] = useState(false);
+  const [unansweredItems, setUnansweredItems] = useState<CheckItem[]>([]);
 
   const { data: trader, isLoading: loadingTrader } = useQuery<Trader>({
     queryKey: [`/api/traders/${traderId}`],
@@ -402,6 +415,11 @@ export default function TraderCheckForm() {
   const isVisualCheck = fullCheckStatus?.hasFullCheck === true &&
     existingCheck?.checkType !== "full" &&
     !(existingCheck?.checkType === "full" && existingCheck?.status === "submitted");
+
+  useEffect(() => {
+    setIsEditing(false);
+    setLoaded(false);
+  }, [traderId, dateParam]);
 
   useEffect(() => {
     if (existingCheck && !loaded) {
@@ -454,6 +472,7 @@ export default function TraderCheckForm() {
     onSuccess: (_, status) => {
       queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/trader-checks`] });
       queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/trader-checks/${traderId}`] });
+      setIsEditing(false);
       if (status === "submitted") {
         toast({ title: isVisualCheck ? "Visual check submitted" : "Check submitted", description: isVisualCheck ? "Visual check has been recorded." : "Trader check has been submitted successfully." });
         navigate(`/market-manager/${marketId}/trader-checks`);
@@ -529,6 +548,38 @@ export default function TraderCheckForm() {
   };
 
   const isSubmitted = existingCheck?.status === "submitted";
+  const isFormLocked = isSubmitted && !isEditing;
+
+  const getUnansweredItems = () => {
+    return checkItems.filter(item => !item.response);
+  };
+
+  const handleSaveDraft = () => {
+    const unanswered = getUnansweredItems();
+    if (unanswered.length > 0) {
+      toast({
+        title: "Incomplete items",
+        description: `${unanswered.length} check item${unanswered.length === 1 ? " has" : "s have"} not been answered yet.`,
+        variant: "default",
+      });
+    }
+    saveMutation.mutate("draft");
+  };
+
+  const handleSubmit = () => {
+    const unanswered = getUnansweredItems();
+    if (unanswered.length > 0) {
+      setUnansweredItems(unanswered);
+      setShowValidationWarning(true);
+      return;
+    }
+    saveMutation.mutate("submitted");
+  };
+
+  const confirmSubmitWithUnanswered = () => {
+    setShowValidationWarning(false);
+    saveMutation.mutate("submitted");
+  };
 
   const formattedDate = new Date(dateParam + "T00:00:00").toLocaleDateString("en-GB", {
     weekday: "long", day: "numeric", month: "long", year: "numeric",
@@ -585,8 +636,11 @@ export default function TraderCheckForm() {
                       Visual Check
                     </Badge>
                   )}
-                  {isSubmitted && (
+                  {isSubmitted && !isEditing && (
                     <Badge className="bg-emerald-100 text-emerald-700">Submitted</Badge>
+                  )}
+                  {isEditing && (
+                    <Badge className="bg-amber-100 text-amber-700">Editing</Badge>
                   )}
                 </div>
               </div>
@@ -619,7 +673,7 @@ export default function TraderCheckForm() {
                     id="visual-check-confirmed"
                     checked={visualCheckConfirmed}
                     onCheckedChange={(checked) => setVisualCheckConfirmed(checked === true)}
-                    disabled={isSubmitted}
+                    disabled={isFormLocked}
                     data-testid="checkbox-visual-confirmed"
                   />
                   <Label htmlFor="visual-check-confirmed" className="text-sm font-medium cursor-pointer flex-1">
@@ -643,7 +697,7 @@ export default function TraderCheckForm() {
                     value={visualCheckNotes}
                     onChange={(e) => setVisualCheckNotes(e.target.value)}
                     rows={4}
-                    disabled={isSubmitted}
+                    disabled={isFormLocked}
                     className="text-[16px] sm:text-sm"
                     data-testid="textarea-visual-notes"
                   />
@@ -653,7 +707,18 @@ export default function TraderCheckForm() {
 
             <IssueHistorySection issues={issues} />
 
-            {!isSubmitted && (
+            {isFormLocked ? (
+              <div className="flex justify-center sticky bottom-4 bg-background/95 backdrop-blur-sm p-4 rounded-lg border shadow-lg">
+                <Button
+                  variant="outline"
+                  onClick={() => setIsEditing(true)}
+                  data-testid="button-edit-checklist"
+                >
+                  <Pencil className="h-4 w-4 mr-2" />
+                  Edit Checklist
+                </Button>
+              </div>
+            ) : (
               <div className="flex flex-col sm:flex-row gap-3 sticky bottom-4 bg-background/95 backdrop-blur-sm p-4 rounded-lg border shadow-lg">
                 <Button
                   variant="outline"
@@ -698,10 +763,11 @@ export default function TraderCheckForm() {
                     {items.map((item, idx) => {
                       const borderClass = getItemBorderClass(item.checkId);
                       const hasOpenIssue = openIssueCheckItemIds.has(item.checkId);
+                      const isUnanswered = !item.response && !isFormLocked;
                       return (
                         <div
                           key={item.checkId}
-                          className={`space-y-2 pb-4 border-b last:border-0 last:pb-0 ${borderClass}`}
+                          className={`space-y-2 pb-4 border-b last:border-0 last:pb-0 ${borderClass} ${isUnanswered ? "bg-amber-50/50 rounded-lg px-2 py-2 -mx-2" : ""}`}
                           data-testid={`check-item-${item.checkId}`}
                         >
                           <div className="flex items-start gap-2">
@@ -735,7 +801,7 @@ export default function TraderCheckForm() {
                               value={item.response || ""}
                               onValueChange={(val) => updateItem(item.checkId, "response", val)}
                               className="flex gap-4"
-                              disabled={isSubmitted}
+                              disabled={isFormLocked}
                             >
                               <div className="flex items-center gap-1.5">
                                 <RadioGroupItem value="yes" id={`${item.checkId}-yes`} data-testid={`radio-yes-${item.checkId}`} />
@@ -755,7 +821,7 @@ export default function TraderCheckForm() {
                               value={item.notes}
                               onChange={(e) => updateItem(item.checkId, "notes", e.target.value)}
                               className="flex-1 text-[16px] sm:text-sm"
-                              disabled={isSubmitted}
+                              disabled={isFormLocked}
                               data-testid={`input-notes-${item.checkId}`}
                             />
                           </div>
@@ -769,12 +835,23 @@ export default function TraderCheckForm() {
 
             <IssueHistorySection issues={issues} />
 
-            {!isSubmitted && (
+            {isFormLocked ? (
+              <div className="flex justify-center sticky bottom-4 bg-background/95 backdrop-blur-sm p-4 rounded-lg border shadow-lg">
+                <Button
+                  variant="outline"
+                  onClick={() => setIsEditing(true)}
+                  data-testid="button-edit-checklist"
+                >
+                  <Pencil className="h-4 w-4 mr-2" />
+                  Edit Checklist
+                </Button>
+              </div>
+            ) : (
               <div className="flex flex-col sm:flex-row gap-3 sticky bottom-4 bg-background/95 backdrop-blur-sm p-4 rounded-lg border shadow-lg">
                 <Button
                   variant="outline"
                   className="flex-1"
-                  onClick={() => saveMutation.mutate("draft")}
+                  onClick={() => handleSaveDraft()}
                   disabled={saveMutation.isPending}
                   data-testid="button-save-draft"
                 >
@@ -787,7 +864,7 @@ export default function TraderCheckForm() {
                 </Button>
                 <Button
                   className="flex-1"
-                  onClick={() => saveMutation.mutate("submitted")}
+                  onClick={() => handleSubmit()}
                   disabled={saveMutation.isPending}
                   data-testid="button-submit"
                 >
@@ -803,6 +880,42 @@ export default function TraderCheckForm() {
           </>
         )}
       </div>
+
+      <AlertDialog open={showValidationWarning} onOpenChange={setShowValidationWarning}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <AlertCircle className="h-5 w-5 text-amber-500" />
+              Unanswered Check Items
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div>
+                <p className="mb-3">
+                  {unansweredItems.length} check item{unansweredItems.length === 1 ? " has" : "s have"} not been answered (no Yes/No/N/A selected). Are you sure you want to submit?
+                </p>
+                <div className="max-h-48 overflow-y-auto space-y-1.5">
+                  {unansweredItems.map((item) => (
+                    <div key={item.checkId} className="flex items-start gap-2 text-sm text-amber-700 bg-amber-50 rounded px-2 py-1.5">
+                      <AlertCircle className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
+                      <span>{item.label}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-submit">Go Back</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmSubmitWithUnanswered}
+              className="bg-amber-600 hover:bg-amber-700"
+              data-testid="button-confirm-submit"
+            >
+              Submit Anyway
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </MarketManagerLayout>
   );
 }
