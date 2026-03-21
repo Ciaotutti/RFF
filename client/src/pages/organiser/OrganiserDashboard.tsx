@@ -142,7 +142,7 @@ export default function OrganiserDashboard() {
           type: 'document',
           title: 'Document Submitted',
           description: `${doc.trader.businessName} uploaded ${DOCUMENT_TYPE_LABELS[doc.documentType] || doc.documentType}`,
-          timestamp: new Date(doc.uploadedAt),
+          timestamp: safeParseDateString(doc.uploadedAt),
           traderId: doc.traderId,
           traderName: doc.trader.businessName
         });
@@ -155,7 +155,7 @@ export default function OrganiserDashboard() {
           type: 'application',
           title: 'New Application',
           description: `${trader.businessName} applied to join`,
-          timestamp: new Date(trader.createdAt),
+          timestamp: safeParseDateString(trader.createdAt),
           traderId: trader.id,
           traderName: trader.businessName
         });
@@ -273,7 +273,14 @@ export default function OrganiserDashboard() {
   const monthDays = generateMonthCalendar();
   const weekdayHeaders = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
+  const safeParseDateString = (value: unknown): Date => {
+    if (!value) return new Date();
+    const d = new Date(value as string);
+    return isNaN(d.getTime()) ? new Date() : d;
+  };
+
   const formatTimeAgo = (date: Date) => {
+    if (isNaN(date.getTime())) return 'Recently';
     const now = new Date();
     const diffMs = now.getTime() - date.getTime();
     const diffMins = Math.floor(diffMs / 60000);
