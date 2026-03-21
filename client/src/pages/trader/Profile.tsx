@@ -425,6 +425,7 @@ export default function Profile() {
                         value={contact.name}
                         onChange={(e) => updateContact(index, 'name', e.target.value)}
                         placeholder="Contact name"
+                        autoComplete="name"
                         data-testid={`input-contact-name-${index}`}
                       />
                     </div>
@@ -437,6 +438,7 @@ export default function Profile() {
                         value={contact.email}
                         onChange={(e) => updateContact(index, 'email', e.target.value)}
                         placeholder="email@example.com"
+                        autoComplete="email"
                         data-testid={`input-contact-email-${index}`}
                       />
                     </div>
@@ -449,6 +451,7 @@ export default function Profile() {
                         value={contact.phone}
                         onChange={(e) => updateContact(index, 'phone', e.target.value)}
                         placeholder="Phone number"
+                        autoComplete="tel"
                         data-testid={`input-contact-phone-${index}`}
                       />
                     </div>
@@ -538,6 +541,7 @@ export default function Profile() {
                 value={vehicleDimensions}
                 onChange={(e) => setVehicleDimensions(e.target.value)}
                 placeholder="e.g., 4m x 2.5m van, or food truck 6m x 2.2m"
+                autoComplete="off"
                 data-testid="input-vehicle-dimensions"
               />
               <p className="text-xs text-muted-foreground mt-1">Only required if you use a vehicle for trading</p>
@@ -558,6 +562,7 @@ export default function Profile() {
                 value={businessName}
                 onChange={(e) => setBusinessName(e.target.value)}
                 placeholder="Your business name"
+                autoComplete="organization"
                 data-testid="input-business-name"
               />
             </div>
@@ -570,6 +575,7 @@ export default function Profile() {
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Describe your food offering, your story, what makes you unique..."
                 rows={4}
+                autoComplete="off"
                 data-testid="input-description"
               />
             </div>
@@ -583,6 +589,7 @@ export default function Profile() {
                 value={logoUrl}
                 onChange={(e) => setLogoUrl(e.target.value)}
                 placeholder="https://example.com/your-logo.jpg"
+                autoComplete="off"
                 data-testid="input-logo-url"
               />
               {logoUrl && (
@@ -602,6 +609,7 @@ export default function Profile() {
                   value={websiteUrl}
                   onChange={(e) => setWebsiteUrl(e.target.value)}
                   placeholder="https://yourwebsite.com"
+                  autoComplete="url"
                   data-testid="input-website-url"
                 />
               </div>
@@ -614,6 +622,7 @@ export default function Profile() {
                   value={instagram}
                   onChange={(e) => setInstagram(e.target.value)}
                   placeholder="@yourbusiness"
+                  autoComplete="off"
                   data-testid="input-instagram"
                 />
               </div>
@@ -626,6 +635,7 @@ export default function Profile() {
                   value={facebook}
                   onChange={(e) => setFacebook(e.target.value)}
                   placeholder="facebook.com/yourbusiness"
+                  autoComplete="off"
                   data-testid="input-facebook"
                 />
               </div>
@@ -648,6 +658,7 @@ export default function Profile() {
                 value={foodSpecialization}
                 onChange={(e) => setFoodSpecialization(e.target.value)}
                 placeholder="e.g., Mexican Street Food, Artisan Bakery, Korean BBQ..."
+                autoComplete="off"
                 data-testid="input-food-specialization"
               />
             </div>
@@ -694,6 +705,7 @@ export default function Profile() {
                 onChange={(e) => setExperience(e.target.value)}
                 placeholder="List any festivals or markets you have recently traded at..."
                 rows={3}
+                autoComplete="off"
                 data-testid="input-experience"
               />
             </div>

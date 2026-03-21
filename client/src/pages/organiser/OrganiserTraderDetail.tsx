@@ -1053,16 +1053,16 @@ export default function OrganiserTraderDetail() {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <div>
                             <Label className="text-xs text-muted-foreground">Business Name *</Label>
-                            <Input value={profileEditForm.businessName || ''} onChange={(e) => setProfileEditForm({...profileEditForm, businessName: e.target.value})} data-testid="input-edit-business-name" />
+                            <Input value={profileEditForm.businessName || ''} onChange={(e) => setProfileEditForm({...profileEditForm, businessName: e.target.value})} autoComplete="organization" data-testid="input-edit-business-name" />
                           </div>
                           <div>
                             <Label className="text-xs text-muted-foreground">Category</Label>
-                            <Input value={profileEditForm.category || ''} onChange={(e) => setProfileEditForm({...profileEditForm, category: e.target.value})} data-testid="input-edit-category" />
+                            <Input value={profileEditForm.category || ''} onChange={(e) => setProfileEditForm({...profileEditForm, category: e.target.value})} autoComplete="off" data-testid="input-edit-category" />
                           </div>
                         </div>
                         <div className="mt-4">
                           <Label className="text-xs text-muted-foreground">Business Description</Label>
-                          <Textarea value={profileEditForm.description || ''} onChange={(e) => setProfileEditForm({...profileEditForm, description: e.target.value})} className="min-h-[80px]" data-testid="input-edit-description" />
+                          <Textarea value={profileEditForm.description || ''} onChange={(e) => setProfileEditForm({...profileEditForm, description: e.target.value})} className="min-h-[80px]" autoComplete="off" data-testid="input-edit-description" />
                         </div>
                       </div>
 
@@ -1073,15 +1073,15 @@ export default function OrganiserTraderDetail() {
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                           <div>
                             <Label className="text-xs text-muted-foreground">Primary Contact *</Label>
-                            <Input value={profileEditForm.contactName || ''} onChange={(e) => setProfileEditForm({...profileEditForm, contactName: e.target.value})} data-testid="input-edit-contact-name" />
+                            <Input value={profileEditForm.contactName || ''} onChange={(e) => setProfileEditForm({...profileEditForm, contactName: e.target.value})} autoComplete="name" data-testid="input-edit-contact-name" />
                           </div>
                           <div>
                             <Label className="text-xs text-muted-foreground">Email *</Label>
-                            <Input type="email" value={profileEditForm.email || ''} onChange={(e) => setProfileEditForm({...profileEditForm, email: e.target.value})} data-testid="input-edit-email" />
+                            <Input type="email" value={profileEditForm.email || ''} onChange={(e) => setProfileEditForm({...profileEditForm, email: e.target.value})} autoComplete="email" data-testid="input-edit-email" />
                           </div>
                           <div>
                             <Label className="text-xs text-muted-foreground">Phone</Label>
-                            <Input value={profileEditForm.phone || ''} onChange={(e) => setProfileEditForm({...profileEditForm, phone: e.target.value})} data-testid="input-edit-phone" />
+                            <Input value={profileEditForm.phone || ''} onChange={(e) => setProfileEditForm({...profileEditForm, phone: e.target.value})} autoComplete="tel" data-testid="input-edit-phone" />
                           </div>
                         </div>
 
@@ -1098,7 +1098,7 @@ export default function OrganiserTraderDetail() {
                                       const updated = [...(profileEditForm.contactNames || [])];
                                       updated[idx] = e.target.value;
                                       setProfileEditForm({...profileEditForm, contactNames: updated});
-                                    }} data-testid={`input-edit-additional-name-${i}`} />
+                                    }} autoComplete="name" data-testid={`input-edit-additional-name-${i}`} />
                                   </div>
                                   <div>
                                     <Label className="text-xs text-muted-foreground">Email</Label>
@@ -1106,7 +1106,7 @@ export default function OrganiserTraderDetail() {
                                       const updated = [...(profileEditForm.emails || [])];
                                       updated[idx] = e.target.value;
                                       setProfileEditForm({...profileEditForm, emails: updated});
-                                    }} data-testid={`input-edit-additional-email-${i}`} />
+                                    }} autoComplete="email" data-testid={`input-edit-additional-email-${i}`} />
                                   </div>
                                   <div>
                                     <Label className="text-xs text-muted-foreground">Phone</Label>
@@ -1114,7 +1114,7 @@ export default function OrganiserTraderDetail() {
                                       const updated = [...(profileEditForm.phones || [])];
                                       updated[idx] = e.target.value;
                                       setProfileEditForm({...profileEditForm, phones: updated});
-                                    }} data-testid={`input-edit-additional-phone-${i}`} />
+                                    }} autoComplete="tel" data-testid={`input-edit-additional-phone-${i}`} />
                                   </div>
                                 </div>
                               );
@@ -1130,15 +1130,15 @@ export default function OrganiserTraderDetail() {
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                           <div>
                             <Label className="text-xs text-muted-foreground">Website</Label>
-                            <Input value={profileEditForm.websiteUrl || ''} onChange={(e) => setProfileEditForm({...profileEditForm, websiteUrl: e.target.value})} data-testid="input-edit-website" />
+                            <Input value={profileEditForm.websiteUrl || ''} onChange={(e) => setProfileEditForm({...profileEditForm, websiteUrl: e.target.value})} autoComplete="url" data-testid="input-edit-website" />
                           </div>
                           <div>
                             <Label className="text-xs text-muted-foreground">Instagram</Label>
-                            <Input value={profileEditForm.instagram || ''} onChange={(e) => setProfileEditForm({...profileEditForm, instagram: e.target.value})} data-testid="input-edit-instagram" />
+                            <Input value={profileEditForm.instagram || ''} onChange={(e) => setProfileEditForm({...profileEditForm, instagram: e.target.value})} autoComplete="off" data-testid="input-edit-instagram" />
                           </div>
                           <div>
                             <Label className="text-xs text-muted-foreground">Facebook</Label>
-                            <Input value={profileEditForm.facebook || ''} onChange={(e) => setProfileEditForm({...profileEditForm, facebook: e.target.value})} data-testid="input-edit-facebook" />
+                            <Input value={profileEditForm.facebook || ''} onChange={(e) => setProfileEditForm({...profileEditForm, facebook: e.target.value})} autoComplete="off" data-testid="input-edit-facebook" />
                           </div>
                         </div>
                       </div>
@@ -1150,7 +1150,7 @@ export default function OrganiserTraderDetail() {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <div>
                             <Label className="text-xs text-muted-foreground">Food Specialization</Label>
-                            <Input value={profileEditForm.foodSpecialization || ''} onChange={(e) => setProfileEditForm({...profileEditForm, foodSpecialization: e.target.value})} data-testid="input-edit-food-specialization" />
+                            <Input value={profileEditForm.foodSpecialization || ''} onChange={(e) => setProfileEditForm({...profileEditForm, foodSpecialization: e.target.value})} autoComplete="off" data-testid="input-edit-food-specialization" />
                           </div>
                           <div>
                             <Label className="text-xs text-muted-foreground">Dietary Options</Label>
@@ -1205,7 +1205,7 @@ export default function OrganiserTraderDetail() {
                           </div>
                           <div>
                             <Label className="text-xs text-muted-foreground">Vehicle Dimensions</Label>
-                            <Input value={profileEditForm.vehicleDimensions || ''} onChange={(e) => setProfileEditForm({...profileEditForm, vehicleDimensions: e.target.value})} data-testid="input-edit-vehicle-dimensions" />
+                            <Input value={profileEditForm.vehicleDimensions || ''} onChange={(e) => setProfileEditForm({...profileEditForm, vehicleDimensions: e.target.value})} autoComplete="off" data-testid="input-edit-vehicle-dimensions" />
                           </div>
                         </div>
                         <div className="flex items-center gap-6 mt-4">
@@ -1227,7 +1227,7 @@ export default function OrganiserTraderDetail() {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <div>
                             <Label className="text-xs text-muted-foreground">Experience</Label>
-                            <Textarea value={profileEditForm.experience || ''} onChange={(e) => setProfileEditForm({...profileEditForm, experience: e.target.value})} className="min-h-[60px]" data-testid="input-edit-experience" />
+                            <Textarea value={profileEditForm.experience || ''} onChange={(e) => setProfileEditForm({...profileEditForm, experience: e.target.value})} className="min-h-[60px]" autoComplete="off" data-testid="input-edit-experience" />
                           </div>
                           <div>
                             <Label className="text-xs text-muted-foreground">Preferred Trading Dates</Label>
@@ -1262,7 +1262,7 @@ export default function OrganiserTraderDetail() {
 
                       <div>
                         <Label className="text-xs text-muted-foreground">Trader Notes</Label>
-                        <Textarea value={profileEditForm.notes || ''} onChange={(e) => setProfileEditForm({...profileEditForm, notes: e.target.value})} className="min-h-[60px]" data-testid="input-edit-notes" />
+                        <Textarea value={profileEditForm.notes || ''} onChange={(e) => setProfileEditForm({...profileEditForm, notes: e.target.value})} className="min-h-[60px]" autoComplete="off" data-testid="input-edit-notes" />
                       </div>
 
                       <div className="flex gap-2 justify-end">

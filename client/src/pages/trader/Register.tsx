@@ -222,6 +222,7 @@ export default function Register() {
                   required 
                   value={formData.companyName}
                   onChange={(e) => setFormData(prev => ({ ...prev, companyName: e.target.value }))}
+                  autoComplete="organization"
                   data-testid="input-company-name"
                 />
               </div>
@@ -235,6 +236,7 @@ export default function Register() {
                   required 
                   value={formData.proposedOffer}
                   onChange={(e) => setFormData(prev => ({ ...prev, proposedOffer: e.target.value }))}
+                  autoComplete="off"
                   data-testid="input-proposed-offer"
                 />
               </div>
@@ -248,6 +250,7 @@ export default function Register() {
                     required 
                     value={formData.website}
                     onChange={(e) => setFormData(prev => ({ ...prev, website: e.target.value }))}
+                    autoComplete="url"
                     data-testid="input-website"
                   />
                 </div>
@@ -259,6 +262,7 @@ export default function Register() {
                     required 
                     value={formData.socialMedia}
                     onChange={(e) => setFormData(prev => ({ ...prev, socialMedia: e.target.value }))}
+                    autoComplete="off"
                     data-testid="input-social-media"
                   />
                 </div>
@@ -272,6 +276,7 @@ export default function Register() {
                   className="min-h-[80px]"
                   value={formData.uniqueDescription}
                   onChange={(e) => setFormData(prev => ({ ...prev, uniqueDescription: e.target.value }))}
+                  autoComplete="off"
                   data-testid="input-unique-description"
                 />
               </div>
@@ -283,6 +288,7 @@ export default function Register() {
                   placeholder="Please list any other festivals or markets you have recently traded at"
                   value={formData.experience}
                   onChange={(e) => setFormData(prev => ({ ...prev, experience: e.target.value }))}
+                  autoComplete="off"
                   data-testid="input-experience"
                 />
               </div>
@@ -377,6 +383,7 @@ export default function Register() {
                     className="max-w-xs"
                     value={formData.vehicleDimensions}
                     onChange={(e) => setFormData(prev => ({ ...prev, vehicleDimensions: e.target.value }))}
+                    autoComplete="off"
                     data-testid="input-vehicle-dimensions"
                   />
                 )}
@@ -394,6 +401,7 @@ export default function Register() {
                   id="invoiceAddress" 
                   value={formData.invoiceAddress}
                   onChange={(e) => setFormData(prev => ({ ...prev, invoiceAddress: e.target.value }))}
+                  autoComplete="street-address"
                   data-testid="input-invoice-address"
                 />
               </div>
@@ -405,6 +413,7 @@ export default function Register() {
                     id="invoiceCity" 
                     value={formData.invoiceCity}
                     onChange={(e) => setFormData(prev => ({ ...prev, invoiceCity: e.target.value }))}
+                    autoComplete="address-level2"
                     data-testid="input-invoice-city"
                   />
                 </div>
@@ -414,6 +423,7 @@ export default function Register() {
                     id="invoiceCounty" 
                     value={formData.invoiceCounty}
                     onChange={(e) => setFormData(prev => ({ ...prev, invoiceCounty: e.target.value }))}
+                    autoComplete="address-level1"
                     data-testid="input-invoice-county"
                   />
                 </div>
@@ -425,6 +435,7 @@ export default function Register() {
                   id="invoicePostcode" 
                   value={formData.invoicePostcode}
                   onChange={(e) => setFormData(prev => ({ ...prev, invoicePostcode: e.target.value }))}
+                  autoComplete="postal-code"
                   data-testid="input-invoice-postcode"
                 />
               </div>
@@ -441,6 +452,7 @@ export default function Register() {
                     required 
                     value={formData.contactName}
                     onChange={(e) => setFormData(prev => ({ ...prev, contactName: e.target.value }))}
+                    autoComplete="name"
                     data-testid="input-contact-name"
                   />
                 </div>
@@ -452,6 +464,7 @@ export default function Register() {
                     required 
                     value={formData.phone}
                     onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value }))}
+                    autoComplete="tel"
                     data-testid="input-phone"
                   />
                 </div>
@@ -464,6 +477,7 @@ export default function Register() {
                   required 
                   value={formData.email}
                   onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
+                  autoComplete="email"
                   data-testid="input-email"
                 />
               </div>
