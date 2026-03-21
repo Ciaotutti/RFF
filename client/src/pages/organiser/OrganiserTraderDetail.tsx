@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useState, useEffect, useRef } from "react";
 import { 
   ArrowLeft, 
@@ -41,7 +42,10 @@ import {
   Flag,
   ThumbsUp,
   Info,
-  Tag
+  Tag,
+  Pencil,
+  Save,
+  X
 } from "lucide-react";
 import { Link, useRoute } from "wouter";
 import { Separator } from "@/components/ui/separator";
@@ -216,6 +220,9 @@ export default function OrganiserTraderDetail() {
   const [submittingScorecardFeedback, setSubmittingScorecardFeedback] = useState(false);
   const [submittingScorecardNote, setSubmittingScorecardNote] = useState(false);
   const [deletingScorecardNote, setDeletingScorecardNote] = useState<string | null>(null);
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileEditForm, setProfileEditForm] = useState<Record<string, any>>({});
   
   const [calendarMonth, setCalendarMonth] = useState(new Date().getMonth());
   const [calendarYear, setCalendarYear] = useState(new Date().getFullYear());
@@ -306,6 +313,65 @@ export default function OrganiserTraderDetail() {
       if (marketsRes.ok) setScorecardMarkets(await marketsRes.json());
     } catch (error) {
       console.error('Failed to fetch scorecard data:', error);
+    }
+  };
+
+  const startEditingProfile = () => {
+    if (!trader) return;
+    setProfileEditForm({
+      businessName: trader.businessName || '',
+      description: trader.description || '',
+      contactName: trader.contactName || '',
+      email: trader.email || '',
+      phone: trader.phone || '',
+      contactNames: trader.contactNames || [],
+      emails: trader.emails || [],
+      phones: trader.phones || [],
+      websiteUrl: trader.websiteUrl || '',
+      instagram: trader.instagram || '',
+      facebook: trader.facebook || '',
+      foodSpecialization: trader.foodSpecialization || '',
+      dietaryOptions: trader.dietaryOptions || [],
+      stallSize: trader.stallSize || '',
+      powerRequirements: trader.powerRequirements || '',
+      waterRequired: trader.waterRequired || false,
+      gasUsage: trader.gasUsage || false,
+      vehicleDimensions: trader.vehicleDimensions || '',
+      experience: trader.experience || '',
+      tradingDates: trader.tradingDates || '',
+      qualityStandards: trader.qualityStandards || [],
+      category: trader.category || '',
+      notes: trader.notes || '',
+    });
+    setIsEditingProfile(true);
+  };
+
+  const saveProfileEdit = async () => {
+    if (!trader) return;
+    if (!profileEditForm.businessName?.trim() || !profileEditForm.contactName?.trim() || !profileEditForm.email?.trim()) {
+      toast({ title: "Validation Error", description: "Business name, contact name, and email are required.", variant: "destructive" });
+      return;
+    }
+    setSavingProfile(true);
+    try {
+      const res = await fetch(`/api/traders/${trader.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(profileEditForm),
+      });
+      if (res.ok) {
+        const updatedTrader = await res.json();
+        setTrader(updatedTrader);
+        setIsEditingProfile(false);
+        toast({ title: "Profile Updated", description: "Trader profile has been saved." });
+      } else {
+        const err = await res.json();
+        throw new Error(err.error || 'Failed to save');
+      }
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message || "Failed to save profile", variant: "destructive" });
+    } finally {
+      setSavingProfile(false);
     }
   };
 
@@ -964,6 +1030,255 @@ export default function OrganiserTraderDetail() {
               </TabsList>
 
               <TabsContent value="profile" className="space-y-6 mt-6">
+                {!isEditingProfile && (
+                  <div className="flex justify-end">
+                    <Button variant="outline" size="sm" onClick={startEditingProfile} data-testid="button-edit-profile">
+                      <Pencil className="h-4 w-4 mr-1" />
+                      Edit Profile
+                    </Button>
+                  </div>
+                )}
+
+                {isEditingProfile ? (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <Pencil className="h-5 w-5" />
+                        Edit Trader Profile
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-6">
+                      <div>
+                        <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wide">Business Information</p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div>
+                            <Label className="text-xs text-muted-foreground">Business Name *</Label>
+                            <Input value={profileEditForm.businessName || ''} onChange={(e) => setProfileEditForm({...profileEditForm, businessName: e.target.value})} data-testid="input-edit-business-name" />
+                          </div>
+                          <div>
+                            <Label className="text-xs text-muted-foreground">Category</Label>
+                            <Input value={profileEditForm.category || ''} onChange={(e) => setProfileEditForm({...profileEditForm, category: e.target.value})} data-testid="input-edit-category" />
+                          </div>
+                        </div>
+                        <div className="mt-4">
+                          <Label className="text-xs text-muted-foreground">Business Description</Label>
+                          <Textarea value={profileEditForm.description || ''} onChange={(e) => setProfileEditForm({...profileEditForm, description: e.target.value})} className="min-h-[80px]" data-testid="input-edit-description" />
+                        </div>
+                      </div>
+
+                      <Separator />
+
+                      <div>
+                        <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wide">Contact Information</p>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                          <div>
+                            <Label className="text-xs text-muted-foreground">Primary Contact *</Label>
+                            <Input value={profileEditForm.contactName || ''} onChange={(e) => setProfileEditForm({...profileEditForm, contactName: e.target.value})} data-testid="input-edit-contact-name" />
+                          </div>
+                          <div>
+                            <Label className="text-xs text-muted-foreground">Email *</Label>
+                            <Input type="email" value={profileEditForm.email || ''} onChange={(e) => setProfileEditForm({...profileEditForm, email: e.target.value})} data-testid="input-edit-email" />
+                          </div>
+                          <div>
+                            <Label className="text-xs text-muted-foreground">Phone</Label>
+                            <Input value={profileEditForm.phone || ''} onChange={(e) => setProfileEditForm({...profileEditForm, phone: e.target.value})} data-testid="input-edit-phone" />
+                          </div>
+                        </div>
+
+                        {(profileEditForm.contactNames?.length > 1 || profileEditForm.emails?.length > 1 || profileEditForm.phones?.length > 1) && (
+                          <div className="mt-4 pt-3 border-t">
+                            <p className="text-xs text-muted-foreground mb-2">Additional Contacts</p>
+                            {Array.from({ length: Math.max((profileEditForm.contactNames?.length || 1) - 1, 0) }, (_, i) => {
+                              const idx = i + 1;
+                              return (
+                                <div key={idx} className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-3">
+                                  <div>
+                                    <Label className="text-xs text-muted-foreground">Name</Label>
+                                    <Input value={profileEditForm.contactNames?.[idx] || ''} onChange={(e) => {
+                                      const updated = [...(profileEditForm.contactNames || [])];
+                                      updated[idx] = e.target.value;
+                                      setProfileEditForm({...profileEditForm, contactNames: updated});
+                                    }} data-testid={`input-edit-additional-name-${i}`} />
+                                  </div>
+                                  <div>
+                                    <Label className="text-xs text-muted-foreground">Email</Label>
+                                    <Input value={profileEditForm.emails?.[idx] || ''} onChange={(e) => {
+                                      const updated = [...(profileEditForm.emails || [])];
+                                      updated[idx] = e.target.value;
+                                      setProfileEditForm({...profileEditForm, emails: updated});
+                                    }} data-testid={`input-edit-additional-email-${i}`} />
+                                  </div>
+                                  <div>
+                                    <Label className="text-xs text-muted-foreground">Phone</Label>
+                                    <Input value={profileEditForm.phones?.[idx] || ''} onChange={(e) => {
+                                      const updated = [...(profileEditForm.phones || [])];
+                                      updated[idx] = e.target.value;
+                                      setProfileEditForm({...profileEditForm, phones: updated});
+                                    }} data-testid={`input-edit-additional-phone-${i}`} />
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+
+                      <Separator />
+
+                      <div>
+                        <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wide">Online Presence</p>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                          <div>
+                            <Label className="text-xs text-muted-foreground">Website</Label>
+                            <Input value={profileEditForm.websiteUrl || ''} onChange={(e) => setProfileEditForm({...profileEditForm, websiteUrl: e.target.value})} data-testid="input-edit-website" />
+                          </div>
+                          <div>
+                            <Label className="text-xs text-muted-foreground">Instagram</Label>
+                            <Input value={profileEditForm.instagram || ''} onChange={(e) => setProfileEditForm({...profileEditForm, instagram: e.target.value})} data-testid="input-edit-instagram" />
+                          </div>
+                          <div>
+                            <Label className="text-xs text-muted-foreground">Facebook</Label>
+                            <Input value={profileEditForm.facebook || ''} onChange={(e) => setProfileEditForm({...profileEditForm, facebook: e.target.value})} data-testid="input-edit-facebook" />
+                          </div>
+                        </div>
+                      </div>
+
+                      <Separator />
+
+                      <div>
+                        <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wide">Food & Menu</p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div>
+                            <Label className="text-xs text-muted-foreground">Food Specialization</Label>
+                            <Input value={profileEditForm.foodSpecialization || ''} onChange={(e) => setProfileEditForm({...profileEditForm, foodSpecialization: e.target.value})} data-testid="input-edit-food-specialization" />
+                          </div>
+                          <div>
+                            <Label className="text-xs text-muted-foreground">Dietary Options</Label>
+                            <div className="flex flex-wrap gap-2 mt-1">
+                              {['vegan', 'vegetarian', 'gluten-free', 'halal', 'kosher', 'dairy-free', 'nut-free'].map(opt => (
+                                <label key={opt} className="flex items-center gap-1.5 text-sm">
+                                  <Checkbox checked={(profileEditForm.dietaryOptions || []).includes(opt)} onCheckedChange={(checked) => {
+                                    const current = profileEditForm.dietaryOptions || [];
+                                    setProfileEditForm({...profileEditForm, dietaryOptions: checked ? [...current, opt] : current.filter((o: string) => o !== opt)});
+                                  }} />
+                                  <span className="capitalize">{opt}</span>
+                                </label>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <Separator />
+
+                      <div>
+                        <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wide">Operational Requirements</p>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                          <div>
+                            <Label className="text-xs text-muted-foreground">Stall Size</Label>
+                            <Select value={profileEditForm.stallSize || ''} onValueChange={(v) => setProfileEditForm({...profileEditForm, stallSize: v})}>
+                              <SelectTrigger data-testid="select-edit-stall-size">
+                                <SelectValue placeholder="Select size" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="small">Small (2m x 2m)</SelectItem>
+                                <SelectItem value="medium">Medium (3m x 3m)</SelectItem>
+                                <SelectItem value="large">Large (4m x 3m)</SelectItem>
+                                <SelectItem value="extra-large">Extra Large (6m x 3m)</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
+                            <Label className="text-xs text-muted-foreground">Power Requirements</Label>
+                            <Select value={profileEditForm.powerRequirements || ''} onValueChange={(v) => setProfileEditForm({...profileEditForm, powerRequirements: v})}>
+                              <SelectTrigger data-testid="select-edit-power">
+                                <SelectValue placeholder="Select power" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="none">No power needed</SelectItem>
+                                <SelectItem value="0-500w">0-500W</SelectItem>
+                                <SelectItem value="500-1000w">500W-1kW</SelectItem>
+                                <SelectItem value="1000-2000w">1kW-2kW</SelectItem>
+                                <SelectItem value="2000w+">2kW+</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
+                            <Label className="text-xs text-muted-foreground">Vehicle Dimensions</Label>
+                            <Input value={profileEditForm.vehicleDimensions || ''} onChange={(e) => setProfileEditForm({...profileEditForm, vehicleDimensions: e.target.value})} data-testid="input-edit-vehicle-dimensions" />
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-6 mt-4">
+                          <label className="flex items-center gap-2 text-sm">
+                            <Switch checked={profileEditForm.waterRequired || false} onCheckedChange={(c) => setProfileEditForm({...profileEditForm, waterRequired: c})} />
+                            Water Required
+                          </label>
+                          <label className="flex items-center gap-2 text-sm">
+                            <Switch checked={profileEditForm.gasUsage || false} onCheckedChange={(c) => setProfileEditForm({...profileEditForm, gasUsage: c})} />
+                            Gas Usage
+                          </label>
+                        </div>
+                      </div>
+
+                      <Separator />
+
+                      <div>
+                        <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wide">Experience & Standards</p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div>
+                            <Label className="text-xs text-muted-foreground">Experience</Label>
+                            <Textarea value={profileEditForm.experience || ''} onChange={(e) => setProfileEditForm({...profileEditForm, experience: e.target.value})} className="min-h-[60px]" data-testid="input-edit-experience" />
+                          </div>
+                          <div>
+                            <Label className="text-xs text-muted-foreground">Preferred Trading Dates</Label>
+                            <Select value={profileEditForm.tradingDates || ''} onValueChange={(v) => setProfileEditForm({...profileEditForm, tradingDates: v})}>
+                              <SelectTrigger data-testid="select-edit-trading-dates">
+                                <SelectValue placeholder="Select preference" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="regular">Regular weekly trading</SelectItem>
+                                <SelectItem value="one-off">One-off dates only</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+                        <div className="mt-4">
+                          <Label className="text-xs text-muted-foreground">Quality Standards</Label>
+                          <div className="flex flex-wrap gap-2 mt-1">
+                            {['Organic or Biodynamic', 'Free-range', 'RSPCA Freedom Food Certified', 'Sustainable/MSC Fish', 'Fair Trade Certified'].map(std => (
+                              <label key={std} className="flex items-center gap-1.5 text-sm">
+                                <Checkbox checked={(profileEditForm.qualityStandards || []).includes(std)} onCheckedChange={(checked) => {
+                                  const current = profileEditForm.qualityStandards || [];
+                                  setProfileEditForm({...profileEditForm, qualityStandards: checked ? [...current, std] : current.filter((s: string) => s !== std)});
+                                }} />
+                                {std}
+                              </label>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      <Separator />
+
+                      <div>
+                        <Label className="text-xs text-muted-foreground">Trader Notes</Label>
+                        <Textarea value={profileEditForm.notes || ''} onChange={(e) => setProfileEditForm({...profileEditForm, notes: e.target.value})} className="min-h-[60px]" data-testid="input-edit-notes" />
+                      </div>
+
+                      <div className="flex gap-2 justify-end">
+                        <Button variant="outline" onClick={() => setIsEditingProfile(false)} data-testid="button-cancel-edit-profile">
+                          <X className="h-4 w-4 mr-1" />
+                          Cancel
+                        </Button>
+                        <Button onClick={saveProfileEdit} disabled={savingProfile} data-testid="button-save-edit-profile">
+                          {savingProfile ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Save className="h-4 w-4 mr-1" />}
+                          Save Changes
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ) : (
+                <>
                 <Card>
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2">
@@ -1269,6 +1584,8 @@ export default function OrganiserTraderDetail() {
                     </div>
                   </CardContent>
                 </Card>
+                </>
+                )}
               </TabsContent>
 
               <TabsContent value="notes" className="space-y-4 mt-6">

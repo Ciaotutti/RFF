@@ -144,6 +144,45 @@ export function registerApplicationRoutes(app: Express): void {
     }
   });
 
+  app.patch("/api/trader-applications/:id", requireOrganiser, validateParams(idParamsSchema), async (req, res) => {
+    try {
+      const existingApplication = await storage.getTraderApplicationById(req.params.id);
+      if (!existingApplication) {
+        return res.status(404).json({ error: "Application not found" });
+      }
+
+      const editableFieldsSchema = z.object({
+        companyName: z.string().min(1).max(200).optional(),
+        contactName: z.string().min(1).max(200).optional(),
+        email: z.string().email().max(254).optional(),
+        phone: z.string().max(30).optional(),
+        website: z.string().max(2048).optional(),
+        socialMedia: z.string().max(500).optional(),
+        proposedOffer: z.string().min(1).max(5000).optional(),
+        uniqueDescription: z.string().min(1).max(5000).optional(),
+        experience: z.string().max(5000).optional().nullable(),
+        powerRequirements: z.string().max(50).optional(),
+        gasUsage: z.string().max(10).optional(),
+        stallPreference: z.string().max(50).optional(),
+        vehicleDimensions: z.string().max(200).optional().nullable(),
+        selectedMarkets: z.array(z.string()).optional(),
+        tradingDates: z.string().max(200).optional(),
+        qualityStandards: z.array(z.string()).optional(),
+      });
+
+      const validatedData = sanitizeObject(editableFieldsSchema.parse(req.body));
+      const application = await storage.updateTraderApplication(req.params.id, validatedData);
+      if (!application) {
+        return res.status(404).json({ error: "Application not found" });
+      }
+      res.json(application);
+    } catch (error: any) {
+      console.error("Error updating trader application:", error);
+      if (error.name === "ZodError") return res.status(400).json({ error: "Invalid data", details: error.errors });
+      res.status(500).json({ error: "Failed to update trader application" });
+    }
+  });
+
   app.patch("/api/trader-applications/:id/status", requireOrganiser, validateParams(idParamsSchema), async (req, res) => {
     try {
       const statusUpdateSchema = z.object({

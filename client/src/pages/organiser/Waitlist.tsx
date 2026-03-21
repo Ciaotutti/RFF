@@ -36,7 +36,10 @@ import {
   Send,
   UserPlus,
   AlertTriangle,
-  Tag
+  Tag,
+  Pencil,
+  Save,
+  X
 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -69,6 +72,7 @@ interface TraderApplication {
   email: string;
   primaryTag: string | null;
   subTags: string | null;
+  marketCategoryIds: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -113,6 +117,8 @@ export default function Waitlist() {
   const [filterPrimaryTag, setFilterPrimaryTag] = useState<PrimaryTag | "">("");
   const [filterSubTags, setFilterSubTags] = useState<Record<string, string[]>>({});
   const [filterMarkets, setFilterMarkets] = useState<string[]>([]);
+  const [isEditingApplication, setIsEditingApplication] = useState(false);
+  const [editForm, setEditForm] = useState<Partial<TraderApplication>>({});
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -283,6 +289,55 @@ export default function Waitlist() {
       toast({ title: "Error", description: error.message, variant: "destructive" });
     }
   });
+
+  const editApplicationMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<TraderApplication> }) => {
+      const res = await apiRequest('PATCH', `/api/trader-applications/${id}`, data);
+      return await res.json();
+    },
+    onSuccess: (updatedApp) => {
+      toast({ title: "Application Updated", description: "Changes have been saved." });
+      queryClient.invalidateQueries({ queryKey: ['/api/trader-applications'] });
+      setSelectedApplication(updatedApp);
+      setIsEditingApplication(false);
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    }
+  });
+
+  const startEditingApplication = () => {
+    if (!selectedApplication) return;
+    setEditForm({
+      companyName: selectedApplication.companyName,
+      contactName: selectedApplication.contactName,
+      email: selectedApplication.email,
+      phone: selectedApplication.phone,
+      website: selectedApplication.website,
+      socialMedia: selectedApplication.socialMedia,
+      proposedOffer: selectedApplication.proposedOffer,
+      uniqueDescription: selectedApplication.uniqueDescription,
+      experience: selectedApplication.experience,
+      powerRequirements: selectedApplication.powerRequirements,
+      gasUsage: selectedApplication.gasUsage,
+      stallPreference: selectedApplication.stallPreference,
+      vehicleDimensions: selectedApplication.vehicleDimensions,
+      qualityStandards: selectedApplication.qualityStandards,
+      selectedMarkets: selectedApplication.selectedMarkets,
+      tradingDates: selectedApplication.tradingDates,
+    });
+    setIsEditingApplication(true);
+  };
+
+  const saveApplicationEdit = () => {
+    if (!selectedApplication) return;
+    const { companyName, contactName, email, phone } = editForm;
+    if (!companyName?.trim() || !contactName?.trim() || !email?.trim() || !phone?.trim()) {
+      toast({ title: "Validation Error", description: "Company name, contact name, email, and phone are required.", variant: "destructive" });
+      return;
+    }
+    editApplicationMutation.mutate({ id: selectedApplication.id, data: editForm });
+  };
 
   const currentApplications = activeTab === 'pending' ? pendingApplications : 
                               activeTab === 'saved' ? savedApplications : 
@@ -638,20 +693,148 @@ export default function Waitlist() {
         </CardContent>
       </Card>
 
-      <Dialog open={detailsDialogOpen} onOpenChange={setDetailsDialogOpen}>
+      <Dialog open={detailsDialogOpen} onOpenChange={(open) => { setDetailsDialogOpen(open); if (!open) setIsEditingApplication(false); }}>
         <DialogContent className="max-w-2xl max-h-[90vh]">
           <DialogHeader>
-            <DialogTitle className="text-xl">{selectedApplication?.companyName}</DialogTitle>
-            <DialogDescription>
-              Application submitted {selectedApplication && new Date(selectedApplication.createdAt).toLocaleDateString('en-GB', { 
-                day: 'numeric', 
-                month: 'long', 
-                year: 'numeric' 
-              })}
-            </DialogDescription>
+            <div className="flex items-center justify-between">
+              <div>
+                <DialogTitle className="text-xl">{selectedApplication?.companyName}</DialogTitle>
+                <DialogDescription>
+                  Application submitted {selectedApplication && new Date(selectedApplication.createdAt).toLocaleDateString('en-GB', { 
+                    day: 'numeric', 
+                    month: 'long', 
+                    year: 'numeric' 
+                  })}
+                </DialogDescription>
+              </div>
+              {selectedApplication && !isEditingApplication && (
+                <Button variant="outline" size="sm" onClick={startEditingApplication} data-testid="button-edit-application">
+                  <Pencil className="h-4 w-4 mr-1" />
+                  Edit
+                </Button>
+              )}
+            </div>
           </DialogHeader>
           
-          {selectedApplication && (
+          {selectedApplication && isEditingApplication ? (
+            <ScrollArea className="max-h-[60vh] pr-4">
+              <div className="space-y-6 py-4">
+                <div>
+                  <h4 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-3">Contact Information</h4>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <Label className="text-xs text-muted-foreground">Company Name *</Label>
+                      <Input value={editForm.companyName || ''} onChange={(e) => setEditForm({...editForm, companyName: e.target.value})} data-testid="input-edit-company-name" />
+                    </div>
+                    <div>
+                      <Label className="text-xs text-muted-foreground">Contact Name *</Label>
+                      <Input value={editForm.contactName || ''} onChange={(e) => setEditForm({...editForm, contactName: e.target.value})} data-testid="input-edit-contact-name" />
+                    </div>
+                    <div>
+                      <Label className="text-xs text-muted-foreground">Email *</Label>
+                      <Input type="email" value={editForm.email || ''} onChange={(e) => setEditForm({...editForm, email: e.target.value})} data-testid="input-edit-email" />
+                    </div>
+                    <div>
+                      <Label className="text-xs text-muted-foreground">Phone *</Label>
+                      <Input value={editForm.phone || ''} onChange={(e) => setEditForm({...editForm, phone: e.target.value})} data-testid="input-edit-phone" />
+                    </div>
+                    <div>
+                      <Label className="text-xs text-muted-foreground">Website</Label>
+                      <Input value={editForm.website || ''} onChange={(e) => setEditForm({...editForm, website: e.target.value})} data-testid="input-edit-website" />
+                    </div>
+                    <div>
+                      <Label className="text-xs text-muted-foreground">Social Media</Label>
+                      <Input value={editForm.socialMedia || ''} onChange={(e) => setEditForm({...editForm, socialMedia: e.target.value})} data-testid="input-edit-social-media" />
+                    </div>
+                  </div>
+                </div>
+
+                <Separator />
+
+                <div>
+                  <h4 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-3">Business Details</h4>
+                  <div className="space-y-4">
+                    <div>
+                      <Label className="text-xs text-muted-foreground">Proposed Offer *</Label>
+                      <Textarea value={editForm.proposedOffer || ''} onChange={(e) => setEditForm({...editForm, proposedOffer: e.target.value})} className="min-h-[80px]" data-testid="input-edit-proposed-offer" />
+                    </div>
+                    <div>
+                      <Label className="text-xs text-muted-foreground">What makes them unique *</Label>
+                      <Textarea value={editForm.uniqueDescription || ''} onChange={(e) => setEditForm({...editForm, uniqueDescription: e.target.value})} className="min-h-[80px]" data-testid="input-edit-unique-description" />
+                    </div>
+                    <div>
+                      <Label className="text-xs text-muted-foreground">Previous Experience</Label>
+                      <Textarea value={editForm.experience || ''} onChange={(e) => setEditForm({...editForm, experience: e.target.value})} className="min-h-[60px]" data-testid="input-edit-experience" />
+                    </div>
+                  </div>
+                </div>
+
+                <Separator />
+
+                <div>
+                  <h4 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-3">Logistics</h4>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <Label className="text-xs text-muted-foreground">Power Requirements</Label>
+                      <Select value={editForm.powerRequirements || ''} onValueChange={(v) => setEditForm({...editForm, powerRequirements: v})}>
+                        <SelectTrigger data-testid="select-edit-power">
+                          <SelectValue placeholder="Select power needs" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="0-500w">0-500W</SelectItem>
+                          <SelectItem value="500-1000w">500W-1kW</SelectItem>
+                          <SelectItem value="1000-2000w">1kW-2kW</SelectItem>
+                          <SelectItem value="2000w+">2kW+</SelectItem>
+                          <SelectItem value="none">None</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label className="text-xs text-muted-foreground">Gas Usage</Label>
+                      <Select value={editForm.gasUsage || ''} onValueChange={(v) => setEditForm({...editForm, gasUsage: v})}>
+                        <SelectTrigger data-testid="select-edit-gas">
+                          <SelectValue placeholder="Select gas usage" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="yes">Yes</SelectItem>
+                          <SelectItem value="no">No</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label className="text-xs text-muted-foreground">Stall Preference</Label>
+                      <Select value={editForm.stallPreference || ''} onValueChange={(v) => setEditForm({...editForm, stallPreference: v})}>
+                        <SelectTrigger data-testid="select-edit-stall">
+                          <SelectValue placeholder="Select stall type" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="stall">Stall (3x3m)</SelectItem>
+                          <SelectItem value="truck">Mobile Unit</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label className="text-xs text-muted-foreground">Vehicle Dimensions</Label>
+                      <Input value={editForm.vehicleDimensions || ''} onChange={(e) => setEditForm({...editForm, vehicleDimensions: e.target.value})} data-testid="input-edit-vehicle-dimensions" />
+                    </div>
+                  </div>
+                </div>
+
+                <Separator />
+
+                <div className="flex gap-2 justify-end">
+                  <Button variant="outline" onClick={() => setIsEditingApplication(false)} data-testid="button-cancel-edit-application">
+                    <X className="h-4 w-4 mr-1" />
+                    Cancel
+                  </Button>
+                  <Button onClick={saveApplicationEdit} disabled={editApplicationMutation.isPending} data-testid="button-save-edit-application">
+                    {editApplicationMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Save className="h-4 w-4 mr-1" />}
+                    Save Changes
+                  </Button>
+                </div>
+              </div>
+            </ScrollArea>
+          ) : selectedApplication && (
             <ScrollArea className="max-h-[60vh] pr-4">
               <div className="space-y-6 py-4">
                 {selectedApplication.status === 'pending' && duplicateMap[selectedApplication.id] && (
