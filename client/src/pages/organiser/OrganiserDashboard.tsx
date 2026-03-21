@@ -51,7 +51,7 @@ interface ActivityItem {
   type: 'application' | 'document' | 'approval' | 'message';
   title: string;
   description: string;
-  timestamp: Date;
+  timestamp: Date | null;
   traderId?: string;
   traderName?: string;
 }
@@ -162,7 +162,7 @@ export default function OrganiserDashboard() {
       });
       
       // Sort by timestamp
-      activities.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
+      activities.sort((a, b) => (b.timestamp?.getTime() ?? 0) - (a.timestamp?.getTime() ?? 0));
       setActivityFeed(activities.slice(0, 8));
     } catch (error) {
       console.error('Failed to fetch data:', error);
@@ -273,14 +273,14 @@ export default function OrganiserDashboard() {
   const monthDays = generateMonthCalendar();
   const weekdayHeaders = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const safeParseDateString = (value: unknown): Date => {
-    if (!value) return new Date();
+  const safeParseDateString = (value: unknown): Date | null => {
+    if (!value) return null;
     const d = new Date(value as string);
-    return isNaN(d.getTime()) ? new Date() : d;
+    return isNaN(d.getTime()) ? null : d;
   };
 
-  const formatTimeAgo = (date: Date) => {
-    if (isNaN(date.getTime())) return 'Recently';
+  const formatTimeAgo = (date: Date | null) => {
+    if (!date || isNaN(date.getTime())) return 'Recently';
     const now = new Date();
     const diffMs = now.getTime() - date.getTime();
     const diffMins = Math.floor(diffMs / 60000);
