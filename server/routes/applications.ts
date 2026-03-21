@@ -7,7 +7,7 @@ import { insertTraderApplicationSchema } from "@shared/schema";
 import { z } from "zod";
 import { sanitizeString, sanitizeObject, validateParams, idParamsSchema, traderIdParamsSchema } from "../validation";
 import { hashToken } from "../utils/tokenHash";
-import { sendTraderInviteEmail } from "../resend";
+import { sendTraderInviteEmail, sendApplicationReceivedEmail } from "../resend";
 import { logActivity } from "./shared";
 
 export function registerApplicationRoutes(app: Express): void {
@@ -135,6 +135,15 @@ export function registerApplicationRoutes(app: Express): void {
         io.to('staff').emit('notifications:updated', { type: 'organiser' });
       } catch (notifError) {
         console.error("Failed to create registration notification:", notifError);
+      }
+
+      try {
+        await sendApplicationReceivedEmail({
+          to: validatedData.email,
+          businessName: validatedData.companyName || validatedData.contactName || 'your business',
+        });
+      } catch (emailError) {
+        console.error("Failed to send application confirmation email:", emailError);
       }
 
       res.status(201).json(application);
