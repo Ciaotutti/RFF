@@ -29,7 +29,18 @@ import {
   Eye,
   Download,
   Plus,
+  Undo2,
 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useParams, useLocation, useSearch } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { TraderCheckIn as TraderCheckInType, Trader, TraderCheck, TraderMarketInvitation, Market, ComplianceDocument, TraderNote } from "@shared/schema";
@@ -95,6 +106,7 @@ export default function TraderChecks() {
   const [loadingNotes, setLoadingNotes] = useState(false);
   const [newNoteContent, setNewNoteContent] = useState("");
   const [savingNote, setSavingNote] = useState(false);
+  const [undoConfirmTrader, setUndoConfirmTrader] = useState<TraderListItem | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(searchString);
@@ -368,6 +380,24 @@ export default function TraderChecks() {
       createCheckInMutation.mutate({ traderId, status: "no-show" });
     }
     toast({ title: "No Show", description: `${trader?.name} marked as no show`, variant: "destructive" });
+  };
+
+  const handleUndoCheckIn = (trader: TraderListItem, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setUndoConfirmTrader(trader);
+  };
+
+  const confirmUndoCheckIn = () => {
+    if (!undoConfirmTrader) return;
+    const ci = checkInMap.get(undoConfirmTrader.traderId);
+    const traderBusiness = undoConfirmTrader.business;
+    if (ci) {
+      updateCheckInMutation.mutate(
+        { checkInId: ci.id, status: "expected" },
+        { onSuccess: () => toast({ title: "Check-In Undone", description: `${traderBusiness} status reset to expected` }) }
+      );
+    }
+    setUndoConfirmTrader(null);
   };
 
   const fetchTraderDocuments = async (traderId: string) => {
@@ -743,6 +773,19 @@ export default function TraderChecks() {
                               )}
                             </div>
                           )}
+                          {isSignedIn && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-8 px-3 text-xs border-slate-300 text-slate-600 hover:bg-slate-50 min-w-[44px]"
+                              onClick={(e) => handleUndoCheckIn(trader, e)}
+                              disabled={updateCheckInMutation.isPending}
+                              data-testid={`button-undo-checkin-${trader.traderId}`}
+                            >
+                              <Undo2 className="h-3.5 w-3.5 mr-1" />
+                              Undo
+                            </Button>
+                          )}
                         </div>
                       </CardContent>
                     </Card>
@@ -770,6 +813,32 @@ export default function TraderChecks() {
                   <div className="min-w-0">
                     <DialogTitle className="text-xl font-serif truncate">{selectedTrader.businessName}</DialogTitle>
                     <p className="text-muted-foreground truncate">{selectedTrader.contactName}</p>
+                    {(() => {
+                      const traderIssues = issueSummaryMap.get(selectedTrader.id);
+                      if (!traderIssues || (traderIssues.open === 0 && traderIssues.escalated === 0 && traderIssues.resolved === 0)) return null;
+                      return (
+                        <div className="flex items-center gap-1.5 mt-1.5" data-testid="profile-issue-summary">
+                          {traderIssues.open > 0 && (
+                            <Badge className="bg-red-100 text-red-700 text-[10px] gap-0.5 px-1.5 py-0" data-testid="profile-badge-open-issues">
+                              <AlertCircle className="h-2.5 w-2.5" />
+                              {traderIssues.open} open
+                            </Badge>
+                          )}
+                          {traderIssues.escalated > 0 && (
+                            <Badge className="bg-orange-100 text-orange-700 text-[10px] gap-0.5 px-1.5 py-0" data-testid="profile-badge-escalated-issues">
+                              <AlertTriangle className="h-2.5 w-2.5" />
+                              {traderIssues.escalated} escalated
+                            </Badge>
+                          )}
+                          {traderIssues.resolved > 0 && (
+                            <Badge className="bg-emerald-100 text-emerald-700 text-[10px] gap-0.5 px-1.5 py-0" data-testid="profile-badge-resolved-issues">
+                              <CheckCircle2 className="h-2.5 w-2.5" />
+                              {traderIssues.resolved} resolved
+                            </Badge>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
               </DialogHeader>
@@ -981,6 +1050,23 @@ export default function TraderChecks() {
           )}
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={!!undoConfirmTrader} onOpenChange={(open) => { if (!open) setUndoConfirmTrader(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Undo Check-In</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to undo the check-in for <span className="font-medium">{undoConfirmTrader?.business}</span>? Their status will be reset to expected.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-undo-cancel">Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmUndoCheckIn} data-testid="button-undo-confirm">
+              Undo Check-In
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </MarketManagerLayout>
   );
 }
