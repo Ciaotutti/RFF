@@ -303,6 +303,12 @@ export interface IStorage {
   createShiftSignIn(data: InsertShiftSignIn): Promise<ShiftSignIn>;
   updateShiftSignOut(id: string, signOutTime: string): Promise<ShiftSignIn | undefined>;
 
+  // Site diary entry operations
+  getDiaryEntriesByMarketId(marketId: string): Promise<SiteDiaryEntry[]>;
+  createDiaryEntry(entry: InsertSiteDiaryEntry): Promise<SiteDiaryEntry>;
+  updateDiaryEntry(id: string, marketId: string, entry: Partial<InsertSiteDiaryEntry>): Promise<SiteDiaryEntry | undefined>;
+  deleteDiaryEntry(id: string, marketId: string): Promise<boolean>;
+
   // Market checklist operations
   getChecklistsByMarketId(marketId: string): Promise<MarketChecklist[]>;
   getChecklistByMarketAndType(marketId: string, type: string): Promise<MarketChecklist | undefined>;
@@ -999,6 +1005,16 @@ export class DatabaseStorage implements IStorage {
   async createDiaryEntry(entry: InsertSiteDiaryEntry): Promise<SiteDiaryEntry> {
     const [created] = await db().insert(siteDiaryEntries).values(entry).returning();
     return created;
+  }
+
+  async updateDiaryEntry(id: string, marketId: string, entry: Partial<InsertSiteDiaryEntry>): Promise<SiteDiaryEntry | undefined> {
+    const [updated] = await db().update(siteDiaryEntries).set(entry).where(and(eq(siteDiaryEntries.id, id), eq(siteDiaryEntries.marketId, marketId))).returning();
+    return updated || undefined;
+  }
+
+  async deleteDiaryEntry(id: string, marketId: string): Promise<boolean> {
+    const result = await db().delete(siteDiaryEntries).where(and(eq(siteDiaryEntries.id, id), eq(siteDiaryEntries.marketId, marketId))).returning();
+    return result.length > 0;
   }
 
   // Market photo operations

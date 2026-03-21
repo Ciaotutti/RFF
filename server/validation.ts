@@ -112,6 +112,7 @@ export const marketIdAndDocIdParamsSchema = z.object({ marketId: zodUUID, docId:
 export const marketIdAndTraderIdParamsSchema = z.object({ marketId: zodUUID, traderId: zodUUID });
 export const idAndDocumentTypeParamsSchema = z.object({ id: zodUUID, documentType: z.string().max(50) });
 export const marketIdAndTypeParamsSchema = z.object({ marketId: zodUUID, type: z.string().max(50) });
+export const marketIdAndIdParamsSchema = z.object({ marketId: zodUUID, id: zodUUID });
 export const tokenParamsSchema = z.object({ token: z.string().regex(/^[a-f0-9]{64}$/i, "Invalid token format") });
 
 export const SAFE_FILENAME_REGEX = /^[a-zA-Z0-9._-]+$/;

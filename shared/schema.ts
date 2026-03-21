@@ -806,8 +806,9 @@ export type MarketIncident = typeof marketIncidents.$inferSelect;
 export const siteDiaryEntries = pgTable("site_diary_entries", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   marketId: varchar("market_id").notNull().references(() => markets.id, { onDelete: "cascade" }),
-  category: text("category").notNull().default("general"), // 'general' | 'incident' | 'weather' | 'trader' | 'maintenance' | 'safety'
-  priority: text("priority").notNull().default("low"), // 'low' | 'medium' | 'high'
+  title: text("title"),
+  category: text("category").notNull().default("general"),
+  priority: text("priority").notNull().default("low"),
   content: text("content").notNull(),
   author: text("author"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -816,6 +817,7 @@ export const siteDiaryEntries = pgTable("site_diary_entries", {
 ]);
 
 export const insertSiteDiaryEntrySchema = createInsertSchema(siteDiaryEntries, {
+  title: z.string().max(500).optional(),
   category: z.string().max(100),
   priority: z.string().max(50),
   content: z.string().min(1).max(10000),

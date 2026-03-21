@@ -5,7 +5,7 @@ import {
   insertTraderCheckInSchema, insertMarketIncidentSchema, insertSiteDiaryEntrySchema,
   insertMarketChecklistSchema, insertDailySummarySchema
 } from "@shared/schema";
-import { sanitizeObject, validateParams, idParamsSchema, marketIdParamsSchema, marketIdAndTypeParamsSchema } from "../validation";
+import { sanitizeObject, validateParams, idParamsSchema, marketIdParamsSchema, marketIdAndTypeParamsSchema, marketIdAndIdParamsSchema } from "../validation";
 import { paginationSchema } from "./shared";
 
 export function registerMarketManagerRoutes(app: Express): void {
@@ -108,6 +108,34 @@ export function registerMarketManagerRoutes(app: Express): void {
     } catch (error) {
       console.error("Error creating diary entry:", error);
       res.status(400).json({ error: "Invalid diary entry data" });
+    }
+  });
+
+  app.put("/api/markets/:marketId/diary/:id", requireStaff, validateParams(marketIdAndIdParamsSchema), async (req, res) => {
+    try {
+      const validatedData = sanitizeObject(insertSiteDiaryEntrySchema.partial().parse(req.body));
+      const entry = await storage.updateDiaryEntry(req.params.id, req.params.marketId, validatedData);
+      if (!entry) {
+        return res.status(404).json({ error: "Diary entry not found" });
+      }
+      res.json(entry);
+    } catch (error: any) {
+      console.error("Error updating diary entry:", error);
+      if (error.name === "ZodError") return res.status(400).json({ error: "Invalid data", details: error.errors });
+      res.status(500).json({ error: "Failed to update diary entry" });
+    }
+  });
+
+  app.delete("/api/markets/:marketId/diary/:id", requireStaff, validateParams(marketIdAndIdParamsSchema), async (req, res) => {
+    try {
+      const deleted = await storage.deleteDiaryEntry(req.params.id, req.params.marketId);
+      if (!deleted) {
+        return res.status(404).json({ error: "Diary entry not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting diary entry:", error);
+      res.status(500).json({ error: "Failed to delete diary entry" });
     }
   });
 
