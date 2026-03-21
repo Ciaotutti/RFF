@@ -87,6 +87,10 @@ export default function OrganiserEvents() {
   const [marketToRepeat, setMarketToRepeat] = useState<Market | null>(null);
   const [repeatStartDate, setRepeatStartDate] = useState("");
   const [repeatEndDate, setRepeatEndDate] = useState("");
+  const [seriesMode, setSeriesMode] = useState(false);
+  const [seriesDays, setSeriesDays] = useState<number[]>([]);
+  const [seriesEndDate, setSeriesEndDate] = useState("");
+  const [seriesProgress, setSeriesProgress] = useState<{ current: number; total: number; succeeded: number; failed: number } | null>(null);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [marketToCancel, setMarketToCancel] = useState<Market | null>(null);
   const [cancelStep, setCancelStep] = useState<1 | 2 | 3 | 4>(1);
@@ -432,6 +436,105 @@ export default function OrganiserEvents() {
     }
   };
 
+  const createSingleMarketCopy = async (marketToRepeat: Market, date: string, eventEndDate?: string): Promise<{ market: Market; copiedTraders: number }> => {
+    const response = await fetch('/api/markets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        organiserId: marketToRepeat.organiserId,
+        categoryId: marketToRepeat.categoryId,
+        name: marketToRepeat.name,
+        location: marketToRepeat.location,
+        date: date,
+        endDate: eventEndDate || undefined,
+        startTime: marketToRepeat.startTime,
+        endTime: marketToRepeat.endTime,
+        capacity: marketToRepeat.capacity,
+        status: 'upcoming',
+        wasteFacilities: marketToRepeat.wasteFacilities || undefined,
+        waterFacilities: marketToRepeat.waterFacilities || undefined,
+        loadingBays: marketToRepeat.loadingBays || undefined,
+        keyContactDetails: marketToRepeat.keyContactDetails || undefined,
+        wifiName: marketToRepeat.wifiName || undefined,
+        wifiPassword: marketToRepeat.wifiPassword || undefined,
+      })
+    });
+
+    if (!response.ok) {
+      await throwIfFetchFailed(response, 'Failed to create market');
+    }
+
+    const newMarket = await response.json();
+
+    try {
+      const docsRes = await fetch(`/api/markets/${marketToRepeat.id}/documents`);
+      if (docsRes.ok) {
+        const docs = await docsRes.json();
+        for (const doc of docs) {
+          const copyFormData = new FormData();
+          try {
+            const fileRes = await fetch(doc.fileUrl);
+            const blob = await fileRes.blob();
+            copyFormData.append('file', blob, doc.fileName);
+            copyFormData.append('documentType', doc.documentType);
+            await fetch(`/api/markets/${newMarket.id}/documents`, {
+              method: 'POST',
+              body: copyFormData,
+            });
+          } catch {
+          }
+        }
+      }
+    } catch {
+    }
+
+    let copiedCount = 0;
+    const interestResponse = await fetch(`/api/interest-requests/market/${marketToRepeat.id}`);
+    if (interestResponse.ok) {
+      const marketRequests = await interestResponse.json();
+      const acceptedRequests = marketRequests.filter(
+        (req: any) => req.status === 'accepted'
+      );
+      for (const request of acceptedRequests) {
+        const copyResponse = await fetch('/api/interest-requests', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            traderId: request.traderId,
+            marketId: newMarket.id,
+            traderMessage: request.traderMessage || '',
+            status: 'accepted',
+            organiserResponse: 'Automatically copied from repeated event',
+            assignedStallNumber: request.assignedStallNumber
+          })
+        });
+        if (copyResponse.ok) copiedCount++;
+      }
+    }
+
+    return { market: newMarket, copiedTraders: copiedCount };
+  };
+
+  const generateSeriesDates = (startDate: string, endDate: string, selectedDays: number[]): string[] => {
+    const dates: string[] = [];
+    const start = new Date(startDate + 'T00:00:00');
+    const end = new Date(endDate + 'T00:00:00');
+
+    const current = new Date(start);
+    while (current <= end) {
+      const dayOfWeek = current.getDay();
+      if (selectedDays.includes(dayOfWeek)) {
+        const year = current.getFullYear();
+        const month = String(current.getMonth() + 1).padStart(2, '0');
+        const day = String(current.getDate()).padStart(2, '0');
+        dates.push(`${year}-${month}-${day}`);
+      }
+      current.setDate(current.getDate() + 1);
+    }
+
+    return dates;
+  };
+
   const handleRepeatEvent = async () => {
     if (!marketToRepeat || !repeatStartDate) {
       toast({
@@ -441,118 +544,126 @@ export default function OrganiserEvents() {
       });
       return;
     }
-    
-    setIsSubmitting(true);
-    
-    try {
-      const response = await fetch('/api/markets', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          organiserId: marketToRepeat.organiserId,
-          categoryId: marketToRepeat.categoryId,
-          name: marketToRepeat.name,
-          location: marketToRepeat.location,
-          date: repeatStartDate,
-          endDate: repeatEndDate || undefined,
-          startTime: marketToRepeat.startTime,
-          endTime: marketToRepeat.endTime,
-          capacity: marketToRepeat.capacity,
-          status: 'upcoming',
-          wasteFacilities: marketToRepeat.wasteFacilities || undefined,
-          waterFacilities: marketToRepeat.waterFacilities || undefined,
-          loadingBays: marketToRepeat.loadingBays || undefined,
-          keyContactDetails: marketToRepeat.keyContactDetails || undefined,
-          wifiName: marketToRepeat.wifiName || undefined,
-          wifiPassword: marketToRepeat.wifiPassword || undefined,
-        })
-      });
 
-      if (response.ok) {
-        const newMarket = await response.json();
+    if (seriesMode) {
+      if (seriesDays.length === 0) {
+        toast({
+          title: "Error",
+          description: "Please select at least one day of the week.",
+          variant: "destructive"
+        });
+        return;
+      }
+      if (!seriesEndDate) {
+        toast({
+          title: "Error",
+          description: "Please select a series end date.",
+          variant: "destructive"
+        });
+        return;
+      }
+      if (seriesEndDate < repeatStartDate) {
+        toast({
+          title: "Error",
+          description: "Series end date must be on or after the start date.",
+          variant: "destructive"
+        });
+        return;
+      }
 
-        // Copy all market documents from the original market
+      const dates = generateSeriesDates(repeatStartDate, seriesEndDate, seriesDays);
+      if (dates.length === 0) {
+        toast({
+          title: "Error",
+          description: "No dates match the selected days within the date range.",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      setIsSubmitting(true);
+      setSeriesProgress({ current: 0, total: dates.length, succeeded: 0, failed: 0 });
+
+      const newMarkets: Market[] = [];
+      let totalTraders = 0;
+      let succeeded = 0;
+      let failed = 0;
+
+      for (let i = 0; i < dates.length; i++) {
         try {
-          const docsRes = await fetch(`/api/markets/${marketToRepeat.id}/documents`);
-          if (docsRes.ok) {
-            const docs = await docsRes.json();
-            for (const doc of docs) {
-              const copyFormData = new FormData();
-              try {
-                const fileRes = await fetch(doc.fileUrl);
-                const blob = await fileRes.blob();
-                copyFormData.append('file', blob, doc.fileName);
-                copyFormData.append('documentType', doc.documentType);
-                await fetch(`/api/markets/${newMarket.id}/documents`, {
-                  method: 'POST',
-                  body: copyFormData,
-                });
-              } catch {
-                // Skip documents that can't be copied
-              }
-            }
-          }
+          const result = await createSingleMarketCopy(marketToRepeat, dates[i]);
+          newMarkets.push(result.market);
+          totalTraders += result.copiedTraders;
+          succeeded++;
         } catch {
-          // Continue even if document copy fails
+          failed++;
         }
-        
-        // Copy all accepted trader interest requests from the original market
-        const interestResponse = await fetch(`/api/interest-requests/market/${marketToRepeat.id}`);
-        let copiedCount = 0;
-        
-        if (interestResponse.ok) {
-          const marketRequests = await interestResponse.json();
-          const acceptedRequests = marketRequests.filter(
-            (req: any) => req.status === 'accepted'
-          );
-          
-          // Create new interest requests for each accepted trader with same stall
-          for (const request of acceptedRequests) {
-            const copyResponse = await fetch('/api/interest-requests', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                traderId: request.traderId,
-                marketId: newMarket.id,
-                traderMessage: request.traderMessage || '',
-                status: 'accepted',
-                organiserResponse: 'Automatically copied from repeated event',
-                assignedStallNumber: request.assignedStallNumber
-              })
-            });
-            if (copyResponse.ok) copiedCount++;
-          }
-        }
-        
-        setMarkets([...markets, newMarket]);
+        setSeriesProgress({ current: i + 1, total: dates.length, succeeded, failed });
+      }
+
+      setMarkets([...markets, ...newMarkets]);
+      setRepeatDialogOpen(false);
+      setMarketToRepeat(null);
+      setRepeatStartDate("");
+      setRepeatEndDate("");
+      setSeriesMode(false);
+      setSeriesDays([]);
+      setSeriesEndDate("");
+      setSeriesProgress(null);
+      setIsSubmitting(false);
+
+      const tradersPerMarket = succeeded > 0 ? Math.round(totalTraders / succeeded) : 0;
+      const tradersMsg = tradersPerMarket > 0 ? ` with ${tradersPerMarket} trader${tradersPerMarket !== 1 ? 's' : ''} assigned to each` : '';
+
+      if (failed > 0 && succeeded > 0) {
+        toast({
+          title: "Series Partially Created",
+          description: `Created ${succeeded} of ${dates.length} markets${tradersMsg}. ${failed} failed to create.`,
+          variant: "destructive"
+        });
+      } else if (failed > 0 && succeeded === 0) {
+        toast({
+          title: "Series Creation Failed",
+          description: `All ${dates.length} markets failed to create. Please try again.`,
+          variant: "destructive"
+        });
+      } else {
+        toast({
+          title: "Series Created",
+          description: `Created ${succeeded} markets${tradersMsg}.`,
+        });
+      }
+    } else {
+      setIsSubmitting(true);
+      try {
+        const result = await createSingleMarketCopy(marketToRepeat, repeatStartDate, repeatEndDate || undefined);
+        setMarkets([...markets, result.market]);
         setRepeatDialogOpen(false);
         setMarketToRepeat(null);
         setRepeatStartDate("");
         setRepeatEndDate("");
-        
-        if (copiedCount > 0) {
+
+        if (result.copiedTraders > 0) {
           toast({
             title: "Event Repeated",
-            description: `${newMarket.name} created with ${copiedCount} trader${copiedCount !== 1 ? 's' : ''} assigned to the same stalls.`,
+            description: `${result.market.name} created with ${result.copiedTraders} trader${result.copiedTraders !== 1 ? 's' : ''} assigned to the same stalls.`,
           });
         } else {
           toast({
             title: "Event Repeated",
-            description: `${newMarket.name} has been duplicated with new dates.`,
+            description: `${result.market.name} has been duplicated with new dates.`,
           });
         }
-      } else {
-        await throwIfFetchFailed(response, 'Failed to repeat event');
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : "Failed to repeat event. Please try again.";
+        toast({
+          title: "Error",
+          description: message,
+          variant: "destructive"
+        });
+      } finally {
+        setIsSubmitting(false);
       }
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : "Failed to repeat event. Please try again.";
-      toast({
-        title: "Error",
-        description: message,
-        variant: "destructive"
-      });
-    } finally {
-      setIsSubmitting(false);
     }
   };
 
@@ -560,6 +671,11 @@ export default function OrganiserEvents() {
     setMarketToRepeat(market);
     setRepeatStartDate("");
     setRepeatEndDate("");
+    setSeriesMode(false);
+    const sourceDay = market.date ? new Date(market.date + 'T00:00:00').getDay() : -1;
+    setSeriesDays(sourceDay >= 0 ? [sourceDay] : []);
+    setSeriesEndDate("");
+    setSeriesProgress(null);
     setRepeatDialogOpen(true);
   };
 
@@ -1520,39 +1636,144 @@ export default function OrganiserEvents() {
           </DialogContent>
         </Dialog>
 
-        <Dialog open={repeatDialogOpen} onOpenChange={setRepeatDialogOpen}>
+        <Dialog open={repeatDialogOpen} onOpenChange={(open) => { if (!isSubmitting) setRepeatDialogOpen(open); }}>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Repeat Event</DialogTitle>
               <DialogDescription>
-                Create a copy of "{marketToRepeat?.name}" with new dates. All other settings will be copied from the original event.
+                {seriesMode
+                  ? `Create a weekly series from "${marketToRepeat?.name}". Select which days of the week the market runs and an end date.`
+                  : `Create a copy of "${marketToRepeat?.name}" with new dates. All other settings will be copied from the original event.`}
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="repeatStartDate">Start Date</Label>
-                  <Input 
-                    id="repeatStartDate" 
-                    type="date" 
-                    value={repeatStartDate}
-                    onChange={(e) => setRepeatStartDate(e.target.value)}
-                    required 
-                    data-testid="input-repeat-start-date"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="repeatEndDate">End Date</Label>
-                  <Input 
-                    id="repeatEndDate" 
-                    type="date" 
-                    value={repeatEndDate}
-                    onChange={(e) => setRepeatEndDate(e.target.value)}
-                    data-testid="input-repeat-end-date"
-                  />
-                </div>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="seriesMode">Create as series</Label>
+                <Switch
+                  id="seriesMode"
+                  checked={seriesMode}
+                  onCheckedChange={setSeriesMode}
+                  disabled={isSubmitting}
+                  data-testid="switch-series-mode"
+                />
               </div>
-              {marketToRepeat && (
+
+              {!seriesMode && (
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="repeatStartDate">Start Date</Label>
+                    <Input 
+                      id="repeatStartDate" 
+                      type="date" 
+                      value={repeatStartDate}
+                      onChange={(e) => setRepeatStartDate(e.target.value)}
+                      required 
+                      disabled={isSubmitting}
+                      data-testid="input-repeat-start-date"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="repeatEndDate">End Date</Label>
+                    <Input 
+                      id="repeatEndDate" 
+                      type="date" 
+                      value={repeatEndDate}
+                      onChange={(e) => setRepeatEndDate(e.target.value)}
+                      disabled={isSubmitting}
+                      data-testid="input-repeat-end-date"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {seriesMode && (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="seriesStartDate">Series Start Date</Label>
+                    <Input
+                      id="seriesStartDate"
+                      type="date"
+                      value={repeatStartDate}
+                      onChange={(e) => setRepeatStartDate(e.target.value)}
+                      required
+                      disabled={isSubmitting}
+                      data-testid="input-series-start-date"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Days of the week</Label>
+                    <div className="flex flex-wrap gap-2">
+                      {[
+                        { label: 'Mon', value: 1 },
+                        { label: 'Tue', value: 2 },
+                        { label: 'Wed', value: 3 },
+                        { label: 'Thu', value: 4 },
+                        { label: 'Fri', value: 5 },
+                        { label: 'Sat', value: 6 },
+                        { label: 'Sun', value: 0 },
+                      ].map((day) => (
+                        <label
+                          key={day.value}
+                          className="flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Checkbox
+                            checked={seriesDays.includes(day.value)}
+                            onCheckedChange={(checked) => {
+                              if (checked) {
+                                setSeriesDays([...seriesDays, day.value]);
+                              } else {
+                                setSeriesDays(seriesDays.filter(d => d !== day.value));
+                              }
+                            }}
+                            disabled={isSubmitting}
+                            data-testid={`checkbox-day-${day.label.toLowerCase()}`}
+                          />
+                          <span className="text-sm">{day.label}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="seriesEndDate">Series End Date</Label>
+                    <Input
+                      id="seriesEndDate"
+                      type="date"
+                      value={seriesEndDate}
+                      onChange={(e) => setSeriesEndDate(e.target.value)}
+                      required
+                      disabled={isSubmitting}
+                      data-testid="input-series-end-date"
+                    />
+                  </div>
+                  {repeatStartDate && seriesEndDate && seriesDays.length > 0 && (
+                    <p className="text-sm text-muted-foreground">
+                      This will create {generateSeriesDates(repeatStartDate, seriesEndDate, seriesDays).length} market entries.
+                    </p>
+                  )}
+                </>
+              )}
+
+              {seriesProgress && (
+                <div className="space-y-2">
+                  <div className="flex justify-between text-sm">
+                    <span>Creating markets...</span>
+                    <span>{seriesProgress.current} / {seriesProgress.total}</span>
+                  </div>
+                  <div className="w-full bg-muted rounded-full h-2.5 overflow-hidden">
+                    <div
+                      className="bg-primary h-2.5 rounded-full transition-all duration-300"
+                      style={{ width: `${(seriesProgress.current / seriesProgress.total) * 100}%` }}
+                    />
+                  </div>
+                  {seriesProgress.failed > 0 && (
+                    <p className="text-sm text-destructive">
+                      {seriesProgress.failed} failed so far
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {marketToRepeat && !seriesProgress && (
                 <div className="p-3 bg-muted rounded-lg text-sm space-y-1">
                   <p><span className="text-muted-foreground">Location:</span> {marketToRepeat.location}</p>
                   <p><span className="text-muted-foreground">Time:</span> {marketToRepeat.startTime} - {marketToRepeat.endTime}</p>
@@ -1561,9 +1782,15 @@ export default function OrganiserEvents() {
               )}
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setRepeatDialogOpen(false)}>Cancel</Button>
-              <Button onClick={handleRepeatEvent} disabled={isSubmitting || !repeatStartDate} data-testid="button-repeat-event">
-                {isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creating...</> : 'Repeat Event'}
+              <Button variant="outline" onClick={() => setRepeatDialogOpen(false)} disabled={isSubmitting}>Cancel</Button>
+              <Button
+                onClick={handleRepeatEvent}
+                disabled={isSubmitting || !repeatStartDate || (seriesMode && (seriesDays.length === 0 || !seriesEndDate))}
+                data-testid="button-repeat-event"
+              >
+                {isSubmitting
+                  ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {seriesProgress ? `Creating ${seriesProgress.current}/${seriesProgress.total}...` : 'Creating...'}</>
+                  : seriesMode ? 'Create Series' : 'Repeat Event'}
               </Button>
             </DialogFooter>
           </DialogContent>
