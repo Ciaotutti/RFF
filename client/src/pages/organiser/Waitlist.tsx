@@ -475,19 +475,19 @@ export default function Waitlist() {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
         <Card className="bg-white border border-l-4 border-primary/20">
           <CardContent className="p-5">
-            <p className="text-sm text-muted-foreground mb-1">Pending Applications</p>
+            <p className="text-sm text-muted-foreground mb-1">Repository</p>
             <p className="text-3xl font-serif font-bold text-foreground" data-testid="text-pending-count">{stats.pending}</p>
           </CardContent>
         </Card>
         <Card className="bg-white border border-l-4 border-primary/20">
           <CardContent className="p-5">
-            <p className="text-sm text-muted-foreground mb-1">In Repository</p>
+            <p className="text-sm text-muted-foreground mb-1">Approved</p>
             <p className="text-3xl font-serif font-bold text-foreground" data-testid="text-saved-count">{stats.saved}</p>
           </CardContent>
         </Card>
         <Card className="bg-white border border-l-4 border-primary/20">
           <CardContent className="p-5">
-            <p className="text-sm text-muted-foreground mb-1">Approved</p>
+            <p className="text-sm text-muted-foreground mb-1">Active</p>
             <p className="text-3xl font-serif font-bold text-foreground" data-testid="text-approved-count">{stats.approved}</p>
           </CardContent>
         </Card>
@@ -509,22 +509,22 @@ export default function Waitlist() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="pending">Pending {stats.pending > 0 ? `(${stats.pending})` : ''}</SelectItem>
-                    <SelectItem value="saved">Trader Repository {stats.saved > 0 ? `(${stats.saved})` : ''}</SelectItem>
+                    <SelectItem value="pending">Repository {stats.pending > 0 ? `(${stats.pending})` : ''}</SelectItem>
+                    <SelectItem value="saved">Approved {stats.saved > 0 ? `(${stats.saved})` : ''}</SelectItem>
                     <SelectItem value="rejected">Rejected {stats.rejected > 0 ? `(${stats.rejected})` : ''}</SelectItem>
-                    <SelectItem value="approved">Approved {stats.approved > 0 ? `(${stats.approved})` : ''}</SelectItem>
+                    <SelectItem value="approved">Active {stats.approved > 0 ? `(${stats.approved})` : ''}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <TabsList className="w-full hidden sm:grid grid-cols-4 h-11 p-1 bg-muted/60 rounded-lg">
                 <TabsTrigger value="pending" data-testid="tab-pending" className="rounded-md text-sm font-medium transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm">
-                  Pending
+                  Repository
                   {stats.pending > 0 && (
                     <Badge className="ml-2 bg-blue-500 text-white text-xs px-1.5 py-0.5 min-w-[20px] flex items-center justify-center">{stats.pending}</Badge>
                   )}
                 </TabsTrigger>
                 <TabsTrigger value="saved" data-testid="tab-repository" className="rounded-md text-sm font-medium transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm">
-                  Trader Repository
+                  Approved
                   {stats.saved > 0 && (
                     <Badge className="ml-2 bg-purple-500 text-white text-xs px-1.5 py-0.5 min-w-[20px] flex items-center justify-center">{stats.saved}</Badge>
                   )}
@@ -536,7 +536,7 @@ export default function Waitlist() {
                   )}
                 </TabsTrigger>
                 <TabsTrigger value="approved" data-testid="tab-approved" className="rounded-md text-sm font-medium transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm">
-                  Approved
+                  Active
                   {stats.approved > 0 && (
                     <Badge className="ml-2 bg-green-500 text-white text-xs px-1.5 py-0.5 min-w-[20px] flex items-center justify-center">{stats.approved}</Badge>
                   )}
@@ -576,10 +576,10 @@ export default function Waitlist() {
               <FileText className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
               <p className="font-medium text-muted-foreground">
                 {(filterPrimaryTag || searchQuery || filterMarkets.length > 0) ? 'No matching applications' :
-                 activeTab === 'pending' ? 'No pending applications' : 
-                 activeTab === 'saved' ? 'No saved applications' :
+                 activeTab === 'pending' ? 'No repository applications' : 
+                 activeTab === 'saved' ? 'No approved applications' :
                  activeTab === 'rejected' ? 'No rejected applications' :
-                 'No approved applications'}
+                 'No active applications'}
               </p>
               <p className="text-sm text-muted-foreground">
                 {(filterPrimaryTag || searchQuery || filterMarkets.length > 0)
@@ -587,10 +587,10 @@ export default function Waitlist() {
                   : activeTab === 'pending' 
                   ? 'New trader registrations will appear here' 
                   : activeTab === 'saved'
-                  ? 'Applications saved for later will appear here'
+                  ? 'Approved applications will appear here'
                   : activeTab === 'rejected'
                   ? 'Rejected applications will appear here'
-                  : 'Approved traders will appear here'}
+                  : 'Active traders will appear here'}
               </p>
             </div>
           ) : (
