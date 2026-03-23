@@ -78,7 +78,7 @@ export default function SocialProofLogin() {
           <div className="pt-8 border-t border-white/10">
             <p className="text-sm text-[#a8cda8]/70 font-medium tracking-wide flex items-center gap-2">
               <MapPin className="w-3.5 h-3.5" />
-              Canopy Market · Euston Market · Greenwich
+              Euston · Kings Cross · Canopy Market · Greenwich · Elephant Park · Duke of York Square
             </p>
             <div className="text-xs text-white/40 mt-3">
               &copy; {new Date().getFullYear()} Real Food Markets. All rights reserved.
@@ -145,23 +145,6 @@ export default function SocialProofLogin() {
                 ) : "Sign In"}
               </Button>
             </form>
-          </div>
-
-          <div className="flex items-center gap-4 px-2">
-            <div className="flex-1 h-px bg-zinc-200"></div>
-            <span className="text-xs text-zinc-400 font-medium">Need help?</span>
-            <div className="flex-1 h-px bg-zinc-200"></div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 text-center">
-            <div className="p-4 rounded-xl bg-white border border-zinc-100 shadow-sm">
-              <p className="text-2xl font-serif font-bold text-[#1a3824]">6</p>
-              <p className="text-xs text-zinc-500 mt-1">London Markets</p>
-            </div>
-            <div className="p-4 rounded-xl bg-white border border-zinc-100 shadow-sm">
-              <p className="text-2xl font-serif font-bold text-[#1a3824]">500+</p>
-              <p className="text-xs text-zinc-500 mt-1">Active Traders</p>
-            </div>
           </div>
 
           <div className="text-center text-sm text-zinc-500 lg:hidden pt-2">
