@@ -10,12 +10,17 @@ import { spawn, type ChildProcess } from "child_process";
 
 const viteLogger = createLogger();
 
-const MOCKUP_PORT = 23636;
+const MOCKUP_PORT = 24601;
 let mockupProcess: ChildProcess | null = null;
 
 function startMockupServer() {
   const mockupDir = path.resolve(import.meta.dirname, "..", "artifacts", "mockup-sandbox");
   if (!fs.existsSync(path.join(mockupDir, "package.json"))) return;
+
+  if (mockupProcess) {
+    try { mockupProcess.kill(); } catch {}
+    mockupProcess = null;
+  }
 
   mockupProcess = spawn("npx", ["vite", "--config", "vite.config.ts", "--host", "0.0.0.0"], {
     cwd: mockupDir,
