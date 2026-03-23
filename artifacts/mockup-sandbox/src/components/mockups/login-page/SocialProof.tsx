@@ -87,10 +87,12 @@ export default function SocialProofLogin() {
         </div>
       </div>
 
-      <div className="flex items-center justify-center p-8 bg-zinc-50 relative">
+      <div className="flex items-center justify-center p-8 bg-zinc-50 relative overflow-hidden">
+        <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1488459716781-31db52582fe9?q=80&w=1200&auto=format&fit=crop')] bg-cover bg-center opacity-[0.04]"></div>
+        <div className="absolute inset-0 bg-gradient-to-l from-zinc-50 via-zinc-50/95 to-zinc-50/80"></div>
         <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#1a3824] via-[#2d7a4a] to-[#a8cda8] lg:hidden"></div>
 
-        <div className="w-full max-w-[420px] space-y-8 animate-in fade-in duration-500">
+        <div className="relative z-10 w-full max-w-[420px] space-y-8 animate-in fade-in duration-500">
           <div className="text-center lg:text-left space-y-2">
             <h2 className="text-3xl font-serif font-bold text-zinc-900">Welcome back</h2>
             <p className="text-zinc-500 font-sans text-sm">Sign in to manage your bookings and profile.</p>
