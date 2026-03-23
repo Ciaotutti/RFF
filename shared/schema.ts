@@ -414,6 +414,8 @@ export const traderCategoryAccess = pgTable("trader_category_access", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   traderId: varchar("trader_id").notNull().references(() => traders.id, { onDelete: "cascade" }),
   categoryId: varchar("category_id").notNull().references(() => marketCategories.id, { onDelete: "cascade" }),
+  primaryTag: text("primary_tag"),
+  subTags: text("sub_tags"),
   grantedAt: timestamp("granted_at").notNull().defaultNow(),
 }, (table) => [
   index("category_access_trader_id_idx").on(table.traderId),
@@ -423,6 +425,8 @@ export const traderCategoryAccess = pgTable("trader_category_access", {
 export const insertTraderCategoryAccessSchema = createInsertSchema(traderCategoryAccess, {
   traderId: z.string().max(100),
   categoryId: z.string().max(100),
+  primaryTag: z.string().max(100).optional().nullable(),
+  subTags: z.string().max(5000).optional().nullable(),
 }).omit({
   id: true,
   grantedAt: true,

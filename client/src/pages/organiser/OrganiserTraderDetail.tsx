@@ -45,7 +45,8 @@ import {
   Tag,
   Pencil,
   Save,
-  X
+  X,
+  Check
 } from "lucide-react";
 import { Link, useRoute } from "wouter";
 import { Separator } from "@/components/ui/separator";
@@ -60,7 +61,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import type { Trader, MarketCategory, TraderCategoryAccess, ComplianceDocument, TraderNote, ConversationThread, ConversationMessage, ScorecardFeedback, ScorecardNote, Market } from "@shared/schema";
-import { PRIMARY_TAG_LABELS, type PrimaryTag } from "@shared/tagConstants";
+import { PRIMARY_TAGS, PRIMARY_TAG_LABELS, SUB_CATEGORIES_BY_PRIMARY, type PrimaryTag, type TraderSubTags } from "@shared/tagConstants";
 
 const DOCUMENT_TYPE_LABELS: Record<string, string> = {
   insurance: 'Insurance',
@@ -158,6 +159,10 @@ export default function OrganiserTraderDetail() {
   const [marketsAttended, setMarketsAttended] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [togglingCategory, setTogglingCategory] = useState<string | null>(null);
+  const [editingMarketTags, setEditingMarketTags] = useState<string | null>(null);
+  const [editMarketPrimaryTag, setEditMarketPrimaryTag] = useState<PrimaryTag | "">("");
+  const [editMarketSubTags, setEditMarketSubTags] = useState<TraderSubTags>({});
+  const [savingMarketTags, setSavingMarketTags] = useState(false);
   
   const [messageDialogOpen, setMessageDialogOpen] = useState(false);
   const [messageSubject, setMessageSubject] = useState("");
@@ -542,6 +547,79 @@ export default function OrganiserTraderDetail() {
     } finally {
       setTogglingCategory(null);
     }
+  };
+
+  const startEditingMarketTags = (categoryId: string) => {
+    const access = categoryAccess.find(a => a.categoryId === categoryId);
+    if (access?.primaryTag && PRIMARY_TAGS.includes(access.primaryTag as PrimaryTag)) {
+      setEditMarketPrimaryTag(access.primaryTag as PrimaryTag);
+    } else if (trader?.primaryTag && PRIMARY_TAGS.includes(trader.primaryTag as PrimaryTag)) {
+      setEditMarketPrimaryTag(trader.primaryTag as PrimaryTag);
+    } else {
+      setEditMarketPrimaryTag("");
+    }
+    if (access?.subTags) {
+      try {
+        setEditMarketSubTags(JSON.parse(access.subTags));
+      } catch {
+        setEditMarketSubTags({});
+      }
+    } else if (trader?.subTags) {
+      try {
+        setEditMarketSubTags(JSON.parse(trader.subTags));
+      } catch {
+        setEditMarketSubTags({});
+      }
+    } else {
+      setEditMarketSubTags({});
+    }
+    setEditingMarketTags(categoryId);
+  };
+
+  const saveMarketTags = async (categoryId: string) => {
+    if (!traderId || !editMarketPrimaryTag) return;
+    setSavingMarketTags(true);
+    try {
+      const res = await fetch(`/api/category-access/trader/${traderId}/category/${categoryId}/tags`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          primaryTag: editMarketPrimaryTag,
+          subTags: JSON.stringify(editMarketSubTags),
+        }),
+      });
+      if (res.ok) {
+        const updated = await res.json();
+        setCategoryAccess(prev => prev.map(a => a.categoryId === categoryId && a.traderId === traderId ? updated : a));
+        toast({ title: "Tags Updated", description: "Per-market tags have been saved." });
+        setEditingMarketTags(null);
+      } else {
+        throw new Error('Failed to save');
+      }
+    } catch {
+      toast({ variant: "destructive", title: "Error", description: "Failed to save per-market tags." });
+    } finally {
+      setSavingMarketTags(false);
+    }
+  };
+
+  const getAccessTagDisplay = (categoryId: string) => {
+    const access = categoryAccess.find(a => a.categoryId === categoryId);
+    if (access?.primaryTag) {
+      return {
+        primaryTag: access.primaryTag as PrimaryTag,
+        subTags: access.subTags,
+        isOverride: access.primaryTag !== trader?.primaryTag,
+      };
+    }
+    if (trader?.primaryTag) {
+      return {
+        primaryTag: trader.primaryTag as PrimaryTag,
+        subTags: trader.subTags,
+        isOverride: false,
+      };
+    }
+    return null;
   };
 
   const openReviewDialog = (doc: ComplianceDocument, status: 'approved' | 'rejected') => {
@@ -1169,7 +1247,7 @@ export default function OrganiserTraderDetail() {
 
             {trader.primaryTag && (
               <div data-testid="text-trader-tags" className="space-y-2">
-                <p className="text-xs text-muted-foreground mb-1">Tags</p>
+                <p className="text-xs text-muted-foreground mb-1">Default Tags</p>
                 <div className="flex items-center gap-2 flex-wrap">
                   <Badge
                     variant="outline"
@@ -1195,6 +1273,48 @@ export default function OrganiserTraderDetail() {
                       return null;
                     }
                   })()}
+                </div>
+              </div>
+            )}
+
+            {categoryAccess.some(a => a.primaryTag) && (
+              <div data-testid="text-per-market-tags" className="space-y-2">
+                <p className="text-xs text-muted-foreground mb-1">Per-Market Categories</p>
+                <div className="space-y-1.5">
+                  {categoryAccess.filter(a => a.primaryTag).map((access) => {
+                    const cat = categories.find(c => c.id === access.categoryId);
+                    if (!cat) return null;
+                    return (
+                      <div key={access.id} className="flex items-center gap-2 text-xs" data-testid={`per-market-tag-${access.categoryId}`}>
+                        <span className="text-muted-foreground flex items-center gap-1">
+                          <MapPin className="h-3 w-3" />
+                          {cat.name}:
+                        </span>
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "text-[10px] border",
+                            access.primaryTag === 'produce' && "bg-green-50 text-green-800 border-green-300",
+                            access.primaryTag === 'food' && "bg-amber-50 text-amber-800 border-amber-300",
+                            access.primaryTag === 'crafts' && "bg-purple-50 text-purple-800 border-purple-300",
+                          )}
+                        >
+                          {PRIMARY_TAG_LABELS[access.primaryTag as PrimaryTag] || access.primaryTag}
+                        </Badge>
+                        {access.subTags && (() => {
+                          try {
+                            const parsed: Record<string, string[]> = JSON.parse(access.subTags);
+                            const allTags = Object.values(parsed).flat();
+                            return allTags.slice(0, 3).map((tag) => (
+                              <Badge key={tag} variant="secondary" className="text-[10px]">{tag}</Badge>
+                            ));
+                          } catch {
+                            return null;
+                          }
+                        })()}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -2005,39 +2125,170 @@ export default function OrganiserTraderDetail() {
                 {categories.map((category) => {
                   const isAssigned = isCategoryAssigned(category.id);
                   const isToggling = togglingCategory === category.id;
+                  const tagDisplay = isAssigned ? getAccessTagDisplay(category.id) : null;
+                  const isEditing = editingMarketTags === category.id;
 
                   return (
                     <div 
                       key={category.id} 
-                      className={`flex items-center justify-between p-3 rounded-lg border transition-colors ${
+                      className={`rounded-lg border transition-colors ${
                         isAssigned ? 'bg-green-50 border-green-200' : 'bg-muted/30'
                       }`}
                       data-testid={`category-row-${category.id}`}
                     >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
-                          isAssigned ? 'bg-green-100' : 'bg-muted'
-                        }`}>
-                          <MapPin className={`h-4 w-4 ${isAssigned ? 'text-green-600' : 'text-muted-foreground'}`} />
+                      <div className="flex items-center justify-between p-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
+                            isAssigned ? 'bg-green-100' : 'bg-muted'
+                          }`}>
+                            <MapPin className={`h-4 w-4 ${isAssigned ? 'text-green-600' : 'text-muted-foreground'}`} />
+                          </div>
+                          <div className="min-w-0">
+                            <h4 className="font-medium text-sm truncate">{category.name}</h4>
+                            {category.location && (
+                              <p className="text-xs text-muted-foreground truncate">{category.location}</p>
+                            )}
+                          </div>
                         </div>
-                        <div className="min-w-0">
-                          <h4 className="font-medium text-sm truncate">{category.name}</h4>
-                          {category.location && (
-                            <p className="text-xs text-muted-foreground truncate">{category.location}</p>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {isAssigned && tagDisplay && (
+                            <Badge
+                              variant="outline"
+                              className={cn(
+                                "text-[10px] border",
+                                tagDisplay.primaryTag === 'produce' && "bg-green-50 text-green-800 border-green-300",
+                                tagDisplay.primaryTag === 'food' && "bg-amber-50 text-amber-800 border-amber-300",
+                                tagDisplay.primaryTag === 'crafts' && "bg-purple-50 text-purple-800 border-purple-300",
+                              )}
+                              data-testid={`badge-market-tag-${category.id}`}
+                            >
+                              {PRIMARY_TAG_LABELS[tagDisplay.primaryTag] || tagDisplay.primaryTag}
+                              {tagDisplay.isOverride && <span className="ml-1 opacity-60">(override)</span>}
+                            </Badge>
+                          )}
+                          {isAssigned && !isEditing && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 px-2"
+                              onClick={() => startEditingMarketTags(category.id)}
+                              data-testid={`button-edit-market-tags-${category.id}`}
+                            >
+                              <Pencil className="h-3 w-3" />
+                            </Button>
+                          )}
+                          <Switch
+                            checked={isAssigned}
+                            onCheckedChange={() => toggleCategoryAccess(category)}
+                            disabled={isToggling}
+                            data-testid={`toggle-category-${category.id}`}
+                          />
+                          {isToggling && (
+                            <Loader2 className="h-4 w-4 animate-spin" />
                           )}
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <Switch
-                          checked={isAssigned}
-                          onCheckedChange={() => toggleCategoryAccess(category)}
-                          disabled={isToggling}
-                          data-testid={`toggle-category-${category.id}`}
-                        />
-                        {isToggling && (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        )}
-                      </div>
+                      {isAssigned && isEditing && (
+                        <div className="px-3 pb-3 border-t bg-white/50 space-y-3">
+                          <div className="pt-2">
+                            <Label className="text-xs font-medium mb-1 block">Category for {category.name}</Label>
+                            <Select
+                              value={editMarketPrimaryTag}
+                              onValueChange={(val) => {
+                                setEditMarketPrimaryTag(val as PrimaryTag);
+                                if (val !== editMarketPrimaryTag) setEditMarketSubTags({});
+                              }}
+                              data-testid={`select-edit-market-tag-${category.id}`}
+                            >
+                              <SelectTrigger className="h-8 text-xs" data-testid={`select-edit-market-tag-trigger-${category.id}`}>
+                                <SelectValue placeholder="Select category..." />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {PRIMARY_TAGS.map((tag) => (
+                                  <SelectItem key={tag} value={tag}>{PRIMARY_TAG_LABELS[tag]}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          {editMarketPrimaryTag && SUB_CATEGORIES_BY_PRIMARY[editMarketPrimaryTag]?.map((cat) => (
+                            <div key={cat.key}>
+                              <Label className="text-xs font-medium mb-1 block">{cat.label}</Label>
+                              <div className="flex flex-wrap gap-1">
+                                {cat.options.map((option) => {
+                                  const isSelected = (editMarketSubTags[cat.key] || []).includes(option);
+                                  return (
+                                    <Badge
+                                      key={option}
+                                      variant={isSelected ? "default" : "outline"}
+                                      className={`cursor-pointer transition-colors text-[10px] py-0.5 px-1.5 ${
+                                        isSelected
+                                          ? "bg-primary text-primary-foreground hover:bg-primary/90"
+                                          : "hover:bg-muted"
+                                      }`}
+                                      onClick={() => {
+                                        setEditMarketSubTags(prev => {
+                                          const current = prev[cat.key] || [];
+                                          const exists = current.includes(option);
+                                          return {
+                                            ...prev,
+                                            [cat.key]: exists
+                                              ? current.filter(t => t !== option)
+                                              : [...current, option],
+                                          };
+                                        });
+                                      }}
+                                      data-testid={`edit-market-subtag-${category.id}-${cat.key}-${option.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase()}`}
+                                    >
+                                      {isSelected && <Check className="h-2.5 w-2.5 mr-0.5" />}
+                                      {option}
+                                    </Badge>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          ))}
+                          <div className="flex gap-2 pt-1">
+                            <Button
+                              size="sm"
+                              className="h-7 text-xs"
+                              onClick={() => saveMarketTags(category.id)}
+                              disabled={!editMarketPrimaryTag || savingMarketTags}
+                              data-testid={`button-save-market-tags-${category.id}`}
+                            >
+                              {savingMarketTags ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <Save className="h-3 w-3 mr-1" />}
+                              Save
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-7 text-xs"
+                              onClick={() => setEditingMarketTags(null)}
+                              data-testid={`button-cancel-market-tags-${category.id}`}
+                            >
+                              Cancel
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                      {isAssigned && !isEditing && tagDisplay?.subTags && (() => {
+                        try {
+                          const parsed: Record<string, string[]> = JSON.parse(tagDisplay.subTags!);
+                          const allTags = Object.values(parsed).flat();
+                          if (allTags.length === 0) return null;
+                          return (
+                            <div className="px-3 pb-2 flex flex-wrap gap-1">
+                              {allTags.slice(0, 5).map((tag) => (
+                                <Badge key={tag} variant="secondary" className="text-[10px]">{tag}</Badge>
+                              ))}
+                              {allTags.length > 5 && (
+                                <Badge variant="secondary" className="text-[10px]">+{allTags.length - 5} more</Badge>
+                              )}
+                            </div>
+                          );
+                        } catch {
+                          return null;
+                        }
+                      })()}
                     </div>
                   );
                 })}

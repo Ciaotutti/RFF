@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Search, MoreHorizontal, CheckCircle2, AlertTriangle, XCircle, Clock, Store, MapPin, ChevronDown, X, FileText, Ban, RotateCcw, History, Activity, Calendar, Mail, UserCheck, UserX, FileCheck, FileX, Upload, CheckCircle, Loader2 } from "lucide-react";
 import { Link, useLocation } from "wouter";
-import { useState, useMemo, useRef, useEffect } from "react";
+import { useState, useMemo, useRef, useEffect, useCallback } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -188,6 +188,21 @@ export default function OrganiserTraders() {
     return marketCategories.filter(c => categoryIds.includes(c.id));
   };
 
+  const getEffectiveTagsForTrader = useCallback((trader: Trader): { primaryTag: string | null; subTags: string | null }[] => {
+    if (marketCategoryFilter.length > 0) {
+      const relevantAccess = allCategoryAccess.filter(
+        a => a.traderId === trader.id && marketCategoryFilter.includes(a.categoryId)
+      );
+      if (relevantAccess.length > 0) {
+        return relevantAccess.map(a => ({
+          primaryTag: a.primaryTag || trader.primaryTag || null,
+          subTags: a.subTags || trader.subTags || null,
+        }));
+      }
+    }
+    return [{ primaryTag: trader.primaryTag || null, subTags: trader.subTags || null }];
+  }, [allCategoryAccess, marketCategoryFilter]);
+
   const primaryTagOptions = PRIMARY_TAGS.map(tag => ({ value: tag, label: PRIMARY_TAG_LABELS[tag] }));
 
   const filteredTraders = useMemo(() => 
@@ -197,25 +212,27 @@ export default function OrganiserTraders() {
       const matchesSearch = t.businessName.toLowerCase().includes(searchLower) || 
                             t.contactName.toLowerCase().includes(searchLower) ||
                             contactNamesMatch;
-      const matchesCategory = categoryFilter.length === 0 || (t.primaryTag && categoryFilter.includes(t.primaryTag));
+      const effectiveTags = getEffectiveTagsForTrader(t);
+      const matchesCategory = categoryFilter.length === 0 || effectiveTags.some(et => et.primaryTag && categoryFilter.includes(et.primaryTag));
       let matchesSubTag = true;
-      if (subTagFilter.length > 0 && t.subTags) {
-        try {
-          const parsed: Record<string, string[]> = JSON.parse(t.subTags);
-          const allTags = Object.values(parsed).flat();
-          matchesSubTag = subTagFilter.some(tag => allTags.includes(tag));
-        } catch {
-          matchesSubTag = false;
-        }
-      } else if (subTagFilter.length > 0) {
-        matchesSubTag = false;
+      if (subTagFilter.length > 0) {
+        matchesSubTag = effectiveTags.some(et => {
+          if (!et.subTags) return false;
+          try {
+            const parsed: Record<string, string[]> = JSON.parse(et.subTags);
+            const allTags = Object.values(parsed).flat();
+            return subTagFilter.some(tag => allTags.includes(tag));
+          } catch {
+            return false;
+          }
+        });
       }
       const traderCategoryIds = traderCategoryAccessMap[t.id] || [];
       const matchesMarketCategory = marketCategoryFilter.length === 0 || marketCategoryFilter.some(id => traderCategoryIds.includes(id));
       
       return matchesSearch && matchesCategory && matchesSubTag && matchesMarketCategory;
     }),
-    [traders, search, subTagFilter, categoryFilter, marketCategoryFilter, traderCategoryAccessMap]
+    [traders, search, subTagFilter, categoryFilter, marketCategoryFilter, traderCategoryAccessMap, getEffectiveTagsForTrader]
   );
 
   const getStatusBadge = (status: Trader['status']) => {

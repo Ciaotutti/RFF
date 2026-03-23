@@ -670,6 +670,24 @@ export function registerMarketRoutes(app: Express): void {
     }
   });
 
+  app.patch("/api/category-access/trader/:traderId/category/:categoryId/tags", requireStaff, validateParams(traderIdAndCategoryIdParamsSchema), async (req, res) => {
+    try {
+      const updateSchema = z.object({
+        primaryTag: z.string().max(100).nullable().optional(),
+        subTags: z.string().max(5000).nullable().optional(),
+      });
+      const data = updateSchema.parse(req.body);
+      const updated = await storage.updateCategoryAccessTags(req.params.traderId, req.params.categoryId, data);
+      if (!updated) {
+        return res.status(404).json({ error: "Category access not found" });
+      }
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating category access tags:", error);
+      res.status(400).json({ error: "Failed to update category access tags" });
+    }
+  });
+
   app.delete("/api/category-access/trader/:traderId/category/:categoryId", requireStaff, validateParams(traderIdAndCategoryIdParamsSchema), async (req, res) => {
     try {
       const success = await storage.deleteCategoryAccess(req.params.traderId, req.params.categoryId);

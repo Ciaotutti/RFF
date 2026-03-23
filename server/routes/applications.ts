@@ -247,12 +247,18 @@ export function registerApplicationRoutes(app: Express): void {
         return res.status(404).json({ error: "Application not found" });
       }
 
+      const perMarketTagSchema = z.object({
+        categoryId: z.string().max(100),
+        primaryTag: z.string().max(100).optional(),
+        subTags: z.string().max(5000).optional(),
+      });
       const approveSchema = z.object({
         primaryTag: z.string().max(100).optional(),
         subTags: z.union([z.string().max(2000), z.array(z.string().max(100))]).optional(),
         marketCategoryIds: z.array(z.string().max(100)).optional(),
+        perMarketTags: z.array(perMarketTagSchema).optional(),
       });
-      const { primaryTag, subTags, marketCategoryIds } = approveSchema.parse(req.body || {});
+      const { primaryTag, subTags, marketCategoryIds, perMarketTags } = approveSchema.parse(req.body || {});
 
       const stallSizeMap: Record<string, string> = {
         'stall': 'medium',
@@ -307,8 +313,20 @@ export function registerApplicationRoutes(app: Express): void {
       const trader = await storage.createTrader(traderData);
 
       if (marketCategoryIds && marketCategoryIds.length > 0) {
+        const perMarketTagMap = new Map<string, { primaryTag?: string; subTags?: string }>();
+        if (perMarketTags) {
+          for (const pmt of perMarketTags) {
+            perMarketTagMap.set(pmt.categoryId, { primaryTag: pmt.primaryTag, subTags: pmt.subTags });
+          }
+        }
         for (const categoryId of marketCategoryIds) {
-          await storage.createCategoryAccess({ traderId: trader.id, categoryId });
+          const marketTags = perMarketTagMap.get(categoryId);
+          await storage.createCategoryAccess({
+            traderId: trader.id,
+            categoryId,
+            primaryTag: marketTags?.primaryTag || primaryTag || null,
+            subTags: marketTags?.subTags || (typeof subTags === 'string' ? subTags : subTags ? JSON.stringify(subTags) : null),
+          });
         }
       }
       

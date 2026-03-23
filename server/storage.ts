@@ -103,6 +103,7 @@ export interface IStorage {
   getCategoryAccessByCategoryId(categoryId: string): Promise<TraderCategoryAccess[]>;
   getAllCategoryAccess(): Promise<TraderCategoryAccess[]>;
   createCategoryAccess(access: InsertTraderCategoryAccess): Promise<TraderCategoryAccess>;
+  updateCategoryAccessTags(traderId: string, categoryId: string, tags: { primaryTag?: string | null; subTags?: string | null }): Promise<TraderCategoryAccess | undefined>;
   deleteCategoryAccess(traderId: string, categoryId: string): Promise<boolean>;
   getCategoriesForTrader(traderId: string): Promise<MarketCategory[]>;
   getMarketsForTrader(traderId: string): Promise<Market[]>;
@@ -534,6 +535,18 @@ export class DatabaseStorage implements IStorage {
   async createCategoryAccess(access: InsertTraderCategoryAccess): Promise<TraderCategoryAccess> {
     const [newAccess] = await db().insert(traderCategoryAccess).values(access).returning();
     return newAccess;
+  }
+
+  async updateCategoryAccessTags(traderId: string, categoryId: string, tags: { primaryTag?: string | null; subTags?: string | null }): Promise<TraderCategoryAccess | undefined> {
+    const [updated] = await db()
+      .update(traderCategoryAccess)
+      .set(tags)
+      .where(and(
+        eq(traderCategoryAccess.traderId, traderId),
+        eq(traderCategoryAccess.categoryId, categoryId)
+      ))
+      .returning();
+    return updated || undefined;
   }
 
   async deleteCategoryAccess(traderId: string, categoryId: string): Promise<boolean> {

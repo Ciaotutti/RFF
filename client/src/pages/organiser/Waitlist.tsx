@@ -46,7 +46,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
-import TraderTaggingDialog from "@/components/TraderTaggingDialog";
+import TraderTaggingDialog, { type PerMarketTags } from "@/components/TraderTaggingDialog";
 import TagFilter from "@/components/TagFilter";
 import { PRIMARY_TAG_LABELS, type PrimaryTag, type TraderSubTags } from "@shared/tagConstants";
 import { useCallback } from "react";
@@ -190,11 +190,12 @@ export default function Waitlist() {
   const [approvedTraderId, setApprovedTraderId] = useState<string | null>(null);
 
   const approveMutation = useMutation({
-    mutationFn: async ({ id, primaryTag, subTags, marketCategoryIds }: { id: string; application: TraderApplication; primaryTag?: string; subTags?: Record<string, string[]>; marketCategoryIds?: string[] }) => {
+    mutationFn: async ({ id, primaryTag, subTags, marketCategoryIds, perMarketTags }: { id: string; application: TraderApplication; primaryTag?: string; subTags?: Record<string, string[]>; marketCategoryIds?: string[]; perMarketTags?: PerMarketTags[] }) => {
       const res = await apiRequest('POST', `/api/trader-applications/${id}/approve`, {
         primaryTag,
         subTags: subTags ? JSON.stringify(subTags) : undefined,
         marketCategoryIds,
+        perMarketTags,
       });
       return await res.json();
     },
@@ -239,7 +240,7 @@ export default function Waitlist() {
   });
 
   const saveToRepositoryMutation = useMutation({
-    mutationFn: async ({ id, application, primaryTag, subTags, marketCategoryIds }: { id: string; application: TraderApplication; primaryTag?: string; subTags?: Record<string, string[]>; marketCategoryIds?: string[] }) => {
+    mutationFn: async ({ id, application, primaryTag, subTags, marketCategoryIds, perMarketTags }: { id: string; application: TraderApplication; primaryTag?: string; subTags?: Record<string, string[]>; marketCategoryIds?: string[]; perMarketTags?: PerMarketTags[] }) => {
       const automatedMessage = getRepositoryMessage(application.contactName);
       const res = await apiRequest('PATCH', `/api/trader-applications/${id}/status`, { 
         status: 'saved',
@@ -247,6 +248,7 @@ export default function Waitlist() {
         primaryTag,
         subTags: subTags ? JSON.stringify(subTags) : undefined,
         marketCategoryIds,
+        perMarketTags,
       });
       return res.json();
     },
@@ -440,7 +442,7 @@ export default function Waitlist() {
     setTaggingDialogOpen(true);
   };
 
-  const handleTaggingConfirm = (primaryTag: PrimaryTag, subTags: TraderSubTags, marketCategoryIds: string[]) => {
+  const handleTaggingConfirm = (primaryTag: PrimaryTag, subTags: TraderSubTags, marketCategoryIds: string[], perMarketTags?: PerMarketTags[]) => {
     if (!taggingApplication) return;
     if (taggingAction === 'approve') {
       approveMutation.mutate({
@@ -449,6 +451,7 @@ export default function Waitlist() {
         primaryTag,
         subTags,
         marketCategoryIds,
+        perMarketTags,
       });
     } else {
       saveToRepositoryMutation.mutate({
@@ -457,6 +460,7 @@ export default function Waitlist() {
         primaryTag,
         subTags,
         marketCategoryIds,
+        perMarketTags,
       });
     }
     setTaggingDialogOpen(false);
