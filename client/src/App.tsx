@@ -12,6 +12,7 @@ import NotFound from "@/pages/not-found";
 import Login from "@/pages/trader/Login";
 import Setup from "@/pages/Setup";
 import Register from "@/pages/trader/Register";
+import CraftRegister from "@/pages/trader/CraftRegister";
 import Dashboard from "@/pages/trader/Dashboard";
 import Profile from "@/pages/trader/Profile";
 import StaffInductions from "@/pages/trader/StaffInductions";
@@ -116,6 +117,7 @@ function Router() {
     <Switch>
       <Route path="/" component={Login} />
       <Route path="/login" component={Login} />
+      <Route path="/register/craft" component={CraftRegister} />
       <Route path="/register" component={Register} />
       <Route path="/setup" component={Setup} />
       <Route path="/staff-invite/:token" component={StaffInvite} />

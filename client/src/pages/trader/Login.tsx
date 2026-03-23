@@ -161,15 +161,26 @@ export default function Login() {
             </div>
           </div>
 
-          <Link href="/register">
-            <Button
-              variant="outline"
-              className="w-full h-11 border-primary/20 hover:bg-primary/5 text-primary"
-              data-testid="button-register"
-            >
-              Register Interest
-            </Button>
-          </Link>
+          <div className="grid grid-cols-2 gap-3">
+            <Link href="/register">
+              <Button
+                variant="outline"
+                className="w-full h-11 border-primary/20 hover:bg-primary/5 text-primary"
+                data-testid="button-register-food"
+              >
+                Register Interest — Food
+              </Button>
+            </Link>
+            <Link href="/register/craft">
+              <Button
+                variant="outline"
+                className="w-full h-11 border-primary/20 hover:bg-primary/5 text-primary"
+                data-testid="button-register-craft"
+              >
+                Register Interest — Craft
+              </Button>
+            </Link>
+          </div>
         </div>
       </div>
 

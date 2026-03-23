@@ -174,6 +174,7 @@ export function registerApplicationRoutes(app: Express): void {
         gasUsage: z.string().max(10).optional(),
         stallPreference: z.string().max(50).optional(),
         vehicleDimensions: z.string().max(200).optional().nullable(),
+        invoiceName: z.string().max(200).optional().nullable(),
         invoiceAddress: z.string().max(500).optional().nullable(),
         invoiceCity: z.string().max(200).optional().nullable(),
         invoiceCounty: z.string().max(200).optional().nullable(),
@@ -181,6 +182,25 @@ export function registerApplicationRoutes(app: Express): void {
         selectedMarkets: z.array(z.string()).optional(),
         tradingDates: z.string().max(200).optional(),
         qualityStandards: z.array(z.string()).optional(),
+        instagram: z.string().max(500).optional().nullable(),
+        twitter: z.string().max(500).optional().nullable(),
+        facebook: z.string().max(500).optional().nullable(),
+        marketingDescription: z.string().max(5000).optional().nullable(),
+        handmadeStatus: z.string().max(10).optional().nullable(),
+        handmadeByYou: z.string().max(10).optional().nullable(),
+        designedByYou: z.string().max(10).optional().nullable(),
+        manufacturedParts: z.string().max(5000).optional().nullable(),
+        manufacturerDetails: z.string().max(5000).optional().nullable(),
+        ethicalSourcing: z.string().max(10).optional().nullable(),
+        ethicalSourcingDetails: z.string().max(5000).optional().nullable(),
+        craftCategories: z.array(z.string()).optional(),
+        craftCategoryOther: z.string().max(500).optional().nullable(),
+        boothPhotoUrl: z.string().max(2048).optional().nullable(),
+        workImageUrl: z.string().max(2048).optional().nullable(),
+        regulatoryCompliance: z.string().max(10).optional().nullable(),
+        insuranceUploadUrl: z.string().max(2048).optional().nullable(),
+        insuranceCommitment: z.boolean().optional(),
+        otherQuestions: z.string().max(5000).optional().nullable(),
       });
 
       const validatedData = sanitizeObject(editableFieldsSchema.parse(req.body));
@@ -270,6 +290,8 @@ export function registerApplicationRoutes(app: Express): void {
         'trailer': 'large',
       };
       
+      const isCraft = application.applicationType === 'craft';
+      
       const traderData: any = {
         businessName: application.companyName,
         contactName: application.contactName,
@@ -278,13 +300,13 @@ export function registerApplicationRoutes(app: Express): void {
         contactNames: [application.contactName],
         emails: [application.email],
         phones: [application.phone],
-        category: application.proposedOffer.substring(0, 50),
+        category: isCraft ? (application.craftCategories?.[0] || 'Crafts') : application.proposedOffer.substring(0, 50),
         status: "active" as const,
         markets: application.selectedMarkets,
         
-        description: application.uniqueDescription,
+        description: application.uniqueDescription || application.proposedOffer,
         websiteUrl: application.website || undefined,
-        instagram: application.socialMedia || undefined,
+        instagram: application.instagram || application.socialMedia || undefined,
         foodSpecialization: application.proposedOffer,
         
         stallSize: stallSizeMap[application.stallPreference] || 'medium',
@@ -297,8 +319,18 @@ export function registerApplicationRoutes(app: Express): void {
         qualityStandards: application.qualityStandards || [],
       };
 
-      if (primaryTag) traderData.primaryTag = primaryTag;
-      if (subTags) traderData.subTags = typeof subTags === 'string' ? subTags : JSON.stringify(subTags);
+      if (isCraft) {
+        traderData.primaryTag = 'crafts';
+        const craftSubTags = application.craftCategories && application.craftCategories.length > 0
+          ? { craftCategories: application.craftCategories }
+          : {};
+        traderData.subTags = subTags
+          ? (typeof subTags === 'string' ? subTags : JSON.stringify(subTags))
+          : JSON.stringify(craftSubTags);
+      } else {
+        if (primaryTag) traderData.primaryTag = primaryTag;
+        if (subTags) traderData.subTags = typeof subTags === 'string' ? subTags : JSON.stringify(subTags);
+      }
 
       const crypto = await import("crypto");
       const rawInviteToken = crypto.randomBytes(32).toString("hex");

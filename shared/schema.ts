@@ -641,10 +641,12 @@ export const traderMessagesRelations = relations(traderMessages, ({ one }) => ({
 export const traderApplications = pgTable("trader_applications", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   status: text("status").notNull().default("pending"), // 'pending' | 'saved' | 'approved' | 'rejected'
+  applicationType: text("application_type").notNull().default("food"), // 'food' | 'craft'
   
   // Markets selection
   selectedMarkets: text("selected_markets").array().notNull().default(sql`ARRAY[]::text[]`),
   tradingDates: text("trading_dates").notNull().default("regular"), // 'regular' | 'one-off'
+  tradingCommitmentConfirmed: boolean("trading_commitment_confirmed").default(false),
   
   // Company information
   companyName: text("company_name").notNull(),
@@ -653,17 +655,38 @@ export const traderApplications = pgTable("trader_applications", {
   socialMedia: text("social_media").notNull(),
   uniqueDescription: text("unique_description").notNull(),
   experience: text("experience"),
+  instagram: text("instagram"),
+  twitter: text("twitter"),
+  facebook: text("facebook"),
   
-  // Quality & welfare
+  // Quality & welfare (food)
   qualityStandards: text("quality_standards").array().notNull().default(sql`ARRAY[]::text[]`),
   
-  // Logistics
+  // Logistics (food)
   powerRequirements: text("power_requirements").notNull().default("0-500w"),
   gasUsage: text("gas_usage").notNull().default("no"),
   stallPreference: text("stall_preference").notNull().default("stall"),
   vehicleDimensions: text("vehicle_dimensions"),
   
+  // Craft-specific fields
+  marketingDescription: text("marketing_description"),
+  handmadeStatus: text("handmade_status"), // 'yes' | 'no'
+  handmadeByYou: text("handmade_by_you"), // 'yes' | 'no'
+  designedByYou: text("designed_by_you"), // 'yes' | 'no'
+  manufacturedParts: text("manufactured_parts"),
+  manufacturerDetails: text("manufacturer_details"),
+  ethicalSourcing: text("ethical_sourcing"), // 'yes' | 'no'
+  ethicalSourcingDetails: text("ethical_sourcing_details"),
+  craftCategories: text("craft_categories").array().notNull().default(sql`ARRAY[]::text[]`),
+  craftCategoryOther: text("craft_category_other"),
+  boothPhotoUrl: text("booth_photo_url"),
+  workImageUrl: text("work_image_url"),
+  regulatoryCompliance: text("regulatory_compliance"), // 'yes' | 'no' | 'n/a'
+  insuranceUploadUrl: text("insurance_upload_url"),
+  insuranceCommitment: boolean("insurance_commitment").default(false),
+  
   // Invoicing details
+  invoiceName: text("invoice_name"),
   invoiceAddress: text("invoice_address"),
   invoiceCity: text("invoice_city"),
   invoiceCounty: text("invoice_county"),
@@ -673,6 +696,9 @@ export const traderApplications = pgTable("trader_applications", {
   contactName: text("contact_name").notNull(),
   phone: text("phone").notNull(),
   email: text("email").notNull().unique(),
+  
+  // Other
+  otherQuestions: text("other_questions"),
   
   // Tags (assigned by organiser during approval/save to repository)
   primaryTag: text("primary_tag"), // 'produce' | 'food' | 'crafts'
@@ -685,9 +711,11 @@ export const traderApplications = pgTable("trader_applications", {
 }, (table) => [
   index("trader_applications_status_idx").on(table.status),
   index("trader_applications_email_idx").on(table.email),
+  index("trader_applications_type_idx").on(table.applicationType),
 ]);
 
 export const insertTraderApplicationSchema = createInsertSchema(traderApplications, {
+  applicationType: z.enum(['food', 'craft']).optional(),
   companyName: z.string().min(1).max(200),
   proposedOffer: z.string().min(1).max(5000),
   website: z.string().max(2048),
@@ -701,6 +729,7 @@ export const insertTraderApplicationSchema = createInsertSchema(traderApplicatio
   gasUsage: z.string().max(10).optional(),
   stallPreference: z.string().max(50).optional(),
   vehicleDimensions: z.string().max(200).optional(),
+  invoiceName: z.string().max(200).optional(),
   invoiceAddress: z.string().max(500).optional(),
   invoiceCity: z.string().max(200).optional(),
   invoiceCounty: z.string().max(200).optional(),
@@ -708,20 +737,40 @@ export const insertTraderApplicationSchema = createInsertSchema(traderApplicatio
   tradingDates: z.string().max(200).optional(),
   primaryTag: z.string().max(100).optional(),
   subTags: z.string().max(2000).optional(),
+  instagram: z.string().max(500).optional(),
+  twitter: z.string().max(500).optional(),
+  facebook: z.string().max(500).optional(),
+  marketingDescription: z.string().max(5000).optional(),
+  handmadeStatus: z.enum(['yes', 'no']).optional(),
+  handmadeByYou: z.enum(['yes', 'no']).optional(),
+  designedByYou: z.enum(['yes', 'no']).optional(),
+  manufacturedParts: z.string().max(5000).optional(),
+  manufacturerDetails: z.string().max(5000).optional(),
+  ethicalSourcing: z.enum(['yes', 'no']).optional(),
+  ethicalSourcingDetails: z.string().max(5000).optional(),
+  craftCategoryOther: z.string().max(500).optional(),
+  boothPhotoUrl: z.string().max(2048).optional(),
+  workImageUrl: z.string().max(2048).optional(),
+  regulatoryCompliance: z.enum(['yes', 'no', 'n/a']).optional(),
+  insuranceUploadUrl: z.string().max(2048).optional(),
+  otherQuestions: z.string().max(5000).optional(),
 }).omit({
   id: true,
   status: true,
   createdAt: true,
   updatedAt: true,
 }).partial({
+  applicationType: true,
   selectedMarkets: true,
   tradingDates: true,
+  tradingCommitmentConfirmed: true,
   experience: true,
   qualityStandards: true,
   powerRequirements: true,
   gasUsage: true,
   stallPreference: true,
   vehicleDimensions: true,
+  invoiceName: true,
   invoiceAddress: true,
   invoiceCity: true,
   invoiceCounty: true,
@@ -729,6 +778,25 @@ export const insertTraderApplicationSchema = createInsertSchema(traderApplicatio
   primaryTag: true,
   subTags: true,
   marketCategoryIds: true,
+  instagram: true,
+  twitter: true,
+  facebook: true,
+  marketingDescription: true,
+  handmadeStatus: true,
+  handmadeByYou: true,
+  designedByYou: true,
+  manufacturedParts: true,
+  manufacturerDetails: true,
+  ethicalSourcing: true,
+  ethicalSourcingDetails: true,
+  craftCategories: true,
+  craftCategoryOther: true,
+  boothPhotoUrl: true,
+  workImageUrl: true,
+  regulatoryCompliance: true,
+  insuranceUploadUrl: true,
+  insuranceCommitment: true,
+  otherQuestions: true,
 });
 
 export type InsertTraderApplication = z.infer<typeof insertTraderApplicationSchema>;

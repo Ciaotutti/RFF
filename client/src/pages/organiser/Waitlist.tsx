@@ -54,19 +54,40 @@ import { useCallback } from "react";
 interface TraderApplication {
   id: string;
   status: string;
+  applicationType: string;
   selectedMarkets: string[];
   tradingDates: string;
+  tradingCommitmentConfirmed: boolean;
   companyName: string;
   proposedOffer: string;
   website: string;
   socialMedia: string;
   uniqueDescription: string;
   experience: string | null;
+  instagram: string | null;
+  twitter: string | null;
+  facebook: string | null;
   qualityStandards: string[];
   powerRequirements: string;
   gasUsage: string;
   stallPreference: string;
   vehicleDimensions: string | null;
+  marketingDescription: string | null;
+  handmadeStatus: string | null;
+  handmadeByYou: string | null;
+  designedByYou: string | null;
+  manufacturedParts: string | null;
+  manufacturerDetails: string | null;
+  ethicalSourcing: string | null;
+  ethicalSourcingDetails: string | null;
+  craftCategories: string[];
+  craftCategoryOther: string | null;
+  boothPhotoUrl: string | null;
+  workImageUrl: string | null;
+  regulatoryCompliance: string | null;
+  insuranceUploadUrl: string | null;
+  insuranceCommitment: boolean;
+  invoiceName: string | null;
   invoiceAddress: string | null;
   invoiceCity: string | null;
   invoiceCounty: string | null;
@@ -74,6 +95,7 @@ interface TraderApplication {
   contactName: string;
   phone: string;
   email: string;
+  otherQuestions: string | null;
   primaryTag: string | null;
   subTags: string | null;
   marketCategoryIds: string[];
@@ -121,6 +143,7 @@ export default function Waitlist() {
   const [filterPrimaryTag, setFilterPrimaryTag] = useState<PrimaryTag | "">("");
   const [filterSubTags, setFilterSubTags] = useState<Record<string, string[]>>({});
   const [filterMarkets, setFilterMarkets] = useState<string[]>([]);
+  const [filterApplicationType, setFilterApplicationType] = useState<string>("");
   const [isEditingApplication, setIsEditingApplication] = useState(false);
   const [editForm, setEditForm] = useState<Partial<TraderApplication>>({});
   const queryClient = useQueryClient();
@@ -388,6 +411,7 @@ export default function Waitlist() {
     setFilterPrimaryTag("");
     setFilterSubTags({});
     setFilterMarkets([]);
+    setFilterApplicationType("");
   }, []);
 
   const filteredApplications = currentApplications.filter(app => {
@@ -396,6 +420,8 @@ export default function Waitlist() {
       app.email.toLowerCase().includes(searchQuery.toLowerCase());
 
     if (!matchesSearch) return false;
+
+    if (filterApplicationType && filterApplicationType !== "all" && (app.applicationType || 'food') !== filterApplicationType) return false;
 
     if (filterMarkets.length > 0) {
       const appMarkets = app.selectedMarkets || [];
@@ -546,15 +572,27 @@ export default function Waitlist() {
                   )}
                 </TabsTrigger>
               </TabsList>
-              <div className="relative w-full sm:w-64">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input 
-                  placeholder="Search applications..." 
-                  className="pl-10"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  data-testid="input-search-applications"
-                />
+              <div className="flex gap-3 items-center">
+                <div className="relative w-full sm:w-64">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input 
+                    placeholder="Search applications..." 
+                    className="pl-10"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    data-testid="input-search-applications"
+                  />
+                </div>
+                <Select value={filterApplicationType} onValueChange={setFilterApplicationType}>
+                  <SelectTrigger className="w-[140px]" data-testid="select-filter-application-type">
+                    <SelectValue placeholder="All Types" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Types</SelectItem>
+                    <SelectItem value="food">Food</SelectItem>
+                    <SelectItem value="craft">Craft</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
           </Tabs>
@@ -579,14 +617,14 @@ export default function Waitlist() {
             <div className="p-12 text-center">
               <FileText className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
               <p className="font-medium text-muted-foreground">
-                {(filterPrimaryTag || searchQuery || filterMarkets.length > 0) ? 'No matching applications' :
+                {(filterPrimaryTag || searchQuery || filterMarkets.length > 0 || (filterApplicationType && filterApplicationType !== 'all')) ? 'No matching applications' :
                  activeTab === 'pending' ? 'No repository applications' : 
                  activeTab === 'saved' ? 'No approved applications' :
                  activeTab === 'rejected' ? 'No rejected applications' :
                  'No active applications'}
               </p>
               <p className="text-sm text-muted-foreground">
-                {(filterPrimaryTag || searchQuery || filterMarkets.length > 0)
+                {(filterPrimaryTag || searchQuery || filterMarkets.length > 0 || (filterApplicationType && filterApplicationType !== 'all'))
                   ? 'Try adjusting your search or filters'
                   : activeTab === 'pending' 
                   ? 'New trader registrations will appear here' 
@@ -615,6 +653,12 @@ export default function Waitlist() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-1">
                         <h3 className="font-semibold">{application.companyName}</h3>
+                        <Badge
+                          className={`text-xs ${(application.applicationType || 'food') === 'craft' ? 'bg-purple-100 text-purple-700' : 'bg-amber-100 text-amber-700'}`}
+                          data-testid={`badge-type-${application.id}`}
+                        >
+                          {(application.applicationType || 'food') === 'craft' ? 'Craft' : 'Food'}
+                        </Badge>
                         {activeTab === 'pending' && duplicateMap[application.id] && (
                           <TooltipProvider>
                             <Tooltip>
@@ -997,8 +1041,20 @@ export default function Waitlist() {
                   </div>
                   <p className="text-sm">
                     <span className="text-muted-foreground">Trading preference:</span>{" "}
-                    <span className="font-medium capitalize">{selectedApplication.tradingDates === 'regular' ? 'Regular weekly trading' : 'One-off dates only'}</span>
+                    <span className="font-medium capitalize">
+                      {selectedApplication.applicationType === 'craft'
+                        ? (selectedApplication.tradingDates || 'Not specified')
+                        : (selectedApplication.tradingDates === 'regular' ? 'Regular weekly trading' : 'One-off dates only')}
+                    </span>
                   </p>
+                  {selectedApplication.applicationType === 'craft' && selectedApplication.tradingCommitmentConfirmed && (
+                    <p className="text-sm mt-1">
+                      <Badge className="bg-green-100 text-green-700 text-xs">
+                        <CheckCircle2 className="h-3 w-3 mr-1" />
+                        Fri-Sun trading commitment confirmed
+                      </Badge>
+                    </p>
+                  )}
                 </div>
 
                 <Separator />
@@ -1025,6 +1081,92 @@ export default function Waitlist() {
                 </div>
 
                 <Separator />
+
+                {selectedApplication.applicationType === 'craft' && (
+                  <>
+                    <Separator />
+                    <div>
+                      <h4 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-3">Craft Details</h4>
+                      <div className="space-y-4">
+                        {selectedApplication.marketingDescription && (
+                          <div>
+                            <p className="text-sm text-muted-foreground mb-1">Marketing Description</p>
+                            <p className="text-sm bg-muted/50 p-3 rounded-lg">{selectedApplication.marketingDescription}</p>
+                          </div>
+                        )}
+                        <div className="grid grid-cols-2 gap-4">
+                          {selectedApplication.handmadeStatus && (
+                            <div>
+                              <p className="text-xs text-muted-foreground">Wholly Handmade</p>
+                              <p className="font-medium capitalize">{selectedApplication.handmadeStatus}</p>
+                            </div>
+                          )}
+                          {selectedApplication.handmadeByYou && (
+                            <div>
+                              <p className="text-xs text-muted-foreground">Handmade By Applicant</p>
+                              <p className="font-medium capitalize">{selectedApplication.handmadeByYou}</p>
+                            </div>
+                          )}
+                          {selectedApplication.designedByYou && (
+                            <div>
+                              <p className="text-xs text-muted-foreground">Designed By Applicant</p>
+                              <p className="font-medium capitalize">{selectedApplication.designedByYou}</p>
+                            </div>
+                          )}
+                          {selectedApplication.ethicalSourcing && (
+                            <div>
+                              <p className="text-xs text-muted-foreground">Ethical Sourcing</p>
+                              <p className="font-medium capitalize">{selectedApplication.ethicalSourcing}</p>
+                            </div>
+                          )}
+                        </div>
+                        {selectedApplication.manufacturedParts && (
+                          <div>
+                            <p className="text-sm text-muted-foreground mb-1">Manufactured/Outsourced Parts</p>
+                            <p className="text-sm bg-muted/50 p-3 rounded-lg">{selectedApplication.manufacturedParts}</p>
+                          </div>
+                        )}
+                        {selectedApplication.manufacturerDetails && (
+                          <div>
+                            <p className="text-sm text-muted-foreground mb-1">Manufacturer Details</p>
+                            <p className="text-sm bg-muted/50 p-3 rounded-lg">{selectedApplication.manufacturerDetails}</p>
+                          </div>
+                        )}
+                        {selectedApplication.ethicalSourcingDetails && (
+                          <div>
+                            <p className="text-sm text-muted-foreground mb-1">Ethical Sourcing Details</p>
+                            <p className="text-sm bg-muted/50 p-3 rounded-lg">{selectedApplication.ethicalSourcingDetails}</p>
+                          </div>
+                        )}
+                        {selectedApplication.craftCategories && selectedApplication.craftCategories.length > 0 && (
+                          <div>
+                            <p className="text-sm text-muted-foreground mb-2">Craft Categories</p>
+                            <div className="flex flex-wrap gap-2">
+                              {selectedApplication.craftCategories.map(cat => (
+                                <Badge key={cat} className="bg-purple-100 text-purple-700">{cat}</Badge>
+                              ))}
+                              {selectedApplication.craftCategoryOther && (
+                                <Badge className="bg-purple-100 text-purple-700">Other: {selectedApplication.craftCategoryOther}</Badge>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                        {selectedApplication.regulatoryCompliance && (
+                          <div>
+                            <p className="text-xs text-muted-foreground">Regulatory Compliance</p>
+                            <p className="font-medium uppercase">{selectedApplication.regulatoryCompliance}</p>
+                          </div>
+                        )}
+                        {selectedApplication.insuranceCommitment && (
+                          <div>
+                            <p className="text-xs text-muted-foreground">Insurance</p>
+                            <p className="font-medium text-sm">Will arrange insurance if application successful</p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </>
+                )}
 
                 {/* Quality Standards */}
                 {selectedApplication.qualityStandards.length > 0 && (
