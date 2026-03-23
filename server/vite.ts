@@ -1,14 +1,60 @@
 import { type Express } from "express";
 import { createServer as createViteServer, createLogger } from "vite";
 import { type Server } from "http";
+import http from "http";
 import viteConfig from "../vite.config";
 import fs from "fs";
 import path from "path";
 import { nanoid } from "nanoid";
+import { spawn, type ChildProcess } from "child_process";
 
 const viteLogger = createLogger();
 
+const MOCKUP_PORT = 23636;
+let mockupProcess: ChildProcess | null = null;
+
+function startMockupServer() {
+  const mockupDir = path.resolve(import.meta.dirname, "..", "artifacts", "mockup-sandbox");
+  if (!fs.existsSync(path.join(mockupDir, "package.json"))) return;
+
+  mockupProcess = spawn("npx", ["vite", "--config", "vite.config.ts", "--host", "0.0.0.0"], {
+    cwd: mockupDir,
+    env: { ...process.env, PORT: String(MOCKUP_PORT), BASE_PATH: "/__mockup/" },
+    stdio: "ignore",
+    detached: false,
+  });
+
+  mockupProcess.on("exit", (code) => {
+    console.log(`[mockup-sandbox] Process exited with code ${code}`);
+    mockupProcess = null;
+  });
+
+  console.log(`[mockup-sandbox] Started on port ${MOCKUP_PORT}`);
+}
+
 export async function setupVite(server: Server, app: Express) {
+  startMockupServer();
+
+  app.use("/__mockup", (req, res) => {
+    const proxyReq = http.request(
+      {
+        hostname: "127.0.0.1",
+        port: MOCKUP_PORT,
+        path: "/__mockup" + req.url,
+        method: req.method,
+        headers: { ...req.headers, host: "127.0.0.1:" + MOCKUP_PORT },
+      },
+      (proxyRes) => {
+        res.writeHead(proxyRes.statusCode || 502, proxyRes.headers);
+        proxyRes.pipe(res, { end: true });
+      }
+    );
+    proxyReq.on("error", () => {
+      res.status(502).send("Mockup sandbox not available");
+    });
+    req.pipe(proxyReq, { end: true });
+  });
+
   const serverOptions = {
     middlewareMode: true,
     hmr: { server, path: "/vite-hmr" },
