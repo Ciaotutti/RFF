@@ -15,6 +15,13 @@
       "when": 1774353109039,
       "tag": "0001_red_red_skull",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1774353308663,
+      "tag": "0002_large_silk_fever",
+      "breakpoints": true
     }
   ]
 }

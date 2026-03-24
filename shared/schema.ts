@@ -1,5 +1,5 @@
 import { sql, relations } from "drizzle-orm";
-import { pgTable, text, varchar, boolean, timestamp, integer, jsonb, date, index, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, boolean, timestamp, integer, jsonb, date, index, uniqueIndex, json } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -1701,6 +1701,19 @@ export const authTokens = pgTable("auth_tokens", {
 });
 
 export type AuthToken = typeof authTokens.$inferSelect;
+
+export const sessionTable = pgTable("session", {
+  sid: varchar("sid").primaryKey(),
+  sess: json("sess").notNull(),
+  expire: timestamp("expire", { precision: 6 }).notNull(),
+}, (table) => [
+  index("IDX_session_expire").on(table.expire),
+]);
+
+export const migrations = pgTable("_migrations", {
+  name: text("name").primaryKey(),
+  executedAt: timestamp("executed_at").notNull().defaultNow(),
+});
 
 // Re-export chat models for AI integration
 export * from "./models/chat";
