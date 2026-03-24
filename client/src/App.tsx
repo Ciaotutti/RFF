@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { Loader2 } from "lucide-react";
 import React, { useEffect } from "react";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import PwaInstallBanner from "@/components/PwaInstallBanner";
 
 import NotFound from "@/pages/not-found";
 import Login from "@/pages/trader/Login";
@@ -186,6 +187,7 @@ function App() {
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
+          <PwaInstallBanner />
           <Toaster />
           <Router />
         </TooltipProvider>
