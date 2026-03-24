@@ -2,6 +2,22 @@ import MarketManagerLayout from "@/components/MarketManagerLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { 
   AlertTriangle, 
   Phone, 
@@ -16,12 +32,15 @@ import {
   Navigation,
   Clock,
   CheckCircle2,
-  Loader2
+  Loader2,
+  FileWarning,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "wouter";
+import { useState } from "react";
+import { apiRequest } from "@/lib/queryClient";
 
 interface EmergencyContact {
   name: string;
@@ -36,6 +55,16 @@ interface EmergencyProcedure {
   color: string;
   steps: string[];
 }
+
+type DiaryPriority = "low" | "medium" | "high";
+
+const priorityConfig: Record<DiaryPriority, { label: string }> = {
+  low: { label: "Low" },
+  medium: { label: "Medium" },
+  high: { label: "High" },
+};
+
+const allPriorities: DiaryPriority[] = ["low", "medium", "high"];
 
 const LOCATION_ICONS: Record<string, React.ElementType> = {
   "First Aid Station": Heart,
@@ -64,9 +93,20 @@ const DEFAULT_LOCATIONS = [
   { name: "Emergency Exit B", location: "See site map for location" },
 ];
 
+const EMPTY_INCIDENT_FORM = {
+  title: "",
+  content: "",
+  priority: "high" as DiaryPriority,
+};
+
 export default function EmergencyProcedures() {
   const params = useParams<{ marketId: string }>();
   const marketId = params.marketId;
+  const queryClient = useQueryClient();
+
+  const [incidentDialogOpen, setIncidentDialogOpen] = useState(false);
+  const [incidentForm, setIncidentForm] = useState(EMPTY_INCIDENT_FORM);
+  const [submitSuccess, setSubmitSuccess] = useState(false);
 
   const { data: emergencyInfo, isLoading: isLoadingEmergency } = useQuery<{
     emergencyContacts: EmergencyContact[] | null;
@@ -81,6 +121,35 @@ export default function EmergencyProcedures() {
     },
     enabled: !!marketId,
   });
+
+  const submitIncidentMutation = useMutation({
+    mutationFn: async (data: typeof incidentForm) => {
+      return apiRequest("POST", `/api/markets/${marketId}/diary`, {
+        ...data,
+        category: "incident",
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/markets", marketId, "diary"] });
+      setSubmitSuccess(true);
+      setIncidentForm(EMPTY_INCIDENT_FORM);
+    },
+  });
+
+  const handleIncidentSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!incidentForm.content.trim()) return;
+    submitIncidentMutation.mutate(incidentForm);
+  };
+
+  const handleDialogOpenChange = (open: boolean) => {
+    setIncidentDialogOpen(open);
+    if (!open) {
+      setSubmitSuccess(false);
+      setIncidentForm(EMPTY_INCIDENT_FORM);
+      submitIncidentMutation.reset();
+    }
+  };
 
   const emergencyContacts: EmergencyContact[] = emergencyInfo?.emergencyContacts || DEFAULT_CONTACTS;
   const keyLocationsData = emergencyInfo?.keyLocations || DEFAULT_LOCATIONS;
@@ -200,7 +269,107 @@ export default function EmergencyProcedures() {
             </h1>
             <p className="text-muted-foreground mt-1">Quick-access guides, contacts, and key locations</p>
           </div>
-        
+
+          <Dialog open={incidentDialogOpen} onOpenChange={handleDialogOpenChange}>
+            <DialogTrigger asChild>
+              <Button
+                variant="destructive"
+                className="gap-2 sm:self-start"
+                data-testid="button-report-incident"
+              >
+                <FileWarning className="h-4 w-4" />
+                Report Incident
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2 text-red-700">
+                  <FileWarning className="h-5 w-5" />
+                  Report Incident
+                </DialogTitle>
+              </DialogHeader>
+
+              {submitSuccess ? (
+                <div className="py-8 flex flex-col items-center gap-3 text-center" data-testid="status-incident-success">
+                  <div className="w-14 h-14 rounded-full bg-green-100 flex items-center justify-center">
+                    <CheckCircle2 className="h-8 w-8 text-green-600" />
+                  </div>
+                  <p className="font-semibold text-lg text-green-800">Incident Reported</p>
+                  <p className="text-sm text-muted-foreground">
+                    The incident has been logged to the site diary successfully.
+                  </p>
+                  <Button
+                    variant="outline"
+                    className="mt-2"
+                    onClick={() => handleDialogOpenChange(false)}
+                    data-testid="button-incident-close"
+                  >
+                    Close
+                  </Button>
+                </div>
+              ) : (
+                <form onSubmit={handleIncidentSubmit} className="space-y-4 py-4">
+                  <Input
+                    placeholder="Incident title (optional)"
+                    value={incidentForm.title}
+                    onChange={(e) => setIncidentForm({ ...incidentForm, title: e.target.value })}
+                    data-testid="input-incident-title"
+                  />
+                  <Textarea
+                    placeholder="Describe what happened..."
+                    value={incidentForm.content}
+                    onChange={(e) => setIncidentForm({ ...incidentForm, content: e.target.value })}
+                    className="min-h-[120px] resize-y"
+                    required
+                    data-testid="textarea-incident-description"
+                  />
+                  <Select
+                    value={incidentForm.priority}
+                    onValueChange={(val) => setIncidentForm({ ...incidentForm, priority: val as DiaryPriority })}
+                  >
+                    <SelectTrigger data-testid="select-incident-priority">
+                      <SelectValue placeholder="Priority" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {allPriorities.map((p) => (
+                        <SelectItem key={p} value={p}>
+                          {priorityConfig[p].label} Priority
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
+                  {submitIncidentMutation.isError && (
+                    <p className="text-sm text-red-600" data-testid="text-incident-error">
+                      Failed to submit incident report. Please try again.
+                    </p>
+                  )}
+
+                  <div className="flex gap-2 pt-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="flex-1"
+                      onClick={() => handleDialogOpenChange(false)}
+                      data-testid="button-incident-cancel"
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="submit"
+                      variant="destructive"
+                      className="flex-1 gap-2"
+                      disabled={!incidentForm.content.trim() || submitIncidentMutation.isPending}
+                      data-testid="button-incident-submit"
+                    >
+                      {submitIncidentMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+                      Submit Report
+                    </Button>
+                  </div>
+                </form>
+              )}
+            </DialogContent>
+          </Dialog>
         </div>
 
         <div className="grid lg:grid-cols-3 gap-6">
