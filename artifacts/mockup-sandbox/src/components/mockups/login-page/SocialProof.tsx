@@ -88,8 +88,9 @@ export default function SocialProofLogin() {
       </div>
 
       <div className="flex items-center justify-center p-8 bg-zinc-50 relative overflow-hidden">
-        <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1488459716781-31db52582fe9?q=80&w=1200&auto=format&fit=crop')] bg-cover bg-center opacity-[0.12] grayscale"></div>
-        <div className="absolute inset-0 bg-gradient-to-l from-zinc-50/90 via-zinc-50/80 to-zinc-50/60"></div>
+        <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1488459716781-31db52582fe9?q=80&w=1200&auto=format&fit=crop')] bg-cover bg-center opacity-[0.18] grayscale contrast-125" style={{filter: 'grayscale(1) contrast(1.6) brightness(1.1)'}}></div>
+        <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1488459716781-31db52582fe9?q=80&w=1200&auto=format&fit=crop')] bg-cover bg-center opacity-[0.06] mix-blend-multiply" style={{filter: 'grayscale(1) contrast(3) brightness(0.8)'}}></div>
+        <div className="absolute inset-0 bg-gradient-to-l from-zinc-50/80 via-zinc-50/70 to-zinc-50/50"></div>
         <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#1a3824] via-[#2d7a4a] to-[#a8cda8] lg:hidden"></div>
 
         <div className="relative z-10 w-full max-w-[420px] space-y-8 animate-in fade-in duration-500">
