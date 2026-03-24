@@ -135,18 +135,6 @@ export default function OrganiserLayout({ children }: LayoutProps) {
           })}
         </nav>
 
-        <div className="px-4 pb-2">
-          <Link href="/market-manager">
-            <div className="flex items-center gap-3 px-3 py-2.5 rounded-md bg-sidebar-accent/30 border border-sidebar-border/50 hover:bg-sidebar-accent hover:border-sidebar-border transition-all cursor-pointer" data-testid="link-switch-market-manager">
-              <ArrowRightLeft className="h-4 w-4 text-secondary" />
-              <div>
-                <p className="text-sm font-medium text-sidebar-foreground">Market Manager</p>
-                <p className="text-sm text-sidebar-foreground/60">Switch portal</p>
-              </div>
-            </div>
-          </Link>
-        </div>
-
         <div className="p-4 border-t border-sidebar-border">
           <div className="flex items-center gap-3 px-3 py-3 rounded-md bg-sidebar-accent/50 mb-3">
             <div className="h-8 w-8 rounded-full bg-secondary text-secondary-foreground flex items-center justify-center font-bold">
@@ -157,6 +145,15 @@ export default function OrganiserLayout({ children }: LayoutProps) {
               <p className="text-sm opacity-70 truncate">{user?.email || ''}</p>
             </div>
           </div>
+          <Link href="/market-manager">
+            <div className="flex items-center gap-3 px-3 py-2.5 rounded-md bg-sidebar-accent/30 border border-sidebar-border/50 hover:bg-sidebar-accent hover:border-sidebar-border transition-all cursor-pointer mb-1" data-testid="link-switch-market-manager">
+              <ArrowRightLeft className="h-4 w-4 text-secondary" />
+              <div>
+                <p className="text-sm font-medium text-sidebar-foreground">Market Manager</p>
+                <p className="text-sm text-sidebar-foreground/60">Switch portal</p>
+              </div>
+            </div>
+          </Link>
           <Button 
             variant="ghost" 
             className="w-full justify-start text-sidebar-foreground/70 hover:text-white hover:bg-sidebar-accent"
