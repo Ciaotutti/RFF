@@ -8,6 +8,13 @@
       "when": 1774084435384,
       "tag": "0000_lucky_luke_cage",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1774353109039,
+      "tag": "0001_red_red_skull",
+      "breakpoints": true
     }
   ]
 }

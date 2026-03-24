@@ -1693,5 +1693,14 @@ export const passwordResetTokens = pgTable("password_reset_tokens", {
 
 export type PasswordResetToken = typeof passwordResetTokens.$inferSelect;
 
+export const authTokens = pgTable("auth_tokens", {
+  token: varchar("token", { length: 64 }).primaryKey(),
+  sessionId: varchar("session_id").notNull(),
+  userAgent: varchar("user_agent").notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+});
+
+export type AuthToken = typeof authTokens.$inferSelect;
+
 // Re-export chat models for AI integration
 export * from "./models/chat";
