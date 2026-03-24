@@ -27,11 +27,13 @@ export default function SocialProofLogin() {
   };
 
   return (
-    <div className="min-h-screen grid lg:grid-cols-2 bg-background">
-      <div className="flex flex-col bg-[#1a3824] text-white relative overflow-hidden p-8 lg:p-12">
-        <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1488459716781-31db52582fe9?q=80&w=1200&auto=format&fit=crop')] bg-cover bg-center opacity-30 mix-blend-luminosity"></div>
-        <div className="absolute inset-0 bg-gradient-to-br from-[#1a3824] via-[#1a3824]/90 to-transparent"></div>
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0a1a10] via-transparent to-transparent opacity-80"></div>
+    <div className="min-h-screen grid lg:grid-cols-2 relative overflow-hidden">
+      <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1488459716781-31db52582fe9?q=80&w=2000&auto=format&fit=crop')] bg-cover bg-center"></div>
+
+      <div className="flex flex-col text-white relative overflow-hidden p-8 lg:p-12">
+        <div className="absolute inset-0 bg-[#1a3824]/85"></div>
+        <div className="absolute inset-0 bg-gradient-to-br from-[#1a3824]/40 via-transparent to-transparent"></div>
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0a1a10]/70 via-transparent to-transparent"></div>
         
         <div className="relative z-10 flex flex-col h-full">
           <div>
@@ -87,10 +89,10 @@ export default function SocialProofLogin() {
         </div>
       </div>
 
-      <div className="flex items-center justify-center p-8 bg-zinc-50 relative overflow-hidden">
-        <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1488459716781-31db52582fe9?q=80&w=1200&auto=format&fit=crop')] bg-cover bg-center opacity-[0.18] grayscale contrast-125" style={{filter: 'grayscale(1) contrast(1.6) brightness(1.1)'}}></div>
-        <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1488459716781-31db52582fe9?q=80&w=1200&auto=format&fit=crop')] bg-cover bg-center opacity-[0.06] mix-blend-multiply" style={{filter: 'grayscale(1) contrast(3) brightness(0.8)'}}></div>
-        <div className="absolute inset-0 bg-gradient-to-l from-zinc-50/80 via-zinc-50/70 to-zinc-50/50"></div>
+      <div className="flex items-center justify-center p-8 relative overflow-hidden">
+        <div className="absolute inset-0 bg-zinc-50/80"></div>
+        <div className="absolute inset-0" style={{backdropFilter: 'grayscale(1) contrast(1.4) brightness(1.2)'}}></div>
+        <div className="absolute inset-0 bg-gradient-to-r from-zinc-50/60 via-zinc-50/75 to-zinc-50/85"></div>
         <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#1a3824] via-[#2d7a4a] to-[#a8cda8] lg:hidden"></div>
 
         <div className="relative z-10 w-full max-w-[420px] space-y-8 animate-in fade-in duration-500">
@@ -99,7 +101,7 @@ export default function SocialProofLogin() {
             <p className="text-zinc-500 font-sans text-sm">Sign in to manage your bookings and profile.</p>
           </div>
 
-          <div className="bg-white p-8 rounded-2xl shadow-sm border border-zinc-100">
+          <div className="bg-white/90 backdrop-blur-sm p-8 rounded-2xl shadow-sm border border-zinc-200/80">
             <form onSubmit={handleLogin} className="space-y-5">
               <div className="space-y-2">
                 <Label htmlFor="email" className="text-zinc-700 font-medium">Email Address</Label>
@@ -107,7 +109,7 @@ export default function SocialProofLogin() {
                   id="email" 
                   type="email" 
                   placeholder="you@example.com"
-                  className="h-12 bg-zinc-50/50 border-zinc-200 focus-visible:ring-green-600 focus-visible:border-green-600 transition-colors"
+                  className="h-12 bg-white/80 border-zinc-200 focus-visible:ring-green-600 focus-visible:border-green-600 transition-colors"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
@@ -128,7 +130,7 @@ export default function SocialProofLogin() {
                 <Input 
                   id="password" 
                   type="password" 
-                  className="h-12 bg-zinc-50/50 border-zinc-200 focus-visible:ring-green-600 focus-visible:border-green-600 transition-colors"
+                  className="h-12 bg-white/80 border-zinc-200 focus-visible:ring-green-600 focus-visible:border-green-600 transition-colors"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
