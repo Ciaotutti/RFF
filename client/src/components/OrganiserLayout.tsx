@@ -19,7 +19,8 @@ import {
   Star,
   ArrowRightLeft,
   Home,
-  History
+  History,
+  ShieldCheck
 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -76,6 +77,7 @@ export default function OrganiserLayout({ children }: LayoutProps) {
     { icon: FileText, label: "Approvals", href: "/organiser/approvals" },
     { icon: ClipboardCheck, label: "Daily Summaries", href: "/organiser/daily-summaries" },
     { icon: History, label: "Checklist History", href: "/organiser/checklist-history" },
+    { icon: ShieldCheck, label: "H&S Checklist", href: "/organiser/hs-checklist" },
     { icon: Star, label: "Scorecards", href: "/organiser/scorecards" },
     { icon: UserPlus, label: "Staffing", href: "/organiser/staffing" },
     { icon: User, label: "My Profile", href: "/organiser/my-profile" },

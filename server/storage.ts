@@ -10,7 +10,9 @@ import {
   scorecardFeedback, scorecardNotes, traderChecks,
   shiftSignIns, traderCheckIssues,
   passwordResetTokens,
+  hsChecklistTemplate,
   type PasswordResetToken,
+  type HsChecklistTemplate,
   type User, type InsertUser,
   type Trader, type InsertTrader,
   type Market, type InsertMarket,
@@ -341,6 +343,10 @@ export interface IStorage {
   deleteCalendarEvent(id: string): Promise<boolean>;
   addExcludedDate(id: string, date: string): Promise<CalendarEvent | undefined>;
   deleteCalendarEventAndFuture(id: string, fromDate: string): Promise<boolean>;
+
+  // H&S checklist template operations
+  getHsChecklistTemplate(): Promise<HsChecklistTemplate | undefined>;
+  upsertHsChecklistTemplate(template: { category: string; items: string[] }[], updatedBy?: string): Promise<HsChecklistTemplate>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2061,6 +2067,29 @@ export class DatabaseStorage implements IStorage {
       .set({ recurrenceEndDate: newEndDate, updatedAt: new Date() })
       .where(eq(calendarEvents.id, id));
     return true;
+  }
+
+  async getHsChecklistTemplate(): Promise<HsChecklistTemplate | undefined> {
+    const [row] = await db().select().from(hsChecklistTemplate).limit(1);
+    return row ?? undefined;
+  }
+
+  async upsertHsChecklistTemplate(template: { category: string; items: string[] }[], updatedBy?: string): Promise<HsChecklistTemplate> {
+    const existing = await this.getHsChecklistTemplate();
+    if (existing) {
+      const [updated] = await db()
+        .update(hsChecklistTemplate)
+        .set({ template, updatedAt: new Date(), updatedBy: updatedBy ?? null })
+        .where(eq(hsChecklistTemplate.id, existing.id))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db()
+        .insert(hsChecklistTemplate)
+        .values({ template, updatedBy: updatedBy ?? null })
+        .returning();
+      return created;
+    }
   }
 }
 

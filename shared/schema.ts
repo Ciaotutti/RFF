@@ -1715,5 +1715,23 @@ export const migrations = pgTable("_migrations", {
   executedAt: timestamp("executed_at").notNull().defaultNow(),
 });
 
+// H&S Checklist Template
+export const hsChecklistTemplate = pgTable("hs_checklist_template", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  template: jsonb("template").notNull().$type<{ category: string; items: string[] }[]>(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  updatedBy: text("updated_by"),
+});
+
+export const insertHsChecklistTemplateSchema = createInsertSchema(hsChecklistTemplate, {
+  updatedBy: z.string().max(200).optional(),
+}).omit({
+  id: true,
+  updatedAt: true,
+});
+
+export type InsertHsChecklistTemplate = z.infer<typeof insertHsChecklistTemplateSchema>;
+export type HsChecklistTemplate = typeof hsChecklistTemplate.$inferSelect;
+
 // Re-export chat models for AI integration
 export * from "./models/chat";

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { throwIfFetchFailed } from "@/lib/queryClient";
 import MarketManagerLayout from "@/components/MarketManagerLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -111,10 +111,11 @@ const CHECKLIST_TEMPLATE: { category: string; items: string[] }[] = [
   },
 ];
 
-function buildInitialCheckItems(): CheckItem[] {
+function buildInitialCheckItems(template?: { category: string; items: string[] }[]): CheckItem[] {
   let id = 0;
   const items: CheckItem[] = [];
-  for (const section of CHECKLIST_TEMPLATE) {
+  const source = template ?? CHECKLIST_TEMPLATE;
+  for (const section of source) {
     for (const label of section.items) {
       items.push({
         checkId: `check-${id++}`,
@@ -368,13 +369,29 @@ export default function TraderCheckForm() {
   const searchParams = new URLSearchParams(searchString);
   const dateParam = searchParams.get("date") || new Date().toISOString().split("T")[0];
 
-  const [checkItems, setCheckItems] = useState<CheckItem[]>(buildInitialCheckItems);
+  const [checkItems, setCheckItems] = useState<CheckItem[]>(() => buildInitialCheckItems());
   const [loaded, setLoaded] = useState(false);
+  const [templateLoaded, setTemplateLoaded] = useState(false);
+  const mergedRef = useRef(false);
   const [visualCheckConfirmed, setVisualCheckConfirmed] = useState(false);
   const [visualCheckNotes, setVisualCheckNotes] = useState("");
   const [isEditing, setIsEditing] = useState(false);
   const [showValidationWarning, setShowValidationWarning] = useState(false);
   const [unansweredItems, setUnansweredItems] = useState<CheckItem[]>([]);
+
+  const { data: checklistTemplateData } = useQuery<{ template: { category: string; items: string[] }[] | null }>({
+    queryKey: ["/api/hs-checklist-template"],
+    queryFn: async () => {
+      try {
+        const res = await fetch("/api/hs-checklist-template");
+        if (!res.ok) return { template: null };
+        return res.json();
+      } catch {
+        return { template: null };
+      }
+    },
+    staleTime: 5 * 60 * 1000,
+  });
 
   const { data: trader, isLoading: loadingTrader } = useQuery<Trader>({
     queryKey: [`/api/traders/${traderId}`],
@@ -419,29 +436,38 @@ export default function TraderCheckForm() {
   useEffect(() => {
     setIsEditing(false);
     setLoaded(false);
+    setTemplateLoaded(false);
+    mergedRef.current = false;
   }, [traderId, dateParam]);
 
   useEffect(() => {
-    if (existingCheck && !loaded) {
+    if (mergedRef.current) return;
+    if (checklistTemplateData === undefined) return;
+    if (existingCheck === undefined) return;
+
+    mergedRef.current = true;
+
+    if (existingCheck) {
       if (existingCheck.checkType === "visual") {
         setVisualCheckConfirmed(existingCheck.status === "submitted");
         setVisualCheckNotes(existingCheck.visualCheckNotes || "");
       } else {
         const saved = existingCheck.checkItems as CheckItem[];
         if (Array.isArray(saved) && saved.length > 0) {
-          const template = buildInitialCheckItems();
-          const merged = template.map((item) => {
-            const match = saved.find((s) => s.checkId === item.checkId);
-            return match ? { ...item, response: match.response, notes: match.notes } : item;
-          });
-          setCheckItems(merged);
+          setCheckItems(saved);
+        } else {
+          const apiTemplate = checklistTemplateData.template;
+          setCheckItems(buildInitialCheckItems(apiTemplate && apiTemplate.length > 0 ? apiTemplate : undefined));
         }
       }
-      setLoaded(true);
-    } else if (existingCheck === null && !loaded) {
-      setLoaded(true);
+    } else {
+      const apiTemplate = checklistTemplateData.template;
+      setCheckItems(buildInitialCheckItems(apiTemplate && apiTemplate.length > 0 ? apiTemplate : undefined));
     }
-  }, [existingCheck, loaded]);
+
+    setLoaded(true);
+    setTemplateLoaded(true);
+  }, [existingCheck, checklistTemplateData]);
 
   const saveMutation = useMutation({
     mutationFn: async (status: "draft" | "submitted") => {
