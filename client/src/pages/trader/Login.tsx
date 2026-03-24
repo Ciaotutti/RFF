@@ -136,9 +136,9 @@ export default function Login() {
       </div>
 
       <div className="flex items-center justify-center p-8 relative overflow-hidden">
-        <div className="absolute inset-0 bg-zinc-50/80"></div>
-        <div className="absolute inset-0" style={{backdropFilter: 'grayscale(1) contrast(1.4) brightness(1.2)'}}></div>
-        <div className="absolute inset-0 bg-gradient-to-r from-zinc-50/60 via-zinc-50/75 to-zinc-50/85"></div>
+        <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1488459716781-31db52582fe9?q=80&w=2000&auto=format&fit=crop')] bg-cover bg-center" style={{filter: 'grayscale(1) contrast(1.4) brightness(1.2)'}}></div>
+        <div className="absolute inset-0 bg-zinc-50/75"></div>
+        <div className="absolute inset-0 bg-gradient-to-r from-zinc-50/50 via-zinc-50/70 to-zinc-50/80"></div>
         <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#1a3824] via-[#2d7a4a] to-[#a8cda8] lg:hidden"></div>
 
         <div className="relative z-10 w-full max-w-[420px] space-y-8 animate-in fade-in duration-500">
