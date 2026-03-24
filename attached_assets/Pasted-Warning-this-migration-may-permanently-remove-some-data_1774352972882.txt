@@ -1,0 +1,34 @@
+Warning, this migration may permanently remove some data from your production database, learn more:
+You're about to delete auth_tokens table with 1 items
+ALTER TABLE "auth_tokens" DISABLE ROW LEVEL SECURITY;
+DROP TABLE "auth_tokens" CASCADE;
+ALTER TABLE "trader_category_access" ADD COLUMN "primary_tag" text;
+ALTER TABLE "trader_category_access" ADD COLUMN "sub_tags" text;
+ALTER TABLE "site_diary_entries" ADD COLUMN "title" text;
+ALTER TABLE "trader_applications" ADD COLUMN "invoice_address" text;
+ALTER TABLE "trader_applications" ADD COLUMN "invoice_city" text;
+ALTER TABLE "trader_applications" ADD COLUMN "invoice_county" text;
+ALTER TABLE "trader_applications" ADD COLUMN "invoice_postcode" text;
+ALTER TABLE "trader_applications" ADD COLUMN "application_type" text DEFAULT 'food' NOT NULL;
+ALTER TABLE "trader_applications" ADD COLUMN "trading_commitment_confirmed" boolean DEFAULT false;
+ALTER TABLE "trader_applications" ADD COLUMN "instagram" text;
+ALTER TABLE "trader_applications" ADD COLUMN "twitter" text;
+ALTER TABLE "trader_applications" ADD COLUMN "facebook" text;
+ALTER TABLE "trader_applications" ADD COLUMN "marketing_description" text;
+ALTER TABLE "trader_applications" ADD COLUMN "handmade_status" text;
+ALTER TABLE "trader_applications" ADD COLUMN "handmade_by_you" text;
+ALTER TABLE "trader_applications" ADD COLUMN "designed_by_you" text;
+ALTER TABLE "trader_applications" ADD COLUMN "manufactured_parts" text;
+ALTER TABLE "trader_applications" ADD COLUMN "manufacturer_details" text;
+ALTER TABLE "trader_applications" ADD COLUMN "ethical_sourcing" text;
+ALTER TABLE "trader_applications" ADD COLUMN "ethical_sourcing_details" text;
+ALTER TABLE "trader_applications" ADD COLUMN "craft_categories" text[] DEFAULT '{}' NOT NULL;
+ALTER TABLE "trader_applications" ADD COLUMN "craft_category_other" text;
+ALTER TABLE "trader_applications" ADD COLUMN "booth_photo_url" text;
+ALTER TABLE "trader_applications" ADD COLUMN "work_image_url" text;
+ALTER TABLE "trader_applications" ADD COLUMN "regulatory_compliance" text;
+ALTER TABLE "trader_applications" ADD COLUMN "insurance_upload_url" text;
+ALTER TABLE "trader_applications" ADD COLUMN "insurance_commitment" boolean DEFAULT false;
+ALTER TABLE "trader_applications" ADD COLUMN "invoice_name" text;
+ALTER TABLE "trader_applications" ADD COLUMN "other_questions" text;
+CREATE INDEX "trader_applications_type_idx" ON "trader_applications" USING btree ("application_type");
