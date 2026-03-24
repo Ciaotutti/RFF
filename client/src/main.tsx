@@ -9,6 +9,12 @@ if ('serviceWorker' in navigator && import.meta.env.DEV) {
   });
 }
 
+window.__pwaInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  window.__pwaInstallPrompt = e;
+});
+
 createRoot(document.getElementById("root")!).render(<App />);
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {

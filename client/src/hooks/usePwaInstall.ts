@@ -11,6 +11,12 @@ interface NavigatorStandalone extends Navigator {
   standalone?: boolean;
 }
 
+declare global {
+  interface Window {
+    __pwaInstallPrompt: Event | null;
+  }
+}
+
 export function usePwaInstall() {
   const [showBanner, setShowBanner] = useState(false);
   const deferredPrompt = useRef<BeforeInstallPromptEvent | null>(null);
@@ -28,6 +34,13 @@ export function usePwaInstall() {
 
     const dismissed = localStorage.getItem(DISMISSED_KEY);
     if (dismissed) return;
+
+    if (window.__pwaInstallPrompt) {
+      deferredPrompt.current = window.__pwaInstallPrompt as BeforeInstallPromptEvent;
+      window.__pwaInstallPrompt = null;
+      setShowBanner(true);
+      return;
+    }
 
     const handler = (e: Event) => {
       e.preventDefault();
