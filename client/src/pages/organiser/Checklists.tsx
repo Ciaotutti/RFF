@@ -454,7 +454,7 @@ export default function Checklists() {
   const [openingTemplate, setOpeningTemplate] = useState<SiteCheckTemplateCategory[] | null>(null);
   const [closingTemplate, setClosingTemplate] = useState<SiteCheckTemplateCategory[] | null>(null);
   const [hasChanges, setHasChanges] = useState(false);
-  const [hsOpen, setHsOpen] = useState(true);
+  const [hsOpen, setHsOpen] = useState(false);
   const [openingOpen, setOpeningOpen] = useState(false);
   const [closingOpen, setClosingOpen] = useState(false);
 
