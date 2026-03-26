@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import OrganiserLayout from "@/components/OrganiserLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -95,10 +95,9 @@ function formatTime(dateStr: string) {
   }
 }
 
-function ChecklistDetail({ checklist, openingLabels, closingLabels }: { checklist: ChecklistWithMarket; openingLabels: Record<string, string>; closingLabels: Record<string, string> }) {
+function ChecklistDetail({ checklist, labels }: { checklist: ChecklistWithMarket; labels: Record<string, string> }) {
   const [open, setOpen] = useState(false);
   const parsed = parseItems(checklist.items);
-  const labels = checklist.type === "opening" ? openingLabels : closingLabels;
   const itemIds = new Set([...Object.keys(labels), ...parsed.checkedItems, ...Object.keys(parsed.itemStatuses)]);
   const allItemIds = Array.from(itemIds);
   const isComplete = !!checklist.completedAt;
@@ -201,6 +200,58 @@ interface MarketDateGroup {
   closing: ChecklistWithMarket | null;
 }
 
+interface CategoryLabelCache {
+  [categoryKey: string]: { opening: Record<string, string>; closing: Record<string, string> };
+}
+
+function useCategoryLabels(checklists: ChecklistWithMarket[]) {
+  const [labelCache, setLabelCache] = useState<CategoryLabelCache>({});
+  const fetchedRef = useRef<Set<string>>(new Set());
+
+  const defaultOpening = buildLabelsFromTemplate(DEFAULT_OPENING_TEMPLATE);
+  const defaultClosing = buildLabelsFromTemplate(DEFAULT_CLOSING_TEMPLATE);
+
+  useEffect(() => {
+    const categoryIds = new Set<string>();
+    for (const cl of checklists) {
+      const key = cl.marketCategoryId || "default";
+      if (!fetchedRef.current.has(key)) {
+        categoryIds.add(key);
+      }
+    }
+
+    if (categoryIds.size === 0) return;
+
+    for (const catId of categoryIds) {
+      fetchedRef.current.add(catId);
+      const qs = catId === "default" ? "" : `?categoryId=${catId}`;
+      fetch(`/api/site-checks-template${qs}`)
+        .then((res) => res.ok ? res.json() : null)
+        .then((data) => {
+          if (!data) return;
+          const opening = data.openingTemplate
+            ? buildLabelsFromTemplate(data.openingTemplate)
+            : defaultOpening;
+          const closing = data.closingTemplate
+            ? buildLabelsFromTemplate(data.closingTemplate)
+            : defaultClosing;
+          setLabelCache((prev) => ({ ...prev, [catId]: { opening, closing } }));
+        })
+        .catch(() => {});
+    }
+  }, [checklists]);
+
+  const getLabels = (checklist: ChecklistWithMarket) => {
+    const key = checklist.marketCategoryId || "default";
+    const cached = labelCache[key];
+    const opening = cached?.opening ?? defaultOpening;
+    const closing = cached?.closing ?? defaultClosing;
+    return checklist.type === "opening" ? opening : closing;
+  };
+
+  return { getLabels, defaultOpening, defaultClosing };
+}
+
 export default function ChecklistHistory() {
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
 
@@ -213,21 +264,6 @@ export default function ChecklistHistory() {
     },
   });
 
-  const { data: siteTemplate } = useQuery<{
-    openingTemplate: SiteCheckTemplateCategory[] | null;
-    closingTemplate: SiteCheckTemplateCategory[] | null;
-  }>({
-    queryKey: ["/api/site-checks-template"],
-    queryFn: async () => {
-      const res = await fetch("/api/site-checks-template");
-      if (!res.ok) return { openingTemplate: null, closingTemplate: null };
-      return res.json();
-    },
-  });
-
-  const openingLabels = buildLabelsFromTemplate(siteTemplate?.openingTemplate ?? DEFAULT_OPENING_TEMPLATE);
-  const closingLabels = buildLabelsFromTemplate(siteTemplate?.closingTemplate ?? DEFAULT_CLOSING_TEMPLATE);
-
   const { data: checklists = [], isLoading } = useQuery<ChecklistWithMarket[]>({
     queryKey: ["/api/checklists", categoryFilter],
     queryFn: async () => {
@@ -239,6 +275,8 @@ export default function ChecklistHistory() {
       return res.json();
     },
   });
+
+  const { getLabels } = useCategoryLabels(checklists);
 
   const grouped: MarketDateGroup[] = [];
   const groupMap = new Map<string, MarketDateGroup>();
@@ -354,8 +392,8 @@ export default function ChecklistHistory() {
                   </CardHeader>
                   <CardContent className="pt-0">
                     <div className="divide-y">
-                      {group.opening && <ChecklistDetail checklist={group.opening} openingLabels={openingLabels} closingLabels={closingLabels} />}
-                      {group.closing && <ChecklistDetail checklist={group.closing} openingLabels={openingLabels} closingLabels={closingLabels} />}
+                      {group.opening && <ChecklistDetail checklist={group.opening} labels={getLabels(group.opening)} />}
+                      {group.closing && <ChecklistDetail checklist={group.closing} labels={getLabels(group.closing)} />}
                       {!group.opening && !group.closing && (
                         <p className="text-sm text-muted-foreground py-3">No checklists recorded</p>
                       )}
