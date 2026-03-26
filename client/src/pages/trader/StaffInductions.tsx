@@ -12,22 +12,19 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Badge } from "@/components/ui/badge";
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import type { TraderStaff, StaffInduction, MarketCategory, Trader } from "@shared/schema";
+import type { TraderStaff, StaffInduction, MarketCategory } from "@shared/schema";
+import { useAuth } from "@/hooks/useAuth";
 
 export default function StaffInductions() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { user } = useAuth();
+  const traderId = user?.entityId;
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [newStaffName, setNewStaffName] = useState("");
   const [newStaffEmail, setNewStaffEmail] = useState("");
   const [newStaffPhone, setNewStaffPhone] = useState("");
   const [newStaffRole, setNewStaffRole] = useState("");
-
-  // Fetch trader ID (demo: first trader)
-  const { data: traders = [] } = useQuery<Trader[]>({
-    queryKey: ["/api/traders"],
-  });
-  const traderId = traders[0]?.id;
 
   // Fetch market categories
   const { data: categories = [] } = useQuery<MarketCategory[]>({
@@ -117,6 +114,10 @@ export default function StaffInductions() {
   });
 
   const handleAddStaff = () => {
+    if (!traderId) {
+      toast({ title: "Error", description: "Unable to identify trader account. Please try again.", variant: "destructive" });
+      return;
+    }
     if (!newStaffName.trim()) return;
     createStaffMutation.mutate({
       name: newStaffName,
@@ -188,7 +189,7 @@ export default function StaffInductions() {
           </div>
           <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
             <DialogTrigger asChild>
-              <Button data-testid="button-add-staff">
+              <Button disabled={!traderId} data-testid="button-add-staff">
                 <Plus className="h-4 w-4 mr-2" />
                 Add Staff
               </Button>
@@ -249,7 +250,7 @@ export default function StaffInductions() {
                 </Button>
                 <Button 
                   onClick={handleAddStaff} 
-                  disabled={!newStaffName.trim() || createStaffMutation.isPending}
+                  disabled={!traderId || !newStaffName.trim() || createStaffMutation.isPending}
                   data-testid="button-confirm-add-staff"
                 >
                   {createStaffMutation.isPending ? "Adding..." : "Add Staff"}
@@ -328,7 +329,8 @@ export default function StaffInductions() {
                                   <TooltipTrigger asChild>
                                     <button
                                       onClick={() => cycleInductionStatus(member.id, category.id)}
-                                      className="p-2 rounded-full hover:bg-muted transition-colors"
+                                      disabled={!traderId}
+                                      className="p-2 rounded-full hover:bg-muted transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                                       data-testid={`button-induction-${member.id}-${category.id}`}
                                     >
                                       {getStatusIcon(induction?.status)}
@@ -348,6 +350,7 @@ export default function StaffInductions() {
                             variant="ghost"
                             size="icon"
                             className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                            disabled={!traderId}
                             onClick={() => deleteStaffMutation.mutate(member.id)}
                             data-testid={`button-delete-staff-${member.id}`}
                           >
