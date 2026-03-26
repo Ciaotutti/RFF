@@ -11,8 +11,10 @@ import {
   shiftSignIns, traderCheckIssues,
   passwordResetTokens,
   hsChecklistTemplate,
+  siteChecksTemplate,
   type PasswordResetToken,
   type HsChecklistTemplate,
+  type SiteChecksTemplate,
   type User, type InsertUser,
   type Trader, type InsertTrader,
   type Market, type InsertMarket,
@@ -347,6 +349,14 @@ export interface IStorage {
   // H&S checklist template operations
   getHsChecklistTemplate(): Promise<HsChecklistTemplate | undefined>;
   upsertHsChecklistTemplate(template: { category: string; items: string[] }[], updatedBy?: string): Promise<HsChecklistTemplate>;
+
+  // Site checks template operations
+  getSiteChecksTemplate(): Promise<SiteChecksTemplate | undefined>;
+  upsertSiteChecksTemplate(
+    openingTemplate: { category: string; items: { id: string; label: string; requiresNote?: boolean }[] }[],
+    closingTemplate: { category: string; items: { id: string; label: string; requiresNote?: boolean }[] }[],
+    updatedBy?: string
+  ): Promise<SiteChecksTemplate>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2087,6 +2097,33 @@ export class DatabaseStorage implements IStorage {
       const [created] = await db()
         .insert(hsChecklistTemplate)
         .values({ template, updatedBy: updatedBy ?? null })
+        .returning();
+      return created;
+    }
+  }
+
+  async getSiteChecksTemplate(): Promise<SiteChecksTemplate | undefined> {
+    const [row] = await db().select().from(siteChecksTemplate).limit(1);
+    return row ?? undefined;
+  }
+
+  async upsertSiteChecksTemplate(
+    openingTemplate: { category: string; items: { id: string; label: string; requiresNote?: boolean }[] }[],
+    closingTemplate: { category: string; items: { id: string; label: string; requiresNote?: boolean }[] }[],
+    updatedBy?: string
+  ): Promise<SiteChecksTemplate> {
+    const existing = await this.getSiteChecksTemplate();
+    if (existing) {
+      const [updated] = await db()
+        .update(siteChecksTemplate)
+        .set({ openingTemplate, closingTemplate, updatedAt: new Date(), updatedBy: updatedBy ?? null })
+        .where(eq(siteChecksTemplate.id, existing.id))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db()
+        .insert(siteChecksTemplate)
+        .values({ openingTemplate, closingTemplate, updatedBy: updatedBy ?? null })
         .returning();
       return created;
     }

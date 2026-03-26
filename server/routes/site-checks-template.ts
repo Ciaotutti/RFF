@@ -1,0 +1,51 @@
+import type { Express } from "express";
+import { storage } from "../storage";
+import { requireOrganiser, requireStaff } from "../auth";
+import { z } from "zod";
+
+const templateItemSchema = z.object({
+  id: z.string().min(1).max(200),
+  label: z.string().min(1).max(2000),
+  requiresNote: z.boolean().optional(),
+});
+
+const templateCategorySchema = z.object({
+  category: z.string().min(1).max(200),
+  items: z.array(templateItemSchema),
+});
+
+const updateBodySchema = z.object({
+  openingTemplate: z.array(templateCategorySchema),
+  closingTemplate: z.array(templateCategorySchema),
+  updatedBy: z.string().max(200).optional(),
+});
+
+export function registerSiteChecksTemplateRoutes(app: Express): void {
+  app.get("/api/site-checks-template", requireStaff, async (req, res) => {
+    try {
+      const row = await storage.getSiteChecksTemplate();
+      if (!row) {
+        return res.json({ openingTemplate: null, closingTemplate: null });
+      }
+      res.json(row);
+    } catch (error) {
+      console.error("Error fetching site checks template:", error);
+      res.status(500).json({ error: "Failed to fetch site checks template" });
+    }
+  });
+
+  app.put("/api/site-checks-template", requireOrganiser, async (req, res) => {
+    try {
+      const parsed = updateBodySchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
+      }
+      const { openingTemplate, closingTemplate, updatedBy } = parsed.data;
+      const result = await storage.upsertSiteChecksTemplate(openingTemplate, closingTemplate, updatedBy);
+      res.json(result);
+    } catch (error) {
+      console.error("Error saving site checks template:", error);
+      res.status(500).json({ error: "Failed to save site checks template" });
+    }
+  });
+}

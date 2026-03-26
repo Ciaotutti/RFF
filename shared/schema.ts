@@ -1733,5 +1733,24 @@ export const insertHsChecklistTemplateSchema = createInsertSchema(hsChecklistTem
 export type InsertHsChecklistTemplate = z.infer<typeof insertHsChecklistTemplateSchema>;
 export type HsChecklistTemplate = typeof hsChecklistTemplate.$inferSelect;
 
+// Site Checks Template (Opening & Closing)
+export const siteChecksTemplate = pgTable("site_checks_template", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  openingTemplate: jsonb("opening_template").notNull().$type<{ category: string; items: { id: string; label: string; requiresNote?: boolean }[] }[]>(),
+  closingTemplate: jsonb("closing_template").notNull().$type<{ category: string; items: { id: string; label: string; requiresNote?: boolean }[] }[]>(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  updatedBy: text("updated_by"),
+});
+
+export const insertSiteChecksTemplateSchema = createInsertSchema(siteChecksTemplate, {
+  updatedBy: z.string().max(200).optional(),
+}).omit({
+  id: true,
+  updatedAt: true,
+});
+
+export type InsertSiteChecksTemplate = z.infer<typeof insertSiteChecksTemplateSchema>;
+export type SiteChecksTemplate = typeof siteChecksTemplate.$inferSelect;
+
 // Re-export chat models for AI integration
 export * from "./models/chat";

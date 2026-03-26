@@ -40,6 +40,7 @@ import Staffing from "@/pages/organiser/Staffing";
 import DailySummaries from "@/pages/organiser/DailySummaries";
 import ChecklistHistory from "@/pages/organiser/ChecklistHistory";
 import HsChecklist from "@/pages/organiser/HsChecklist";
+import SiteChecksTemplate from "@/pages/organiser/SiteChecksTemplate";
 import TraderScorecards from "@/pages/organiser/TraderScorecards";
 import TraderScorecardDetail from "@/pages/organiser/TraderScorecardDetail";
 import StaffInvite from "@/pages/StaffInvite";
@@ -156,6 +157,7 @@ function Router() {
       <Route path="/organiser/daily-summaries">{() => <ProtectedRoute path="/organiser/daily-summaries" component={DailySummaries} />}</Route>
       <Route path="/organiser/checklist-history">{() => <ProtectedRoute path="/organiser/checklist-history" component={ChecklistHistory} />}</Route>
       <Route path="/organiser/hs-checklist">{() => <ProtectedRoute path="/organiser/hs-checklist" component={HsChecklist} />}</Route>
+      <Route path="/organiser/site-checks">{() => <ProtectedRoute path="/organiser/site-checks" component={SiteChecksTemplate} />}</Route>
       <Route path="/organiser/scorecards">{() => <ProtectedRoute path="/organiser/scorecards" component={TraderScorecards} />}</Route>
       <Route path="/organiser/scorecards/:id">{(params) => <ProtectedRoute path="/organiser/scorecards/:id" component={TraderScorecardDetail} {...params} />}</Route>
       <Route path="/organiser/my-profile">{() => <ProtectedRoute path="/organiser/my-profile" component={OrganiserStaffProfile} />}</Route>

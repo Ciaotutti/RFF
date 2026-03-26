@@ -34,6 +34,10 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import type { Market, MarketChecklist } from "@shared/schema";
+import {
+  DEFAULT_OPENING_TEMPLATE,
+  DEFAULT_CLOSING_TEMPLATE,
+} from "@shared/site-checks-defaults";
 
 interface CheckItem {
   id: string;
@@ -43,35 +47,30 @@ interface CheckItem {
   requiresNote?: boolean;
 }
 
-const openingCheckItems: CheckItem[] = [
-  { id: "gates", label: "Gates unlocked and secured open", category: "Access", icon: Shield },
-  { id: "electricity", label: "Electricity supply tested and working", category: "Utilities", icon: Zap },
-  { id: "water", label: "Water supply checked", category: "Utilities", icon: Droplets },
-  { id: "toilets", label: "Toilets unlocked and stocked", category: "Facilities", icon: Droplets },
-  { id: "bins", label: "Waste bins in position", category: "Facilities", icon: Trash2 },
-  { id: "parking", label: "Trader parking area clear", category: "Access", icon: Car },
-  { id: "signage", label: "Signage displayed correctly", category: "Site", icon: FileText },
-  { id: "hazards", label: "Site checked for hazards", category: "Safety", icon: AlertTriangle, requiresNote: true },
-  { id: "firstaid", label: "First aid kit checked", category: "Safety", icon: Shield },
-  { id: "emergency", label: "Emergency exits clear", category: "Safety", icon: Shield },
-  { id: "fireext", label: "Fire extinguishers accessible", category: "Safety", icon: Shield },
-  { id: "stallmarks", label: "Stall markers visible", category: "Site", icon: Users },
-];
+const CATEGORY_ICONS: Record<string, React.ElementType> = {
+  Access: Shield,
+  Utilities: Zap,
+  Facilities: Droplets,
+  Site: FileText,
+  Safety: AlertTriangle,
+  Traders: Users,
+  Security: Lock,
+  Admin: ClipboardList,
+};
 
-const closingCheckItems: CheckItem[] = [
-  { id: "traders-left", label: "All traders have vacated", category: "Traders", icon: Users },
-  { id: "stalls-clear", label: "All stalls cleared and clean", category: "Traders", icon: Package },
-  { id: "payments", label: "All stall fees collected", category: "Traders", icon: FileText },
-  { id: "electricity-off", label: "Electricity supply turned off", category: "Utilities", icon: Zap },
-  { id: "water-off", label: "Water supply turned off", category: "Utilities", icon: Zap },
-  { id: "toilets-locked", label: "Toilets locked", category: "Facilities", icon: Lock },
-  { id: "bins-emptied", label: "Waste bins emptied", category: "Facilities", icon: Trash2 },
-  { id: "litter-clear", label: "Site cleared of litter", category: "Site", icon: Trash2 },
-  { id: "signage-stored", label: "Signage stored away", category: "Site", icon: FileText },
-  { id: "gates-locked", label: "All gates secured and locked", category: "Security", icon: Lock },
-  { id: "site-checked", label: "Final site walkthrough complete", category: "Security", icon: Shield },
-  { id: "incidents-logged", label: "All incidents logged in diary", category: "Admin", icon: ClipboardList, requiresNote: true },
-];
+function templateToCheckItems(
+  template: { category: string; items: { id: string; label: string; requiresNote?: boolean }[] }[]
+): CheckItem[] {
+  return template.flatMap((cat) =>
+    cat.items.map((item) => ({
+      id: item.id,
+      label: item.label,
+      category: cat.category,
+      icon: CATEGORY_ICONS[cat.category] || ClipboardList,
+      requiresNote: item.requiresNote,
+    }))
+  );
+}
 
 type ItemStatus = "yes" | "no" | "unchecked";
 
@@ -448,6 +447,9 @@ export default function SiteChecklist() {
   const [closingChecklistId, setClosingChecklistId] = useState<string | null>(null);
   const [closingSubmitted, setClosingSubmitted] = useState(false);
 
+  const [openingCheckItems, setOpeningCheckItems] = useState<CheckItem[]>(() => templateToCheckItems(DEFAULT_OPENING_TEMPLATE));
+  const [closingCheckItems, setClosingCheckItems] = useState<CheckItem[]>(() => templateToCheckItems(DEFAULT_CLOSING_TEMPLATE));
+
   const [market, setMarket] = useState<Market | null>(null);
   const [summaryData, setSummaryData] = useState({
     tradersAttended: 0,
@@ -463,11 +465,22 @@ export default function SiteChecklist() {
     const loadData = async () => {
       setLoading(true);
       try {
-        const [marketRes, summaryRes, checklistsRes] = await Promise.all([
+        const [marketRes, summaryRes, checklistsRes, templateRes] = await Promise.all([
           fetch(`/api/markets/${marketId}`),
           fetch(`/api/markets/${marketId}/summary-data`),
           fetch(`/api/markets/${marketId}/checklists`),
+          fetch("/api/site-checks-template"),
         ]);
+
+        if (templateRes.ok) {
+          const tmpl = await templateRes.json();
+          if (tmpl.openingTemplate) {
+            setOpeningCheckItems(templateToCheckItems(tmpl.openingTemplate));
+          }
+          if (tmpl.closingTemplate) {
+            setClosingCheckItems(templateToCheckItems(tmpl.closingTemplate));
+          }
+        }
 
         if (marketRes.ok) {
           setMarket(await marketRes.json());
