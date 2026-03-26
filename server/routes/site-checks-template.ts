@@ -23,7 +23,8 @@ const updateBodySchema = z.object({
 export function registerSiteChecksTemplateRoutes(app: Express): void {
   app.get("/api/site-checks-template", requireStaff, async (req, res) => {
     try {
-      const row = await storage.getSiteChecksTemplate();
+      const categoryId = typeof req.query.categoryId === "string" ? req.query.categoryId : undefined;
+      const row = await storage.getSiteChecksTemplate(categoryId);
       if (!row) {
         return res.json({ openingTemplate: null, closingTemplate: null });
       }
@@ -41,7 +42,8 @@ export function registerSiteChecksTemplateRoutes(app: Express): void {
         return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
       }
       const { openingTemplate, closingTemplate, updatedBy } = parsed.data;
-      const result = await storage.upsertSiteChecksTemplate(openingTemplate, closingTemplate, updatedBy);
+      const categoryId = typeof req.query.categoryId === "string" ? req.query.categoryId : undefined;
+      const result = await storage.upsertSiteChecksTemplate(openingTemplate, closingTemplate, updatedBy, categoryId);
       res.json(result);
     } catch (error) {
       console.error("Error saving site checks template:", error);

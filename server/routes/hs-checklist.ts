@@ -16,7 +16,8 @@ const updateTemplateBodySchema = z.object({
 export function registerHsChecklistRoutes(app: Express): void {
   app.get("/api/hs-checklist-template", requireStaff, async (req, res) => {
     try {
-      const row = await storage.getHsChecklistTemplate();
+      const categoryId = typeof req.query.categoryId === "string" ? req.query.categoryId : undefined;
+      const row = await storage.getHsChecklistTemplate(categoryId);
       if (!row) {
         return res.json({ template: null });
       }
@@ -34,7 +35,8 @@ export function registerHsChecklistRoutes(app: Express): void {
         return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
       }
       const { template, updatedBy } = parsed.data;
-      const result = await storage.upsertHsChecklistTemplate(template, updatedBy);
+      const categoryId = typeof req.query.categoryId === "string" ? req.query.categoryId : undefined;
+      const result = await storage.upsertHsChecklistTemplate(template, updatedBy, categoryId);
       res.json(result);
     } catch (error) {
       console.error("Error saving H&S checklist template:", error);

@@ -379,18 +379,37 @@ export default function TraderCheckForm() {
   const [showValidationWarning, setShowValidationWarning] = useState(false);
   const [unansweredItems, setUnansweredItems] = useState<CheckItem[]>([]);
 
+  const { data: marketData } = useQuery<{ categoryId?: string }>({
+    queryKey: [`/api/markets/${marketId}`],
+    queryFn: async () => {
+      const res = await fetch(`/api/markets/${marketId}`);
+      if (!res.ok) return {};
+      return res.json();
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const marketCategoryId = marketData?.categoryId || undefined;
+
   const { data: checklistTemplateData } = useQuery<{ template: { category: string; items: string[] }[] | null }>({
-    queryKey: ["/api/hs-checklist-template"],
+    queryKey: ["/api/hs-checklist-template", marketCategoryId],
     queryFn: async () => {
       try {
-        const res = await fetch("/api/hs-checklist-template");
+        const catQs = marketCategoryId ? `?categoryId=${marketCategoryId}` : "";
+        const res = await fetch(`/api/hs-checklist-template${catQs}`);
         if (!res.ok) return { template: null };
-        return res.json();
+        const data = await res.json();
+        if (data.template === null && marketCategoryId) {
+          const fallback = await fetch("/api/hs-checklist-template");
+          if (fallback.ok) return fallback.json();
+        }
+        return data;
       } catch {
         return { template: null };
       }
     },
     staleTime: 5 * 60 * 1000,
+    enabled: marketData !== undefined,
   });
 
   const { data: trader, isLoading: loadingTrader } = useQuery<Trader>({
@@ -621,7 +640,7 @@ export default function TraderCheckForm() {
     );
   }
 
-  const categories = CHECKLIST_TEMPLATE.map((s) => s.category);
+  const categories = Array.from(new Set(checkItems.map((item) => item.category)));
 
   return (
     <MarketManagerLayout>

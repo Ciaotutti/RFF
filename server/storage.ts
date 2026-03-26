@@ -62,7 +62,7 @@ import {
   type CalendarEvent, type InsertCalendarEvent,
 } from "@shared/schema";
 import { db as defaultDb, getDb } from "./db";
-import { eq, or, ilike, sql, inArray, and, desc, lt, isNotNull, not, exists } from "drizzle-orm";
+import { eq, or, ilike, sql, inArray, and, desc, lt, isNotNull, isNull, not, exists } from "drizzle-orm";
 import { hashToken } from "./utils/tokenHash";
 import { cache, CACHE_KEYS, CACHE_TTL } from "./cache";
 
@@ -347,15 +347,16 @@ export interface IStorage {
   deleteCalendarEventAndFuture(id: string, fromDate: string): Promise<boolean>;
 
   // H&S checklist template operations
-  getHsChecklistTemplate(): Promise<HsChecklistTemplate | undefined>;
-  upsertHsChecklistTemplate(template: { category: string; items: string[] }[], updatedBy?: string): Promise<HsChecklistTemplate>;
+  getHsChecklistTemplate(categoryId?: string): Promise<HsChecklistTemplate | undefined>;
+  upsertHsChecklistTemplate(template: { category: string; items: string[] }[], updatedBy?: string, categoryId?: string): Promise<HsChecklistTemplate>;
 
   // Site checks template operations
-  getSiteChecksTemplate(): Promise<SiteChecksTemplate | undefined>;
+  getSiteChecksTemplate(categoryId?: string): Promise<SiteChecksTemplate | undefined>;
   upsertSiteChecksTemplate(
     openingTemplate: { category: string; items: { id: string; label: string; requiresNote?: boolean }[] }[],
     closingTemplate: { category: string; items: { id: string; label: string; requiresNote?: boolean }[] }[],
-    updatedBy?: string
+    updatedBy?: string,
+    categoryId?: string
   ): Promise<SiteChecksTemplate>;
 }
 
@@ -2079,13 +2080,16 @@ export class DatabaseStorage implements IStorage {
     return true;
   }
 
-  async getHsChecklistTemplate(): Promise<HsChecklistTemplate | undefined> {
-    const [row] = await db().select().from(hsChecklistTemplate).limit(1);
+  async getHsChecklistTemplate(categoryId?: string): Promise<HsChecklistTemplate | undefined> {
+    const condition = categoryId
+      ? eq(hsChecklistTemplate.categoryId, categoryId)
+      : isNull(hsChecklistTemplate.categoryId);
+    const [row] = await db().select().from(hsChecklistTemplate).where(condition).limit(1);
     return row ?? undefined;
   }
 
-  async upsertHsChecklistTemplate(template: { category: string; items: string[] }[], updatedBy?: string): Promise<HsChecklistTemplate> {
-    const existing = await this.getHsChecklistTemplate();
+  async upsertHsChecklistTemplate(template: { category: string; items: string[] }[], updatedBy?: string, categoryId?: string): Promise<HsChecklistTemplate> {
+    const existing = await this.getHsChecklistTemplate(categoryId);
     if (existing) {
       const [updated] = await db()
         .update(hsChecklistTemplate)
@@ -2096,23 +2100,27 @@ export class DatabaseStorage implements IStorage {
     } else {
       const [created] = await db()
         .insert(hsChecklistTemplate)
-        .values({ template, updatedBy: updatedBy ?? null })
+        .values({ template, updatedBy: updatedBy ?? null, categoryId: categoryId ?? null })
         .returning();
       return created;
     }
   }
 
-  async getSiteChecksTemplate(): Promise<SiteChecksTemplate | undefined> {
-    const [row] = await db().select().from(siteChecksTemplate).limit(1);
+  async getSiteChecksTemplate(categoryId?: string): Promise<SiteChecksTemplate | undefined> {
+    const condition = categoryId
+      ? eq(siteChecksTemplate.categoryId, categoryId)
+      : isNull(siteChecksTemplate.categoryId);
+    const [row] = await db().select().from(siteChecksTemplate).where(condition).limit(1);
     return row ?? undefined;
   }
 
   async upsertSiteChecksTemplate(
     openingTemplate: { category: string; items: { id: string; label: string; requiresNote?: boolean }[] }[],
     closingTemplate: { category: string; items: { id: string; label: string; requiresNote?: boolean }[] }[],
-    updatedBy?: string
+    updatedBy?: string,
+    categoryId?: string
   ): Promise<SiteChecksTemplate> {
-    const existing = await this.getSiteChecksTemplate();
+    const existing = await this.getSiteChecksTemplate(categoryId);
     if (existing) {
       const [updated] = await db()
         .update(siteChecksTemplate)
@@ -2123,7 +2131,7 @@ export class DatabaseStorage implements IStorage {
     } else {
       const [created] = await db()
         .insert(siteChecksTemplate)
-        .values({ openingTemplate, closingTemplate, updatedBy: updatedBy ?? null })
+        .values({ openingTemplate, closingTemplate, updatedBy: updatedBy ?? null, categoryId: categoryId ?? null })
         .returning();
       return created;
     }

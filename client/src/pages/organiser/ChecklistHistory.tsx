@@ -17,6 +17,11 @@ import {
   XCircle,
 } from "lucide-react";
 import type { MarketCategory } from "@shared/schema";
+import {
+  DEFAULT_OPENING_TEMPLATE,
+  DEFAULT_CLOSING_TEMPLATE,
+  type SiteCheckTemplateCategory,
+} from "@shared/site-checks-defaults";
 
 interface ChecklistWithMarket {
   id: string;
@@ -32,51 +37,33 @@ interface ChecklistWithMarket {
 
 interface ParsedItems {
   checkedItems: string[];
+  itemStatuses: Record<string, string>;
   notes: Record<string, string>;
   generalNotes: string;
 }
 
-const openingCheckLabels: Record<string, string> = {
-  gates: "Gates unlocked and secured open",
-  electricity: "Electricity supply tested and working",
-  water: "Water supply checked",
-  toilets: "Toilets unlocked and stocked",
-  bins: "Waste bins in position",
-  parking: "Trader parking area clear",
-  signage: "Signage displayed correctly",
-  hazards: "Site checked for hazards",
-  firstaid: "First aid kit checked",
-  emergency: "Emergency exits clear",
-  fireext: "Fire extinguishers accessible",
-  stallmarks: "Stall markers visible",
-};
-
-const closingCheckLabels: Record<string, string> = {
-  "traders-left": "All traders have vacated",
-  "stalls-clear": "All stalls cleared and clean",
-  payments: "All stall fees collected",
-  "electricity-off": "Electricity supply turned off",
-  "water-off": "Water supply turned off",
-  "toilets-locked": "Toilets locked",
-  "bins-emptied": "Waste bins emptied",
-  "litter-clear": "Site cleared of litter",
-  "signage-stored": "Signage stored away",
-  "gates-locked": "All gates secured and locked",
-  "site-checked": "Final site walkthrough complete",
-  "incidents-logged": "All incidents logged in diary",
-};
+function buildLabelsFromTemplate(template: SiteCheckTemplateCategory[]): Record<string, string> {
+  const labels: Record<string, string> = {};
+  for (const cat of template) {
+    for (const item of cat.items) {
+      labels[item.id] = item.label;
+    }
+  }
+  return labels;
+}
 
 function parseItems(items: string | null): ParsedItems {
-  if (!items) return { checkedItems: [], notes: {}, generalNotes: "" };
+  if (!items) return { checkedItems: [], itemStatuses: {}, notes: {}, generalNotes: "" };
   try {
     const parsed = JSON.parse(items);
     return {
       checkedItems: parsed.checkedItems || [],
+      itemStatuses: parsed.itemStatuses || {},
       notes: parsed.notes || {},
       generalNotes: parsed.generalNotes || "",
     };
   } catch {
-    return { checkedItems: [], notes: {}, generalNotes: "" };
+    return { checkedItems: [], itemStatuses: {}, notes: {}, generalNotes: "" };
   }
 }
 
@@ -108,11 +95,12 @@ function formatTime(dateStr: string) {
   }
 }
 
-function ChecklistDetail({ checklist }: { checklist: ChecklistWithMarket }) {
+function ChecklistDetail({ checklist, openingLabels, closingLabels }: { checklist: ChecklistWithMarket; openingLabels: Record<string, string>; closingLabels: Record<string, string> }) {
   const [open, setOpen] = useState(false);
   const parsed = parseItems(checklist.items);
-  const labels = checklist.type === "opening" ? openingCheckLabels : closingCheckLabels;
-  const allItemIds = Object.keys(labels);
+  const labels = checklist.type === "opening" ? openingLabels : closingLabels;
+  const itemIds = new Set([...Object.keys(labels), ...parsed.checkedItems, ...Object.keys(parsed.itemStatuses)]);
+  const allItemIds = Array.from(itemIds);
   const isComplete = !!checklist.completedAt;
 
   return (
@@ -159,7 +147,8 @@ function ChecklistDetail({ checklist }: { checklist: ChecklistWithMarket }) {
       <CollapsibleContent>
         <div className="pl-10 pr-3 pb-4 space-y-2">
           {allItemIds.map((itemId) => {
-            const isChecked = parsed.checkedItems.includes(itemId);
+            const status = parsed.itemStatuses[itemId];
+            const isChecked = status ? status === "yes" : parsed.checkedItems.includes(itemId);
             const comment = parsed.notes[itemId];
             return (
               <div
@@ -223,6 +212,21 @@ export default function ChecklistHistory() {
       return res.json();
     },
   });
+
+  const { data: siteTemplate } = useQuery<{
+    openingTemplate: SiteCheckTemplateCategory[] | null;
+    closingTemplate: SiteCheckTemplateCategory[] | null;
+  }>({
+    queryKey: ["/api/site-checks-template"],
+    queryFn: async () => {
+      const res = await fetch("/api/site-checks-template");
+      if (!res.ok) return { openingTemplate: null, closingTemplate: null };
+      return res.json();
+    },
+  });
+
+  const openingLabels = buildLabelsFromTemplate(siteTemplate?.openingTemplate ?? DEFAULT_OPENING_TEMPLATE);
+  const closingLabels = buildLabelsFromTemplate(siteTemplate?.closingTemplate ?? DEFAULT_CLOSING_TEMPLATE);
 
   const { data: checklists = [], isLoading } = useQuery<ChecklistWithMarket[]>({
     queryKey: ["/api/checklists", categoryFilter],
@@ -350,8 +354,8 @@ export default function ChecklistHistory() {
                   </CardHeader>
                   <CardContent className="pt-0">
                     <div className="divide-y">
-                      {group.opening && <ChecklistDetail checklist={group.opening} />}
-                      {group.closing && <ChecklistDetail checklist={group.closing} />}
+                      {group.opening && <ChecklistDetail checklist={group.opening} openingLabels={openingLabels} closingLabels={closingLabels} />}
+                      {group.closing && <ChecklistDetail checklist={group.closing} openingLabels={openingLabels} closingLabels={closingLabels} />}
                       {!group.opening && !group.closing && (
                         <p className="text-sm text-muted-foreground py-3">No checklists recorded</p>
                       )}

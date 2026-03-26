@@ -1718,6 +1718,7 @@ export const migrations = pgTable("_migrations", {
 // H&S Checklist Template
 export const hsChecklistTemplate = pgTable("hs_checklist_template", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  categoryId: varchar("category_id").references(() => marketCategories.id, { onDelete: "cascade" }),
   template: jsonb("template").notNull().$type<{ category: string; items: string[] }[]>(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
   updatedBy: text("updated_by"),
@@ -1736,6 +1737,7 @@ export type HsChecklistTemplate = typeof hsChecklistTemplate.$inferSelect;
 // Site Checks Template (Opening & Closing)
 export const siteChecksTemplate = pgTable("site_checks_template", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  categoryId: varchar("category_id").references(() => marketCategories.id, { onDelete: "cascade" }),
   openingTemplate: jsonb("opening_template").notNull().$type<{ category: string; items: { id: string; label: string; requiresNote?: boolean }[] }[]>(),
   closingTemplate: jsonb("closing_template").notNull().$type<{ category: string; items: { id: string; label: string; requiresNote?: boolean }[] }[]>(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),

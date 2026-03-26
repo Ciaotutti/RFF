@@ -465,25 +465,36 @@ export default function SiteChecklist() {
     const loadData = async () => {
       setLoading(true);
       try {
-        const [marketRes, summaryRes, checklistsRes, templateRes] = await Promise.all([
+        const [marketRes, summaryRes, checklistsRes] = await Promise.all([
           fetch(`/api/markets/${marketId}`),
           fetch(`/api/markets/${marketId}/summary-data`),
           fetch(`/api/markets/${marketId}/checklists`),
-          fetch("/api/site-checks-template"),
         ]);
 
+        let marketCategoryId: string | undefined;
+        if (marketRes.ok) {
+          const marketData = await marketRes.json();
+          setMarket(marketData);
+          marketCategoryId = marketData.categoryId || undefined;
+        }
+
+        const catQs = marketCategoryId ? `?categoryId=${marketCategoryId}` : "";
+        const templateRes = await fetch(`/api/site-checks-template${catQs}`);
         if (templateRes.ok) {
           const tmpl = await templateRes.json();
           if (tmpl.openingTemplate) {
             setOpeningCheckItems(templateToCheckItems(tmpl.openingTemplate));
+          } else if (marketCategoryId) {
+            const fallbackRes = await fetch("/api/site-checks-template");
+            if (fallbackRes.ok) {
+              const fallback = await fallbackRes.json();
+              if (fallback.openingTemplate) setOpeningCheckItems(templateToCheckItems(fallback.openingTemplate));
+              if (fallback.closingTemplate) setClosingCheckItems(templateToCheckItems(fallback.closingTemplate));
+            }
           }
           if (tmpl.closingTemplate) {
             setClosingCheckItems(templateToCheckItems(tmpl.closingTemplate));
           }
-        }
-
-        if (marketRes.ok) {
-          setMarket(await marketRes.json());
         }
 
         if (summaryRes.ok) {
