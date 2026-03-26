@@ -180,10 +180,24 @@ export function setupAuth(app: Express) {
       if (!tokenResponse.ok) {
         const error = await tokenResponse.json();
         console.error("Auth0 login failed:", error);
-        if (error.error === "invalid_grant") {
-          return res.status(401).json({ error: "Invalid email or password" });
+        const errorCode = error.error;
+        const errorDesc: string = error.error_description || "";
+        if (errorCode === "invalid_grant") {
+          if (/blocked/i.test(errorDesc)) {
+            return res.status(401).json({ error: "Your account has been blocked. Please contact support." });
+          }
+          if (/not verified/i.test(errorDesc) || /verify/i.test(errorDesc)) {
+            return res.status(401).json({ error: "Your email address has not been verified. Please check your inbox for an invitation or verification email." });
+          }
+          return res.status(401).json({ error: "Incorrect email or password. Please try again." });
         }
-        return res.status(401).json({ error: "Login failed. Please check your credentials." });
+        if (errorCode === "access_denied") {
+          return res.status(401).json({ error: "Access denied. Your account may not be set up yet — please check your email for an invitation link." });
+        }
+        if (errorCode === "too_many_attempts") {
+          return res.status(429).json({ error: "Too many failed login attempts. Please wait a few minutes before trying again." });
+        }
+        return res.status(401).json({ error: "Login failed. Please check your credentials and try again." });
       }
 
       const tokenData = await tokenResponse.json();

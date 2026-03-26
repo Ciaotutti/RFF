@@ -394,3 +394,97 @@ export async function sendPasswordResetEmail(params: {
   console.log('Password reset email sent successfully:', data);
   return data;
 }
+
+export async function sendTraderMessageEmail(params: {
+  to: string;
+  traderName: string;
+  senderName: string;
+  messagePreview: string;
+  conversationUrl: string;
+  subject: string;
+}) {
+  const { client, fromEmail } = await getUncachableResendClient();
+
+  const preview = params.messagePreview.length > 200
+    ? params.messagePreview.substring(0, 200) + '...'
+    : params.messagePreview;
+
+  const { data, error } = await client.emails.send({
+    from: fromEmail || 'onboarding@resend.dev',
+    to: params.to,
+    subject: `Real Food Festival — New message: ${params.subject}`,
+    html: `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      </head>
+      <body style="margin: 0; padding: 0; background-color: #faf9f5; font-family: Georgia, 'Times New Roman', serif;">
+        <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #faf9f5; padding: 40px 20px;">
+          <tr>
+            <td align="center">
+              <table width="100%" cellpadding="0" cellspacing="0" style="max-width: 560px; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(45,90,58,0.1);">
+                <tr>
+                  <td style="background-color: #2d5a3a; padding: 32px 40px; text-align: center;">
+                    <h1 style="margin: 0 0 8px; color: #ffffff; font-size: 24px; font-weight: 700; font-family: Georgia, 'Times New Roman', serif; letter-spacing: 0.5px;">Real Food Festival</h1>
+                    <p style="margin: 0; color: rgba(255,255,255,0.85); font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">Trader Portal</p>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding: 40px;">
+                    <h2 style="margin: 0 0 16px; color: #2d5a3a; font-size: 22px; font-weight: 600; font-family: Georgia, 'Times New Roman', serif;">You have a new message</h2>
+                    <p style="margin: 0 0 16px; color: #4a5a4e; font-size: 15px; line-height: 1.7; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                      Hi ${params.traderName},
+                    </p>
+                    <p style="margin: 0 0 8px; color: #4a5a4e; font-size: 15px; line-height: 1.7; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                      <strong style="color: #2d5a3a;">${params.senderName}</strong> from Real Food Festival has sent you a message:
+                    </p>
+                    <table width="100%" cellpadding="0" cellspacing="0" style="margin: 16px 0 24px;">
+                      <tr>
+                        <td style="background-color: #f5f3ed; border-left: 4px solid #c8882a; padding: 16px 20px; border-radius: 0 8px 8px 0;">
+                          <p style="margin: 0; color: #4a5a4e; font-size: 14px; line-height: 1.7; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-style: italic;">
+                            &ldquo;${preview}&rdquo;
+                          </p>
+                        </td>
+                      </tr>
+                    </table>
+                    <table width="100%" cellpadding="0" cellspacing="0">
+                      <tr>
+                        <td align="center" style="padding: 8px 0 32px;">
+                          <a href="${params.conversationUrl}" style="display: inline-block; background-color: #c8882a; color: #ffffff; text-decoration: none; padding: 14px 36px; border-radius: 8px; font-size: 15px; font-weight: 600; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                            View &amp; Reply
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+                    <hr style="border: none; border-top: 1px solid #e8e4da; margin: 24px 0;" />
+                    <p style="margin: 0; color: #8a9a8e; font-size: 12px; line-height: 1.5; text-align: center; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                      This notification was sent to ${params.to}. You are receiving this because you have an active trader account with Real Food Festival.
+                    </p>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="background-color: #f5f3ed; padding: 20px 40px; text-align: center; border-top: 1px solid #e8e4da;">
+                    <p style="margin: 0; color: #8a9a8e; font-size: 12px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                      &copy; ${new Date().getFullYear()} Real Food Festival. All rights reserved.
+                    </p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+      </body>
+      </html>
+    `,
+  });
+
+  if (error) {
+    console.error('Failed to send trader message email:', error);
+    throw new Error(`Failed to send trader message email: ${error.message}`);
+  }
+
+  console.log('Trader message email sent successfully:', data);
+  return data;
+}

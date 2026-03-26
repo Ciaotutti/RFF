@@ -10,6 +10,7 @@ import {
   idParamsSchema, traderIdParamsSchema, marketIdParamsSchema, threadIdParamsSchema
 } from "../validation";
 import { isTraderRole, denyAccess, logActivity, paginationSchema } from "./shared";
+import { sendTraderMessageEmail } from "../resend";
 
 export function registerMessagingRoutes(app: Express): void {
   app.get("/api/message-templates", requireStaff, async (_req, res) => {
@@ -320,6 +321,23 @@ export function registerMessagingRoutes(app: Express): void {
         });
         io.to(`trader_${traderId}`).emit('notifications:updated', { type: 'trader', traderId });
         io.to(`trader_${traderId}`).emit('conversation:updated', { threadId: thread.id, traderId });
+
+        const traderForEmail = await storage.getTraderById(traderId);
+        if (traderForEmail?.email) {
+          const baseUrl = process.env.REPLIT_DEPLOYMENT === '1'
+            ? 'https://realfoodfestival.app'
+            : process.env.REPLIT_DEV_DOMAIN
+              ? `https://${process.env.REPLIT_DEV_DOMAIN}`
+              : 'http://localhost:5000';
+          sendTraderMessageEmail({
+            to: traderForEmail.email,
+            traderName: traderForEmail.contactName || traderForEmail.businessName,
+            senderName: senderName || 'Real Food Festival Team',
+            messagePreview: sanitizeString(message),
+            conversationUrl: `${baseUrl}/messages`,
+            subject,
+          }).catch((err) => console.error('Failed to send trader message email:', err));
+        }
       }
 
       res.status(201).json({ thread, message: msg });
@@ -378,6 +396,23 @@ export function registerMessagingRoutes(app: Express): void {
           isRead: false,
         });
         io.to(`trader_${thread.traderId}`).emit('notifications:updated', { type: 'trader', traderId: thread.traderId });
+
+        const traderForEmail = await storage.getTraderById(thread.traderId);
+        if (traderForEmail?.email) {
+          const baseUrl = process.env.REPLIT_DEPLOYMENT === '1'
+            ? 'https://realfoodfestival.app'
+            : process.env.REPLIT_DEV_DOMAIN
+              ? `https://${process.env.REPLIT_DEV_DOMAIN}`
+              : 'http://localhost:5000';
+          sendTraderMessageEmail({
+            to: traderForEmail.email,
+            traderName: traderForEmail.contactName || traderForEmail.businessName,
+            senderName: senderName || 'Real Food Festival Team',
+            messagePreview: sanitizedContent,
+            conversationUrl: `${baseUrl}/messages`,
+            subject: `Re: ${thread.subject}`,
+          }).catch((err) => console.error('Failed to send trader message email:', err));
+        }
       }
 
       io.to(`trader_${thread.traderId}`).to('staff').emit('conversation:updated', { threadId: thread.id, traderId: thread.traderId });
