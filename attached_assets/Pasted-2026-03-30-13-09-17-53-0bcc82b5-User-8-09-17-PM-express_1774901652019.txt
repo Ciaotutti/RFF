@@ -1,0 +1,136 @@
+2026-03-30 13:09:17.53
+0bcc82b5
+User
+8:09:17 PM [express] [startup] app_user role ensured
+2026-03-30 13:09:17.76
+0bcc82b5
+User
+[migration] Found legacy /uploads/ references, migrating to Object Storage...
+2026-03-30 13:09:17.76
+0bcc82b5
+User
+[migration] File not found for compliance doc fc007469-6c77-4f35-ba02-87ef9ba14eb0: /home/runner/workspace/uploads/doc-1773324721051-748258584.pdf
+2026-03-30 13:09:17.76
+0bcc82b5
+User
+[migration] File not found for compliance doc 104e4094-2369-4bbf-951f-03fa4b7cb058: /home/runner/workspace/uploads/doc-1773324925204-405564163.pdf
+2026-03-30 13:09:17.76
+0bcc82b5
+User
+[migration] File not found for compliance doc 74ea3846-978d-492f-a35c-e0f889618caa: /home/runner/workspace/uploads/doc-1773324966987-131606446.pdf
+2026-03-30 13:09:17.76
+0bcc82b5
+User
+[migration] File not found for compliance doc 95a1721a-f6e4-4b51-bc0d-135bc19fa82a: /home/runner/workspace/uploads/doc-1773324868379-96873859.pdf
+2026-03-30 13:09:17.76
+0bcc82b5
+User
+[migration] File not found for compliance doc 39b023ed-7077-4451-b63e-7a5d63ab30e4: /home/runner/workspace/uploads/doc-1773325007985-716577605.pdf
+2026-03-30 13:09:17.76
+0bcc82b5
+User
+[migration] File not found for compliance doc e9548c12-11c6-40d3-bd34-798eecf1b81f: /home/runner/workspace/uploads/doc-1773324612602-700272065.pdf
+2026-03-30 13:09:17.81
+0bcc82b5
+User
+[migration] File migration complete: 0 files migrated, 0 errors.
+2026-03-30 13:09:17.86
+0bcc82b5
+User
+8:09:17 PM [express] [migration] Marked all old-style trader messages as read
+2026-03-30 13:09:17.91
+0bcc82b5
+User
+8:09:17 PM [express] [seed] Registration markets seeded
+2026-03-30 13:09:17.92
+0bcc82b5
+User
+8:09:17 PM [express] serving on port 5000
+2026-03-30 13:09:22.92
+0bcc82b5
+User
+8:09:22 PM [scheduler] Running daily document expiry check...
+2026-03-30 13:09:22.92
+0bcc82b5
+User
+8:09:22 PM [scheduler] Document expiry scheduler started (runs daily)
+2026-03-30 13:09:24.68
+0bcc82b5
+User
+8:09:24 PM [scheduler] Document expiry check complete. 0 alert(s) sent.
+2026-03-30 13:11:09.96
+c3eab1e9
+System
+system: received signal terminated
+2026-03-30 13:11:09.97
+c3eab1e9
+System
+command finished with error [node ./dist/index.cjs]: signal: terminated
+2026-03-30 13:11:10.03
+c3eab1e9
+System
+main done, exiting
+2026-03-30 13:11:37.07
+b035d242
+System
+starting up user application
+2026-03-30 13:11:37.07
+b035d242
+System
+metasidecar: loaded enterprise status from environment is_enterprise=false
+2026-03-30 13:11:37.07
+b035d242
+System
+forwarding local port 5000 to external port 80 (mapped as 1104)
+2026-03-30 13:11:41.63
+b035d242
+User
+8:11:41 PM [express] [startup] app_user role ensured
+2026-03-30 13:11:41.84
+b035d242
+User
+[migration] Found legacy /uploads/ references, migrating to Object Storage...
+2026-03-30 13:11:41.84
+b035d242
+User
+[migration] File not found for compliance doc 95a1721a-f6e4-4b51-bc0d-135bc19fa82a: /home/runner/workspace/uploads/doc-1773324868379-96873859.pdf
+2026-03-30 13:11:41.84
+b035d242
+User
+[migration] File not found for compliance doc fc007469-6c77-4f35-ba02-87ef9ba14eb0: /home/runner/workspace/uploads/doc-1773324721051-748258584.pdf
+2026-03-30 13:11:41.84
+b035d242
+User
+[migration] File not found for compliance doc 39b023ed-7077-4451-b63e-7a5d63ab30e4: /home/runner/workspace/uploads/doc-1773325007985-716577605.pdf
+2026-03-30 13:11:41.84
+b035d242
+User
+[migration] File not found for compliance doc 104e4094-2369-4bbf-951f-03fa4b7cb058: /home/runner/workspace/uploads/doc-1773324925204-405564163.pdf
+2026-03-30 13:11:41.84
+b035d242
+User
+[migration] File not found for compliance doc 74ea3846-978d-492f-a35c-e0f889618caa: /home/runner/workspace/uploads/doc-1773324966987-131606446.pdf
+2026-03-30 13:11:41.84
+b035d242
+User
+[migration] File not found for compliance doc e9548c12-11c6-40d3-bd34-798eecf1b81f: /home/runner/workspace/uploads/doc-1773324612602-700272065.pdf
+2026-03-30 13:11:41.88
+b035d242
+User
+[migration] File migration complete: 0 files migrated, 0 errors.
+2026-03-30 13:11:41.93
+b035d242
+User
+8:11:41 PM [express] [migration] Marked all old-style trader messages as read
+2026-03-30 13:11:41.97
+b035d242
+User
+8:11:41 PM [express] [seed] Registration markets seeded
+2026-03-30 13:11:41.97
+b035d242
+User
+8:11:41 PM [express] serving on port 5000
+2026-03-30 13:11:46.97
+b035d242
+User
+8:11:46 PM [scheduler] Running daily document expiry check...
