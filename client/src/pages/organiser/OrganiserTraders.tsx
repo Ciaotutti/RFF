@@ -297,6 +297,29 @@ export default function OrganiserTraders() {
     }
   };
 
+  const handleSendInvite = async (trader: Trader) => {
+    try {
+      const res = await fetch(`/api/traders/${trader.id}/resend-invite`, {
+        method: 'POST',
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: "Failed" }));
+        throw new Error(err.error || 'Failed to send invite');
+      }
+      toast({
+        title: 'Invite Sent',
+        description: `Invitation email sent to ${trader.businessName} (${trader.email}).`,
+      });
+      queryClient.invalidateQueries({ queryKey: ['traders'] });
+    } catch (error: any) {
+      toast({
+        title: 'Error',
+        description: error.message || 'Failed to send invite. Please try again.',
+        variant: 'destructive',
+      });
+    }
+  };
+
   const getMarketCount = (traderId: string) => {
     const categoryIds = traderCategoryAccessMap[traderId] || [];
     return categoryIds.length;
@@ -322,6 +345,12 @@ export default function OrganiserTraders() {
             <p className="text-muted-foreground mt-1">Comprehensive database of all traders, compliance, and history.</p>
           </div>
           <div className="flex gap-2">
+            <Link href="/organiser/traders/import">
+              <Button variant="outline" data-testid="button-import-traders">
+                <Upload className="h-4 w-4 mr-2" />
+                Import Traders
+              </Button>
+            </Link>
             <Button onClick={exportCSV} data-testid="button-export-csv">
               Export Matrix CSV
             </Button>
@@ -433,6 +462,15 @@ export default function OrganiserTraders() {
                           <History className="h-4 w-4 mr-2" />
                           History Log
                         </DropdownMenuItem>
+                        {trader.inviteStatus !== 'accepted' && (
+                          <DropdownMenuItem
+                            onClick={() => handleSendInvite(trader)}
+                            data-testid={`action-send-invite-mobile-${trader.id}`}
+                          >
+                            <Mail className="h-4 w-4 mr-2" />
+                            {trader.inviteStatus === 'not_invited' ? 'Send Invite' : 'Resend Invite'}
+                          </DropdownMenuItem>
+                        )}
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
                           className={trader.status === 'suspended' ? "text-emerald-600" : "text-destructive"}
@@ -495,6 +533,15 @@ export default function OrganiserTraders() {
                           <History className="h-4 w-4 mr-2" />
                           History Log
                         </DropdownMenuItem>
+                        {trader.inviteStatus !== 'accepted' && (
+                          <DropdownMenuItem
+                            onClick={() => handleSendInvite(trader)}
+                            data-testid={`action-send-invite-desktop-${trader.id}`}
+                          >
+                            <Mail className="h-4 w-4 mr-2" />
+                            {trader.inviteStatus === 'not_invited' ? 'Send Invite' : 'Resend Invite'}
+                          </DropdownMenuItem>
+                        )}
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
                           className={trader.status === 'suspended' ? "text-emerald-600" : "text-destructive"}

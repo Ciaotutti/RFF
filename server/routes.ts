@@ -15,9 +15,11 @@ import { registerScorecardRoutes } from "./routes/scorecard";
 import { registerCalendarEventRoutes } from "./routes/calendar-events";
 import { registerHsChecklistRoutes } from "./routes/hs-checklist";
 import { registerSiteChecksTemplateRoutes } from "./routes/site-checks-template";
+import { registerTraderImportRoutes } from "./routes/trader-import";
 
 export async function registerRoutes(_httpServer: Server, app: Express) {
   registerAuthRoutes(app);
+  registerTraderImportRoutes(app);
   registerTraderRoutes(app);
   registerMarketRoutes(app);
   registerNotificationRoutes(app);

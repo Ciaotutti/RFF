@@ -26,6 +26,7 @@ import Booking from "@/pages/trader/Booking";
 import Notifications from "@/pages/trader/Notifications";
 import OrganiserDashboard from "@/pages/organiser/OrganiserDashboard";
 import OrganiserTraders from "@/pages/organiser/OrganiserTraders";
+import TraderImport from "@/pages/organiser/TraderImport";
 import OrganiserEvents from "@/pages/organiser/OrganiserEvents";
 import Markets from "@/pages/organiser/Markets";
 import OrganiserTraderDetail from "@/pages/organiser/OrganiserTraderDetail";
@@ -142,6 +143,7 @@ function Router() {
       <Route path="/organiser">{() => <ProtectedRoute path="/organiser" component={OrganiserDashboard} />}</Route>
       <Route path="/organiser/dashboard">{() => <ProtectedRoute path="/organiser/dashboard" component={OrganiserDashboard} />}</Route>
       <Route path="/organiser/traders">{() => <ProtectedRoute path="/organiser/traders" component={OrganiserTraders} />}</Route>
+      <Route path="/organiser/traders/import">{() => <ProtectedRoute path="/organiser/traders/import" component={TraderImport} />}</Route>
       <Route path="/organiser/traders/:id">{(params) => <ProtectedRoute path="/organiser/traders/:id" component={OrganiserTraderDetail} {...params} />}</Route>
       <Route path="/organiser/markets">{() => <ProtectedRoute path="/organiser/markets" component={Markets} />}</Route>
       <Route path="/organiser/events">{() => <ProtectedRoute path="/organiser/events" component={OrganiserEvents} />}</Route>
