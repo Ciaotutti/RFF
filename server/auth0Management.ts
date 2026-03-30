@@ -74,7 +74,7 @@ export function extractAuth0ErrorMessage(error: any): string {
 export async function updateAuth0UserPassword(auth0UserId: string, newPassword: string): Promise<void> {
   const client = getManagementClient();
   await client.users.update(
-    { id: auth0UserId },
+    auth0UserId,
     { password: newPassword, connection: "Username-Password-Authentication" },
   );
 }
