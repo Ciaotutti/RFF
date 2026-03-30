@@ -90,6 +90,8 @@ declare module "http" {
   }
 }
 
+let startupComplete = false;
+
 app.get("/health", (_req, res) => {
   res.status(200).json({ status: "ok" });
 });
@@ -105,6 +107,13 @@ if (isProduction) {
     next();
   });
 }
+
+app.use((req: Request, res: Response, next: NextFunction) => {
+  if (!startupComplete && req.path.startsWith("/api")) {
+    return res.status(503).json({ message: "Server is starting up, please retry shortly" });
+  }
+  next();
+});
 
 app.use((req: Request, res: Response, next: NextFunction) => {
   const nonce = crypto.randomBytes(16).toString('base64');
@@ -275,60 +284,6 @@ import { startDocumentExpiryScheduler } from "./services/documentExpiryScheduler
     await setupVite(httpServer, app);
   }
 
-  try {
-    const { pool } = await import("./db");
-    const client = await pool.connect();
-    try {
-      await client.query(`
-        DO $$
-        BEGIN
-          IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_user') THEN
-            CREATE ROLE app_user NOLOGIN;
-          END IF;
-        END
-        $$;
-        GRANT USAGE ON SCHEMA public TO app_user;
-        GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_user;
-        GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO app_user;
-        ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app_user;
-        ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO app_user;
-      `);
-      log("[startup] app_user role ensured");
-    } finally {
-      client.release();
-    }
-  } catch (err) {
-    console.error("[startup] app_user role setup failed:", err);
-  }
-
-  try {
-    await runTokenHashMigration(defaultDb);
-  } catch (err) {
-    console.error("[migration] Token hash migration failed:", err);
-  }
-
-  try {
-    await migrateUploadsToObjectStorage(defaultDb);
-  } catch (err) {
-    console.error("[migration] File upload migration failed:", err);
-  }
-
-  try {
-    const { storage } = await import("./storage");
-    await storage.markAllTraderMessagesAsRead();
-    log("[migration] Marked all old-style trader messages as read");
-  } catch (err) {
-    console.error("[migration] Trader messages cleanup failed:", err);
-  }
-
-  try {
-    const { seedRegistrationMarkets } = await import("./seedMarkets");
-    await seedRegistrationMarkets();
-    log("[seed] Registration markets seeded");
-  } catch (err) {
-    console.error("[seed] Market seeding failed:", err);
-  }
-
   const port = parseInt(process.env.PORT || "5000", 10);
   httpServer.listen(
     {
@@ -336,8 +291,66 @@ import { startDocumentExpiryScheduler } from "./services/documentExpiryScheduler
       host: "0.0.0.0",
       reusePort: true,
     },
-    () => {
+    async () => {
       log(`serving on port ${port}`);
+
+      try {
+        const { pool } = await import("./db");
+        const client = await pool.connect();
+        try {
+          await client.query(`
+            DO $$
+            BEGIN
+              IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_user') THEN
+                CREATE ROLE app_user NOLOGIN;
+              END IF;
+            END
+            $$;
+            GRANT USAGE ON SCHEMA public TO app_user;
+            GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_user;
+            GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO app_user;
+            ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app_user;
+            ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO app_user;
+          `);
+          log("[startup] app_user role ensured");
+        } finally {
+          client.release();
+        }
+      } catch (err) {
+        console.error("[startup] app_user role setup failed:", err);
+      }
+
+      try {
+        await runTokenHashMigration(defaultDb);
+      } catch (err) {
+        console.error("[migration] Token hash migration failed:", err);
+      }
+
+      try {
+        await migrateUploadsToObjectStorage(defaultDb);
+      } catch (err) {
+        console.error("[migration] File upload migration failed:", err);
+      }
+
+      try {
+        const { storage } = await import("./storage");
+        await storage.markAllTraderMessagesAsRead();
+        log("[migration] Marked all old-style trader messages as read");
+      } catch (err) {
+        console.error("[migration] Trader messages cleanup failed:", err);
+      }
+
+      try {
+        const { seedRegistrationMarkets } = await import("./seedMarkets");
+        await seedRegistrationMarkets();
+        log("[seed] Registration markets seeded");
+      } catch (err) {
+        console.error("[seed] Market seeding failed:", err);
+      }
+
+      startupComplete = true;
+      log("[startup] All startup tasks complete, server fully ready");
+
       setTimeout(() => startDocumentExpiryScheduler(), 5000);
     },
   );
