@@ -91,6 +91,13 @@ declare module "http" {
 }
 
 let startupComplete = false;
+const STARTUP_TIMEOUT_MS = 30_000;
+setTimeout(() => {
+  if (!startupComplete) {
+    console.warn("[startup] Startup tasks did not complete within timeout, opening API routes");
+    startupComplete = true;
+  }
+}, STARTUP_TIMEOUT_MS);
 
 app.get("/health", (_req, res) => {
   res.status(200).json({ status: "ok" });
