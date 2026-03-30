@@ -1,5 +1,6 @@
 import type { Express } from "express";
 import { storage } from "../storage";
+import { io } from "../index";
 import { requireStaff, requireOrganiser } from "../auth";
 import { insertScorecardFeedbackSchema, insertScorecardNoteSchema } from "@shared/schema";
 import { z } from "zod";
@@ -361,10 +362,36 @@ export function registerScorecardRoutes(app: Express): void {
         return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
       }
       const { status, resolvedBy, notes } = parsed.data;
+      const existingIssue = await storage.getTraderCheckIssueById(req.params.issueId);
+      if (!existingIssue) {
+        return res.status(404).json({ error: "Issue not found" });
+      }
       const result = await storage.updateIssueStatus(req.params.issueId, status, resolvedBy, notes);
       if (!result) {
         return res.status(404).json({ error: "Issue not found" });
       }
+
+      if (status === "escalated" && existingIssue.status !== "escalated") {
+        try {
+          const trader = await storage.getTraderById(result.traderId);
+          const traderName = trader?.businessName || "Unknown trader";
+          const escalationDetail = notes ? `: ${notes}` : "";
+
+          await storage.createOrganiserNotification({
+            type: "system",
+            title: "Issue Escalated",
+            content: `An issue for ${traderName} has been escalated${escalationDetail}`,
+            traderId: result.traderId,
+            traderName,
+            relatedId: result.marketId,
+          });
+
+          io.to("staff").emit("notifications:updated", { type: "organiser" });
+        } catch (notifError) {
+          console.error("Error creating escalation notification:", notifError);
+        }
+      }
+
       res.json(result);
     } catch (error) {
       console.error("Error updating issue:", error);

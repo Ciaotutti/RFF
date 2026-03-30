@@ -89,14 +89,12 @@ export default function OrganiserNotifications() {
       markAsReadMutation.mutate(notification.id);
     }
     setOpen(false);
-    if (notification.type === 'application') {
+    if (notification.type === 'system' && notification.relatedId) {
+      setLocation(`/market-manager/${notification.relatedId}/issues`);
+    } else if (notification.type === 'application') {
       if (notification.traderId) {
-        // Interest request from an existing trader — relatedId holds the request id
-        // but deep-linking to a specific request is out of scope; navigate to the list page
         setLocation(`/organiser/interest-requests`);
       } else {
-        // New trader registration — relatedId holds the application id but
-        // deep-linking to a specific application is out of scope; navigate to waitlist
         setLocation(`/organiser/waitlist`);
       }
     } else if (notification.traderId) {

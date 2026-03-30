@@ -302,6 +302,7 @@ export interface IStorage {
   getIssuesByMarket(marketId: string): Promise<TraderCheckIssue[]>;
   getIssuesByMarketAndTrader(marketId: string, traderId: string): Promise<TraderCheckIssue[]>;
   createIssue(data: InsertTraderCheckIssue): Promise<TraderCheckIssue>;
+  getTraderCheckIssueById(id: string): Promise<TraderCheckIssue | undefined>;
   updateIssueStatus(id: string, status: string, resolvedBy?: string, notes?: string): Promise<TraderCheckIssue | undefined>;
   getOpenIssueCountsByMarket(marketId: string): Promise<{ traderId: string; open: number; escalated: number; resolved: number }[]>;
 
@@ -1890,6 +1891,11 @@ export class DatabaseStorage implements IStorage {
   async createIssue(data: InsertTraderCheckIssue): Promise<TraderCheckIssue> {
     const [result] = await db().insert(traderCheckIssues).values(data).returning();
     return result;
+  }
+
+  async getTraderCheckIssueById(id: string): Promise<TraderCheckIssue | undefined> {
+    const [result] = await db().select().from(traderCheckIssues).where(eq(traderCheckIssues.id, id));
+    return result || undefined;
   }
 
   async updateIssueStatus(id: string, status: string, resolvedBy?: string, notes?: string): Promise<TraderCheckIssue | undefined> {
