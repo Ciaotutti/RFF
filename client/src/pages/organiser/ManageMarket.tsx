@@ -104,6 +104,7 @@ export default function ManageMarket() {
   const [inviteOpen, setInviteOpen] = useState(false);
   
   const [market, setMarket] = useState<Market | null>(null);
+  const [capacityValue, setCapacityValue] = useState<string>('');
   const [allTraders, setAllTraders] = useState<TraderListItem[]>([]);
   const [invitations, setInvitations] = useState<TraderMarketInvitation[]>([]);
   const [marketDocs, setMarketDocs] = useState<MarketDocument[]>([]);
@@ -139,6 +140,7 @@ export default function ManageMarket() {
       if (marketRes.ok) {
         const marketData = await marketRes.json();
         setMarket(marketData);
+        setCapacityValue(String(marketData.capacity || ''));
         setEventStatus(marketData.status || "upcoming");
       }
       if (tradersRes.ok) {
@@ -451,11 +453,12 @@ export default function ManageMarket() {
                       <Label>Total Stalls</Label>
                       <Input
                         type="number"
-                        defaultValue={market.capacity}
+                        value={capacityValue}
                         data-testid="input-manage-capacity"
+                        onChange={(e) => setCapacityValue(e.target.value)}
                         onBlur={(e) => {
                           const val = e.target.value;
-                          if (val && val !== market.capacity) {
+                          if (val && val !== String(market.capacity)) {
                             fetch(`/api/markets/${id}`, {
                               method: 'PATCH',
                               headers: { 'Content-Type': 'application/json' },
@@ -465,6 +468,7 @@ export default function ManageMarket() {
                               return res.json();
                             }).then(updated => {
                               setMarket(updated);
+                              setCapacityValue(String(updated.capacity || ''));
                               toast({ title: "Capacity updated" });
                             }).catch(() => {
                               toast({ title: "Failed to update capacity", variant: "destructive" });
@@ -477,12 +481,12 @@ export default function ManageMarket() {
                     <div className="pt-2">
                       <div className="flex justify-between text-sm mb-2">
                         <span className="text-muted-foreground">Current Occupancy</span>
-                        <span className="font-medium">{invitations.length} / {market.capacity}</span>
+                        <span className="font-medium" data-testid="text-occupancy">{invitations.length} / {capacityValue || market.capacity}</span>
                       </div>
                       <div className="h-2 w-full bg-muted rounded-full overflow-hidden">
                         <div 
                           className="h-full bg-primary" 
-                          style={{ width: `${(invitations.length / parseInt(market.capacity || '50')) * 100}%` }}
+                          style={{ width: `${(invitations.length / parseInt(capacityValue || market.capacity || '50')) * 100}%` }}
                         />
                       </div>
                     </div>
