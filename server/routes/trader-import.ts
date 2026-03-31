@@ -12,8 +12,8 @@ const importUpload = multer({
   limits: { fileSize: 20 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     const name = file.originalname.toLowerCase();
-    if (!name.endsWith(".docx")) {
-      return cb(new Error("Only .docx files are supported for trader import."));
+    if (!name.endsWith(".docx") && !name.endsWith(".xlsx")) {
+      return cb(new Error("Only .docx and .xlsx files are supported for trader import."));
     }
     cb(null, true);
   },
@@ -25,7 +25,9 @@ interface ParsedTraderRow {
   email: string;
   phone: string;
   category: string;
-  [key: string]: string;
+  extraEmails: string[];
+  extraPhones: string[];
+  extras: Record<string, string>;
 }
 
 function normaliseKey(raw: string): string {
@@ -37,15 +39,18 @@ const KEY_MAP: Record<string, keyof ParsedTraderRow> = {
   business: "businessName",
   tradername: "businessName",
   trader: "businessName",
-  name: "businessName",
+  company: "businessName",
+  companyname: "businessName",
   contactname: "contactName",
   contact: "contactName",
+  name: "contactName",
   fullname: "contactName",
   ownername: "contactName",
   owner: "contactName",
   email: "email",
   emailaddress: "email",
   emailaddr: "email",
+  contactemail: "email",
   phone: "phone",
   phonenumber: "phone",
   mobile: "phone",
@@ -64,56 +69,95 @@ function mapKey(raw: string): keyof ParsedTraderRow | null {
   return KEY_MAP[normalised] || null;
 }
 
-function extractRowsFromTable(rows: Array<string[]>): ParsedTraderRow[] {
-  if (rows.length < 2) return [];
+interface ExtractResult {
+  rows: ParsedTraderRow[];
+  extraColumns: string[];
+}
+
+function extractRowsFromTable(rows: Array<string[]>): ExtractResult {
+  if (rows.length < 2) return { rows: [], extraColumns: [] };
 
   const headers = rows[0].map(h => h.trim());
   const result: ParsedTraderRow[] = [];
+  const extraColumnSet = new Set<string>();
 
   for (let i = 1; i < rows.length; i++) {
     const cells = rows[i];
     if (cells.every(c => !c.trim())) continue;
 
-    const entry: Partial<ParsedTraderRow> = {};
+    const mapped: Partial<Pick<ParsedTraderRow, "businessName" | "contactName" | "email" | "phone" | "category">> = {};
+    const extras: Record<string, string> = {};
+
     headers.forEach((header, idx) => {
       const val = (cells[idx] || "").trim();
       if (!val) return;
-      const mapped = mapKey(header);
-      if (mapped) {
-        entry[mapped] = val;
+      const mappedKey = mapKey(header);
+      if (mappedKey) {
+        mapped[mappedKey as keyof typeof mapped] = val;
+      } else if (header) {
+        extras[header] = val;
+        extraColumnSet.add(header);
       }
     });
 
-    if (entry.businessName || entry.email) {
+    if (mapped.businessName || mapped.email) {
+      const rawEmail = mapped.email || "";
+      const rawPhone = mapped.phone || "";
+
+      const emailParts = rawEmail.includes(";")
+        ? rawEmail.split(";").map(e => e.trim()).filter(Boolean)
+        : [rawEmail];
+      const phoneParts = rawPhone.includes(";")
+        ? rawPhone.split(";").map(p => p.trim()).filter(Boolean)
+        : [rawPhone];
+
       result.push({
-        businessName: entry.businessName || "",
-        contactName: entry.contactName || "",
-        email: entry.email || "",
-        phone: entry.phone || "",
-        category: entry.category || "",
+        businessName: mapped.businessName || "",
+        contactName: mapped.contactName || "",
+        email: emailParts[0] || "",
+        phone: phoneParts[0] || "",
+        category: mapped.category || "",
+        extraEmails: emailParts.slice(1),
+        extraPhones: phoneParts.slice(1),
+        extras,
       });
     }
   }
 
-  return result;
+  return { rows: result, extraColumns: Array.from(extraColumnSet) };
 }
 
-function extractRowsFromText(lines: string[]): ParsedTraderRow[] {
+function extractRowsFromText(lines: string[]): ExtractResult {
   const result: ParsedTraderRow[] = [];
-  let current: Partial<ParsedTraderRow> = {};
+  const extraColumnSet = new Set<string>();
+  let currentMapped: Partial<Pick<ParsedTraderRow, "businessName" | "contactName" | "email" | "phone" | "category">> = {};
+  let currentExtras: Record<string, string> = {};
   let hasContent = false;
 
   const flush = () => {
-    if (hasContent && (current.businessName || current.email)) {
+    if (hasContent && (currentMapped.businessName || currentMapped.email)) {
+      const rawEmail = currentMapped.email || "";
+      const rawPhone = currentMapped.phone || "";
+      const emailParts = rawEmail.includes(";")
+        ? rawEmail.split(";").map(e => e.trim()).filter(Boolean)
+        : [rawEmail];
+      const phoneParts = rawPhone.includes(";")
+        ? rawPhone.split(";").map(p => p.trim()).filter(Boolean)
+        : [rawPhone];
+
       result.push({
-        businessName: current.businessName || "",
-        contactName: current.contactName || "",
-        email: current.email || "",
-        phone: current.phone || "",
-        category: current.category || "",
+        businessName: currentMapped.businessName || "",
+        contactName: currentMapped.contactName || "",
+        email: emailParts[0] || "",
+        phone: phoneParts[0] || "",
+        category: currentMapped.category || "",
+        extraEmails: emailParts.slice(1),
+        extraPhones: phoneParts.slice(1),
+        extras: currentExtras,
       });
     }
-    current = {};
+    currentMapped = {};
+    currentExtras = {};
     hasContent = false;
   };
 
@@ -132,14 +176,18 @@ function extractRowsFromText(lines: string[]): ParsedTraderRow[] {
 
       const mapped = mapKey(rawKey);
       if (mapped) {
-        current[mapped] = val;
+        currentMapped[mapped as keyof typeof currentMapped] = val;
+        hasContent = true;
+      } else {
+        currentExtras[rawKey] = val;
+        extraColumnSet.add(rawKey);
         hasContent = true;
       }
     }
   }
 
   flush();
-  return result;
+  return { rows: result, extraColumns: Array.from(extraColumnSet) };
 }
 
 export function registerTraderImportRoutes(app: Express): void {
@@ -147,6 +195,33 @@ export function registerTraderImportRoutes(app: Express): void {
     try {
       if (!req.file) {
         return res.status(400).json({ error: "No file uploaded" });
+      }
+
+      const fileName = req.file.originalname.toLowerCase();
+
+      if (fileName.endsWith(".xlsx")) {
+        const ExcelJS = await import("exceljs");
+        const workbook = new ExcelJS.default.Workbook();
+        await workbook.xlsx.load(req.file.buffer);
+
+        const worksheet = workbook.worksheets[0];
+        if (!worksheet) {
+          return res.status(400).json({ error: "No worksheets found in the Excel file" });
+        }
+
+        const tableRows: string[][] = [];
+        worksheet.eachRow((row) => {
+          const cells: string[] = [];
+          row.eachCell({ includeEmpty: true }, (cell) => {
+            const val = cell.text !== undefined ? String(cell.text).trim() : "";
+            cells.push(val);
+          });
+          tableRows.push(cells);
+        });
+
+        const { rows: parsedRows, extraColumns } = extractRowsFromTable(tableRows);
+
+        return res.json({ traders: parsedRows, extraColumns, warnings: [] });
       }
 
       const mammoth = await import("mammoth");
@@ -163,6 +238,7 @@ export function registerTraderImportRoutes(app: Express): void {
 
       const document = dom.window.document;
       const parsedRows: ParsedTraderRow[] = [];
+      const allExtraColumns = new Set<string>();
 
       const tables = document.querySelectorAll("table");
       for (const table of Array.from(tables) as Element[]) {
@@ -172,18 +248,20 @@ export function registerTraderImportRoutes(app: Express): void {
           const cells = row.querySelectorAll("td, th");
           tableRows.push(Array.from(cells as NodeListOf<Element>).map((c: Element) => c.textContent?.trim() || ""));
         }
-        const extracted = extractRowsFromTable(tableRows);
+        const { rows: extracted, extraColumns } = extractRowsFromTable(tableRows);
         parsedRows.push(...extracted);
+        extraColumns.forEach(c => allExtraColumns.add(c));
       }
 
       if (parsedRows.length === 0) {
         const bodyText = document.body?.textContent || "";
         const lines = bodyText.split("\n");
-        const extracted = extractRowsFromText(lines);
+        const { rows: extracted, extraColumns } = extractRowsFromText(lines);
         parsedRows.push(...extracted);
+        extraColumns.forEach(c => allExtraColumns.add(c));
       }
 
-      res.json({ traders: parsedRows, warnings: result.messages.map((m: any) => m.message) });
+      res.json({ traders: parsedRows, extraColumns: Array.from(allExtraColumns), warnings: result.messages.map((m: any) => m.message) });
     } catch (error) {
       console.error("Error parsing trader import file:", error);
       res.status(500).json({ error: "Failed to parse document" });
@@ -197,6 +275,8 @@ export function registerTraderImportRoutes(app: Express): void {
       email: z.string().email(),
       phone: z.string().default(""),
       category: z.string().default("General"),
+      extraEmails: z.array(z.string()).default([]),
+      extraPhones: z.array(z.string()).default([]),
     })).min(1).max(500),
   });
 
@@ -227,8 +307,8 @@ export function registerTraderImportRoutes(app: Express): void {
             inviteStatus: "not_invited",
             markets: [],
             contactNames: row.contactName ? [sanitizeString(row.contactName)] : [],
-            emails: [],
-            phones: [],
+            emails: (row.extraEmails || []).map(e => e.trim()).filter(Boolean),
+            phones: (row.extraPhones || []).map(p => p.trim()).filter(Boolean),
             dietaryOptions: [],
             qualityStandards: [],
           });

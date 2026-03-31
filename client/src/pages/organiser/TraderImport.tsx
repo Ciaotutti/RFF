@@ -33,6 +33,9 @@ interface ParsedTrader {
   email: string;
   phone: string;
   category: string;
+  extraEmails: string[];
+  extraPhones: string[];
+  extras: Record<string, string>;
   _isDuplicate?: boolean;
 }
 
@@ -69,10 +72,12 @@ export default function TraderImport() {
   const [parseWarnings, setParseWarnings] = useState<string[]>([]);
   const [isSendingInvites, setIsSendingInvites] = useState(false);
   const [inviteSummary, setInviteSummary] = useState<InviteSummary | null>(null);
+  const [extraColumns, setExtraColumns] = useState<string[]>([]);
 
   const handleFile = useCallback(async (file: File) => {
-    if (!file.name.toLowerCase().endsWith(".docx")) {
-      toast({ title: "Invalid file type", description: "Please upload a .docx Word document.", variant: "destructive" });
+    const lowerName = file.name.toLowerCase();
+    if (!lowerName.endsWith(".docx") && !lowerName.endsWith(".xlsx")) {
+      toast({ title: "Invalid file type", description: "Please upload a .docx or .xlsx file.", variant: "destructive" });
       return;
     }
 
@@ -116,6 +121,7 @@ export default function TraderImport() {
       setDuplicateEmails(dupEmails);
       setParsedRows(traders);
       setParseWarnings(data.warnings || []);
+      setExtraColumns(data.extraColumns || []);
       setStep("review");
     } catch (err: any) {
       toast({ title: "Parse error", description: err.message || "Failed to parse document.", variant: "destructive" });
@@ -160,10 +166,19 @@ export default function TraderImport() {
     setConfirmOpen(false);
     setIsImporting(true);
     try {
+      const importData = validRows.map(r => ({
+        businessName: r.businessName,
+        contactName: r.contactName,
+        email: r.email,
+        phone: r.phone,
+        category: r.category,
+        extraEmails: r.extraEmails || [],
+        extraPhones: r.extraPhones || [],
+      }));
       const res = await fetch("/api/traders/import/bulk", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ traders: validRows }),
+        body: JSON.stringify({ traders: importData }),
       });
 
       if (!res.ok) {
@@ -189,6 +204,7 @@ export default function TraderImport() {
     setSummary(null);
     setParseWarnings([]);
     setInviteSummary(null);
+    setExtraColumns([]);
   };
 
   const handleSendInvites = async () => {
@@ -231,7 +247,7 @@ export default function TraderImport() {
           <div>
             <h1 className="text-3xl font-serif font-bold text-foreground">Import Traders</h1>
             <p className="text-muted-foreground mt-1">
-              Upload a Word document (.docx) to bulk-import trader profiles.
+              Upload a Word document (.docx) or Excel spreadsheet (.xlsx) to bulk-import trader profiles.
             </p>
           </div>
         </div>
@@ -240,9 +256,9 @@ export default function TraderImport() {
           <div className="bg-white border rounded-lg p-8 shadow-sm">
             <div className="max-w-xl mx-auto space-y-6">
               <div className="space-y-2">
-                <h2 className="text-lg font-semibold">Upload a Word Document</h2>
+                <h2 className="text-lg font-semibold">Upload a Document or Spreadsheet</h2>
                 <p className="text-sm text-muted-foreground">
-                  The document should contain trader information in a table or as labelled fields (e.g. "Business Name: ..." on separate lines).
+                  The file should contain trader information in a table or as labelled fields (e.g. "Business Name: ..." on separate lines).
                   Supported fields: Business Name, Contact Name, Email, Phone, Category.
                 </p>
               </div>
@@ -260,7 +276,7 @@ export default function TraderImport() {
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept=".docx"
+                  accept=".docx,.xlsx"
                   className="hidden"
                   onChange={onFileChange}
                   data-testid="input-file-upload"
@@ -276,7 +292,7 @@ export default function TraderImport() {
                       <Upload className="h-7 w-7 text-primary" />
                     </div>
                     <div>
-                      <p className="font-medium">Drop your .docx file here</p>
+                      <p className="font-medium">Drop your .docx or .xlsx file here</p>
                       <p className="text-sm text-muted-foreground mt-1">or click to browse</p>
                     </div>
                     <p className="text-xs text-muted-foreground">Maximum file size: 20 MB</p>
@@ -286,12 +302,13 @@ export default function TraderImport() {
 
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 text-sm text-blue-700 space-y-1">
                 <p className="font-medium flex items-center gap-1.5">
-                  <FileText className="h-4 w-4" /> Document format tips
+                  <FileText className="h-4 w-4" /> File format tips
                 </p>
                 <ul className="list-disc list-inside space-y-0.5 text-blue-600">
-                  <li>Tables work best — use column headers like "Business Name", "Email", "Phone"</li>
-                  <li>Alternatively use labelled lines: "Business Name: Acme Foods"</li>
+                  <li>Excel (.xlsx) and Word (.docx) tables work best — use column headers like "Business Name", "Email", "Phone"</li>
+                  <li>For Word documents, you can also use labelled lines: "Business Name: Acme Foods"</li>
                   <li>Separate traders with blank lines when using the list format</li>
+                  <li>For Excel files with multiple emails or phones, the first value is used</li>
                 </ul>
               </div>
             </div>
@@ -370,12 +387,19 @@ export default function TraderImport() {
                       <th className="px-3 py-2 text-left font-medium text-muted-foreground">Email</th>
                       <th className="px-3 py-2 text-left font-medium text-muted-foreground">Phone</th>
                       <th className="px-3 py-2 text-left font-medium text-muted-foreground">Category</th>
+                      {extraColumns.map(col => (
+                        <th key={col} className="px-3 py-2 text-left font-medium text-muted-foreground">
+                          {col}
+                        </th>
+                      ))}
                       <th className="px-3 py-2 w-10"></th>
                     </tr>
                   </thead>
                   <tbody>
                     {parsedRows.map((row, i) => {
                       const isDup = isDuplicateEmail(row.email);
+                      const hasExtraEmails = row.extraEmails && row.extraEmails.length > 0;
+                      const hasExtraPhones = row.extraPhones && row.extraPhones.length > 0;
                       return (
                         <tr
                           key={i}
@@ -402,28 +426,46 @@ export default function TraderImport() {
                             />
                           </td>
                           <td className="px-3 py-1.5">
-                            <div className="flex items-center gap-1.5">
-                              <Input
-                                value={row.email}
-                                onChange={(e) => updateField(i, "email", e.target.value)}
-                                className={`h-7 text-sm min-w-[160px] ${isDup ? "border-red-400 focus-visible:ring-red-400" : ""}`}
-                                placeholder="Email"
-                                type="email"
-                                data-testid={`input-email-${i}`}
-                              />
-                              {isDup && (
-                                <AlertTriangle className="h-4 w-4 text-red-500 shrink-0" title="Duplicate email" />
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-1.5">
+                                <Input
+                                  value={row.email}
+                                  onChange={(e) => updateField(i, "email", e.target.value)}
+                                  className={`h-7 text-sm min-w-[160px] ${isDup ? "border-red-400 focus-visible:ring-red-400" : ""}`}
+                                  placeholder="Email"
+                                  type="email"
+                                  data-testid={`input-email-${i}`}
+                                />
+                                {isDup && (
+                                  <AlertTriangle className="h-4 w-4 text-red-500 shrink-0" />
+                                )}
+                              </div>
+                              {hasExtraEmails && (
+                                <div className="text-xs text-muted-foreground pl-1" data-testid={`text-extra-emails-${i}`}>
+                                  {row.extraEmails.map((e, j) => (
+                                    <div key={j}>{e}</div>
+                                  ))}
+                                </div>
                               )}
                             </div>
                           </td>
                           <td className="px-3 py-1.5">
-                            <Input
-                              value={row.phone}
-                              onChange={(e) => updateField(i, "phone", e.target.value)}
-                              className="h-7 text-sm min-w-[110px]"
-                              placeholder="Phone"
-                              data-testid={`input-phone-${i}`}
-                            />
+                            <div className="space-y-1">
+                              <Input
+                                value={row.phone}
+                                onChange={(e) => updateField(i, "phone", e.target.value)}
+                                className="h-7 text-sm min-w-[110px]"
+                                placeholder="Phone"
+                                data-testid={`input-phone-${i}`}
+                              />
+                              {hasExtraPhones && (
+                                <div className="text-xs text-muted-foreground pl-1" data-testid={`text-extra-phones-${i}`}>
+                                  {row.extraPhones.map((p, j) => (
+                                    <div key={j}>{p}</div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
                           </td>
                           <td className="px-3 py-1.5">
                             <Input
@@ -434,6 +476,13 @@ export default function TraderImport() {
                               data-testid={`input-category-${i}`}
                             />
                           </td>
+                          {extraColumns.map(col => (
+                            <td key={col} className="px-3 py-1.5">
+                              <span className="text-sm text-muted-foreground" data-testid={`text-extra-${col}-${i}`}>
+                                {row.extras?.[col] || ""}
+                              </span>
+                            </td>
+                          ))}
                           <td className="px-3 py-1.5">
                             <Button
                               variant="ghost"
