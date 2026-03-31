@@ -38,9 +38,6 @@ export function rlsMiddleware(req: Request, res: Response, next: NextFunction) {
     client
       .query("BEGIN")
       .then(() =>
-        client.query(`SET LOCAL ROLE app_user`)
-      )
-      .then(() =>
         client.query(
           `SELECT set_config('app.current_user_role', '${escapedRole}', true), set_config('app.current_user_id', '${escapedId}', true)`
         )
@@ -57,7 +54,6 @@ export function rlsMiddleware(req: Request, res: Response, next: NextFunction) {
             .query(method)
             .catch((e: Error) => console.error(`RLS ${method} error:`, e))
             .finally(() => {
-              client.query("RESET ROLE").catch(() => {});
               client.release();
             });
         };
@@ -72,14 +68,13 @@ export function rlsMiddleware(req: Request, res: Response, next: NextFunction) {
       })
       .catch((err) => {
         client.query("ROLLBACK").catch(() => {});
-        client.query("RESET ROLE").catch(() => {});
         client.release();
         console.error("RLS context setup error:", err);
-        next();
+        res.status(500).json({ message: "Internal server error" });
       });
   }).catch((err) => {
     console.error("RLS pool.connect error:", err);
-    next();
+    res.status(500).json({ message: "Internal server error" });
   });
 }
 
@@ -87,7 +82,6 @@ export function serviceRlsContext<T>(fn: (db: DbWithSchema) => Promise<T>): Prom
   return pool.connect().then((client) => {
     return client
       .query("BEGIN")
-      .then(() => client.query("SET LOCAL ROLE app_user"))
       .then(() =>
         client.query(
           `SELECT set_config('app.current_user_role', 'service', true), set_config('app.current_user_id', '', true)`
@@ -99,14 +93,12 @@ export function serviceRlsContext<T>(fn: (db: DbWithSchema) => Promise<T>): Prom
       })
       .then((result) => {
         return client.query("COMMIT").then(() => {
-          client.query("RESET ROLE").catch(() => {});
           client.release();
           return result;
         });
       })
       .catch((err) => {
         client.query("ROLLBACK").catch(() => {});
-        client.query("RESET ROLE").catch(() => {});
         client.release();
         throw err;
       });
