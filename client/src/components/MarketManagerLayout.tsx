@@ -18,7 +18,6 @@ import {
   UserCircle,
   ChevronDown,
   Loader2,
-  ArrowRightLeft,
   Home
 } from "lucide-react";
 import { useState, lazy, Suspense } from "react";
@@ -135,17 +134,6 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
           })}
         </nav>
 
-        <div className="px-4 pb-2">
-          <Link href="/organiser/dashboard">
-            <div className="flex items-center gap-3 px-3 py-2.5 rounded-md bg-sidebar-accent/30 border border-sidebar-border/50 hover:bg-sidebar-accent hover:border-sidebar-border transition-all cursor-pointer" data-testid="link-switch-organiser">
-              <ArrowRightLeft className="h-4 w-4 text-secondary" />
-              <div>
-                <p className="text-sm font-medium text-sidebar-foreground">Organiser Portal</p>
-                <p className="text-sm text-sidebar-foreground/60">Switch portal</p>
-              </div>
-            </div>
-          </Link>
-        </div>
 
         <div className="p-4 border-t border-sidebar-border">
           <div className="flex items-center gap-3 px-3 py-3 rounded-md bg-sidebar-accent/50 mb-3">
