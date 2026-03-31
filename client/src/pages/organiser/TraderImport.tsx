@@ -27,6 +27,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
+// Set to true to restore the "Send Invites to All" prompt on the import summary screen.
+const BULK_INVITE_ENABLED = false;
+
 interface ParsedTrader {
   businessName: string;
   contactName: string;
@@ -552,7 +555,7 @@ export default function TraderImport() {
                   All imported traders have status <strong>Pending</strong> and invite status <strong>Not Invited</strong>.
                 </p>
 
-                {summary.createdTraders && summary.createdTraders.length > 0 && (
+                {BULK_INVITE_ENABLED && summary.createdTraders && summary.createdTraders.length > 0 && (
                   <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 text-center space-y-3">
                     <p className="text-sm font-medium text-blue-700">
                       Would you like to send invite emails to all {summary.createdTraders.length} imported trader{summary.createdTraders.length !== 1 ? "s" : ""} now?

@@ -639,11 +639,21 @@ export function registerMarketRoutes(app: Express): void {
       const validatedData = sanitizeObject(insertTraderCategoryAccessSchema.parse(req.body));
       const access = await storage.createCategoryAccess(validatedData);
 
+      const [trader, category] = await Promise.all([
+        storage.getTraderById(validatedData.traderId),
+        storage.getMarketCategoryById(validatedData.categoryId)
+      ]);
+
+      // Auto-accept Excel-imported traders: if they have never been invited, mark them
+      // as active/accepted so they appear as live traders without needing to log in.
+      if (trader && trader.inviteStatus === "not_invited") {
+        await storage.updateTrader(trader.id, {
+          status: "active",
+          inviteStatus: "accepted",
+        });
+      }
+
       try {
-        const [trader, category] = await Promise.all([
-          storage.getTraderById(validatedData.traderId),
-          storage.getMarketCategoryById(validatedData.categoryId)
-        ]);
         if (trader && category) {
           await storage.createTraderNotification({
             traderId: validatedData.traderId,
@@ -661,7 +671,6 @@ export function registerMarketRoutes(app: Express): void {
       } catch (notifError) {
         console.error("Error sending market access notification:", notifError);
       }
-
 
       res.status(201).json(access);
     } catch (error) {
