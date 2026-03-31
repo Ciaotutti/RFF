@@ -250,10 +250,22 @@ export function registerTraderImportRoutes(app: Express): void {
         }
 
         const tableRows: string[][] = [];
-        worksheet.eachRow((row) => {
+        worksheet.eachRow((row, rowNumber) => {
           const cells: string[] = [];
-          row.eachCell({ includeEmpty: true }, (cell) => {
-            const val = cell.text !== undefined ? String(cell.text).trim() : "";
+          row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+            let val = "";
+            const cv = cell.value;
+            if (cv && typeof cv === "object" && "richText" in cv) {
+              val = (cv as { richText: Array<{ text: string }> }).richText
+                .map((rt) => rt.text)
+                .join("\n");
+            } else {
+              val = cell.text !== undefined ? String(cell.text) : "";
+            }
+            val = val.trim();
+            if (rowNumber <= 3) {
+              console.log(`[xlsx-debug] Row ${rowNumber} Col ${colNumber}: text=${JSON.stringify(cell.text)} value=${JSON.stringify(cv)} resolved=${JSON.stringify(val)}`);
+            }
             cells.push(val);
           });
           tableRows.push(cells);
