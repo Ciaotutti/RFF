@@ -488,7 +488,7 @@ export default function SiteChecklist() {
         if (marketRes.ok) {
           marketData = await marketRes.json();
           setMarket(marketData);
-          marketCategoryId = marketData.categoryId || undefined;
+          marketCategoryId = marketData?.categoryId || undefined;
         }
 
         const marketDate = marketData?.date || new Date().toISOString().split("T")[0];

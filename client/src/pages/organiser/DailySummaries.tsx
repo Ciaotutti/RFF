@@ -387,7 +387,7 @@ function TraderChecksSection({ marketId }: { marketId: string }) {
     ? (selectedCheck.checkItems as CheckItemData[]) || []
     : [];
 
-  const categories = [...new Set(checkItems.map(i => i.category))];
+  const categories = Array.from(new Set(checkItems.map(i => i.category)));
 
   return (
     <div className="space-y-3">

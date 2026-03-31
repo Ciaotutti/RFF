@@ -150,7 +150,7 @@ export default function DailySummaryPage() {
       incidentCount: summaryData.incidents?.length || 0,
       photoCount: 0,
       diaryEntryCount: summaryData.diaryEntries?.length || 0,
-      bombCheckCount: bombChecks.length,
+      bombCheckCount: summaryData?.bombChecks?.length ?? 0,
       weatherConditions: weatherConditions || null,
       temperature: temperature || null,
       highlights: JSON.stringify(highlights),

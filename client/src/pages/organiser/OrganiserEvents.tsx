@@ -512,8 +512,8 @@ export default function OrganiserEvents() {
         body: JSON.stringify({
           organiserId: DEFAULT_ORGANISER_ID,
           categoryId: selectedCategoryId,
-          name: selectedCategory.name,
-          location: selectedCategory.location || selectedCategory.name,
+          name: selectedCategory?.name ?? '',
+          location: selectedCategory?.location || selectedCategory?.name || '',
           date: startDate,
           endDate: endDate || undefined,
           startTime: startTime,
@@ -988,7 +988,7 @@ export default function OrganiserEvents() {
       grouped.get(catId)!.push(market);
     }
 
-    for (const [catId, catMarkets] of grouped) {
+    for (const [catId, catMarkets] of Array.from(grouped.entries())) {
       const category = marketCategories.find(c => c.id === catId);
       groups.push({
         categoryId: catId,
@@ -1950,7 +1950,7 @@ export default function OrganiserEvents() {
                             onCheckedChange={(checked) => {
                               setSeriesDays(prev =>
                                 checked
-                                  ? [...new Set([...prev, day.value])].sort((a, b) => a - b)
+                                  ? Array.from(new Set([...prev, day.value])).sort((a, b) => a - b)
                                   : prev.filter(d => d !== day.value)
                               );
                             }}

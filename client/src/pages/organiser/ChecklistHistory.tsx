@@ -222,7 +222,7 @@ function useCategoryLabels(checklists: ChecklistWithMarket[]) {
 
     if (categoryIds.size === 0) return;
 
-    for (const catId of categoryIds) {
+    for (const catId of Array.from(categoryIds)) {
       fetchedRef.current.add(catId);
       const qs = catId === "default" ? "" : `?categoryId=${catId}`;
       fetch(`/api/site-checks-template${qs}`)
