@@ -5,7 +5,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Calendar as CalendarIcon, MapPin, Users, Plus, MoreHorizontal, Loader2, FileText, CheckCircle2, Copy, X, Radio, XCircle, Lock, AlertTriangle, MessageSquare, Send, Upload, Download, Trash2, Map, ChevronDown, ChevronRight, Clock, History, FolderOpen } from "lucide-react";
+import { Calendar as CalendarIcon, MapPin, Users, Plus, MoreHorizontal, Loader2, FileText, CheckCircle2, Copy, X, Radio, XCircle, Lock, AlertTriangle, MessageSquare, Send, Upload, Download, Trash2, Map as MapIcon, ChevronDown, ChevronRight, Clock, History, FolderOpen } from "lucide-react";
 import { Link, useSearch, useLocation } from "wouter";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
@@ -68,6 +68,127 @@ const getStatusBadge = (status: string) => {
       );
   }
 };
+
+interface MarketEventRowProps {
+  market: Market;
+  isExpanded: boolean;
+  isPrevious: boolean;
+  dailySummary: DailySummary | null;
+  onToggleExpand: () => void;
+  onViewSummary: () => void;
+  onViewFloorplan: () => void;
+  onRepeat: () => void;
+  onCancel: () => void;
+  formatDateRange: (startDate: string, endDate?: string | null) => string;
+}
+
+function MarketEventRow({
+  market,
+  isExpanded,
+  isPrevious,
+  dailySummary,
+  onToggleExpand,
+  onViewSummary,
+  onViewFloorplan,
+  onRepeat,
+  onCancel,
+  formatDateRange,
+}: MarketEventRowProps) {
+  return (
+    <div className={`border rounded-lg bg-card overflow-hidden ${isPrevious ? 'opacity-75 hover:opacity-100 transition-opacity' : ''}`} data-testid={`market-row-${market.id}`}>
+      <button
+        type="button"
+        className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-muted/50 transition-colors"
+        onClick={onToggleExpand}
+        data-testid={`button-toggle-market-${market.id}`}
+      >
+        {isExpanded ? (
+          <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
+        ) : (
+          <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+        )}
+        <div className="flex-1 flex items-center gap-3 min-w-0 flex-wrap">
+          <span className="font-medium truncate">{market.name}</span>
+          <span className="text-sm text-muted-foreground flex items-center gap-1 shrink-0">
+            <CalendarIcon className="h-3 w-3" />
+            {formatDateRange(market.date, market.endDate)}
+          </span>
+          <span className="text-sm text-muted-foreground flex items-center gap-1 shrink-0">
+            <MapPin className="h-3 w-3" />
+            <span className="truncate max-w-[200px]">{market.location}</span>
+          </span>
+        </div>
+        <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
+          {getStatusBadge(getEffectiveStatus(market))}
+        </div>
+      </button>
+
+      {isExpanded && (
+        <div className="px-4 pb-4 pt-1 border-t bg-muted/20">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 text-sm">
+                <Clock className="h-4 w-4 text-muted-foreground" />
+                <span>{market.startTime} - {market.endTime}</span>
+              </div>
+              <div className="flex items-center gap-2 text-sm">
+                <Users className="h-4 w-4 text-muted-foreground" />
+                <span>{market.capacity} stalls</span>
+              </div>
+            </div>
+            <div className="space-y-2">
+              {dailySummary && (
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1 text-sm text-green-600">
+                    <CheckCircle2 className="h-4 w-4" />
+                    <span>Summary submitted</span>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="gap-1 text-xs h-7"
+                    onClick={onViewSummary}
+                    data-testid={`button-view-summary-${market.id}`}
+                  >
+                    <FileText className="h-3 w-3" />
+                    View
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Button variant="outline" size="sm" onClick={onViewFloorplan} data-testid={`button-floorplan-${market.id}`}>
+              <MapIcon className="mr-1 h-3 w-3" /> Floorplan
+            </Button>
+            <Link href={`/organiser/market/${market.id}`}>
+              <Button size="sm" data-testid={`button-manage-${market.id}`}>Manage</Button>
+            </Link>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-8 w-8 ml-auto" data-testid={`button-actions-${market.id}`}>
+                  <MoreHorizontal className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem data-testid={`action-edit-${market.id}`}>Edit Event</DropdownMenuItem>
+                <DropdownMenuItem data-testid={`action-bookings-${market.id}`}>Manage Bookings</DropdownMenuItem>
+                <DropdownMenuItem onClick={onRepeat} data-testid={`action-repeat-${market.id}`}>
+                  <Copy className="mr-2 h-4 w-4" />
+                  Repeat Event
+                </DropdownMenuItem>
+                <DropdownMenuItem className="text-destructive" onClick={onCancel} data-testid={`button-cancel-event-${market.id}`}>
+                  <XCircle className="mr-2 h-4 w-4" />
+                  Cancel Event
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function OrganiserEvents() {
   const { user } = useAuth();
@@ -1148,103 +1269,21 @@ export default function OrganiserEvents() {
 
                           {isCatExpanded && (
                             <div className="space-y-1.5 mt-1 pl-4">
-                              {group.markets.map((market) => {
-                                const isExpanded = expandedMarkets.has(market.id);
-                                return (
-                                  <div key={market.id} className={`border rounded-lg bg-card overflow-hidden ${section.sectionId === 'previous' ? 'opacity-75 hover:opacity-100 transition-opacity' : ''}`} data-testid={`market-row-${market.id}`}>
-                                    <button
-                                      type="button"
-                                      className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-muted/50 transition-colors"
-                                      onClick={() => toggleExpanded(market.id)}
-                                      data-testid={`button-toggle-market-${market.id}`}
-                                    >
-                                      {isExpanded ? (
-                                        <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
-                                      ) : (
-                                        <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
-                                      )}
-                                      <div className="flex-1 flex items-center gap-3 min-w-0 flex-wrap">
-                                        <span className="font-medium truncate">{market.name}</span>
-                                        <span className="text-sm text-muted-foreground flex items-center gap-1 shrink-0">
-                                          <CalendarIcon className="h-3 w-3" />
-                                          {formatDateRange(market.date, market.endDate)}
-                                        </span>
-                                        <span className="text-sm text-muted-foreground flex items-center gap-1 shrink-0">
-                                          <MapPin className="h-3 w-3" />
-                                          <span className="truncate max-w-[200px]">{market.location}</span>
-                                        </span>
-                                      </div>
-                                      <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
-                                        {getStatusBadge(getEffectiveStatus(market))}
-                                      </div>
-                                    </button>
-
-                                    {isExpanded && (
-                                      <div className="px-4 pb-4 pt-1 border-t bg-muted/20">
-                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-                                          <div className="space-y-2">
-                                            <div className="flex items-center gap-2 text-sm">
-                                              <Clock className="h-4 w-4 text-muted-foreground" />
-                                              <span>{market.startTime} - {market.endTime}</span>
-                                            </div>
-                                            <div className="flex items-center gap-2 text-sm">
-                                              <Users className="h-4 w-4 text-muted-foreground" />
-                                              <span>{market.capacity} stalls</span>
-                                            </div>
-                                          </div>
-                                          <div className="space-y-2">
-                                            {dailySummaries[market.id] && (
-                                              <div className="flex items-center gap-2">
-                                                <div className="flex items-center gap-1 text-sm text-green-600">
-                                                  <CheckCircle2 className="h-4 w-4" />
-                                                  <span>Summary submitted</span>
-                                                </div>
-                                                <Button
-                                                  variant="ghost"
-                                                  size="sm"
-                                                  className="gap-1 text-xs h-7"
-                                                  onClick={() => setSelectedSummary({ market, summary: dailySummaries[market.id] })}
-                                                  data-testid={`button-view-summary-${market.id}`}
-                                                >
-                                                  <FileText className="h-3 w-3" />
-                                                  View
-                                                </Button>
-                                              </div>
-                                            )}
-                                          </div>
-                                        </div>
-                                        <div className="flex items-center gap-2 flex-wrap">
-                                          <Button variant="outline" size="sm" onClick={() => setFloorplanMarket(market)} data-testid={`button-floorplan-${market.id}`}>
-                                            <Map className="mr-1 h-3 w-3" /> Floorplan
-                                          </Button>
-                                          <Link href={`/organiser/market/${market.id}`}>
-                                            <Button size="sm" data-testid={`button-manage-${market.id}`}>Manage</Button>
-                                          </Link>
-                                          <DropdownMenu>
-                                            <DropdownMenuTrigger asChild>
-                                              <Button variant="ghost" size="icon" className="h-8 w-8 ml-auto" data-testid={`button-actions-${market.id}`}>
-                                                <MoreHorizontal className="h-4 w-4" />
-                                              </Button>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent align="end">
-                                              <DropdownMenuItem data-testid={`action-edit-${market.id}`}>Edit Event</DropdownMenuItem>
-                                              <DropdownMenuItem data-testid={`action-bookings-${market.id}`}>Manage Bookings</DropdownMenuItem>
-                                              <DropdownMenuItem onClick={() => openRepeatDialog(market)} data-testid={`action-repeat-${market.id}`}>
-                                                <Copy className="mr-2 h-4 w-4" />
-                                                Repeat Event
-                                              </DropdownMenuItem>
-                                              <DropdownMenuItem className="text-destructive" onClick={() => openCancelDialog(market)} data-testid={`button-cancel-event-${market.id}`}>
-                                                <XCircle className="mr-2 h-4 w-4" />
-                                                Cancel Event
-                                              </DropdownMenuItem>
-                                            </DropdownMenuContent>
-                                          </DropdownMenu>
-                                        </div>
-                                      </div>
-                                    )}
-                                  </div>
-                                );
-                              })}
+                              {group.markets.map((market) => (
+                                <MarketEventRow
+                                  key={market.id}
+                                  market={market}
+                                  isExpanded={expandedMarkets.has(market.id)}
+                                  isPrevious={section.sectionId === 'previous'}
+                                  dailySummary={dailySummaries[market.id] || null}
+                                  onToggleExpand={() => toggleExpanded(market.id)}
+                                  onViewSummary={() => setSelectedSummary({ market, summary: dailySummaries[market.id] })}
+                                  onViewFloorplan={() => setFloorplanMarket(market)}
+                                  onRepeat={() => openRepeatDialog(market)}
+                                  onCancel={() => openCancelDialog(market)}
+                                  formatDateRange={formatDateRange}
+                                />
+                              ))}
                             </div>
                           )}
                         </div>
@@ -1975,7 +2014,7 @@ export default function OrganiserEvents() {
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
-                <Map className="h-5 w-5" /> Venue Floorplan
+                <MapIcon className="h-5 w-5" /> Venue Floorplan
               </DialogTitle>
               <DialogDescription>
                 {floorplanMarket && getCategoryForMarket(floorplanMarket)
@@ -2032,7 +2071,7 @@ export default function OrganiserEvents() {
               return (
                 <div className="text-center py-6 space-y-3">
                   <div className="mx-auto w-12 h-12 rounded-full bg-muted flex items-center justify-center">
-                    <Map className="h-6 w-6 text-muted-foreground" />
+                    <MapIcon className="h-6 w-6 text-muted-foreground" />
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">No floorplan uploaded yet</p>
