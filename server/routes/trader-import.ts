@@ -104,12 +104,8 @@ function extractRowsFromTable(rows: Array<string[]>): ExtractResult {
       const rawEmail = mapped.email || "";
       const rawPhone = mapped.phone || "";
 
-      const emailParts = rawEmail.includes(";")
-        ? rawEmail.split(";").map(e => e.trim()).filter(Boolean)
-        : [rawEmail];
-      const phoneParts = rawPhone.includes(";")
-        ? rawPhone.split(";").map(p => p.trim()).filter(Boolean)
-        : [rawPhone];
+      const emailParts = rawEmail.split(/[;\n\r]+/).map(e => e.trim()).filter(Boolean);
+      const phoneParts = rawPhone.split(/[;\n\r]+/).map(p => p.trim()).filter(Boolean);
 
       result.push({
         businessName: mapped.businessName || "",
@@ -138,12 +134,8 @@ function extractRowsFromText(lines: string[]): ExtractResult {
     if (hasContent && (currentMapped.businessName || currentMapped.email)) {
       const rawEmail = currentMapped.email || "";
       const rawPhone = currentMapped.phone || "";
-      const emailParts = rawEmail.includes(";")
-        ? rawEmail.split(";").map(e => e.trim()).filter(Boolean)
-        : [rawEmail];
-      const phoneParts = rawPhone.includes(";")
-        ? rawPhone.split(";").map(p => p.trim()).filter(Boolean)
-        : [rawPhone];
+      const emailParts = rawEmail.split(/[;\n\r]+/).map(e => e.trim()).filter(Boolean);
+      const phoneParts = rawPhone.split(/[;\n\r]+/).map(p => p.trim()).filter(Boolean);
 
       result.push({
         businessName: currentMapped.businessName || "",
