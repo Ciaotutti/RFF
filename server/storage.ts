@@ -229,6 +229,7 @@ export interface IStorage {
   
   // Staff Induction operations
   getInductionsByStaffId(staffId: string): Promise<StaffInduction[]>;
+  getInductionsByStaffIds(staffIds: string[]): Promise<StaffInduction[]>;
   getInductionsByTraderId(traderId: string): Promise<StaffInduction[]>;
   createInduction(induction: InsertStaffInduction): Promise<StaffInduction>;
   getInductionById(id: string): Promise<StaffInduction | undefined>;
@@ -279,7 +280,8 @@ export interface IStorage {
   createActivityLog(log: InsertActivityLog): Promise<ActivityLog>;
   getActivityLogs(limit?: number, offset?: number): Promise<ActivityLog[]>;
   getActivityLogCount(): Promise<number>;
-  getActivityLogsByTraderId(traderId: string): Promise<ActivityLog[]>;
+  getActivityLogsByTraderId(traderId: string, limit?: number, offset?: number): Promise<ActivityLog[]>;
+  getActivityLogCountByTraderId(traderId: string): Promise<number>;
 
   // All check-ins (for scorecard overview)
   getAllCheckIns(limit?: number, offset?: number): Promise<TraderCheckIn[]>;
@@ -1516,6 +1518,12 @@ export class DatabaseStorage implements IStorage {
       .where(eq(staffInductions.staffId, staffId));
   }
 
+  async getInductionsByStaffIds(staffIds: string[]): Promise<StaffInduction[]> {
+    if (staffIds.length === 0) return [];
+    return await db().select().from(staffInductions)
+      .where(inArray(staffInductions.staffId, staffIds));
+  }
+
   async getInductionsByTraderId(traderId: string): Promise<StaffInduction[]> {
     return await db().select({
       id: staffInductions.id,
@@ -1762,10 +1770,18 @@ export class DatabaseStorage implements IStorage {
     return count;
   }
 
-  async getActivityLogsByTraderId(traderId: string): Promise<ActivityLog[]> {
+  async getActivityLogsByTraderId(traderId: string, limit?: number, offset?: number): Promise<ActivityLog[]> {
     return await db().select().from(activityLogs)
       .where(eq(activityLogs.targetId, traderId))
-      .orderBy(desc(activityLogs.createdAt));
+      .orderBy(desc(activityLogs.createdAt))
+      .limit(limit ?? 50)
+      .offset(offset ?? 0);
+  }
+
+  async getActivityLogCountByTraderId(traderId: string): Promise<number> {
+    const [result] = await db().select({ count: sql<string>`count(*)` }).from(activityLogs)
+      .where(eq(activityLogs.targetId, traderId));
+    return Number(result.count);
   }
 
   // Market document operations

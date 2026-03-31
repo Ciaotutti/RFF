@@ -108,8 +108,11 @@ export function registerAuthRoutes(app: Express): void {
       });
       const { limit, offset, traderId } = paginationSchema.parse(req.query);
       if (traderId) {
-        const logs = await storage.getActivityLogsByTraderId(traderId);
-        return res.json({ logs, total: logs.length });
+        const [logs, total] = await Promise.all([
+          storage.getActivityLogsByTraderId(traderId, limit, offset),
+          storage.getActivityLogCountByTraderId(traderId)
+        ]);
+        return res.json({ logs, total });
       }
       const [logs, count] = await Promise.all([
         storage.getActivityLogs(limit, offset),

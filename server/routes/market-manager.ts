@@ -21,15 +21,16 @@ export function registerMarketManagerRoutes(app: Express): void {
 
   app.post("/api/markets/:marketId/check-ins", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
     try {
-      const validatedData = insertTraderCheckInSchema.parse({
+      const validatedData = sanitizeObject(insertTraderCheckInSchema.parse({
         ...req.body,
         marketId: req.params.marketId
-      });
+      }));
       const checkIn = await storage.createCheckIn(validatedData);
       res.status(201).json(checkIn);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error creating check-in:", error);
-      res.status(400).json({ error: "Invalid check-in data" });
+      if (error.name === "ZodError") return res.status(400).json({ error: "Invalid data", details: error.errors });
+      res.status(500).json({ error: "Failed to create check-in" });
     }
   });
 
@@ -60,15 +61,16 @@ export function registerMarketManagerRoutes(app: Express): void {
 
   app.post("/api/markets/:marketId/incidents", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
     try {
-      const validatedData = insertMarketIncidentSchema.parse({
+      const validatedData = sanitizeObject(insertMarketIncidentSchema.parse({
         ...req.body,
         marketId: req.params.marketId
-      });
+      }));
       const incident = await storage.createIncident(validatedData);
       res.status(201).json(incident);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error creating incident:", error);
-      res.status(400).json({ error: "Invalid incident data" });
+      if (error.name === "ZodError") return res.status(400).json({ error: "Invalid data", details: error.errors });
+      res.status(500).json({ error: "Failed to create incident" });
     }
   });
 

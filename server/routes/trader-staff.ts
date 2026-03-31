@@ -97,16 +97,25 @@ export function registerTraderStaffRoutes(app: Express): void {
     try {
       const { traderId, categoryId } = req.params;
       const staffMembers = await storage.getStaffByTraderId(traderId);
-      const results = await Promise.all(
-        staffMembers.map(async (member) => {
-          const inductions = await storage.getInductionsByStaffId(member.id);
-          const categoryInduction = inductions.find(ind => ind.categoryId === categoryId);
-          return {
-            ...member,
-            inductionStatus: categoryInduction?.status || 'not_started',
-          };
-        })
-      );
+      if (staffMembers.length === 0) {
+        return res.json([]);
+      }
+      const staffIds = staffMembers.map(m => m.id);
+      const allInductions = await storage.getInductionsByStaffIds(staffIds);
+      const inductionMap = new Map<string, typeof allInductions>();
+      for (const ind of allInductions) {
+        const existing = inductionMap.get(ind.staffId) || [];
+        existing.push(ind);
+        inductionMap.set(ind.staffId, existing);
+      }
+      const results = staffMembers.map((member) => {
+        const inductions = inductionMap.get(member.id) || [];
+        const categoryInduction = inductions.find(ind => ind.categoryId === categoryId);
+        return {
+          ...member,
+          inductionStatus: categoryInduction?.status || 'not_started',
+        };
+      });
       res.json(results);
     } catch (error) {
       console.error("Error fetching staff with inductions:", error);

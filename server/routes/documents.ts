@@ -111,9 +111,7 @@ export function registerDocumentRoutes(app: Express): void {
       const existing = await storage.getDocumentByTraderAndType(traderId, documentType);
 
       if (existing) {
-        if (existing.fileUrl?.startsWith('/objects/')) {
-          try { await deleteObject(existing.fileUrl); } catch (e) { /* ignore */ }
-        }
+        const oldFileUrl = existing.fileUrl;
 
         const updated = await storage.updateDocument(existing.id, {
           fileName,
@@ -124,6 +122,14 @@ export function registerDocumentRoutes(app: Express): void {
           alert7DaySent: false,
           alertExpiredSent: false,
         });
+
+        if (!updated) {
+          return res.status(404).json({ error: "Document no longer exists" });
+        }
+
+        if (oldFileUrl?.startsWith('/objects/')) {
+          try { await deleteObject(oldFileUrl); } catch (e) { /* ignore */ }
+        }
 
         await storage.createOrganiserNotification({
           type: 'document',

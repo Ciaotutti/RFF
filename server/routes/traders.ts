@@ -43,9 +43,10 @@ export function registerTraderRoutes(app: Express): void {
 
       const trader = await storage.createTrader({ ...validatedData, email: validatedData.email.toLowerCase() });
       res.status(201).json(trader);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error creating trader:", error);
-      res.status(400).json({ error: "Invalid trader data" });
+      if (error.name === "ZodError") return res.status(400).json({ error: "Invalid data", details: error.errors });
+      res.status(500).json({ error: "Failed to create trader" });
     }
   });
 

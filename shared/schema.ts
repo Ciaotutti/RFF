@@ -1,5 +1,5 @@
 import { sql, relations } from "drizzle-orm";
-import { pgTable, text, varchar, boolean, timestamp, integer, jsonb, date, index, uniqueIndex, json } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, boolean, timestamp, integer, jsonb, date, index, uniqueIndex, json, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -207,6 +207,7 @@ export const complianceDocuments = pgTable("compliance_documents", {
   alertExpiredSent: boolean("alert_expired_sent").default(false),
 }, (table) => [
   index("compliance_documents_trader_id_idx").on(table.traderId),
+  index("compliance_documents_document_type_idx").on(table.documentType),
 ]);
 
 export const insertComplianceDocumentSchema = createInsertSchema(complianceDocuments, {
@@ -300,6 +301,7 @@ export const stalls = pgTable("stalls", {
 }, (table) => [
   index("stalls_trader_id_idx").on(table.traderId),
   index("stalls_category_id_idx").on(table.categoryId),
+  uniqueIndex("stalls_category_number_idx").on(table.categoryId, table.number),
 ]);
 
 export const insertStallSchema = createInsertSchema(stalls, {
@@ -453,6 +455,7 @@ export const traderMarketInvitations = pgTable("trader_market_invitations", {
 }, (table) => [
   index("invitations_trader_id_idx").on(table.traderId),
   index("invitations_market_id_idx").on(table.marketId),
+  index("invitations_status_idx").on(table.status),
 ]);
 
 export const insertTraderMarketInvitationSchema = createInsertSchema(traderMarketInvitations, {
@@ -871,6 +874,7 @@ export const marketIncidents = pgTable("market_incidents", {
   resolvedAt: timestamp("resolved_at"),
 }, (table) => [
   index("market_incidents_market_id_idx").on(table.marketId),
+  index("market_incidents_resolved_idx").on(table.resolved),
 ]);
 
 export const insertMarketIncidentSchema = createInsertSchema(marketIncidents, {
@@ -1650,7 +1654,7 @@ export const calendarEvents = pgTable("calendar_events", {
   visibility: text("visibility").notNull().default("everyone"),
   recurrenceType: text("recurrence_type").notNull().default("none"),
   recurrenceEndDate: text("recurrence_end_date"),
-  parentEventId: varchar("parent_event_id"),
+  parentEventId: varchar("parent_event_id").references((): AnyPgColumn => calendarEvents.id, { onDelete: "cascade" }),
   excludedDates: text("excluded_dates").array().notNull().default(sql`ARRAY[]::text[]`),
   createdBy: varchar("created_by").references(() => staffMembers.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
