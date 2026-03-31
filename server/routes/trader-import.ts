@@ -5,6 +5,7 @@ import { z } from "zod";
 import { sanitizeString } from "../validation";
 import { hashToken } from "../utils/tokenHash";
 import { sendTraderInviteEmail } from "../resend";
+import { logActivity } from "./shared";
 import multer from "multer";
 import type { PrimaryTag } from "@shared/tagConstants";
 
@@ -370,6 +371,20 @@ export function registerTraderImportRoutes(app: Express): void {
           console.error("Error creating trader row:", rowErr);
           errors.push(row.businessName || row.email);
         }
+      }
+
+      if (created.length > 0) {
+        const names = created.map(c => c.name);
+        const preview = names.length <= 3
+          ? names.join(", ")
+          : `${names.slice(0, 3).join(", ")} and ${names.length - 3} more`;
+        await logActivity({
+          actionType: "traders_imported",
+          description: `${created.length} trader${created.length !== 1 ? "s" : ""} imported via spreadsheet: ${preview}`,
+          actorType: "organiser",
+          targetType: "trader",
+          targetName: `${created.length} traders`,
+        });
       }
 
       res.json({
