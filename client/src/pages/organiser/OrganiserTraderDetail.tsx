@@ -325,9 +325,16 @@ export default function OrganiserTraderDetail() {
 
   const startEditingProfile = () => {
     if (!trader) return;
+    let parsedSubTags: Record<string, string[]> = {};
+    if (trader.subTags) {
+      try { parsedSubTags = JSON.parse(trader.subTags); } catch {}
+    }
     setProfileEditForm({
       businessName: trader.businessName || '',
       description: trader.description || '',
+      logoUrl: trader.logoUrl || '',
+      primaryTag: trader.primaryTag || '',
+      subTagsObj: parsedSubTags,
       contactName: trader.contactName || '',
       email: trader.email || '',
       phone: trader.phone || '',
@@ -361,10 +368,17 @@ export default function OrganiserTraderDetail() {
     }
     setSavingProfile(true);
     try {
+      const { subTagsObj, ...rest } = profileEditForm;
+      const payload = {
+        ...rest,
+        subTags: Object.keys(subTagsObj || {}).length > 0 ? JSON.stringify(subTagsObj) : null,
+        primaryTag: profileEditForm.primaryTag || null,
+        logoUrl: profileEditForm.logoUrl?.trim() || null,
+      };
       const res = await fetch(`/api/traders/${trader.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(profileEditForm),
+        body: JSON.stringify(payload),
       });
       if (res.ok) {
         const updatedTrader = await res.json();
@@ -997,6 +1011,62 @@ export default function OrganiserTraderDetail() {
                   </div>
                 </div>
                 <div className="mt-4">
+                  <Label className="text-xs text-muted-foreground">Logo URL</Label>
+                  <Input value={profileEditForm.logoUrl || ''} onChange={(e) => setProfileEditForm({...profileEditForm, logoUrl: e.target.value})} placeholder="https://example.com/logo.png" autoComplete="off" data-testid="input-edit-logo-url" />
+                  {profileEditForm.logoUrl && (
+                    <div className="mt-2">
+                      <img src={profileEditForm.logoUrl} alt="Logo preview" className="h-16 w-16 rounded-lg object-cover border" data-testid="img-edit-logo-preview" />
+                    </div>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
+                  <div>
+                    <Label className="text-xs text-muted-foreground">Primary Tag</Label>
+                    <Select value={profileEditForm.primaryTag || ''} onValueChange={(v) => setProfileEditForm({...profileEditForm, primaryTag: v, subTagsObj: {}})}>
+                      <SelectTrigger data-testid="select-edit-primary-tag">
+                        <SelectValue placeholder="Select tag" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {PRIMARY_TAGS.map((tag) => (
+                          <SelectItem key={tag} value={tag}>{PRIMARY_TAG_LABELS[tag]}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                {profileEditForm.primaryTag && SUB_CATEGORIES_BY_PRIMARY[profileEditForm.primaryTag as PrimaryTag]?.map((cat) => (
+                  <div key={cat.key} className="mt-3">
+                    <Label className="text-xs text-muted-foreground">{cat.label}</Label>
+                    <div className="flex flex-wrap gap-1.5 mt-1">
+                      {cat.options.map((option) => {
+                        const isSelected = ((profileEditForm.subTagsObj || {})[cat.key] || []).includes(option);
+                        return (
+                          <Badge
+                            key={option}
+                            variant={isSelected ? "default" : "outline"}
+                            className={`cursor-pointer transition-colors text-xs py-0.5 px-2 ${isSelected ? "bg-primary text-primary-foreground hover:bg-primary/90" : "hover:bg-muted"}`}
+                            onClick={() => {
+                              const current = (profileEditForm.subTagsObj || {})[cat.key] || [];
+                              const exists = current.includes(option);
+                              setProfileEditForm({
+                                ...profileEditForm,
+                                subTagsObj: {
+                                  ...(profileEditForm.subTagsObj || {}),
+                                  [cat.key]: exists ? current.filter((t: string) => t !== option) : [...current, option],
+                                },
+                              });
+                            }}
+                            data-testid={`edit-profile-subtag-${cat.key}-${option.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase()}`}
+                          >
+                            {isSelected && <Check className="h-2.5 w-2.5 mr-0.5" />}
+                            {option}
+                          </Badge>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+                <div className="mt-4">
                   <Label className="text-xs text-muted-foreground">Business Description</Label>
                   <Textarea value={profileEditForm.description || ''} onChange={(e) => setProfileEditForm({...profileEditForm, description: e.target.value})} className="min-h-[80px]" autoComplete="off" data-testid="input-edit-description" />
                 </div>
@@ -1005,7 +1075,27 @@ export default function OrganiserTraderDetail() {
               <Separator />
 
               <div>
-                <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wide">Contact Information</p>
+                <div className="flex items-center justify-between mb-3">
+                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Contact Information</p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 text-xs px-2"
+                    onClick={() => {
+                      setProfileEditForm({
+                        ...profileEditForm,
+                        contactNames: [...(profileEditForm.contactNames || []), ''],
+                        emails: [...(profileEditForm.emails || []), ''],
+                        phones: [...(profileEditForm.phones || []), ''],
+                      });
+                    }}
+                    data-testid="button-add-contact"
+                  >
+                    <Plus className="h-3.5 w-3.5 mr-1" />
+                    Add Contact
+                  </Button>
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3 gap-4">
                   <div>
                     <Label className="text-xs text-muted-foreground">Primary Contact *</Label>
@@ -1021,40 +1111,55 @@ export default function OrganiserTraderDetail() {
                   </div>
                 </div>
 
-                {(profileEditForm.contactNames?.length > 1 || profileEditForm.emails?.length > 1 || profileEditForm.phones?.length > 1) && (
-                  <div className="mt-4 pt-3 border-t">
-                    <p className="text-xs text-muted-foreground mb-2">Additional Contacts</p>
-                    {Array.from({ length: Math.max((profileEditForm.contactNames?.length || 1) - 1, 0) }, (_, i) => {
-                      const idx = i + 1;
-                      return (
-                        <div key={idx} className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3 gap-4 mb-3">
-                          <div>
-                            <Label className="text-xs text-muted-foreground">Name</Label>
-                            <Input value={profileEditForm.contactNames?.[idx] || ''} onChange={(e) => {
-                              const updated = [...(profileEditForm.contactNames || [])];
-                              updated[idx] = e.target.value;
-                              setProfileEditForm({...profileEditForm, contactNames: updated});
-                            }} autoComplete="name" data-testid={`input-edit-additional-name-${i}`} />
-                          </div>
-                          <div>
-                            <Label className="text-xs text-muted-foreground">Email</Label>
-                            <Input value={profileEditForm.emails?.[idx] || ''} onChange={(e) => {
-                              const updated = [...(profileEditForm.emails || [])];
-                              updated[idx] = e.target.value;
-                              setProfileEditForm({...profileEditForm, emails: updated});
-                            }} autoComplete="email" data-testid={`input-edit-additional-email-${i}`} />
-                          </div>
-                          <div>
-                            <Label className="text-xs text-muted-foreground">Phone</Label>
-                            <Input value={profileEditForm.phones?.[idx] || ''} onChange={(e) => {
-                              const updated = [...(profileEditForm.phones || [])];
-                              updated[idx] = e.target.value;
-                              setProfileEditForm({...profileEditForm, phones: updated});
-                            }} autoComplete="tel" data-testid={`input-edit-additional-phone-${i}`} />
-                          </div>
+                {(profileEditForm.contactNames?.length > 0 || profileEditForm.emails?.length > 0 || profileEditForm.phones?.length > 0) && (
+                  <div className="mt-4 pt-3 border-t space-y-3">
+                    <p className="text-xs text-muted-foreground">Additional Contacts</p>
+                    {Array.from({ length: Math.max(profileEditForm.contactNames?.length || 0, profileEditForm.emails?.length || 0, profileEditForm.phones?.length || 0) }, (_, i) => (
+                      <div key={i} className="relative grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3 gap-4 pr-8">
+                        <div>
+                          <Label className="text-xs text-muted-foreground">Name</Label>
+                          <Input value={profileEditForm.contactNames?.[i] || ''} onChange={(e) => {
+                            const updated = [...(profileEditForm.contactNames || [])];
+                            updated[i] = e.target.value;
+                            setProfileEditForm({...profileEditForm, contactNames: updated});
+                          }} autoComplete="name" data-testid={`input-edit-additional-name-${i}`} />
                         </div>
-                      );
-                    })}
+                        <div>
+                          <Label className="text-xs text-muted-foreground">Email</Label>
+                          <Input value={profileEditForm.emails?.[i] || ''} onChange={(e) => {
+                            const updated = [...(profileEditForm.emails || [])];
+                            updated[i] = e.target.value;
+                            setProfileEditForm({...profileEditForm, emails: updated});
+                          }} autoComplete="email" data-testid={`input-edit-additional-email-${i}`} />
+                        </div>
+                        <div>
+                          <Label className="text-xs text-muted-foreground">Phone</Label>
+                          <Input value={profileEditForm.phones?.[i] || ''} onChange={(e) => {
+                            const updated = [...(profileEditForm.phones || [])];
+                            updated[i] = e.target.value;
+                            setProfileEditForm({...profileEditForm, phones: updated});
+                          }} autoComplete="tel" data-testid={`input-edit-additional-phone-${i}`} />
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="absolute right-0 top-5 h-7 w-7 text-muted-foreground hover:text-destructive"
+                          onClick={() => {
+                            const names = [...(profileEditForm.contactNames || [])];
+                            const emails = [...(profileEditForm.emails || [])];
+                            const phones = [...(profileEditForm.phones || [])];
+                            names.splice(i, 1);
+                            emails.splice(i, 1);
+                            phones.splice(i, 1);
+                            setProfileEditForm({...profileEditForm, contactNames: names, emails, phones});
+                          }}
+                          data-testid={`button-remove-contact-${i}`}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
