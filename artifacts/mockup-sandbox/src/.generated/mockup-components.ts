@@ -3,10 +3,10 @@ type ModuleMap = Record<string, () => Promise<Record<string, unknown>>>;
 export const modules: ModuleMap = {
   "./components/mockups/login-page/SocialProof.tsx": () => import("../components/mockups/login-page/SocialProof.tsx"),
   "./components/mockups/login-page/TighterWarmer.tsx": () => import("../components/mockups/login-page/TighterWarmer.tsx"),
+  "./components/mockups/organiser-dashboard/Current.tsx": () => import("../components/mockups/organiser-dashboard/Current.tsx"),
   "./components/mockups/stats-bar/Accessibility.tsx": () => import("../components/mockups/stats-bar/Accessibility.tsx"),
   "./components/mockups/stats-bar/Hierarchy.tsx": () => import("../components/mockups/stats-bar/Hierarchy.tsx"),
   "./components/mockups/stats-bar/Interaction.tsx": () => import("../components/mockups/stats-bar/Interaction.tsx"),
   "./components/mockups/trader-profile/Current.tsx": () => import("../components/mockups/trader-profile/Current.tsx"),
-  "./components/mockups/trader-scorecards/Current.tsx": () => import("../components/mockups/trader-scorecards/Current.tsx"),
-  "./components/mockups/organiser-dashboard/Current.tsx": () => import("../components/mockups/organiser-dashboard/Current.tsx")
+  "./components/mockups/trader-scorecards/Current.tsx": () => import("../components/mockups/trader-scorecards/Current.tsx")
 };

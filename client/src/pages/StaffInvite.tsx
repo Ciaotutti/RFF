@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { CheckCircle2, User, Phone, MapPin, Users, Shield, Lock, Eye, EyeOff } from "lucide-react";
+import { CheckCircle2, User, Shield, Lock, Eye, EyeOff } from "lucide-react";
 import type { StaffMember } from "@shared/schema";
 
 export default function StaffInvite() {
@@ -31,11 +31,6 @@ export default function StaffInvite() {
 
   const [form, setForm] = useState({
     name: "",
-    phone: "",
-    address: "",
-    nextOfKinName: "",
-    nextOfKinPhone: "",
-    nextOfKinRelation: "",
     password: "",
     confirmPassword: "",
   });
@@ -45,11 +40,6 @@ export default function StaffInvite() {
       setForm((prev) => ({
         ...prev,
         name: staff.name || "",
-        phone: staff.phone || "",
-        address: staff.address || "",
-        nextOfKinName: staff.nextOfKinName || "",
-        nextOfKinPhone: staff.nextOfKinPhone || "",
-        nextOfKinRelation: staff.nextOfKinRelation || "",
       }));
     }
   }, [staff]);
@@ -125,29 +115,6 @@ export default function StaffInvite() {
                   {staff.role === "market_manager" ? "Market Manager" : "Organiser"}
                 </Badge>
               </div>
-              {staff.phone && (
-                <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
-                  <Phone className="h-5 w-5 text-muted-foreground" />
-                  <span className="text-sm">{staff.phone}</span>
-                </div>
-              )}
-              {staff.address && (
-                <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
-                  <MapPin className="h-5 w-5 text-muted-foreground" />
-                  <span className="text-sm">{staff.address}</span>
-                </div>
-              )}
-              {staff.nextOfKinName && (
-                <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
-                  <Users className="h-5 w-5 text-muted-foreground" />
-                  <div>
-                    <p className="text-sm font-medium">Next of Kin: {staff.nextOfKinName}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {staff.nextOfKinRelation}{staff.nextOfKinPhone ? ` - ${staff.nextOfKinPhone}` : ""}
-                    </p>
-                  </div>
-                </div>
-              )}
             </div>
             <div className="mt-6 text-center">
               <a href="/login">
@@ -170,7 +137,7 @@ export default function StaffInvite() {
             <span className="font-medium">
               {staff.role === "market_manager" ? "Market Manager" : "Organiser"}
             </span>
-            . Set your password and fill in your details below.
+            . Set your password and name below.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -251,64 +218,6 @@ export default function StaffInvite() {
                 data-testid="input-invite-name"
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="invite-phone">Phone Number</Label>
-              <Input
-                id="invite-phone"
-                type="tel"
-                value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                data-testid="input-invite-phone"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="invite-address">Address</Label>
-              <Input
-                id="invite-address"
-                value={form.address}
-                onChange={(e) => setForm({ ...form, address: e.target.value })}
-                placeholder="Full address"
-                data-testid="input-invite-address"
-              />
-            </div>
-
-            <div className="border-t pt-4 mt-4">
-              <h4 className="font-medium text-sm mb-3">Next of Kin Details</h4>
-              <div className="space-y-3">
-                <div className="space-y-2">
-                  <Label htmlFor="nok-name">Name</Label>
-                  <Input
-                    id="nok-name"
-                    value={form.nextOfKinName}
-                    onChange={(e) => setForm({ ...form, nextOfKinName: e.target.value })}
-                    placeholder="Next of kin full name"
-                    data-testid="input-nok-name"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="nok-phone">Phone</Label>
-                  <Input
-                    id="nok-phone"
-                    type="tel"
-                    value={form.nextOfKinPhone}
-                    onChange={(e) => setForm({ ...form, nextOfKinPhone: e.target.value })}
-                    placeholder="Next of kin phone"
-                    data-testid="input-nok-phone"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="nok-relation">Relationship</Label>
-                  <Input
-                    id="nok-relation"
-                    value={form.nextOfKinRelation}
-                    onChange={(e) => setForm({ ...form, nextOfKinRelation: e.target.value })}
-                    placeholder="e.g. Spouse, Parent, Sibling"
-                    data-testid="input-nok-relation"
-                  />
-                </div>
-              </div>
-            </div>
-
             <Button
               type="submit"
               className="w-full mt-4"
