@@ -65,8 +65,8 @@ export default function StaffInvite() {
       await throwIfFetchFailed(res, "Failed to complete profile");
       return res.json();
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/staff-invite", token] });
+    onSuccess: (updatedStaff) => {
+      queryClient.setQueryData(["/api/staff-invite", token], updatedStaff);
       toast({ title: "Profile completed", description: "Your account has been created. You can now sign in." });
     },
     onError: (err: Error) => {
