@@ -515,24 +515,49 @@ export default function OrganiserEvents() {
     return { market: newMarket, copiedTraders: copiedCount };
   };
 
-  const generateSeriesDates = (startDate: string, endDate: string, selectedDays: number[]): string[] => {
-    const dates: string[] = [];
+  const formatDateStr = (d: Date): string => {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+
+  const getWeekMondayKey = (d: Date): string => {
+    const dow = d.getDay();
+    const diffToMonday = (dow === 0 ? -6 : 1 - dow);
+    const monday = new Date(d);
+    monday.setDate(d.getDate() + diffToMonday);
+    return formatDateStr(monday);
+  };
+
+  const generateSeriesGroups = (startDate: string, endDate: string, selectedDays: number[]): { startDate: string; endDate: string | undefined }[] => {
     const start = new Date(startDate + 'T00:00:00');
     const end = new Date(endDate + 'T00:00:00');
+
+    const weekMap = new Map<string, Date[]>();
+    const weekOrder: string[] = [];
 
     const current = new Date(start);
     while (current <= end) {
       const dayOfWeek = current.getDay();
       if (selectedDays.includes(dayOfWeek)) {
-        const year = current.getFullYear();
-        const month = String(current.getMonth() + 1).padStart(2, '0');
-        const day = String(current.getDate()).padStart(2, '0');
-        dates.push(`${year}-${month}-${day}`);
+        const key = getWeekMondayKey(current);
+        if (!weekMap.has(key)) {
+          weekMap.set(key, []);
+          weekOrder.push(key);
+        }
+        weekMap.get(key)!.push(new Date(current));
       }
       current.setDate(current.getDate() + 1);
     }
 
-    return dates;
+    return weekOrder.map(key => {
+      const days = weekMap.get(key)!;
+      return {
+        startDate: formatDateStr(days[0]),
+        endDate: days.length > 1 ? formatDateStr(days[days.length - 1]) : undefined,
+      };
+    });
   };
 
   const handleRepeatEvent = async () => {
@@ -571,8 +596,8 @@ export default function OrganiserEvents() {
         return;
       }
 
-      const dates = generateSeriesDates(repeatStartDate, seriesEndDate, seriesDays);
-      if (dates.length === 0) {
+      const groups = generateSeriesGroups(repeatStartDate, seriesEndDate, seriesDays);
+      if (groups.length === 0) {
         toast({
           title: "Error",
           description: "No dates match the selected days within the date range.",
@@ -582,23 +607,23 @@ export default function OrganiserEvents() {
       }
 
       setIsSubmitting(true);
-      setSeriesProgress({ current: 0, total: dates.length, succeeded: 0, failed: 0 });
+      setSeriesProgress({ current: 0, total: groups.length, succeeded: 0, failed: 0 });
 
       const newMarkets: Market[] = [];
       let totalTraders = 0;
       let succeeded = 0;
       let failed = 0;
 
-      for (let i = 0; i < dates.length; i++) {
+      for (let i = 0; i < groups.length; i++) {
         try {
-          const result = await createSingleMarketCopy(marketToRepeat, dates[i]);
+          const result = await createSingleMarketCopy(marketToRepeat, groups[i].startDate, groups[i].endDate);
           newMarkets.push(result.market);
           totalTraders += result.copiedTraders;
           succeeded++;
         } catch {
           failed++;
         }
-        setSeriesProgress({ current: i + 1, total: dates.length, succeeded, failed });
+        setSeriesProgress({ current: i + 1, total: groups.length, succeeded, failed });
       }
 
       setMarkets([...markets, ...newMarkets]);
@@ -618,13 +643,13 @@ export default function OrganiserEvents() {
       if (failed > 0 && succeeded > 0) {
         toast({
           title: "Series Partially Created",
-          description: `Created ${succeeded} of ${dates.length} markets${tradersMsg}. ${failed} failed to create.`,
+          description: `Created ${succeeded} of ${groups.length} markets${tradersMsg}. ${failed} failed to create.`,
           variant: "destructive"
         });
       } else if (failed > 0 && succeeded === 0) {
         toast({
           title: "Series Creation Failed",
-          description: `All ${dates.length} markets failed to create. Please try again.`,
+          description: `All ${groups.length} markets failed to create. Please try again.`,
           variant: "destructive"
         });
       } else {
@@ -1747,7 +1772,7 @@ export default function OrganiserEvents() {
                   </div>
                   {repeatStartDate && seriesEndDate && seriesDays.length > 0 && (
                     <p className="text-sm text-muted-foreground">
-                      This will create {generateSeriesDates(repeatStartDate, seriesEndDate, seriesDays).length} market entries.
+                      This will create {generateSeriesGroups(repeatStartDate, seriesEndDate, seriesDays).length} market entries.
                     </p>
                   )}
                 </>
