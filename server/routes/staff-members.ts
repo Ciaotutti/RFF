@@ -7,7 +7,7 @@ import { z } from "zod";
 import { sanitizeObject, validateParams, idParamsSchema, tokenParamsSchema } from "../validation";
 import { hashToken } from "../utils/tokenHash";
 import { sendStaffInviteEmail, sendTraderInviteEmail } from "../resend";
-import { createAuth0User, getAuth0UserByEmail, extractAuth0ErrorMessage } from "../auth0Management";
+import { createAuth0User, getAuth0UserByEmail, extractAuth0ErrorMessage, deleteAuth0User } from "../auth0Management";
 import { logActivity } from "./shared";
 
 export function registerStaffMemberRoutes(app: Express): void {
@@ -135,6 +135,19 @@ export function registerStaffMemberRoutes(app: Express): void {
 
   app.delete("/api/staff-members/:id", requireOrganiser, validateParams(idParamsSchema), async (req, res) => {
     try {
+      const staff = await storage.getStaffMemberById(req.params.id);
+      if (!staff) {
+        return res.status(404).json({ error: "Staff member not found" });
+      }
+
+      if (staff.auth0UserId) {
+        try {
+          await deleteAuth0User(staff.auth0UserId);
+        } catch (auth0Error) {
+          console.warn("Failed to delete Auth0 user (continuing with DB deletion):", auth0Error);
+        }
+      }
+
       const deleted = await storage.deleteStaffMember(req.params.id);
       if (!deleted) {
         return res.status(404).json({ error: "Staff member not found" });

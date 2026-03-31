@@ -71,6 +71,11 @@ export function extractAuth0ErrorMessage(error: any): string {
   return "";
 }
 
+export async function deleteAuth0User(auth0UserId: string): Promise<void> {
+  const client = getManagementClient();
+  await client.users.delete({ id: auth0UserId });
+}
+
 export async function updateAuth0UserPassword(auth0UserId: string, newPassword: string): Promise<void> {
   const client = getManagementClient();
   await client.users.update(
