@@ -240,14 +240,6 @@ export default function OrganiserEvents() {
     }
   };
 
-  const handleDownloadFloorplan = (market: Market) => {
-    const category = getCategoryForMarket(market);
-    if (category?.floorplanUrl) {
-      window.open(category.floorplanUrl, '_blank');
-    } else {
-      toast({ title: "No Floorplan", description: "No floorplan has been uploaded for this venue yet." });
-    }
-  };
 
   const resetCalEventForm = () => {
     setCalEventTitle("");
@@ -1240,10 +1232,6 @@ export default function OrganiserEvents() {
                                               <DropdownMenuItem onClick={() => openRepeatDialog(market)} data-testid={`action-repeat-${market.id}`}>
                                                 <Copy className="mr-2 h-4 w-4" />
                                                 Repeat Event
-                                              </DropdownMenuItem>
-                                              <DropdownMenuItem onClick={() => handleDownloadFloorplan(market)} data-testid={`button-download-floorplan-${market.id}`}>
-                                                <Download className="mr-2 h-4 w-4" />
-                                                Download Floorplan
                                               </DropdownMenuItem>
                                               <DropdownMenuItem className="text-destructive" onClick={() => openCancelDialog(market)} data-testid={`button-cancel-event-${market.id}`}>
                                                 <XCircle className="mr-2 h-4 w-4" />
