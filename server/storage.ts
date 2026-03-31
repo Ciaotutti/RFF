@@ -122,7 +122,7 @@ export interface IStorage {
   getInvitationById(id: string): Promise<TraderMarketInvitation | undefined>;
   getInvitationsByMarketId(marketId: string): Promise<TraderMarketInvitation[]>;
   getAllInvitations(): Promise<TraderMarketInvitation[]>;
-  createInvitation(invitation: InsertTraderMarketInvitation): Promise<TraderMarketInvitation>;
+  createInvitation(invitation: InsertTraderMarketInvitation & { status?: 'pending' | 'accepted' | 'declined'; respondedAt?: Date }): Promise<TraderMarketInvitation>;
   updateInvitation(id: string, invitation: Partial<InsertTraderMarketInvitation>): Promise<TraderMarketInvitation | undefined>;
   deleteInvitation(id: string): Promise<boolean>;
   deleteInvitationByTraderAndMarket(traderId: string, marketId: string): Promise<boolean>;
@@ -734,7 +734,7 @@ export class DatabaseStorage implements IStorage {
     return await db().select().from(traderMarketInvitations);
   }
 
-  async createInvitation(invitation: InsertTraderMarketInvitation): Promise<TraderMarketInvitation> {
+  async createInvitation(invitation: InsertTraderMarketInvitation & { status?: 'pending' | 'accepted' | 'declined'; respondedAt?: Date }): Promise<TraderMarketInvitation> {
     const [newInvitation] = await db().insert(traderMarketInvitations).values(invitation).returning();
     return newInvitation;
   }

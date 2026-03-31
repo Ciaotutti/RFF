@@ -57,13 +57,17 @@ export function registerInvitationRoutes(app: Express): void {
         });
       }
       
-      const invitation = await storage.createInvitation(validatedData);
+      const invitation = await storage.createInvitation({
+        ...validatedData,
+        status: 'accepted',
+        respondedAt: new Date(),
+      });
       
       const market = await storage.getMarketById(invitation.marketId);
       if (market) {
         const stallInfo = invitation.stallNumber ? ` You have been assigned stall ${invitation.stallNumber}.` : '';
-        const msgContent = `You have been invited to trade at ${market.name} on ${market.date}.${stallInfo} Please check your invitations to respond.`;
-        const subject = `Market Invitation - ${market.name}`;
+        const msgContent = `You have been booked to trade at ${market.name} on ${market.date}.${stallInfo} You can log in to your trader portal to view and manage your booking.`;
+        const subject = `Market Booking Confirmed - ${market.name}`;
         
         const thread = await storage.createConversationThread({ traderId: invitation.traderId, subject });
         await storage.createConversationMessage({
@@ -78,8 +82,8 @@ export function registerInvitationRoutes(app: Express): void {
         await storage.createTraderNotification({
           traderId: invitation.traderId,
           type: 'market_invitation',
-          title: 'Market Invitation',
-          content: `You've been invited to ${market.name} on ${market.date}.${stallInfo}`,
+          title: 'Market Booking Confirmed',
+          content: `You've been booked to trade at ${market.name} on ${market.date}.${stallInfo}`,
           relatedId: invitation.marketId,
           isRead: false
         });
