@@ -18,7 +18,8 @@ import {
   UserCircle,
   ChevronDown,
   Loader2,
-  Home
+  Home,
+  ArrowRightLeft
 } from "lucide-react";
 import { useState, lazy, Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -145,6 +146,17 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
               <p className="text-sm opacity-70 truncate">{user?.email || ''}</p>
             </div>
           </div>
+          {user?.role === "organiser" && (
+            <Link href="/organiser/dashboard">
+              <div className="flex items-center gap-3 px-3 py-2.5 rounded-md bg-sidebar-accent/30 border border-sidebar-border/50 hover:bg-sidebar-accent hover:border-sidebar-border transition-all cursor-pointer mb-1" data-testid="link-switch-organiser">
+                <ArrowRightLeft className="h-4 w-4 text-secondary" />
+                <div>
+                  <p className="text-sm font-medium text-sidebar-foreground">Organiser</p>
+                  <p className="text-sm text-sidebar-foreground/60">Switch portal</p>
+                </div>
+              </div>
+            </Link>
+          )}
           <Button 
             variant="ghost" 
             className="w-full justify-start text-sidebar-foreground/70 hover:text-white hover:bg-sidebar-accent"
