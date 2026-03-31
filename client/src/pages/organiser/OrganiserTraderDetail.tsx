@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DatePicker } from "@/components/ui/date-picker";
 import { useState, useEffect, useRef } from "react";
 import { 
   ArrowLeft, 
@@ -3110,9 +3111,8 @@ export default function OrganiserTraderDetail() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="summaryStartDate">From</Label>
-                  <Input
+                  <DatePicker
                     id="summaryStartDate"
-                    type="date"
                     value={summaryStartDate}
                     onChange={(e) => { setSummaryStartDate(e.target.value); setSummaryPreview(null); }}
                     data-testid="input-summary-start-date"
@@ -3120,9 +3120,8 @@ export default function OrganiserTraderDetail() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="summaryEndDate">To</Label>
-                  <Input
+                  <DatePicker
                     id="summaryEndDate"
-                    type="date"
                     value={summaryEndDate}
                     onChange={(e) => { setSummaryEndDate(e.target.value); setSummaryPreview(null); }}
                     data-testid="input-summary-end-date"

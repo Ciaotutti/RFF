@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Badge } from "@/components/ui/badge";
 import { Loader2, CheckCircle2, AlertTriangle, Sparkles, FileText, Upload } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -396,9 +397,8 @@ export default function DocumentReviewDialog({
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <Label htmlFor="expiryDate">Expiry Date</Label>
-                    <Input
+                    <DatePicker
                       id="expiryDate"
-                      type="date"
                       value={formData.expiryDate}
                       onChange={(e) => handleInputChange("expiryDate", e.target.value)}
                       data-testid="input-expiry-date"
@@ -406,9 +406,8 @@ export default function DocumentReviewDialog({
                   </div>
                   <div>
                     <Label htmlFor="issueDate">Issue Date</Label>
-                    <Input
+                    <DatePicker
                       id="issueDate"
-                      type="date"
                       value={formData.issueDate}
                       onChange={(e) => handleInputChange("issueDate", e.target.value)}
                       data-testid="input-issue-date"

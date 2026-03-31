@@ -14,6 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { DatePicker } from "@/components/ui/date-picker";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { 
@@ -1015,9 +1016,8 @@ export default function BulkMessaging() {
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label htmlFor="bulkStartDate">From Date</Label>
-                      <Input
+                      <DatePicker
                         id="bulkStartDate"
-                        type="date"
                         value={bulkSummaryStartDate}
                         onChange={(e) => setBulkSummaryStartDate(e.target.value)}
                         data-testid="input-bulk-start-date"
@@ -1025,9 +1025,8 @@ export default function BulkMessaging() {
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="bulkEndDate">To Date</Label>
-                      <Input
+                      <DatePicker
                         id="bulkEndDate"
-                        type="date"
                         value={bulkSummaryEndDate}
                         onChange={(e) => setBulkSummaryEndDate(e.target.value)}
                         data-testid="input-bulk-end-date"
@@ -1204,8 +1203,7 @@ export default function BulkMessaging() {
           <div className="py-4 space-y-4">
             <div>
               <Label>Date</Label>
-              <Input 
-                type="date" 
+              <DatePicker 
                 value={scheduledDate}
                 onChange={(e) => setScheduledDate(e.target.value)}
                 min={new Date().toISOString().split('T')[0]}

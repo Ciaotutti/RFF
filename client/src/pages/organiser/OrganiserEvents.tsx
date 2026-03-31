@@ -31,6 +31,7 @@ import { useToast } from "@/hooks/use-toast";
 import type { Market, MarketCategory, DailySummary, CalendarEvent } from "@shared/schema";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DatePicker } from "@/components/ui/date-picker";
 
 const DEFAULT_ORGANISER_ID = "00000000-0000-0000-0000-000000000001";
 
@@ -852,11 +853,11 @@ export default function OrganiserEvents() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="startDate">Start Date</Label>
-                    <Input id="startDate" name="startDate" type="date" required data-testid="input-event-start-date" />
+                    <DatePicker id="startDate" name="startDate" required data-testid="input-event-start-date" />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="endDate">End Date</Label>
-                    <Input id="endDate" name="endDate" type="date" data-testid="input-event-end-date" />
+                    <DatePicker id="endDate" name="endDate" data-testid="input-event-end-date" />
                   </div>
                 </div>
                 <div className="space-y-2">
@@ -1237,9 +1238,8 @@ export default function OrganiserEvents() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="calEventStartDate">Start Date</Label>
-                  <Input
+                  <DatePicker
                     id="calEventStartDate"
-                    type="date"
                     value={calEventStartDate}
                     onChange={(e) => {
                       setCalEventStartDate(e.target.value);
@@ -1253,9 +1253,8 @@ export default function OrganiserEvents() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="calEventEndDate">End Date</Label>
-                  <Input
+                  <DatePicker
                     id="calEventEndDate"
-                    type="date"
                     value={calEventEndDate}
                     onChange={(e) => setCalEventEndDate(e.target.value)}
                     min={calEventStartDate}
@@ -1293,9 +1292,8 @@ export default function OrganiserEvents() {
               {calEventRecurrence !== 'none' && (
                 <div className="space-y-2">
                   <Label htmlFor="calEventRecurrenceEnd">Repeat Until</Label>
-                  <Input
+                  <DatePicker
                     id="calEventRecurrenceEnd"
-                    type="date"
                     value={calEventRecurrenceEnd}
                     onChange={(e) => setCalEventRecurrenceEnd(e.target.value)}
                     min={calEventStartDate}
@@ -1687,9 +1685,8 @@ export default function OrganiserEvents() {
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="repeatStartDate">Start Date</Label>
-                    <Input 
+                    <DatePicker 
                       id="repeatStartDate" 
-                      type="date" 
                       value={repeatStartDate}
                       onChange={(e) => setRepeatStartDate(e.target.value)}
                       required 
@@ -1699,9 +1696,8 @@ export default function OrganiserEvents() {
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="repeatEndDate">End Date</Label>
-                    <Input 
+                    <DatePicker 
                       id="repeatEndDate" 
-                      type="date" 
                       value={repeatEndDate}
                       onChange={(e) => setRepeatEndDate(e.target.value)}
                       disabled={isSubmitting}
@@ -1715,9 +1711,8 @@ export default function OrganiserEvents() {
                 <>
                   <div className="space-y-2">
                     <Label htmlFor="seriesStartDate">Series Start Date</Label>
-                    <Input
+                    <DatePicker
                       id="seriesStartDate"
-                      type="date"
                       value={repeatStartDate}
                       onChange={(e) => setRepeatStartDate(e.target.value)}
                       required
@@ -1760,9 +1755,8 @@ export default function OrganiserEvents() {
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="seriesEndDate">Series End Date</Label>
-                    <Input
+                    <DatePicker
                       id="seriesEndDate"
-                      type="date"
                       value={seriesEndDate}
                       onChange={(e) => setSeriesEndDate(e.target.value)}
                       required

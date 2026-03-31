@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { 
@@ -408,7 +409,7 @@ export default function ManageMarket() {
                     </div>
                     <div className="space-y-2">
                       <Label>Date</Label>
-                      <Input type="date" defaultValue="2024-06-15" />
+                      <DatePicker defaultValue="2024-06-15" />
                     </div>
                   </div>
                   
