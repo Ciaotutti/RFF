@@ -552,7 +552,7 @@ export default function TraderImport() {
             {!inviteSummary ? (
               <>
                 <p className="text-sm text-muted-foreground text-center">
-                  All imported traders have status <strong>Pending</strong> and invite status <strong>Not Invited</strong>.
+                  All imported traders will be created as <strong>Active</strong>. They must be added to a market before they can be invited.
                 </p>
 
                 {BULK_INVITE_ENABLED && summary.createdTraders && summary.createdTraders.length > 0 && (
@@ -613,7 +613,7 @@ export default function TraderImport() {
               You are about to import <strong>{validRows.length}</strong> trader{validRows.length !== 1 ? "s" : ""}.
               {duplicateRows.length > 0 && ` ${duplicateRows.length} duplicate row${duplicateRows.length !== 1 ? "s" : ""} will be skipped.`}
               <br /><br />
-              All imported traders will have status <strong>Pending</strong> and invite status <strong>Not Invited</strong>.
+              All imported traders will be created as <strong>Active</strong>. They must be added to a market before they can be invited.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2 sm:gap-0">
