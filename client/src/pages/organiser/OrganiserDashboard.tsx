@@ -16,14 +16,21 @@ import {
   ExternalLink,
   CheckCircle2,
   FileText,
-  UserPlus,
   Upload,
   Bell,
   ChevronRight,
   ChevronLeft,
   Maximize2,
-  Minimize2
+  Minimize2,
+  Activity,
+  XCircle,
+  Mail,
+  UserCheck,
+  UserX,
+  FileX,
+  CheckCircle
 } from "lucide-react";
+import { formatDistanceToNow, format } from "date-fns";
 import {
   Select,
   SelectContent,
@@ -46,14 +53,34 @@ interface DocumentStats {
   total: number;
 }
 
-interface ActivityItem {
+interface ActivityLog {
   id: string;
-  type: 'application' | 'document' | 'approval' | 'message';
-  title: string;
+  actionType: string;
   description: string;
-  timestamp: Date | null;
-  traderId?: string;
-  traderName?: string;
+  actorType: string;
+  actorName: string | null;
+  targetType: string | null;
+  targetId: string | null;
+  targetName: string | null;
+  metadata: string | null;
+  createdAt: string;
+}
+
+const ACTIVITY_ACTION_CONFIG: Record<string, { icon: typeof Activity; color: string; label: string }> = {
+  market_created: { icon: Calendar, color: "text-blue-500", label: "Market Created" },
+  market_cancelled: { icon: XCircle, color: "text-red-500", label: "Market Cancelled" },
+  invitation_sent: { icon: Mail, color: "text-indigo-500", label: "Invitation Sent" },
+  interest_accepted: { icon: UserCheck, color: "text-emerald-500", label: "Interest Accepted" },
+  interest_rejected: { icon: UserX, color: "text-red-400", label: "Interest Rejected" },
+  document_approved: { icon: FileCheck, color: "text-emerald-500", label: "Document Approved" },
+  document_rejected: { icon: FileX, color: "text-red-400", label: "Document Rejected" },
+  document_uploaded: { icon: Upload, color: "text-blue-400", label: "Document Uploaded" },
+  application_approved: { icon: CheckCircle, color: "text-emerald-500", label: "Application Approved" },
+  message_sent: { icon: Mail, color: "text-purple-500", label: "Message Sent" },
+};
+
+function getActivityActionConfig(actionType: string) {
+  return ACTIVITY_ACTION_CONFIG[actionType] || { icon: Activity, color: "text-muted-foreground", label: actionType };
 }
 
 const DOCUMENT_TYPE_LABELS: Record<string, string> = {
@@ -77,7 +104,7 @@ export default function OrganiserDashboard() {
   const [traders, setTraders] = useState<Trader[]>([]);
   const [documentStats, setDocumentStats] = useState<DocumentStats>({ pending: 0, expired: 0, approved: 0, total: 0 });
   const [pendingDocuments, setPendingDocuments] = useState<PendingDocument[]>([]);
-  const [activityFeed, setActivityFeed] = useState<ActivityItem[]>([]);
+  const [activityFeed, setActivityFeed] = useState<ActivityLog[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [calendarView, setCalendarView] = useState<'week' | 'month'>('month');
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -92,12 +119,13 @@ export default function OrganiserDashboard() {
 
   const fetchData = async () => {
     try {
-      const [marketsRes, tradersRes, statsRes, pendingRes, calEventsRes] = await Promise.all([
+      const [marketsRes, tradersRes, statsRes, pendingRes, calEventsRes, activityRes] = await Promise.all([
         fetch(`/api/markets?organiserId=${organiserId}`),
         fetch('/api/traders'),
         fetch('/api/documents/stats'),
         fetch('/api/documents/pending'),
-        fetch('/api/calendar-events')
+        fetch('/api/calendar-events'),
+        fetch('/api/activity-logs?limit=8')
       ]);
       
       let tradersData: Trader[] = [];
@@ -132,38 +160,10 @@ export default function OrganiserDashboard() {
         });
       }
       
-      // Generate activity feed from pending documents and traders (independently)
-      const activities: ActivityItem[] = [];
-      
-      // Create activity items from pending documents
-      pendingData.slice(0, 5).forEach((doc: PendingDocument) => {
-        activities.push({
-          id: `doc-${doc.id}`,
-          type: 'document',
-          title: 'Document Submitted',
-          description: `${doc.trader.businessName} uploaded ${DOCUMENT_TYPE_LABELS[doc.documentType] || doc.documentType}`,
-          timestamp: safeParseDateString(doc.uploadedAt),
-          traderId: doc.traderId,
-          traderName: doc.trader.businessName
-        });
-      });
-      
-      // Add some application activities from traders
-      tradersData.slice(0, 3).forEach((trader: Trader) => {
-        activities.push({
-          id: `app-${trader.id}`,
-          type: 'application',
-          title: 'New Application',
-          description: `${trader.businessName} applied to join`,
-          timestamp: safeParseDateString(trader.createdAt),
-          traderId: trader.id,
-          traderName: trader.businessName
-        });
-      });
-      
-      // Sort by timestamp
-      activities.sort((a, b) => (b.timestamp?.getTime() ?? 0) - (a.timestamp?.getTime() ?? 0));
-      setActivityFeed(activities.slice(0, 8));
+      if (activityRes.ok) {
+        const activityData = await activityRes.json();
+        setActivityFeed(activityData.logs || []);
+      }
     } catch (error) {
       console.error('Failed to fetch data:', error);
       toast({ variant: "destructive", title: "Error", description: "Failed to load dashboard data. Please try again." });
@@ -273,39 +273,6 @@ export default function OrganiserDashboard() {
   const monthDays = generateMonthCalendar();
   const weekdayHeaders = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const safeParseDateString = (value: unknown): Date | null => {
-    if (!value) return null;
-    const d = new Date(value as string);
-    return isNaN(d.getTime()) ? null : d;
-  };
-
-  const formatActivityDate = (date: Date | null) => {
-    if (!date || isNaN(date.getTime())) return '-';
-    const day = String(date.getDate()).padStart(2, '0');
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const year = date.getFullYear();
-    return `${day}/${month}/${year}`;
-  };
-
-  const getActivityIcon = (type: string) => {
-    switch (type) {
-      case 'application': return <UserPlus className="h-4 w-4" />;
-      case 'document': return <Upload className="h-4 w-4" />;
-      case 'approval': return <CheckCircle2 className="h-4 w-4" />;
-      case 'message': return <Bell className="h-4 w-4" />;
-      default: return <FileText className="h-4 w-4" />;
-    }
-  };
-
-  const getActivityColor = (type: string) => {
-    switch (type) {
-      case 'application': return 'bg-primary/10 text-primary';
-      case 'document': return 'bg-secondary/15 text-secondary';
-      case 'approval': return 'bg-primary/10 text-primary';
-      case 'message': return 'bg-secondary/15 text-secondary';
-      default: return 'bg-muted text-muted-foreground';
-    }
-  };
 
   if (isLoading) {
     return (
@@ -605,36 +572,43 @@ export default function OrganiserDashboard() {
               </CardHeader>
               <CardContent>
                 {activityFeed.length > 0 ? (
-                  <div className="relative">
-                    <div className="absolute left-[19px] top-2 bottom-2 w-px bg-border"></div>
-                    <div className="space-y-4">
-                      {activityFeed.map((activity) => (
-                        <div key={activity.id} className="flex gap-4 relative" data-testid={`activity-item-${activity.id}`}>
-                          <div className={`flex-shrink-0 h-10 w-10 rounded-full flex items-center justify-center ${getActivityColor(activity.type)}`}>
-                            {getActivityIcon(activity.type)}
+                  <div className="space-y-1">
+                    {activityFeed.map((activity) => {
+                      const config = getActivityActionConfig(activity.actionType);
+                      const Icon = config.icon;
+                      const timeAgo = formatDistanceToNow(new Date(activity.createdAt), { addSuffix: true });
+                      const fullDate = format(new Date(activity.createdAt), "dd MMM yyyy, HH:mm");
+
+                      return (
+                        <div
+                          key={activity.id}
+                          className="group flex gap-3 p-2.5 rounded-lg hover:bg-muted/50 transition-colors"
+                          data-testid={`activity-item-${activity.id}`}
+                        >
+                          <div className={`mt-0.5 shrink-0 h-8 w-8 rounded-full flex items-center justify-center bg-muted/60 ${config.color}`}>
+                            <Icon className="h-4 w-4" />
                           </div>
-                          <div className="flex-1 min-w-0 pt-1">
-                            <div className="flex items-center justify-between gap-2">
-                              <p className="text-sm font-medium truncate" data-testid={`text-activity-title-${activity.id}`}>{activity.title}</p>
-                              <span className="text-xs text-muted-foreground whitespace-nowrap">
-                                {formatActivityDate(activity.timestamp)}
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm leading-snug text-foreground" data-testid={`text-activity-title-${activity.id}`}>{activity.description}</p>
+                            <div className="flex items-center gap-1.5 mt-1">
+                              <Clock className="h-3 w-3 text-muted-foreground" />
+                              <span className="text-xs text-muted-foreground" title={fullDate}>
+                                {timeAgo}
                               </span>
+                              {activity.actorType === "trader" && activity.actorName && (
+                                <Badge variant="outline" className="text-[10px] py-0 px-1.5 ml-1">
+                                  Trader
+                                </Badge>
+                              )}
                             </div>
-                            <p className="text-sm text-muted-foreground truncate">{activity.description}</p>
                           </div>
-                          {activity.traderId && (
-                            <Link href={`/organiser/traders/${activity.traderId}`}>
-                              <Button variant="ghost" size="sm" className="flex-shrink-0" data-testid={`button-view-activity-${activity.id}`}>
-                                <ExternalLink className="h-4 w-4" />
-                              </Button>
-                            </Link>
-                          )}
                         </div>
-                      ))}
-                    </div>
+                      );
+                    })}
                   </div>
                 ) : (
                   <div className="text-center py-8 text-muted-foreground">
+                    <Activity className="h-8 w-8 mx-auto mb-2 opacity-40" />
                     <p>No recent activity</p>
                   </div>
                 )}
