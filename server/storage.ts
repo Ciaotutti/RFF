@@ -363,7 +363,7 @@ export interface IStorage {
   ): Promise<SiteChecksTemplate>;
 
   // Bomb check operations
-  getBombChecksByMarketId(marketId: string): Promise<BombCheck[]>;
+  getBombChecksByMarketId(marketId: string, checkDate?: string): Promise<BombCheck[]>;
   createBombCheck(data: InsertBombCheck): Promise<BombCheck>;
 }
 
@@ -2149,7 +2149,12 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
-  async getBombChecksByMarketId(marketId: string): Promise<BombCheck[]> {
+  async getBombChecksByMarketId(marketId: string, checkDate?: string): Promise<BombCheck[]> {
+    if (checkDate) {
+      return await db().select().from(bombChecks)
+        .where(and(eq(bombChecks.marketId, marketId), eq(bombChecks.checkDate, checkDate)))
+        .orderBy(bombChecks.checkHour);
+    }
     return await db().select().from(bombChecks).where(eq(bombChecks.marketId, marketId)).orderBy(bombChecks.checkHour);
   }
 

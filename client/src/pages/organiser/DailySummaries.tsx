@@ -26,6 +26,7 @@ interface DailySummaryWithMarket {
   closingTime: string | null;
   incidentCount: number;
   diaryEntryCount: number;
+  bombCheckCount: number;
   weatherConditions: string | null;
   temperature: string | null;
   highlights: string | null;
@@ -203,6 +204,17 @@ function ExpandedSummaryView({ summary, fullData, isLoadingData }: { summary: Da
             })()}
           </div>
         </div>
+        {summary.bombCheckCount > 0 && (
+          <div className="rounded-lg border p-3 mt-3">
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="h-4 w-4 text-red-600" />
+              <span className="text-sm font-medium">Hourly Bomb Checks</span>
+              <Badge className="bg-red-100 text-red-700 hover:bg-red-100 ml-auto">
+                {summary.bombCheckCount} completed
+              </Badge>
+            </div>
+          </div>
+        )}
       </div>
 
       {incidents.length > 0 && (
@@ -800,7 +812,15 @@ async function downloadFullSummaryPDF(summary: DailySummaryWithMarket, fullData?
   doc.setFont("helvetica", "normal");
   doc.setTextColor(CHARCOAL.r, CHARCOAL.g, CHARCOAL.b);
   doc.text(`  Closing Checks${summary.closingTime ? ` — ${summary.closingTime}` : ""}`, margin + 16, y);
-  y += lineHeight + 2;
+  y += lineHeight;
+
+  if (summary.bombCheckCount > 0) {
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(180, 50, 40);
+    doc.text(`  Hourly Bomb Checks: ${summary.bombCheckCount} completed`, margin + 2, y);
+    y += lineHeight;
+  }
+  y += 2;
   addGoldDivider();
 
   const incidents = fullData?.incidents || [];

@@ -255,7 +255,8 @@ export function registerMarketManagerRoutes(app: Express): void {
 
   app.get("/api/markets/:marketId/bomb-checks", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
     try {
-      const checks = await storage.getBombChecksByMarketId(req.params.marketId);
+      const checkDate = req.query.date as string | undefined;
+      const checks = await storage.getBombChecksByMarketId(req.params.marketId, checkDate);
       res.json(checks);
     } catch (error) {
       console.error("Error fetching bomb checks:", error);
@@ -282,20 +283,20 @@ export function registerMarketManagerRoutes(app: Express): void {
   app.get("/api/markets/:marketId/summary-data", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
     try {
       const marketId = req.params.marketId;
-      const [market, checkIns, incidents, diaryEntries, checklists, existingSummary, shiftSignIns, bombChecksList] = await Promise.all([
-        storage.getMarketById(marketId),
+      const market = await storage.getMarketById(marketId);
+      if (!market) {
+        return res.status(404).json({ error: "Market not found" });
+      }
+
+      const [checkIns, incidents, diaryEntries, checklists, existingSummary, shiftSignIns, bombChecksList] = await Promise.all([
         storage.getCheckInsByMarketId(marketId),
         storage.getIncidentsByMarketId(marketId),
         storage.getDiaryEntriesByMarketId(marketId),
         storage.getChecklistsByMarketId(marketId),
         storage.getDailySummaryByMarketId(marketId),
         storage.getShiftSignInsByMarketId(marketId),
-        storage.getBombChecksByMarketId(marketId)
+        storage.getBombChecksByMarketId(marketId, market.date)
       ]);
-      
-      if (!market) {
-        return res.status(404).json({ error: "Market not found" });
-      }
 
       let category = null;
       if (market.categoryId) {

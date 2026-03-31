@@ -983,6 +983,7 @@ export const dailySummaries = pgTable("daily_summaries", {
   incidentCount: integer("incident_count").notNull().default(0),
   photoCount: integer("photo_count").notNull().default(0),
   diaryEntryCount: integer("diary_entry_count").notNull().default(0),
+  bombCheckCount: integer("bomb_check_count").notNull().default(0),
   
   // Weather
   weatherConditions: text("weather_conditions"),
@@ -1758,16 +1759,18 @@ export type SiteChecksTemplate = typeof siteChecksTemplate.$inferSelect;
 export const bombChecks = pgTable("bomb_checks", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   marketId: varchar("market_id").notNull().references(() => markets.id, { onDelete: "cascade" }),
+  checkDate: date("check_date").notNull(),
   checkHour: text("check_hour").notNull(),
   checkedBy: text("checked_by"),
   checkedAt: timestamp("checked_at").notNull().defaultNow(),
   note: text("note"),
 }, (table) => [
   index("bomb_checks_market_id_idx").on(table.marketId),
-  uniqueIndex("bomb_checks_market_hour_idx").on(table.marketId, table.checkHour),
+  uniqueIndex("bomb_checks_market_date_hour_idx").on(table.marketId, table.checkDate, table.checkHour),
 ]);
 
 export const insertBombCheckSchema = createInsertSchema(bombChecks, {
+  checkDate: z.string().max(20),
   checkHour: z.string().max(10),
   checkedBy: z.string().max(200).optional(),
   note: z.string().max(2000).optional(),

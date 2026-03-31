@@ -486,7 +486,7 @@ export default function SiteChecklist() {
           fetch(`/api/markets/${marketId}`),
           fetch(`/api/markets/${marketId}/summary-data`),
           fetch(`/api/markets/${marketId}/checklists`),
-          fetch(`/api/markets/${marketId}/bomb-checks`),
+          fetch(`/api/markets/${marketId}/bomb-checks?date=${new Date().toISOString().split("T")[0]}`),
         ]);
 
         let marketCategoryId: string | undefined;
@@ -746,6 +746,7 @@ export default function SiteChecklist() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          checkDate: market?.date || new Date().toISOString().split("T")[0],
           checkHour: hour,
           checkedBy: user?.name || user?.email || "Market Manager",
           note: bombCheckNote.trim() || undefined,
