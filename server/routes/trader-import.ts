@@ -250,9 +250,9 @@ export function registerTraderImportRoutes(app: Express): void {
         }
 
         const tableRows: string[][] = [];
-        worksheet.eachRow((row, rowNumber) => {
+        worksheet.eachRow((row) => {
           const cells: string[] = [];
-          row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+          row.eachCell({ includeEmpty: true }, (cell) => {
             let val = "";
             const cv = cell.value;
             if (cv && typeof cv === "object" && "richText" in cv) {
@@ -263,9 +263,6 @@ export function registerTraderImportRoutes(app: Express): void {
               val = cell.text !== undefined ? String(cell.text) : "";
             }
             val = val.trim();
-            if (rowNumber <= 3) {
-              console.log(`[xlsx-debug] Row ${rowNumber} Col ${colNumber}: text=${JSON.stringify(cell.text)} value=${JSON.stringify(cv)} resolved=${JSON.stringify(val)}`);
-            }
             cells.push(val);
           });
           tableRows.push(cells);
