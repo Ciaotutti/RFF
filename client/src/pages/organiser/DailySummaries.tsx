@@ -125,7 +125,7 @@ function ExpandedSummaryView({ summary, fullData, isLoadingData }: { summary: Da
                   </Badge>
                   <span className="text-muted-foreground text-xs">
                     {entry.checkedInAt
-                      ? new Date(entry.checkedInAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+                      ? new Date(entry.checkedInAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
                       : "-"}
                   </span>
                 </div>
@@ -764,7 +764,7 @@ async function downloadFullSummaryPDF(summary: DailySummaryWithMarket, fullData?
         entry.status === "late" ? "Late" :
         entry.status === "no-show" ? "No Show" : "Expected";
       const time = entry.checkedInAt
-        ? new Date(entry.checkedInAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+        ? new Date(entry.checkedInAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
         : "-";
 
       doc.setFontSize(8);

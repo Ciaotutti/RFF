@@ -167,13 +167,13 @@ export default function Messages() {
     const diffDays = Math.floor((now.getTime() - d.getTime()) / (1000 * 60 * 60 * 24));
     
     if (diffDays === 0) {
-      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      return d.toLocaleTimeString("en-GB", { hour: '2-digit', minute: '2-digit' });
     } else if (diffDays === 1) {
       return 'Yesterday';
     } else if (diffDays < 7) {
-      return d.toLocaleDateString([], { weekday: 'short' });
+      return d.toLocaleDateString("en-GB", { weekday: 'short' });
     }
-    return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+    return d.toLocaleDateString("en-GB", { month: 'short', day: 'numeric' });
   };
 
   const formatMessageTime = (date: Date | string) => {
@@ -185,11 +185,11 @@ export default function Messages() {
     const isYesterday = d.toDateString() === yesterday.toDateString();
 
     if (isToday) {
-      return `Today at ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+      return `Today at ${d.toLocaleTimeString("en-GB", { hour: '2-digit', minute: '2-digit' })}`;
     } else if (isYesterday) {
-      return `Yesterday at ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+      return `Yesterday at ${d.toLocaleTimeString("en-GB", { hour: '2-digit', minute: '2-digit' })}`;
     }
-    return `${d.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })} at ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    return `${d.toLocaleDateString("en-GB", { day: 'numeric', month: 'short', year: 'numeric' })} at ${d.toLocaleTimeString("en-GB", { hour: '2-digit', minute: '2-digit' })}`;
   };
 
   const unreadCount = threads.reduce((acc, t) => acc + t.traderUnreadCount, 0);

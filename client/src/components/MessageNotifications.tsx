@@ -134,7 +134,7 @@ export default function MessageNotifications() {
                   {currentAlert.content}
                 </div>
                 <p className="text-xs text-muted-foreground text-center mt-3">
-                  {new Date(currentAlert.createdAt).toLocaleString()}
+                  {new Date(currentAlert.createdAt).toLocaleString("en-GB")}
                 </p>
               </div>
               <DialogFooter className="flex-col sm:flex-row gap-2">

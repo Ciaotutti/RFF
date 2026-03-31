@@ -145,8 +145,8 @@ export default function DailySummaryPage() {
       tradersNoShow,
       openingChecklistComplete: !!openingChecklist?.completedAt,
       closingChecklistComplete: !!closingChecklist?.completedAt,
-      openingTime: openingChecklist?.completedAt ? new Date(openingChecklist.completedAt).toLocaleTimeString() : null,
-      closingTime: closingChecklist?.completedAt ? new Date(closingChecklist.completedAt).toLocaleTimeString() : null,
+      openingTime: openingChecklist?.completedAt ? new Date(openingChecklist.completedAt).toLocaleTimeString("en-GB") : null,
+      closingTime: closingChecklist?.completedAt ? new Date(closingChecklist.completedAt).toLocaleTimeString("en-GB") : null,
       incidentCount: summaryData.incidents?.length || 0,
       photoCount: 0,
       diaryEntryCount: summaryData.diaryEntries?.length || 0,
@@ -202,7 +202,7 @@ export default function DailySummaryPage() {
 
   const formatDate = (dateStr: string) => {
     const date = new Date(dateStr);
-    return date.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+    return date.toLocaleDateString("en-GB", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
   };
 
   const handleExportPDF = async () => {
@@ -298,7 +298,7 @@ export default function DailySummaryPage() {
     doc.setFont("helvetica", "normal");
     doc.text(`${formatDate(market.date)} | ${category?.location || market.location}`, pageWidth - margin, 22, { align: "right" });
     doc.text(`${market.startTime} - ${market.endTime}`, pageWidth - margin, 30, { align: "right" });
-    doc.text(`Generated: ${new Date().toLocaleString()}`, pageWidth - margin, 46, { align: "right" });
+    doc.text(`Generated: ${new Date().toLocaleString("en-GB")}`, pageWidth - margin, 46, { align: "right" });
 
     y = 70;
 
@@ -397,7 +397,7 @@ export default function DailySummaryPage() {
         doc.setFont("helvetica", "normal");
         
         const timeStr = checkIn.checkedInAt 
-          ? new Date(checkIn.checkedInAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+          ? new Date(checkIn.checkedInAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
           : "-";
         doc.text(timeStr, margin + 145, y);
         y += 7;
@@ -410,11 +410,11 @@ export default function DailySummaryPage() {
     
     drawInfoRow("Opening Checks:", openingChecklist?.completedAt ? "✓ Complete" : "○ Pending");
     if (openingChecklist?.completedAt) {
-      drawInfoRow("  Completed At:", new Date(openingChecklist.completedAt).toLocaleTimeString());
+      drawInfoRow("  Completed At:", new Date(openingChecklist.completedAt).toLocaleTimeString("en-GB"));
     }
     drawInfoRow("Closing Checks:", closingChecklist?.completedAt ? "✓ Complete" : "○ Pending");
     if (closingChecklist?.completedAt) {
-      drawInfoRow("  Completed At:", new Date(closingChecklist.completedAt).toLocaleTimeString());
+      drawInfoRow("  Completed At:", new Date(closingChecklist.completedAt).toLocaleTimeString("en-GB"));
     }
     
     if (bombChecks.length > 0) {
@@ -490,7 +490,7 @@ export default function DailySummaryPage() {
         doc.setFont("helvetica", "bold");
         doc.setTextColor(accentColor[0], accentColor[1], accentColor[2]);
         const entryTime = entry.createdAt 
-          ? new Date(entry.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+          ? new Date(entry.createdAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
           : `Entry ${index + 1}`;
         doc.text(entryTime, margin + 4, y + 4);
         
@@ -831,7 +831,7 @@ export default function DailySummaryPage() {
                         </Badge>
                         <span className="text-muted-foreground">
                           {entry.checkedInAt
-                            ? new Date(entry.checkedInAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+                            ? new Date(entry.checkedInAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
                             : "-"}
                         </span>
                       </div>
@@ -1017,7 +1017,7 @@ export default function DailySummaryPage() {
                 <p>Market: {market.name}</p>
                 <p>Date: {formatDate(market.date)}</p>
                 {existingSummary && (
-                  <p>Last saved: {new Date(existingSummary.submittedAt).toLocaleString()}</p>
+                  <p>Last saved: {new Date(existingSummary.submittedAt).toLocaleString("en-GB")}</p>
                 )}
               </div>
               <Button 

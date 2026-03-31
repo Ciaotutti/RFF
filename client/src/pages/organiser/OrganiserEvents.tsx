@@ -1370,7 +1370,7 @@ export default function OrganiserEvents() {
                     Daily Summary - {selectedSummary.market.name}
                   </DialogTitle>
                   <DialogDescription>
-                    {selectedSummary.market.date} | Submitted {new Date(selectedSummary.summary.submittedAt).toLocaleString()}
+                    {selectedSummary.market.date} | Submitted {new Date(selectedSummary.summary.submittedAt).toLocaleString("en-GB")}
                   </DialogDescription>
                 </DialogHeader>
                 

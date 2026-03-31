@@ -331,7 +331,7 @@ export default function Booking() {
                             </p>
                           )}
                           <p className="text-xs text-muted-foreground mt-2">
-                            Invited on {new Date(invitation.invitedAt).toLocaleDateString()}
+                            Invited on {new Date(invitation.invitedAt).toLocaleDateString("en-GB")}
                           </p>
                         </div>
                         

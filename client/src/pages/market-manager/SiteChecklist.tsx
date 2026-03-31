@@ -694,7 +694,7 @@ export default function SiteChecklist() {
       setOpeningSubmitted(true);
       toast({
         title: "Opening Checks Submitted",
-        description: `All ${openingCheckItems.length} items reviewed at ${new Date().toLocaleTimeString()}`,
+        description: `All ${openingCheckItems.length} items reviewed at ${new Date().toLocaleTimeString("en-GB")}`,
       });
     }
   };
@@ -717,7 +717,7 @@ export default function SiteChecklist() {
       setClosingSubmitted(true);
       toast({
         title: "Closing Checks Submitted",
-        description: `Market closed successfully at ${new Date().toLocaleTimeString()}`,
+        description: `Market closed successfully at ${new Date().toLocaleTimeString("en-GB")}`,
       });
     }
   };
@@ -899,7 +899,7 @@ export default function SiteChecklist() {
                                 </p>
                                 {isChecked && check && (
                                   <p className="text-xs text-emerald-600">
-                                    Completed by {check.checkedBy || "Unknown"} at {new Date(check.checkedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                                    Completed by {check.checkedBy || "Unknown"} at {new Date(check.checkedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
                                     {check.note && <span className="ml-2 text-slate-500">— {check.note}</span>}
                                   </p>
                                 )}

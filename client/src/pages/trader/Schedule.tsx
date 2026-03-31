@@ -520,7 +520,7 @@ export default function Schedule() {
                           <div className="flex items-center gap-2">
                             {getInterestBadge(request.status)}
                             <span className="text-xs text-muted-foreground">
-                              {new Date(request.createdAt).toLocaleDateString()}
+                              {new Date(request.createdAt).toLocaleDateString("en-GB")}
                             </span>
                           </div>
                         </div>

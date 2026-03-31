@@ -2931,7 +2931,7 @@ export default function OrganiserTraderDetail() {
                               "text-xs mt-1",
                               msg.senderType === 'organiser' ? "text-primary-foreground/70" : "text-muted-foreground"
                             )}>
-                              {msg.senderType === 'organiser' ? 'You' : trader.businessName} · {new Date(msg.createdAt).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
+                              {msg.senderType === 'organiser' ? 'You' : trader.businessName} · {new Date(msg.createdAt).toLocaleString("en-GB", { dateStyle: 'short', timeStyle: 'short' })}
                             </span>
                           </div>
                         ))}

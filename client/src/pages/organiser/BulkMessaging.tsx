@@ -447,13 +447,13 @@ export default function BulkMessaging() {
     const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
     
     if (diffDays === 0) {
-      return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      return date.toLocaleTimeString("en-GB", { hour: '2-digit', minute: '2-digit' });
     } else if (diffDays === 1) {
       return 'Yesterday';
     } else if (diffDays < 7) {
-      return date.toLocaleDateString([], { weekday: 'short' });
+      return date.toLocaleDateString("en-GB", { weekday: 'short' });
     } else {
-      return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
+      return date.toLocaleDateString("en-GB", { month: 'short', day: 'numeric' });
     }
   };
 
@@ -633,8 +633,8 @@ export default function BulkMessaging() {
                           const msgDate = new Date(msg.createdAt);
                           const isToday = msgDate.toDateString() === new Date().toDateString();
                           const timeStr = isToday
-                            ? `Today at ${msgDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-                            : `${msgDate.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })} at ${msgDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+                            ? `Today at ${msgDate.toLocaleTimeString("en-GB", { hour: '2-digit', minute: '2-digit' })}`
+                            : `${msgDate.toLocaleDateString("en-GB", { day: 'numeric', month: 'short', year: 'numeric' })} at ${msgDate.toLocaleTimeString("en-GB", { hour: '2-digit', minute: '2-digit' })}`;
                           return (
                             <div
                               key={msg.id}
@@ -1110,7 +1110,7 @@ export default function BulkMessaging() {
                           </td>
                           <td className="p-4 text-sm whitespace-nowrap">{thread.traderName || 'Unknown'}</td>
                           <td className="p-4 text-sm text-muted-foreground whitespace-nowrap">
-                            {new Date(thread.lastMessageAt).toLocaleString()}
+                            {new Date(thread.lastMessageAt).toLocaleString("en-GB")}
                           </td>
                           <td className="p-4">
                             {thread.organiserUnreadCount > 0 ? (

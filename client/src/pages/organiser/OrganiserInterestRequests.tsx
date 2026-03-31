@@ -316,10 +316,10 @@ export default function OrganiserInterestRequests() {
                         
                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
                           <Clock className="h-3 w-3" />
-                          Requested {new Date(request.createdAt).toLocaleDateString()} at {new Date(request.createdAt).toLocaleTimeString()}
+                          Requested {new Date(request.createdAt).toLocaleDateString("en-GB")} at {new Date(request.createdAt).toLocaleTimeString("en-GB")}
                           {request.respondedAt && (
                             <span className="ml-2">
-                              • Responded {new Date(request.respondedAt).toLocaleDateString()}
+                              • Responded {new Date(request.respondedAt).toLocaleDateString("en-GB")}
                             </span>
                           )}
                         </div>
