@@ -7,6 +7,7 @@ import { Switch } from "@/components/ui/switch";
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { 
   AlertTriangle, 
@@ -57,76 +58,54 @@ const DOCUMENT_TYPE_LABELS: Record<string, string> = {
 export default function Dashboard() {
   const { user } = useAuth();
   const { toast } = useToast();
-  const [markets, setMarkets] = useState<Market[]>([]);
-  const [allMarkets, setAllMarkets] = useState<Market[]>([]);
-  const [documents, setDocuments] = useState<ComplianceDocument[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [traderId, setTraderId] = useState<string | null>(null);
   const [calendarView, setCalendarView] = useState<'week' | 'month'>('month');
   const [currentDate, setCurrentDate] = useState(new Date());
   const [showOnlyMyMarkets, setShowOnlyMyMarkets] = useState(false);
   const [isCalendarExpanded, setIsCalendarExpanded] = useState(false);
+  const traderId = user?.entityId || null;
 
-  useEffect(() => {
-    if (user?.entityId) {
-      setTraderId(user.entityId);
-    } else if (!user) {
-      setIsLoading(false);
-    }
-  }, [user]);
+  const dashboardQueryOpts = { staleTime: 0, refetchOnMount: 'always' as const, refetchOnWindowFocus: true };
 
-  useEffect(() => {
-    if (traderId) {
-      fetchMarkets();
-      fetchDocuments();
-    }
-  }, [traderId]);
-
-  useEffect(() => {
-    const fetchAllMarkets = async () => {
-      try {
-        const res = await fetch('/api/markets');
-        if (res.ok) {
-          const data = await res.json();
-          setAllMarkets(data);
-        }
-      } catch (error) {
-        console.error('Failed to fetch all markets:', error);
-        toast({ variant: "destructive", title: "Error", description: "Failed to load markets. Please try again." });
-      }
-    };
-    fetchAllMarkets();
-  }, []);
-
-  const fetchMarkets = async () => {
-    if (!traderId) return;
-    try {
+  const { data: markets = [], isLoading: marketsLoading, isError: marketsError } = useQuery<Market[]>({
+    queryKey: ['/api/markets/trader', traderId],
+    queryFn: async () => {
       const res = await fetch(`/api/markets/trader/${traderId}`);
-      if (res.ok) {
-        const data = await res.json();
-        setMarkets(data);
-      }
-    } catch (error) {
-      console.error('Failed to fetch markets:', error);
-      toast({ variant: "destructive", title: "Error", description: "Failed to load markets. Please try again." });
-    } finally {
-      setIsLoading(false);
-    }
-  };
+      if (!res.ok) throw new Error('Failed to fetch markets');
+      return res.json();
+    },
+    enabled: !!traderId,
+    ...dashboardQueryOpts,
+  });
 
-  const fetchDocuments = async () => {
-    if (!traderId) return;
-    try {
+  const { data: allMarkets = [], isError: allMarketsError } = useQuery<Market[]>({
+    queryKey: ['/api/markets'],
+    queryFn: async () => {
+      const res = await fetch('/api/markets');
+      if (!res.ok) throw new Error('Failed to fetch all markets');
+      return res.json();
+    },
+    ...dashboardQueryOpts,
+  });
+
+  const { data: documents = [], isLoading: docsLoading, isError: docsError } = useQuery<ComplianceDocument[]>({
+    queryKey: ['/api/documents/trader', traderId],
+    queryFn: async () => {
       const res = await fetch(`/api/documents/trader/${traderId}`);
-      if (res.ok) {
-        const data = await res.json();
-        setDocuments(data);
-      }
-    } catch (error) {
-      console.error('Failed to fetch compliance documents:', error);
-      toast({ variant: "destructive", title: "Error", description: "Failed to load documents. Please try again." });
+      if (!res.ok) throw new Error('Failed to fetch documents');
+      return res.json();
+    },
+    enabled: !!traderId,
+    ...dashboardQueryOpts,
+  });
+
+  const isLoading = (!user) ? false : (marketsLoading || docsLoading);
+  const hasError = marketsError || allMarketsError || docsError;
+
+  useEffect(() => {
+    if (hasError) {
+      toast({ variant: "destructive", title: "Error", description: "Failed to load dashboard data. Please try again." });
     }
-  };
+  }, [hasError, toast]);
 
   const getComplianceStats = () => {
     const total = DOCUMENT_TYPES.length;

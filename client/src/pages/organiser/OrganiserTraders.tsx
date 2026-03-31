@@ -332,6 +332,44 @@ export default function OrganiserTraders() {
 
   const hasActiveFilters = subTagFilter.length > 0 || categoryFilter.length > 0 || marketCategoryFilter.length > 0 || search.length > 0;
 
+  const renderTraderActions = (trader: Trader, variant: 'mobile' | 'desktop') => (
+    <DropdownMenuContent align="end">
+      <DropdownMenuLabel>Actions</DropdownMenuLabel>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem asChild>
+        <Link href={`/organiser/traders/${trader.id}`} className="cursor-pointer">
+          View Full Profile
+        </Link>
+      </DropdownMenuItem>
+      <DropdownMenuItem onClick={() => setLocation(`/organiser/traders/${trader.id}?tab=documents`)} data-testid={`action-view-docs-${variant}-${trader.id}`}>
+        <FileText className="h-4 w-4 mr-2" />
+        View Documents
+      </DropdownMenuItem>
+      <DropdownMenuItem onClick={() => { setHistoryLogTrader(trader); setHistoryLogOpen(true); }} data-testid={`action-history-${variant}-${trader.id}`}>
+        <History className="h-4 w-4 mr-2" />
+        History Log
+      </DropdownMenuItem>
+      {trader.inviteStatus !== 'accepted' && (
+        <DropdownMenuItem
+          onClick={() => handleSendInvite(trader)}
+          data-testid={`action-send-invite-${variant}-${trader.id}`}
+        >
+          <Mail className="h-4 w-4 mr-2" />
+          {trader.inviteStatus === 'not_invited' ? 'Send Invite' : 'Resend Invite'}
+        </DropdownMenuItem>
+      )}
+      <DropdownMenuSeparator />
+      <DropdownMenuItem
+        className={trader.status === 'suspended' ? "text-emerald-600" : "text-destructive"}
+        onClick={() => { setSuspendTarget(trader); setSuspendDialogOpen(true); }}
+        data-testid={`action-suspend-${variant}-${trader.id}`}
+      >
+        {trader.status === 'suspended' ? <RotateCcw className="h-4 w-4 mr-2" /> : <Ban className="h-4 w-4 mr-2" />}
+        {trader.status === 'suspended' ? 'Unsuspend Trader' : 'Suspend Trader'}
+      </DropdownMenuItem>
+    </DropdownMenuContent>
+  );
+
   const exportCSV = () => {
     window.open('/api/traders/export/xlsx', '_blank');
   };
@@ -446,41 +484,7 @@ export default function OrganiserTraders() {
                           <MoreHorizontal className="h-3.5 w-3.5" />
                         </Button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem asChild>
-                          <Link href={`/organiser/traders/${trader.id}`} className="cursor-pointer">
-                            View Full Profile
-                          </Link>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => setLocation(`/organiser/traders/${trader.id}?tab=documents`)} data-testid={`action-view-docs-mobile-${trader.id}`}>
-                          <FileText className="h-4 w-4 mr-2" />
-                          View Documents
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => { setHistoryLogTrader(trader); setHistoryLogOpen(true); }} data-testid={`action-history-mobile-${trader.id}`}>
-                          <History className="h-4 w-4 mr-2" />
-                          History Log
-                        </DropdownMenuItem>
-                        {trader.inviteStatus !== 'accepted' && (
-                          <DropdownMenuItem
-                            onClick={() => handleSendInvite(trader)}
-                            data-testid={`action-send-invite-mobile-${trader.id}`}
-                          >
-                            <Mail className="h-4 w-4 mr-2" />
-                            {trader.inviteStatus === 'not_invited' ? 'Send Invite' : 'Resend Invite'}
-                          </DropdownMenuItem>
-                        )}
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          className={trader.status === 'suspended' ? "text-emerald-600" : "text-destructive"}
-                          onClick={() => { setSuspendTarget(trader); setSuspendDialogOpen(true); }}
-                          data-testid={`action-suspend-mobile-${trader.id}`}
-                        >
-                          {trader.status === 'suspended' ? <RotateCcw className="h-4 w-4 mr-2" /> : <Ban className="h-4 w-4 mr-2" />}
-                          {trader.status === 'suspended' ? 'Unsuspend Trader' : 'Suspend Trader'}
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
+                      {renderTraderActions(trader, 'mobile')}
                     </DropdownMenu>
                   </div>
                 </div>
@@ -517,41 +521,7 @@ export default function OrganiserTraders() {
                           <MoreHorizontal className="h-3.5 w-3.5" />
                         </Button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem asChild>
-                          <Link href={`/organiser/traders/${trader.id}`} className="cursor-pointer">
-                             View Full Profile
-                          </Link>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => setLocation(`/organiser/traders/${trader.id}?tab=documents`)} data-testid={`action-view-docs-desktop-${trader.id}`}>
-                          <FileText className="h-4 w-4 mr-2" />
-                          View Documents
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => { setHistoryLogTrader(trader); setHistoryLogOpen(true); }} data-testid={`action-history-desktop-${trader.id}`}>
-                          <History className="h-4 w-4 mr-2" />
-                          History Log
-                        </DropdownMenuItem>
-                        {trader.inviteStatus !== 'accepted' && (
-                          <DropdownMenuItem
-                            onClick={() => handleSendInvite(trader)}
-                            data-testid={`action-send-invite-desktop-${trader.id}`}
-                          >
-                            <Mail className="h-4 w-4 mr-2" />
-                            {trader.inviteStatus === 'not_invited' ? 'Send Invite' : 'Resend Invite'}
-                          </DropdownMenuItem>
-                        )}
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          className={trader.status === 'suspended' ? "text-emerald-600" : "text-destructive"}
-                          onClick={() => { setSuspendTarget(trader); setSuspendDialogOpen(true); }}
-                          data-testid={`action-suspend-desktop-${trader.id}`}
-                        >
-                          {trader.status === 'suspended' ? <RotateCcw className="h-4 w-4 mr-2" /> : <Ban className="h-4 w-4 mr-2" />}
-                          {trader.status === 'suspended' ? 'Unsuspend Trader' : 'Suspend Trader'}
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
+                      {renderTraderActions(trader, 'desktop')}
                     </DropdownMenu>
                   </div>
                 </div>

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { 
   Users, 
   Calendar,
@@ -99,78 +100,93 @@ const DOCUMENT_TYPE_LABELS: Record<string, string> = {
 export default function OrganiserDashboard() {
   const { user } = useAuth();
   const { toast } = useToast();
-  const [markets, setMarkets] = useState<Market[]>([]);
-  const [calendarEvents, setCalendarEvents] = useState<{ id: string; title: string; startDate: string; endDate: string; recurrenceType: string }[]>([]);
-  const [traders, setTraders] = useState<Trader[]>([]);
-  const [documentStats, setDocumentStats] = useState<DocumentStats>({ pending: 0, expired: 0, approved: 0, total: 0 });
-  const [pendingDocuments, setPendingDocuments] = useState<PendingDocument[]>([]);
-  const [activityFeed, setActivityFeed] = useState<ActivityLog[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [calendarView, setCalendarView] = useState<'week' | 'month'>('month');
   const [currentDate, setCurrentDate] = useState(new Date());
   const [isCalendarExpanded, setIsCalendarExpanded] = useState(false);
   const organiserId = user?.entityId || '';
 
-  useEffect(() => {
-    if (organiserId) {
-      fetchData();
-    }
-  }, [organiserId]);
+  const dashboardQueryOpts = { staleTime: 0, refetchOnMount: 'always' as const, refetchOnWindowFocus: true };
 
-  const fetchData = async () => {
-    try {
-      const [marketsRes, tradersRes, statsRes, pendingRes, calEventsRes, activityRes] = await Promise.all([
-        fetch(`/api/markets?organiserId=${organiserId}`),
-        fetch('/api/traders'),
-        fetch('/api/documents/stats'),
-        fetch('/api/documents/pending'),
-        fetch('/api/calendar-events'),
-        fetch('/api/activity-logs?limit=8')
-      ]);
-      
-      let tradersData: Trader[] = [];
-      let pendingData: PendingDocument[] = [];
-      
-      if (marketsRes.ok) {
-        const marketsData = await marketsRes.json();
-        setMarkets(marketsData);
-      }
-      
-      if (calEventsRes.ok) {
-        const calData = await calEventsRes.json();
-        setCalendarEvents(calData);
-      }
-      
-      if (tradersRes.ok) {
-        tradersData = await tradersRes.json();
-        setTraders(tradersData);
-      }
-      
-      if (pendingRes.ok) {
-        pendingData = await pendingRes.json();
-        setPendingDocuments(pendingData);
-      }
-      
-      if (statsRes.ok) {
-        const statsData = await statsRes.json();
-        setDocumentStats({
-          ...statsData,
-          approved: statsData.approved || Math.max(0, (statsData.total || 0) - statsData.pending - statsData.expired),
-          total: statsData.total || (statsData.pending + statsData.expired + (statsData.approved || 0))
-        });
-      }
-      
-      if (activityRes.ok) {
-        const activityData = await activityRes.json();
-        setActivityFeed(activityData.logs || []);
-      }
-    } catch (error) {
-      console.error('Failed to fetch data:', error);
+  const { data: markets = [], isLoading: marketsLoading, isError: marketsError } = useQuery<Market[]>({
+    queryKey: ['/api/markets', organiserId],
+    queryFn: async () => {
+      const res = await fetch(`/api/markets?organiserId=${organiserId}`);
+      if (!res.ok) throw new Error('Failed to fetch markets');
+      return res.json();
+    },
+    enabled: !!organiserId,
+    ...dashboardQueryOpts,
+  });
+
+  const { data: traders = [], isLoading: tradersLoading, isError: tradersError } = useQuery<Trader[]>({
+    queryKey: ['/api/traders'],
+    queryFn: async () => {
+      const res = await fetch('/api/traders');
+      if (!res.ok) throw new Error('Failed to fetch traders');
+      return res.json();
+    },
+    enabled: !!organiserId,
+    ...dashboardQueryOpts,
+  });
+
+  const { data: documentStats = { pending: 0, expired: 0, approved: 0, total: 0 }, isLoading: statsLoading, isError: statsError } = useQuery<DocumentStats>({
+    queryKey: ['/api/documents/stats'],
+    queryFn: async () => {
+      const res = await fetch('/api/documents/stats');
+      if (!res.ok) throw new Error('Failed to fetch document stats');
+      const statsData = await res.json();
+      return {
+        ...statsData,
+        approved: statsData.approved || Math.max(0, (statsData.total || 0) - statsData.pending - statsData.expired),
+        total: statsData.total || (statsData.pending + statsData.expired + (statsData.approved || 0))
+      };
+    },
+    enabled: !!organiserId,
+    ...dashboardQueryOpts,
+  });
+
+  const { data: pendingDocuments = [], isError: pendingError } = useQuery<PendingDocument[]>({
+    queryKey: ['/api/documents/pending'],
+    queryFn: async () => {
+      const res = await fetch('/api/documents/pending');
+      if (!res.ok) throw new Error('Failed to fetch pending documents');
+      return res.json();
+    },
+    enabled: !!organiserId,
+    ...dashboardQueryOpts,
+  });
+
+  const { data: calendarEvents = [], isError: calendarError } = useQuery<{ id: string; title: string; startDate: string; endDate: string; recurrenceType: string }[]>({
+    queryKey: ['/api/calendar-events'],
+    queryFn: async () => {
+      const res = await fetch('/api/calendar-events');
+      if (!res.ok) throw new Error('Failed to fetch calendar events');
+      return res.json();
+    },
+    enabled: !!organiserId,
+    ...dashboardQueryOpts,
+  });
+
+  const { data: activityFeed = [], isError: activityError } = useQuery<ActivityLog[]>({
+    queryKey: ['/api/activity-logs', 8],
+    queryFn: async () => {
+      const res = await fetch('/api/activity-logs?limit=8');
+      if (!res.ok) throw new Error('Failed to fetch activity logs');
+      const data = await res.json();
+      return data.logs || [];
+    },
+    enabled: !!organiserId,
+    ...dashboardQueryOpts,
+  });
+
+  const isLoading = marketsLoading || tradersLoading || statsLoading;
+  const hasError = marketsError || tradersError || statsError || pendingError || calendarError || activityError;
+
+  useEffect(() => {
+    if (hasError) {
       toast({ variant: "destructive", title: "Error", description: "Failed to load dashboard data. Please try again." });
-    } finally {
-      setIsLoading(false);
     }
-  };
+  }, [hasError, toast]);
 
   const totalTraders = traders.length;
   const upcomingEvents = markets.filter(m => m.status === 'upcoming').length;
