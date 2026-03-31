@@ -97,6 +97,7 @@ export default function DailySummaryPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/summary-data`] });
+      toast({ title: "Summary Saved", description: "Daily summary has been saved successfully." });
     },
     onError: (error: Error) => {
       toast({ title: "Error", description: error.message, variant: "destructive" });

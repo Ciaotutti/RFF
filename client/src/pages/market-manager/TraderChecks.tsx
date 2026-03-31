@@ -350,36 +350,36 @@ export default function TraderChecks() {
     e.stopPropagation();
     const ci = checkInMap.get(traderId);
     const trader = traderList.find(t => t.traderId === traderId);
+    const onSuccess = () => toast({ title: "Signed In", description: `${trader?.name} is now checked in` });
     if (ci) {
-      updateCheckInMutation.mutate({ checkInId: ci.id, status: "checked-in" });
+      updateCheckInMutation.mutate({ checkInId: ci.id, status: "checked-in" }, { onSuccess });
     } else {
-      createCheckInMutation.mutate({ traderId, status: "checked-in" });
+      createCheckInMutation.mutate({ traderId, status: "checked-in" }, { onSuccess });
     }
-    toast({ title: "Signed In", description: `${trader?.name} is now checked in` });
   };
 
   const handleLate = (traderId: string, e: React.MouseEvent) => {
     e.stopPropagation();
     const ci = checkInMap.get(traderId);
     const trader = traderList.find(t => t.traderId === traderId);
+    const onSuccess = () => toast({ title: "Marked Late", description: `${trader?.name} checked in late` });
     if (ci) {
-      updateCheckInMutation.mutate({ checkInId: ci.id, status: "late", notes: "Late arrival" });
+      updateCheckInMutation.mutate({ checkInId: ci.id, status: "late", notes: "Late arrival" }, { onSuccess });
     } else {
-      createCheckInMutation.mutate({ traderId, status: "late", notes: "Late arrival" });
+      createCheckInMutation.mutate({ traderId, status: "late", notes: "Late arrival" }, { onSuccess });
     }
-    toast({ title: "Marked Late", description: `${trader?.name} checked in late` });
   };
 
   const handleNoShow = (traderId: string, e: React.MouseEvent) => {
     e.stopPropagation();
     const ci = checkInMap.get(traderId);
     const trader = traderList.find(t => t.traderId === traderId);
+    const onSuccess = () => toast({ title: "No Show", description: `${trader?.name} marked as no show`, variant: "destructive" });
     if (ci) {
-      updateCheckInMutation.mutate({ checkInId: ci.id, status: "no-show" });
+      updateCheckInMutation.mutate({ checkInId: ci.id, status: "no-show" }, { onSuccess });
     } else {
-      createCheckInMutation.mutate({ traderId, status: "no-show" });
+      createCheckInMutation.mutate({ traderId, status: "no-show" }, { onSuccess });
     }
-    toast({ title: "No Show", description: `${trader?.name} marked as no show`, variant: "destructive" });
   };
 
   const handleUndoCheckIn = (trader: TraderListItem, e: React.MouseEvent) => {

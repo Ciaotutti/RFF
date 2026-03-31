@@ -502,18 +502,27 @@ export default function SiteChecklist() {
         const templateRes = await fetch(`/api/site-checks-template${catQs}`);
         if (templateRes.ok) {
           const tmpl = await templateRes.json();
+          const needsOpeningFallback = !tmpl.openingTemplate && marketCategoryId;
+          const needsClosingFallback = !tmpl.closingTemplate && marketCategoryId;
+
           if (tmpl.openingTemplate) {
             setOpeningCheckItems(templateToCheckItems(tmpl.openingTemplate));
-          } else if (marketCategoryId) {
-            const fallbackRes = await fetch("/api/site-checks-template");
-            if (fallbackRes.ok) {
-              const fallback = await fallbackRes.json();
-              if (fallback.openingTemplate) setOpeningCheckItems(templateToCheckItems(fallback.openingTemplate));
-              if (fallback.closingTemplate) setClosingCheckItems(templateToCheckItems(fallback.closingTemplate));
-            }
           }
           if (tmpl.closingTemplate) {
             setClosingCheckItems(templateToCheckItems(tmpl.closingTemplate));
+          }
+
+          if (needsOpeningFallback || needsClosingFallback) {
+            const fallbackRes = await fetch("/api/site-checks-template");
+            if (fallbackRes.ok) {
+              const fallback = await fallbackRes.json();
+              if (needsOpeningFallback && fallback.openingTemplate) {
+                setOpeningCheckItems(templateToCheckItems(fallback.openingTemplate));
+              }
+              if (needsClosingFallback && fallback.closingTemplate) {
+                setClosingCheckItems(templateToCheckItems(fallback.closingTemplate));
+              }
+            }
           }
         }
 
