@@ -7,7 +7,7 @@ import { z } from "zod";
 import { sanitizeObject, validateParams, idParamsSchema, tokenParamsSchema } from "../validation";
 import { hashToken } from "../utils/tokenHash";
 import { sendStaffInviteEmail, sendTraderInviteEmail } from "../resend";
-import { createAuth0User, getAuth0UserByEmail, extractAuth0ErrorMessage, deleteAuth0User } from "../auth0Management";
+import { createAuth0User, getAuth0UserByEmail, extractAuth0ErrorMessage, deleteAuth0User, updateAuth0UserPassword } from "../auth0Management";
 import { logActivity } from "./shared";
 
 export function registerStaffMemberRoutes(app: Express): void {
@@ -245,19 +245,14 @@ export function registerStaffMemberRoutes(app: Express): void {
           try {
             const existing = await getAuth0UserByEmail(staff.email);
             if (existing) {
-              await deleteAuth0User(existing.user_id);
-              const retryResult = await createAuth0User({
-                email: staff.email,
-                password,
-                name: profileFields.name || staff.name,
-              });
-              auth0UserId = retryResult.user_id;
+              await updateAuth0UserPassword(existing.user_id, password);
+              auth0UserId = existing.user_id;
             } else {
               return res.status(409).json({ error: "An account with this email already exists but could not be found. Please contact support." });
             }
           } catch (retryError: any) {
-            console.error("Failed to recreate Auth0 user after deleting existing account:", retryError);
-            const friendlyMessage = extractAuth0ErrorMessage(retryError) || "Failed to create your account. Please try again.";
+            console.error("Failed to update existing Auth0 user's password:", retryError);
+            const friendlyMessage = extractAuth0ErrorMessage(retryError) || "Failed to set your password. It may not meet the required complexity rules. Please try a stronger password.";
             return res.status(400).json({ error: friendlyMessage });
           }
         } else {
