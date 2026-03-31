@@ -10,9 +10,9 @@ export function registerNotificationRoutes(app: Express): void {
   app.get("/api/push/vapid-key", (_req, res) => {
     const vapidKey = process.env.VAPID_PUBLIC_KEY;
     if (!vapidKey) {
-      return res.status(503).json({ error: "Push notifications not configured" });
+      return res.json({ configured: false });
     }
-    res.json({ publicKey: vapidKey });
+    res.json({ configured: true, publicKey: vapidKey });
   });
 
   app.post("/api/push/subscribe", requiresAuth, async (req, res) => {
