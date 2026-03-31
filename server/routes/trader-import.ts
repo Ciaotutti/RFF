@@ -6,6 +6,54 @@ import { sanitizeString } from "../validation";
 import { hashToken } from "../utils/tokenHash";
 import { sendTraderInviteEmail } from "../resend";
 import multer from "multer";
+import type { PrimaryTag } from "@shared/tagConstants";
+
+function inferPrimaryTag(category: string): PrimaryTag | null {
+  if (!category) return null;
+  const lower = category.toLowerCase().trim();
+
+  const exactMap: Record<string, PrimaryTag> = {
+    produce: "produce",
+    food: "food",
+    "street food": "food",
+    crafts: "crafts",
+    craft: "crafts",
+  };
+  if (exactMap[lower]) return exactMap[lower];
+
+  const produceKeywords = [
+    "fruit", "veg", "meat", "poultry", "seafood", "fish", "dairy", "egg",
+    "bakery", "bread", "grain", "drink", "juice", "coffee", "honey", "jam",
+    "sauce", "spice", "pantry", "sweet", "dessert", "organic", "artisan",
+    "grower", "producer", "alcohol", "beer", "wine", "spirits",
+  ];
+  const foodKeywords = [
+    "burger", "sandwich", "bbq", "grill", "pizza", "flatbread", "taco",
+    "wrap", "burrito", "noodle", "pasta", "rice", "curry", "salad",
+    "vegan", "plant-based", "smoothie", "cocktail", "food truck",
+    "pop-up", "street food", "kitchen", "catering",
+  ];
+  const craftsKeywords = [
+    "art", "paint", "illustrat", "photo", "sculpt", "jewel", "resin",
+    "bead", "metal", "clay", "textile", "weav", "knit", "crochet",
+    "embroid", "quilt", "ceramic", "wood", "glass", "candle",
+    "apparel", "leather", "hat", "bag", "bath", "body", "plant",
+    "vintage", "handmade",
+  ];
+
+  const score = (keywords: string[]) =>
+    keywords.filter((k) => lower.includes(k)).length;
+
+  const scores: [PrimaryTag, number][] = [
+    ["produce", score(produceKeywords)],
+    ["food", score(foodKeywords)],
+    ["crafts", score(craftsKeywords)],
+  ];
+  scores.sort((a, b) => b[1] - a[1]);
+  if (scores[0][1] > 0) return scores[0][0];
+
+  return null;
+}
 
 const importUpload = multer({
   storage: multer.memoryStorage(),
@@ -289,12 +337,16 @@ export function registerTraderImportRoutes(app: Express): void {
             continue;
           }
 
+          const categoryText = sanitizeString(row.category || "General");
+          const inferredTag = inferPrimaryTag(categoryText);
+
           const trader = await storage.createTrader({
             businessName: sanitizeString(row.businessName),
             contactName: sanitizeString(row.contactName || row.businessName),
             email,
             phone: sanitizeString(row.phone || ""),
-            category: sanitizeString(row.category || "General"),
+            category: categoryText,
+            primaryTag: inferredTag || undefined,
             status: "pending",
             inviteStatus: "not_invited",
             markets: [],
