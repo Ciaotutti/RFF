@@ -278,20 +278,26 @@ export default function MarketManagerDashboard() {
             </Card>
           </Link>
 
-          <Link href={`${basePath}/opening`} className="block">
-            <Card className={`cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 text-white h-full ${openingComplete ? 'bg-green-700' : 'bg-green-600'}`} data-testid="card-quick-opening">
+          <Link href={`${basePath}/checklist`} className="block">
+            <Card className={`cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 text-white h-full ${openingComplete && closingComplete ? 'bg-green-700' : 'bg-green-600'}`} data-testid="card-quick-checklist">
               <CardContent className="p-6">
                 <div className="flex items-start justify-between">
                   <ClipboardList className="h-8 w-8 opacity-90 mb-3" />
-                  {openingComplete && (
-                    <span className="flex items-center gap-1 bg-white/25 rounded-full px-2 py-0.5 text-xs font-medium" data-testid="badge-opening-complete">
+                  {openingComplete && closingComplete && (
+                    <span className="flex items-center gap-1 bg-white/25 rounded-full px-2 py-0.5 text-xs font-medium" data-testid="badge-checklist-complete">
                       <CheckCircle2 className="h-3 w-3" /> Done
                     </span>
                   )}
                 </div>
-                <p className="font-semibold">Opening Checklists</p>
+                <p className="font-semibold">Checklist</p>
                 <p className="text-sm opacity-80 mt-1">
-                  {openingComplete ? "Completed" : "Start of day tasks"}
+                  {openingComplete && closingComplete
+                    ? "All complete"
+                    : openingComplete
+                      ? "Closing remaining"
+                      : closingComplete
+                        ? "Opening remaining"
+                        : "Opening & closing tasks"}
                 </p>
               </CardContent>
             </Card>
@@ -331,24 +337,6 @@ export default function MarketManagerDashboard() {
             </Card>
           </Link>
 
-          <Link href={`${basePath}/closing`} className="block">
-            <Card className={`cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 text-white h-full ${closingComplete ? 'bg-purple-700' : 'bg-purple-600'}`} data-testid="card-quick-closing">
-              <CardContent className="p-6">
-                <div className="flex items-start justify-between">
-                  <ClipboardCheck className="h-8 w-8 opacity-90 mb-3" />
-                  {closingComplete && (
-                    <span className="flex items-center gap-1 bg-white/25 rounded-full px-2 py-0.5 text-xs font-medium" data-testid="badge-closing-complete">
-                      <CheckCircle2 className="h-3 w-3" /> Done
-                    </span>
-                  )}
-                </div>
-                <p className="font-semibold">Closing Checklists</p>
-                <p className="text-sm opacity-80 mt-1">
-                  {closingComplete ? "Completed" : "End of day tasks"}
-                </p>
-              </CardContent>
-            </Card>
-          </Link>
 
           <Link href={`${basePath}/shift`} className="block">
             <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-teal-600 text-white h-full" data-testid="card-quick-shift">
