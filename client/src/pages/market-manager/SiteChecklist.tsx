@@ -29,11 +29,17 @@ import {
   Loader2,
   XCircle,
   ThumbsUp,
-  ThumbsDown
+  ThumbsDown,
+  Bomb,
+  Eye,
+  Wrench,
+  LogIn,
+  LogOut,
+  HardHat
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
-import type { Market, MarketChecklist } from "@shared/schema";
+import type { Market, MarketChecklist, BombCheck } from "@shared/schema";
 import {
   DEFAULT_OPENING_TEMPLATE,
   DEFAULT_CLOSING_TEMPLATE,
@@ -56,6 +62,13 @@ const CATEGORY_ICONS: Record<string, React.ElementType> = {
   Traders: Users,
   Security: Lock,
   Admin: ClipboardList,
+  "Sign In & Handover": LogIn,
+  "Stall & Site Inspection": Eye,
+  "Back of House & Equipment": Wrench,
+  "Safety & Security": Shield,
+  "Trader Departure": Users,
+  "Equipment & Safety": Wrench,
+  "Handover & Sign Out": LogOut,
 };
 
 function templateToCheckItems(
@@ -450,6 +463,10 @@ export default function SiteChecklist() {
   const [openingCheckItems, setOpeningCheckItems] = useState<CheckItem[]>(() => templateToCheckItems(DEFAULT_OPENING_TEMPLATE));
   const [closingCheckItems, setClosingCheckItems] = useState<CheckItem[]>(() => templateToCheckItems(DEFAULT_CLOSING_TEMPLATE));
 
+  const [bombChecksList, setBombChecksList] = useState<BombCheck[]>([]);
+  const [bombCheckNote, setBombCheckNote] = useState("");
+  const [isSavingBombCheck, setIsSavingBombCheck] = useState(false);
+
   const [market, setMarket] = useState<Market | null>(null);
   const [summaryData, setSummaryData] = useState({
     tradersAttended: 0,
@@ -465,10 +482,11 @@ export default function SiteChecklist() {
     const loadData = async () => {
       setLoading(true);
       try {
-        const [marketRes, summaryRes, checklistsRes] = await Promise.all([
+        const [marketRes, summaryRes, checklistsRes, bombChecksRes] = await Promise.all([
           fetch(`/api/markets/${marketId}`),
           fetch(`/api/markets/${marketId}/summary-data`),
           fetch(`/api/markets/${marketId}/checklists`),
+          fetch(`/api/markets/${marketId}/bomb-checks`),
         ]);
 
         let marketCategoryId: string | undefined;
@@ -530,6 +548,11 @@ export default function SiteChecklist() {
             setClosingNotes(saved.notes);
             setClosingGeneralNotes(saved.generalNotes);
           }
+        }
+
+        if (bombChecksRes.ok) {
+          const checks: BombCheck[] = await bombChecksRes.json();
+          setBombChecksList(checks);
         }
       } catch (error) {
         console.error("Error loading checklist data:", error);
@@ -697,6 +720,49 @@ export default function SiteChecklist() {
     }
   };
 
+  const generateHourlySlots = (): string[] => {
+    if (!market) return [];
+    const parseTime = (t: string) => {
+      const [h, m] = t.split(":").map(Number);
+      return h;
+    };
+    const start = parseTime(market.startTime || "07:00");
+    const end = parseTime(market.endTime || "19:00");
+    const slots: string[] = [];
+    for (let h = start; h <= end; h++) {
+      slots.push(`${String(h).padStart(2, "0")}:00`);
+    }
+    return slots;
+  };
+
+  const hourlySlots = generateHourlySlots();
+  const checkedHours = new Set(bombChecksList.map(c => c.checkHour));
+
+  const handleBombCheck = async (hour: string) => {
+    if (!marketId || checkedHours.has(hour)) return;
+    setIsSavingBombCheck(true);
+    try {
+      const res = await fetch(`/api/markets/${marketId}/bomb-checks`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          checkHour: hour,
+          checkedBy: user?.name || user?.email || "Market Manager",
+          note: bombCheckNote.trim() || undefined,
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to record bomb check");
+      const saved = await res.json();
+      setBombChecksList(prev => [...prev, saved]);
+      setBombCheckNote("");
+      toast({ title: "Bomb Check Recorded", description: `${hour} check completed` });
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to record bomb check", variant: "destructive" });
+    } finally {
+      setIsSavingBombCheck(false);
+    }
+  };
+
   const closingSummary = (
     <Card className="border shadow-sm">
       <CardHeader className="pb-2">
@@ -768,6 +834,115 @@ export default function SiteChecklist() {
           }}
           icon={Sun}
         />
+
+        {hourlySlots.length > 0 && (
+          <Collapsible>
+            <Card className="border-0 shadow-lg shadow-slate-200/50 bg-white/80 backdrop-blur overflow-hidden">
+              <CollapsibleTrigger asChild>
+                <div className="cursor-pointer bg-gradient-to-r from-red-500 to-orange-600 p-6 transition-all duration-200 hover:opacity-95" data-testid="trigger-bomb-checks">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-4 text-white">
+                      <Bomb className="h-8 w-8 text-white/80" />
+                      <div>
+                        <div className="flex items-center gap-3">
+                          <h2 className="text-xl font-bold">Hourly Bomb Checks</h2>
+                          <Badge className="bg-white/20 text-white border-0">
+                            {checkedHours.size === hourlySlots.length ? (
+                              <><CheckCircle2 className="h-3 w-3 mr-1" /> All Complete</>
+                            ) : (
+                              <><Clock className="h-3 w-3 mr-1" /> {checkedHours.size}/{hourlySlots.length}</>
+                            )}
+                          </Badge>
+                        </div>
+                        <p className="text-sm mt-1 text-red-100">
+                          Required hourly security sweep of all stalls
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-4">
+                      <div className="hidden sm:block w-32">
+                        <Progress value={Math.round((checkedHours.size / hourlySlots.length) * 100)} className="h-2 bg-white/20" />
+                        <p className="text-right text-white/80 text-xs mt-1">{Math.round((checkedHours.size / hourlySlots.length) * 100)}%</p>
+                      </div>
+                      <ChevronDown className="h-5 w-5 text-white transition-transform duration-200" />
+                    </div>
+                  </div>
+                </div>
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <div className="p-6 space-y-4">
+                  <div className="grid gap-3">
+                    {hourlySlots.map((hour) => {
+                      const check = bombChecksList.find(c => c.checkHour === hour);
+                      const isChecked = !!check;
+                      return (
+                        <div
+                          key={hour}
+                          className={`p-4 rounded-xl border-2 transition-all duration-200 ${
+                            isChecked ? "border-emerald-200 bg-emerald-50" : "border-slate-100 bg-white"
+                          }`}
+                          data-testid={`bomb-check-${hour}`}
+                        >
+                          <div className="flex items-center justify-between gap-4">
+                            <div className="flex items-center gap-3">
+                              <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm ${
+                                isChecked ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"
+                              }`}>
+                                {hour}
+                              </div>
+                              <div>
+                                <p className={`font-medium ${isChecked ? "text-emerald-700" : "text-slate-700"}`}>
+                                  {hour} Bomb Check
+                                </p>
+                                {isChecked && check && (
+                                  <p className="text-xs text-emerald-600">
+                                    Completed by {check.checkedBy || "Unknown"} at {new Date(check.checkedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                                    {check.note && <span className="ml-2 text-slate-500">— {check.note}</span>}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                            {isChecked ? (
+                              <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200">
+                                <CheckCircle2 className="h-3 w-3 mr-1" /> Done
+                              </Badge>
+                            ) : (
+                              <Button
+                                size="sm"
+                                className="gap-1.5 bg-red-600 hover:bg-red-700 text-white"
+                                onClick={() => handleBombCheck(hour)}
+                                disabled={isSavingBombCheck}
+                                data-testid={`button-bomb-check-${hour}`}
+                              >
+                                {isSavingBombCheck ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+                                Complete
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <Card className="border shadow-sm">
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm font-semibold">Add Note for Next Check</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <Textarea
+                        placeholder="Optional note to include with the next bomb check..."
+                        value={bombCheckNote}
+                        onChange={(e) => setBombCheckNote(e.target.value)}
+                        className="text-sm min-h-[60px] resize-none"
+                        data-testid="textarea-bomb-check-note"
+                      />
+                    </CardContent>
+                  </Card>
+                </div>
+              </CollapsibleContent>
+            </Card>
+          </Collapsible>
+        )}
 
         <ChecklistSection
           title="Closing Checks"

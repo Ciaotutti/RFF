@@ -3,7 +3,7 @@ import { storage } from "../storage";
 import { requireStaff } from "../auth";
 import {
   insertTraderCheckInSchema, insertMarketIncidentSchema, insertSiteDiaryEntrySchema,
-  insertMarketChecklistSchema, insertDailySummarySchema
+  insertMarketChecklistSchema, insertDailySummarySchema, insertBombCheckSchema
 } from "@shared/schema";
 import { sanitizeObject, validateParams, idParamsSchema, marketIdParamsSchema, marketIdAndTypeParamsSchema, marketIdAndIdParamsSchema } from "../validation";
 import { paginationSchema } from "./shared";
@@ -253,17 +253,44 @@ export function registerMarketManagerRoutes(app: Express): void {
     }
   });
 
+  app.get("/api/markets/:marketId/bomb-checks", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
+    try {
+      const checks = await storage.getBombChecksByMarketId(req.params.marketId);
+      res.json(checks);
+    } catch (error) {
+      console.error("Error fetching bomb checks:", error);
+      res.status(500).json({ error: "Failed to fetch bomb checks" });
+    }
+  });
+
+  app.post("/api/markets/:marketId/bomb-checks", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
+    try {
+      const validatedData = insertBombCheckSchema.parse({
+        ...req.body,
+        marketId: req.params.marketId,
+      });
+      const check = await storage.createBombCheck(validatedData);
+      res.status(201).json(check);
+    } catch (error: any) {
+      console.error("Error creating bomb check:", error);
+      if (error.name === "ZodError") return res.status(400).json({ error: "Invalid data", details: error.errors });
+      if (error.code === "23505") return res.status(409).json({ error: "This hour has already been checked" });
+      res.status(400).json({ error: "Failed to record bomb check" });
+    }
+  });
+
   app.get("/api/markets/:marketId/summary-data", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
     try {
       const marketId = req.params.marketId;
-      const [market, checkIns, incidents, diaryEntries, checklists, existingSummary, shiftSignIns] = await Promise.all([
+      const [market, checkIns, incidents, diaryEntries, checklists, existingSummary, shiftSignIns, bombChecksList] = await Promise.all([
         storage.getMarketById(marketId),
         storage.getCheckInsByMarketId(marketId),
         storage.getIncidentsByMarketId(marketId),
         storage.getDiaryEntriesByMarketId(marketId),
         storage.getChecklistsByMarketId(marketId),
         storage.getDailySummaryByMarketId(marketId),
-        storage.getShiftSignInsByMarketId(marketId)
+        storage.getShiftSignInsByMarketId(marketId),
+        storage.getBombChecksByMarketId(marketId)
       ]);
       
       if (!market) {
@@ -310,7 +337,8 @@ export function registerMarketManagerRoutes(app: Express): void {
         diaryEntries,
         checklists,
         existingSummary,
-        shiftSignIns
+        shiftSignIns,
+        bombChecks: bombChecksList
       });
     } catch (error) {
       console.error("Error fetching summary data:", error);

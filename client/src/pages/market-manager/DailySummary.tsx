@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { apiRequest } from "@/lib/queryClient";
-import type { Market, MarketCategory, TraderCheckIn, MarketIncident, SiteDiaryEntry, MarketChecklist, DailySummary, Trader, ShiftSignIn } from "@shared/schema";
+import type { Market, MarketCategory, TraderCheckIn, MarketIncident, SiteDiaryEntry, MarketChecklist, DailySummary, Trader, ShiftSignIn, BombCheck } from "@shared/schema";
 
 interface CheckInWithTrader extends TraderCheckIn {
   trader: Trader | null;
@@ -51,6 +51,7 @@ interface SummaryData {
   checklists: MarketChecklist[];
   existingSummary: DailySummary | null;
   shiftSignIns: ShiftSignIn[];
+  bombChecks: BombCheck[];
 }
 
 export default function DailySummaryPage() {
@@ -180,7 +181,7 @@ export default function DailySummaryPage() {
     );
   }
 
-  const { market, category, checkIns, attendanceList = [], incidents, diaryEntries, checklists, existingSummary, shiftSignIns = [] } = summaryData;
+  const { market, category, checkIns, attendanceList = [], incidents, diaryEntries, checklists, existingSummary, shiftSignIns = [], bombChecks = [] } = summaryData;
 
   const attendance = attendanceList.length > 0 ? attendanceList : checkIns.map(c => ({
     traderId: c.traderId,
@@ -415,6 +416,9 @@ export default function DailySummaryPage() {
       drawInfoRow("  Completed At:", new Date(closingChecklist.completedAt).toLocaleTimeString());
     }
     
+    if (bombChecks.length > 0) {
+      drawInfoRow("Bomb Checks:", `${bombChecks.length} hourly checks completed`);
+    }
     if (temperature || weatherConditions) {
       y += 4;
       drawInfoRow("Weather:", `${temperature}${temperature && weatherConditions ? ", " : ""}${weatherConditions}`);
@@ -757,6 +761,14 @@ export default function DailySummaryPage() {
                       {closingChecklist?.completedAt ? "Complete" : "Pending"}
                     </Badge>
                   </div>
+                  {bombChecks.length > 0 && (
+                    <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30" data-testid="summary-bomb-checks">
+                      <span className="text-sm">Hourly Bomb Checks</span>
+                      <Badge className="bg-red-100 text-red-700 hover:bg-red-100">
+                        {bombChecks.length} completed
+                      </Badge>
+                    </div>
+                  )}
                 </div>
               </div>
 

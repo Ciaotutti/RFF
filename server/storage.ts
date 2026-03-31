@@ -60,6 +60,8 @@ import {
   type PushSubscription, type InsertPushSubscription,
   calendarEvents,
   type CalendarEvent, type InsertCalendarEvent,
+  bombChecks,
+  type BombCheck, type InsertBombCheck,
 } from "@shared/schema";
 import { db as defaultDb, getDb } from "./db";
 import { eq, or, ilike, sql, inArray, and, desc, lt, isNotNull, isNull, not, exists } from "drizzle-orm";
@@ -359,6 +361,10 @@ export interface IStorage {
     updatedBy?: string,
     categoryId?: string
   ): Promise<SiteChecksTemplate>;
+
+  // Bomb check operations
+  getBombChecksByMarketId(marketId: string): Promise<BombCheck[]>;
+  createBombCheck(data: InsertBombCheck): Promise<BombCheck>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2141,6 +2147,15 @@ export class DatabaseStorage implements IStorage {
         .returning();
       return created;
     }
+  }
+
+  async getBombChecksByMarketId(marketId: string): Promise<BombCheck[]> {
+    return await db().select().from(bombChecks).where(eq(bombChecks.marketId, marketId)).orderBy(bombChecks.checkHour);
+  }
+
+  async createBombCheck(data: InsertBombCheck): Promise<BombCheck> {
+    const [created] = await db().insert(bombChecks).values(data).returning();
+    return created;
   }
 }
 

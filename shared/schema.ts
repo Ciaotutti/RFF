@@ -1754,5 +1754,30 @@ export const insertSiteChecksTemplateSchema = createInsertSchema(siteChecksTempl
 export type InsertSiteChecksTemplate = z.infer<typeof insertSiteChecksTemplateSchema>;
 export type SiteChecksTemplate = typeof siteChecksTemplate.$inferSelect;
 
+// Hourly bomb checks table
+export const bombChecks = pgTable("bomb_checks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  marketId: varchar("market_id").notNull().references(() => markets.id, { onDelete: "cascade" }),
+  checkHour: text("check_hour").notNull(),
+  checkedBy: text("checked_by"),
+  checkedAt: timestamp("checked_at").notNull().defaultNow(),
+  note: text("note"),
+}, (table) => [
+  index("bomb_checks_market_id_idx").on(table.marketId),
+  uniqueIndex("bomb_checks_market_hour_idx").on(table.marketId, table.checkHour),
+]);
+
+export const insertBombCheckSchema = createInsertSchema(bombChecks, {
+  checkHour: z.string().max(10),
+  checkedBy: z.string().max(200).optional(),
+  note: z.string().max(2000).optional(),
+}).omit({
+  id: true,
+  checkedAt: true,
+});
+
+export type InsertBombCheck = z.infer<typeof insertBombCheckSchema>;
+export type BombCheck = typeof bombChecks.$inferSelect;
+
 // Re-export chat models for AI integration
 export * from "./models/chat";
