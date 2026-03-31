@@ -981,15 +981,6 @@ export default function OrganiserTraderDetail() {
       case "profile":
         return (
           <>
-        {!isEditingProfile && (
-          <div className="flex justify-end">
-            <Button variant="outline" size="sm" onClick={startEditingProfile} data-testid="button-edit-profile">
-              <Pencil className="h-4 w-4 mr-1" />
-              Edit Profile
-            </Button>
-          </div>
-        )}
-
         {isEditingProfile ? (
           <Card>
             <CardHeader>
@@ -2600,8 +2591,8 @@ export default function OrganiserTraderDetail() {
 
   return (
     <OrganiserLayout>
-      <div className="space-y-6 overflow-x-hidden">
-        <div className="flex flex-col gap-3">
+      <div className="overflow-x-hidden">
+        <div className="flex flex-col">
           <div className="flex items-center gap-4">
             <Link href="/organiser/traders">
               <Button variant="ghost" size="icon" aria-label="Go back">
@@ -2664,17 +2655,21 @@ export default function OrganiserTraderDetail() {
               </div>
             </div>
           </div>
-          <div className="flex flex-col sm:flex-row gap-2">
+          <div className="flex flex-col sm:flex-row gap-2 mt-3">
             <Button variant="outline" size="sm" onClick={() => setBookingSummaryDialogOpen(true)} data-testid="button-send-booking-summary">
               <Calendar className="mr-2 h-4 w-4" /> Send Booking Summary
             </Button>
             <Button variant="outline" size="sm" onClick={openMessageDialog} data-testid="button-message-trader">
               <Mail className="mr-2 h-4 w-4" /> Message Trader
             </Button>
+            {!isEditingProfile && (
+              <Button variant="outline" size="sm" onClick={startEditingProfile} data-testid="button-edit-profile">
+                <Pencil className="h-4 w-4 mr-1" />
+                Edit Profile
+              </Button>
+            )}
           </div>
-        </div>
-
-        <Card className="px-4 py-3 lg:hidden">
+          <Card className="px-4 py-3 lg:hidden">
           <div className="grid grid-cols-4 gap-2 items-center text-center">
             <div data-testid="badge-primary-tag-wrapper">
               {trader.primaryTag ? (
@@ -2724,6 +2719,7 @@ export default function OrganiserTraderDetail() {
             </div>
           </div>
         </Card>
+        </div>
 
         <div className="lg:hidden">
           <Tabs value={activeDetailTab} onValueChange={setActiveDetailTab}>
