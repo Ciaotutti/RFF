@@ -632,6 +632,7 @@ export default function TraderChecks() {
                     <Card
                       key={trader.traderId}
                       className={`cursor-pointer hover:bg-accent/50 transition-colors ${
+                        traderNoItemsMap.has(trader.traderId) ? "bg-red-50 border-red-200" :
                         isSignedIn ? "bg-green-50 border-green-200" :
                         hasOpenIssues ? "border-red-300" : hasEscalatedIssues ? "border-orange-300" : ""
                       }`}
@@ -712,24 +713,11 @@ export default function TraderChecks() {
 
                           {traderNoItemsMap.has(trader.traderId) && (
                             <div className="w-full mt-1">
-                              <div className="flex items-center gap-1 flex-wrap">
+                              <div className="flex items-center gap-1" data-testid={`failed-count-${trader.traderId}`}>
                                 <XCircle className="h-3 w-3 text-red-500 flex-shrink-0" />
-                                <span className="text-xs font-medium text-red-700">Failed:</span>
-                                {traderNoItemsMap.get(trader.traderId)!.slice(0, 3).map((item, idx) => (
-                                  <Badge
-                                    key={idx}
-                                    variant="outline"
-                                    className="text-[10px] px-1.5 py-0 h-5 border-red-200 text-red-600 bg-red-50 max-w-[200px] truncate"
-                                    data-testid={`badge-no-item-${trader.traderId}-${idx}`}
-                                  >
-                                    {item.label.length > 40 ? item.label.substring(0, 40) + "…" : item.label}
-                                  </Badge>
-                                ))}
-                                {traderNoItemsMap.get(trader.traderId)!.length > 3 && (
-                                  <span className="text-[10px] text-red-500 font-medium">
-                                    +{traderNoItemsMap.get(trader.traderId)!.length - 3} more
-                                  </span>
-                                )}
+                                <span className="text-xs font-medium text-red-700">
+                                  {traderNoItemsMap.get(trader.traderId)!.length} Failed
+                                </span>
                               </div>
                             </div>
                           )}
