@@ -5,7 +5,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Calendar as CalendarIcon, MapPin, Users, Plus, MoreHorizontal, Loader2, FileText, CheckCircle2, Copy, X, Radio, XCircle, Lock, AlertTriangle, MessageSquare, Send, Upload, Download, Trash2, Map } from "lucide-react";
+import { Calendar as CalendarIcon, MapPin, Users, Plus, MoreHorizontal, Loader2, FileText, CheckCircle2, Copy, X, Radio, XCircle, Lock, AlertTriangle, MessageSquare, Send, Upload, Download, Trash2, Map, ChevronDown, ChevronRight, Clock, History, FolderOpen } from "lucide-react";
 import { Link, useSearch, useLocation } from "wouter";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
@@ -80,6 +80,9 @@ export default function OrganiserEvents() {
   const [marketCategories, setMarketCategories] = useState<MarketCategory[]>([]);
   const [dailySummaries, setDailySummaries] = useState<Record<string, DailySummary>>({});
   const [isLoading, setIsLoading] = useState(true);
+  const [expandedMarkets, setExpandedMarkets] = useState<Set<string>>(new Set());
+  const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set());
+  const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set());
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("");
@@ -793,6 +796,95 @@ export default function OrganiserEvents() {
     const matchesStatus = !statusFilter || effectiveStatus === statusFilter;
     return matchesCategory && matchesStatus;
   });
+
+  const parseMarketDate = (dateStr: string): Date => {
+    const parsed = new Date(dateStr + 'T00:00:00');
+    return isNaN(parsed.getTime()) ? new Date(0) : parsed;
+  };
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const isPastMarket = (market: Market): boolean => {
+    const status = getEffectiveStatus(market);
+    if (status === 'completed' || status === 'cancelled') return true;
+    const endDate = market.endDate || market.date;
+    const d = parseMarketDate(endDate);
+    return d < today;
+  };
+
+  const liveMarkets = filteredMarkets
+    .filter(m => !isPastMarket(m) && getEffectiveStatus(m) === 'live')
+    .sort((a, b) => parseMarketDate(a.date).getTime() - parseMarketDate(b.date).getTime());
+
+  const upcomingMarkets = filteredMarkets
+    .filter(m => !isPastMarket(m) && getEffectiveStatus(m) !== 'live')
+    .sort((a, b) => parseMarketDate(a.date).getTime() - parseMarketDate(b.date).getTime());
+
+  const pastMarkets = filteredMarkets
+    .filter(m => isPastMarket(m))
+    .sort((a, b) => parseMarketDate(b.date).getTime() - parseMarketDate(a.date).getTime());
+
+  const toggleSection = (section: string) => {
+    setExpandedSections(prev => {
+      const next = new Set(prev);
+      if (next.has(section)) {
+        next.delete(section);
+      } else {
+        next.add(section);
+      }
+      return next;
+    });
+  };
+
+  const toggleCategory = (categoryKey: string) => {
+    setExpandedCategories(prev => {
+      const next = new Set(prev);
+      if (next.has(categoryKey)) {
+        next.delete(categoryKey);
+      } else {
+        next.add(categoryKey);
+      }
+      return next;
+    });
+  };
+
+  const groupByCategory = (marketsList: Market[]) => {
+    const groups: { categoryId: string; categoryName: string; markets: Market[] }[] = [];
+    const grouped = new Map<string, Market[]>();
+    
+    for (const market of marketsList) {
+      const catId = market.categoryId || 'uncategorised';
+      if (!grouped.has(catId)) {
+        grouped.set(catId, []);
+      }
+      grouped.get(catId)!.push(market);
+    }
+
+    for (const [catId, catMarkets] of grouped) {
+      const category = marketCategories.find(c => c.id === catId);
+      groups.push({
+        categoryId: catId,
+        categoryName: category?.name || 'Uncategorised',
+        markets: catMarkets,
+      });
+    }
+
+    groups.sort((a, b) => a.categoryName.localeCompare(b.categoryName));
+    return groups;
+  };
+
+  const toggleExpanded = (marketId: string) => {
+    setExpandedMarkets(prev => {
+      const next = new Set(prev);
+      if (next.has(marketId)) {
+        next.delete(marketId);
+      } else {
+        next.add(marketId);
+      }
+      return next;
+    });
+  };
   
   const activeCategory = categoryFilter 
     ? marketCategories.find(c => c.id === categoryFilter) 
@@ -1012,105 +1104,181 @@ export default function OrganiserEvents() {
             </CardContent>
           </Card>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredMarkets.map((market) => (
-              <Card key={market.id} className="group hover:shadow-md transition-all border-l-4 border-l-primary/50">
-                <CardHeader className="pb-3">
-                  <div className="flex justify-between items-start">
-                    {getStatusBadge(getEffectiveStatus(market))}
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-8 w-8 -mr-2 -mt-2">
-                          <MoreHorizontal className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem>Edit Event</DropdownMenuItem>
-                        <DropdownMenuItem>Manage Bookings</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => openRepeatDialog(market)}>
-                          <Copy className="mr-2 h-4 w-4" />
-                          Repeat Event
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleDownloadFloorplan(market)} data-testid={`button-download-floorplan-${market.id}`}>
-                          <Download className="mr-2 h-4 w-4" />
-                          Download Floorplan
-                        </DropdownMenuItem>
-                        <DropdownMenuItem className="text-destructive" onClick={() => openCancelDialog(market)} data-testid={`button-cancel-event-${market.id}`}>
-                          <XCircle className="mr-2 h-4 w-4" />
-                          Cancel Event
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
-                  <CardTitle className="text-xl group-hover:text-primary transition-colors">{market.name}</CardTitle>
-                  <CardDescription className="flex items-center gap-1 mt-1">
-                    <MapPin className="h-3 w-3" /> {market.location}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    <div className="flex items-center gap-2 text-sm">
-                      <CalendarIcon className="h-4 w-4 text-muted-foreground" />
-                      <span className="font-medium">{formatDateRange(market.date, market.endDate)}</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <span>{market.startTime} - {market.endTime}</span>
-                    </div>
-                    
-                    <div className="space-y-2">
-                      <div className="flex justify-between text-sm">
-                        <span className="text-muted-foreground flex items-center gap-1">
-                          <Users className="h-3 w-3" /> Capacity
-                        </span>
-                        <span className="font-medium">{market.capacity} stalls</span>
-                      </div>
-                    </div>
+          <div className="space-y-3">
+            {[
+              { sectionId: 'live', label: 'Live', icon: Radio, sectionData: liveMarkets, badgeClass: 'bg-emerald-100 text-emerald-700 border-emerald-300' },
+              { sectionId: 'upcoming', label: 'Upcoming', icon: CalendarIcon, sectionData: upcomingMarkets, badgeClass: 'bg-blue-100 text-blue-700 border-blue-300' },
+              { sectionId: 'previous', label: 'Previous Markets', icon: History, sectionData: pastMarkets, badgeClass: 'bg-gray-100 text-gray-600 border-gray-300' },
+            ].map((section) => (
+              <div key={section.sectionId}>
+                <button
+                  type="button"
+                  className="w-full flex items-center justify-center gap-2 py-3 px-5 rounded-full border border-border/50 bg-card/60 backdrop-blur-sm hover:bg-card/90 hover:shadow-sm transition-all text-sm font-medium text-foreground/80 hover:text-foreground"
+                  onClick={() => toggleSection(section.sectionId)}
+                  data-testid={`button-toggle-section-${section.sectionId}`}
+                >
+                  <section.icon className="mr-2 h-4 w-4" />
+                  {section.label}
+                  <Badge variant="outline" className={`${section.badgeClass} rounded-full text-xs`}>
+                    {section.sectionData.length}
+                  </Badge>
+                  {expandedSections.has(section.sectionId) ? (
+                    <ChevronDown className="h-4 w-4 ml-1 text-muted-foreground" />
+                  ) : (
+                    <ChevronRight className="h-4 w-4 ml-1 text-muted-foreground" />
+                  )}
+                </button>
 
-                    {dailySummaries[market.id] && (
-                      <div className="pt-2 border-t">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2 text-sm text-green-600">
-                            <CheckCircle2 className="h-4 w-4" />
-                            <span>Summary submitted</span>
-                          </div>
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            className="gap-1 text-xs"
-                            onClick={() => setSelectedSummary({ market, summary: dailySummaries[market.id] })}
-                            data-testid={`button-view-summary-${market.id}`}
+                {expandedSections.has(section.sectionId) && section.sectionData.length > 0 && (
+                  <div className="space-y-2 mt-2 pl-3">
+                    {groupByCategory(section.sectionData).map((group) => {
+                      const catKey = `${section.sectionId}-${group.categoryId}`;
+                      const isCatExpanded = expandedCategories.has(catKey);
+                      return (
+                        <div key={catKey}>
+                          <button
+                            type="button"
+                            className="w-full flex items-center gap-2 py-2 px-3 rounded-lg text-left hover:bg-muted/40 transition-colors text-sm"
+                            onClick={() => toggleCategory(catKey)}
+                            data-testid={`button-toggle-category-${catKey}`}
                           >
-                            <FileText className="h-3 w-3" />
-                            View
-                          </Button>
-                        </div>
-                      </div>
-                    )}
+                            {isCatExpanded ? (
+                              <ChevronDown className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                            ) : (
+                              <ChevronRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                            )}
+                            <FolderOpen className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                            <span className="font-medium text-foreground/80">{group.categoryName}</span>
+                            <Badge variant="outline" className="ml-1 rounded-full text-xs bg-muted/50 text-muted-foreground border-border/50">
+                              {group.markets.length}
+                            </Badge>
+                          </button>
 
-                    <div className="pt-2 flex gap-2">
-                      <Button variant="outline" size="sm" className="w-full" onClick={() => setFloorplanMarket(market)} data-testid={`button-floorplan-${market.id}`}>
-                        <Map className="mr-1 h-3 w-3" /> Floorplan
-                      </Button>
-                      <Link href={`/organiser/market/${market.id}`} className="w-full">
-                        <Button size="sm" className="w-full">Manage</Button>
-                      </Link>
-                    </div>
+                          {isCatExpanded && (
+                            <div className="space-y-1.5 mt-1 pl-4">
+                              {group.markets.map((market) => {
+                                const isExpanded = expandedMarkets.has(market.id);
+                                return (
+                                  <div key={market.id} className={`border rounded-lg bg-card overflow-hidden ${section.sectionId === 'previous' ? 'opacity-75 hover:opacity-100 transition-opacity' : ''}`} data-testid={`market-row-${market.id}`}>
+                                    <button
+                                      type="button"
+                                      className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-muted/50 transition-colors"
+                                      onClick={() => toggleExpanded(market.id)}
+                                      data-testid={`button-toggle-market-${market.id}`}
+                                    >
+                                      {isExpanded ? (
+                                        <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
+                                      ) : (
+                                        <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+                                      )}
+                                      <div className="flex-1 flex items-center gap-3 min-w-0 flex-wrap">
+                                        <span className="font-medium truncate">{market.name}</span>
+                                        <span className="text-sm text-muted-foreground flex items-center gap-1 shrink-0">
+                                          <CalendarIcon className="h-3 w-3" />
+                                          {formatDateRange(market.date, market.endDate)}
+                                        </span>
+                                        <span className="text-sm text-muted-foreground flex items-center gap-1 shrink-0">
+                                          <MapPin className="h-3 w-3" />
+                                          <span className="truncate max-w-[200px]">{market.location}</span>
+                                        </span>
+                                      </div>
+                                      <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
+                                        {getStatusBadge(getEffectiveStatus(market))}
+                                      </div>
+                                    </button>
+
+                                    {isExpanded && (
+                                      <div className="px-4 pb-4 pt-1 border-t bg-muted/20">
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+                                          <div className="space-y-2">
+                                            <div className="flex items-center gap-2 text-sm">
+                                              <Clock className="h-4 w-4 text-muted-foreground" />
+                                              <span>{market.startTime} - {market.endTime}</span>
+                                            </div>
+                                            <div className="flex items-center gap-2 text-sm">
+                                              <Users className="h-4 w-4 text-muted-foreground" />
+                                              <span>{market.capacity} stalls</span>
+                                            </div>
+                                          </div>
+                                          <div className="space-y-2">
+                                            {dailySummaries[market.id] && (
+                                              <div className="flex items-center gap-2">
+                                                <div className="flex items-center gap-1 text-sm text-green-600">
+                                                  <CheckCircle2 className="h-4 w-4" />
+                                                  <span>Summary submitted</span>
+                                                </div>
+                                                <Button
+                                                  variant="ghost"
+                                                  size="sm"
+                                                  className="gap-1 text-xs h-7"
+                                                  onClick={() => setSelectedSummary({ market, summary: dailySummaries[market.id] })}
+                                                  data-testid={`button-view-summary-${market.id}`}
+                                                >
+                                                  <FileText className="h-3 w-3" />
+                                                  View
+                                                </Button>
+                                              </div>
+                                            )}
+                                          </div>
+                                        </div>
+                                        <div className="flex items-center gap-2 flex-wrap">
+                                          <Button variant="outline" size="sm" onClick={() => setFloorplanMarket(market)} data-testid={`button-floorplan-${market.id}`}>
+                                            <Map className="mr-1 h-3 w-3" /> Floorplan
+                                          </Button>
+                                          <Link href={`/organiser/market/${market.id}`}>
+                                            <Button size="sm" data-testid={`button-manage-${market.id}`}>Manage</Button>
+                                          </Link>
+                                          <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                              <Button variant="ghost" size="icon" className="h-8 w-8 ml-auto" data-testid={`button-actions-${market.id}`}>
+                                                <MoreHorizontal className="h-4 w-4" />
+                                              </Button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent align="end">
+                                              <DropdownMenuItem data-testid={`action-edit-${market.id}`}>Edit Event</DropdownMenuItem>
+                                              <DropdownMenuItem data-testid={`action-bookings-${market.id}`}>Manage Bookings</DropdownMenuItem>
+                                              <DropdownMenuItem onClick={() => openRepeatDialog(market)} data-testid={`action-repeat-${market.id}`}>
+                                                <Copy className="mr-2 h-4 w-4" />
+                                                Repeat Event
+                                              </DropdownMenuItem>
+                                              <DropdownMenuItem onClick={() => handleDownloadFloorplan(market)} data-testid={`button-download-floorplan-${market.id}`}>
+                                                <Download className="mr-2 h-4 w-4" />
+                                                Download Floorplan
+                                              </DropdownMenuItem>
+                                              <DropdownMenuItem className="text-destructive" onClick={() => openCancelDialog(market)} data-testid={`button-cancel-event-${market.id}`}>
+                                                <XCircle className="mr-2 h-4 w-4" />
+                                                Cancel Event
+                                              </DropdownMenuItem>
+                                            </DropdownMenuContent>
+                                          </DropdownMenu>
+                                        </div>
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
-                </CardContent>
-              </Card>
-            ))}
-            
-            <Button 
-              variant="ghost" 
-              className="h-full min-h-[250px] p-0 border-2 border-dashed border-muted-foreground/20 rounded-xl hover:border-primary/50 hover:bg-muted/10 transition-all"
-              onClick={() => setIsCreateOpen(true)}
-            >
-              <div className="flex flex-col items-center justify-center gap-3 w-full h-full">
-                <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center">
-                  <Plus className="h-6 w-6" />
-                </div>
-                <span className="font-medium text-muted-foreground">Add New Market Location</span>
+                )}
+
+                {expandedSections.has(section.sectionId) && section.sectionData.length === 0 && (
+                  <p className="text-sm text-muted-foreground py-3 px-4">No {section.label.toLowerCase()} events.</p>
+                )}
               </div>
+            ))}
+
+            <Button 
+              variant="outline" 
+              className="w-full py-3 border-dashed border-2 border-muted-foreground/20 hover:border-primary/50 hover:bg-muted/10 transition-all"
+              onClick={() => setIsCreateOpen(true)}
+              data-testid="button-add-new-market"
+            >
+              <Plus className="mr-2 h-4 w-4" />
+              Add New Market Location
             </Button>
           </div>
         )}
