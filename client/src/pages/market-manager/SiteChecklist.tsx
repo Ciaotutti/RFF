@@ -483,7 +483,7 @@ export default function SiteChecklist() {
       setLoading(true);
       try {
         const marketRes = await fetch(`/api/markets/${marketId}`);
-        let marketData: any = null;
+        let marketData: Market | null = null;
         let marketCategoryId: string | undefined;
         if (marketRes.ok) {
           marketData = await marketRes.json();
