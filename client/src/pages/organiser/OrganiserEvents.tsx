@@ -668,13 +668,27 @@ export default function OrganiserEvents() {
       current.setDate(current.getDate() + 1);
     }
 
-    return weekOrder.map(key => {
+    const groups: { startDate: string; endDate: string | undefined }[] = [];
+
+    for (const key of weekOrder) {
       const days = weekMap.get(key)!;
-      return {
-        startDate: formatDateStr(days[0]),
-        endDate: days.length > 1 ? formatDateStr(days[days.length - 1]) : undefined,
-      };
-    });
+      let runStart = 0;
+      for (let i = 1; i <= days.length; i++) {
+        const prevDay = days[i - 1].getDay();
+        const currDay = i < days.length ? days[i].getDay() : -1;
+        const isConsecutive = currDay === (prevDay === 6 ? 0 : prevDay + 1);
+        if (!isConsecutive) {
+          const run = days.slice(runStart, i);
+          groups.push({
+            startDate: formatDateStr(run[0]),
+            endDate: run.length > 1 ? formatDateStr(run[run.length - 1]) : undefined,
+          });
+          runStart = i;
+        }
+      }
+    }
+
+    return groups;
   };
 
   const handleRepeatEvent = async () => {
@@ -743,7 +757,7 @@ export default function OrganiserEvents() {
         setSeriesProgress({ current: i + 1, total: groups.length, succeeded, failed });
       }
 
-      setMarkets([...markets, ...newMarkets]);
+      setMarkets(prev => [...prev, ...newMarkets]);
       setRepeatDialogOpen(false);
       setMarketToRepeat(null);
       setRepeatStartDate("");
@@ -1934,11 +1948,11 @@ export default function OrganiserEvents() {
                           <Checkbox
                             checked={seriesDays.includes(day.value)}
                             onCheckedChange={(checked) => {
-                              if (checked) {
-                                setSeriesDays([...seriesDays, day.value]);
-                              } else {
-                                setSeriesDays(seriesDays.filter(d => d !== day.value));
-                              }
+                              setSeriesDays(prev =>
+                                checked
+                                  ? [...new Set([...prev, day.value])].sort((a, b) => a - b)
+                                  : prev.filter(d => d !== day.value)
+                              );
                             }}
                             disabled={isSubmitting}
                             data-testid={`checkbox-day-${day.label.toLowerCase()}`}
