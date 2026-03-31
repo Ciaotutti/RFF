@@ -421,7 +421,7 @@ export function registerMarketRoutes(app: Express): void {
       const cancelSchema = z.object({
         password: z.string().min(1).max(128),
         reason: z.string().max(2000).optional(),
-        sendMessage: z.boolean().optional(),
+        sendMessage: z.preprocess((v) => v === null ? undefined : v, z.boolean().optional()),
         messageContent: z.string().max(5000).optional(),
       });
       const { password, reason, sendMessage, messageContent } = cancelSchema.parse(req.body);
@@ -462,32 +462,36 @@ export function registerMarketRoutes(app: Express): void {
           const subject = `Event Cancelled: ${market.name}`;
 
           for (const traderId of acceptedTraderIds) {
-            const thread = await storage.createConversationThread({ traderId, subject });
-            await storage.createConversationMessage({
-              threadId: thread.id,
-              senderType: 'organiser',
-              senderName: null,
-              content: messageContent,
-            });
-            await storage.updateThreadLastMessage(thread.id);
-            await storage.incrementThreadUnread(thread.id, 'trader');
+            try {
+              const thread = await storage.createConversationThread({ traderId, subject });
+              await storage.createConversationMessage({
+                threadId: thread.id,
+                senderType: 'organiser',
+                senderName: null,
+                content: messageContent,
+              });
+              await storage.updateThreadLastMessage(thread.id);
+              await storage.incrementThreadUnread(thread.id, 'trader');
 
-            await storage.createTraderNotification({
-              traderId,
-              type: "cancellation_alert",
-              title: "Event Cancelled",
-              content: `${market.name} has been cancelled`,
-              relatedId: thread.id,
-              isRead: false,
-            });
+              await storage.createTraderNotification({
+                traderId,
+                type: "cancellation_alert",
+                title: "Event Cancelled",
+                content: `${market.name} has been cancelled`,
+                relatedId: thread.id,
+                isRead: false,
+              });
 
-            io.to(`trader_${traderId}`).emit("conversation:updated", { threadId: thread.id, traderId });
-            io.to(`trader_${traderId}`).emit("notifications:updated", { type: "trader", traderId });
+              io.to(`trader_${traderId}`).emit("conversation:updated", { threadId: thread.id, traderId });
+              io.to(`trader_${traderId}`).emit("notifications:updated", { type: "trader", traderId });
+            } catch (traderErr) {
+              console.error(`Failed to send cancellation notification to trader ${traderId}:`, traderErr);
+            }
           }
         }
       }
 
-      res.json(market);
+      res.json(withAutoStatus(market));
     } catch (error) {
       console.error("Error cancelling market:", error);
       res.status(500).json({ error: "Failed to cancel event" });
