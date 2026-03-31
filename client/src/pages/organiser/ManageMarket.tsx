@@ -448,7 +448,29 @@ export default function ManageMarket() {
                   <CardContent className="space-y-4">
                     <div className="space-y-2">
                       <Label>Total Stalls</Label>
-                      <Input type="number" defaultValue={market.capacity} />
+                      <Input
+                        type="number"
+                        defaultValue={market.capacity}
+                        data-testid="input-manage-capacity"
+                        onBlur={(e) => {
+                          const val = e.target.value;
+                          if (val && val !== market.capacity) {
+                            fetch(`/api/markets/${id}`, {
+                              method: 'PATCH',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ capacity: val })
+                            }).then(res => {
+                              if (!res.ok) throw new Error("Failed to update");
+                              return res.json();
+                            }).then(updated => {
+                              setMarket(updated);
+                              toast({ title: "Capacity updated" });
+                            }).catch(() => {
+                              toast({ title: "Failed to update capacity", variant: "destructive" });
+                            });
+                          }
+                        }}
+                      />
                     </div>
                     
                     <div className="pt-2">
