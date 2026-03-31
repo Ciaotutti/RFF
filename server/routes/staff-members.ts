@@ -242,10 +242,28 @@ export function registerStaffMemberRoutes(app: Express): void {
         console.error("Failed to create Auth0 user:", auth0Error);
         const message = auth0Error?.message || "Failed to create account";
         if (message.includes("already exists")) {
-          return res.status(409).json({ error: "An account with this email already exists. Please sign in instead." });
+          try {
+            const existing = await getAuth0UserByEmail(staff.email);
+            if (existing) {
+              await deleteAuth0User(existing.user_id);
+              const retryResult = await createAuth0User({
+                email: staff.email,
+                password,
+                name: profileFields.name || staff.name,
+              });
+              auth0UserId = retryResult.user_id;
+            } else {
+              return res.status(409).json({ error: "An account with this email already exists but could not be found. Please contact support." });
+            }
+          } catch (retryError: any) {
+            console.error("Failed to recreate Auth0 user after deleting existing account:", retryError);
+            const friendlyMessage = extractAuth0ErrorMessage(retryError) || "Failed to create your account. Please try again.";
+            return res.status(400).json({ error: friendlyMessage });
+          }
+        } else {
+          const friendlyMessage = extractAuth0ErrorMessage(auth0Error) || "Failed to create your account. Please try again.";
+          return res.status(400).json({ error: friendlyMessage });
         }
-        const friendlyMessage = extractAuth0ErrorMessage(auth0Error) || "Failed to create your account. Please try again.";
-        return res.status(400).json({ error: friendlyMessage });
       }
 
       const updated = await storage.updateStaffMember(staff.id, {
@@ -314,11 +332,23 @@ export function registerStaffMemberRoutes(app: Express): void {
         console.error("Failed to create Auth0 user for trader:", auth0Error);
         const message = auth0Error?.message || "Failed to create account";
         if (message.includes("already exists")) {
-          const existing = await getAuth0UserByEmail(trader.email);
-          if (existing) {
-            auth0UserId = existing.user_id;
-          } else {
-            return res.status(409).json({ error: "An account with this email already exists. Please sign in instead." });
+          try {
+            const existing = await getAuth0UserByEmail(trader.email);
+            if (existing) {
+              await deleteAuth0User(existing.user_id);
+              const retryResult = await createAuth0User({
+                email: trader.email,
+                password,
+                name: trader.contactName,
+              });
+              auth0UserId = retryResult.user_id;
+            } else {
+              return res.status(409).json({ error: "An account with this email already exists but could not be found. Please contact support." });
+            }
+          } catch (retryError: any) {
+            console.error("Failed to recreate Auth0 user after deleting existing account:", retryError);
+            const friendlyMessage = extractAuth0ErrorMessage(retryError) || "Failed to create your account. Please try again.";
+            return res.status(400).json({ error: friendlyMessage });
           }
         } else {
           const friendlyMessage = extractAuth0ErrorMessage(auth0Error) || "Failed to create your account. Please try again.";
