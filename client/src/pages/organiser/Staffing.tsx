@@ -10,7 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { 
   UserPlus, Copy, Search, Trash2, Eye, Users, Shield, 
-  CheckCircle2, Clock, Mail, Phone, MapPin, UserCheck
+  CheckCircle2, Clock, Mail, Phone, MapPin, UserCheck, Store
 } from "lucide-react";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -256,7 +256,7 @@ export default function Staffing() {
           </Dialog>
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-4 gap-2">
           <div className="flex items-center gap-2 bg-muted/50 rounded-lg px-3 py-2 border">
             <div className="h-8 w-8 rounded-md bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
               <Users className="h-4 w-4" />
@@ -273,6 +273,15 @@ export default function Staffing() {
             <div>
               <p className="text-lg font-bold leading-tight" data-testid="text-organiser-count">{organisers.length}</p>
               <p className="text-xs text-muted-foreground">Organisers</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 bg-muted/50 rounded-lg px-3 py-2 border">
+            <div className="h-8 w-8 rounded-md bg-purple-100 text-purple-600 flex items-center justify-center shrink-0">
+              <Store className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="text-lg font-bold leading-tight" data-testid="text-market-manager-count">{marketManagers.length}</p>
+              <p className="text-xs text-muted-foreground">Market Managers</p>
             </div>
           </div>
           <div className="flex items-center gap-2 bg-muted/50 rounded-lg px-3 py-2 border">
