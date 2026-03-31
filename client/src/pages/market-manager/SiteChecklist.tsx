@@ -482,19 +482,21 @@ export default function SiteChecklist() {
     const loadData = async () => {
       setLoading(true);
       try {
-        const [marketRes, summaryRes, checklistsRes, bombChecksRes] = await Promise.all([
-          fetch(`/api/markets/${marketId}`),
-          fetch(`/api/markets/${marketId}/summary-data`),
-          fetch(`/api/markets/${marketId}/checklists`),
-          fetch(`/api/markets/${marketId}/bomb-checks?date=${new Date().toISOString().split("T")[0]}`),
-        ]);
-
+        const marketRes = await fetch(`/api/markets/${marketId}`);
+        let marketData: any = null;
         let marketCategoryId: string | undefined;
         if (marketRes.ok) {
-          const marketData = await marketRes.json();
+          marketData = await marketRes.json();
           setMarket(marketData);
           marketCategoryId = marketData.categoryId || undefined;
         }
+
+        const marketDate = marketData?.date || new Date().toISOString().split("T")[0];
+        const [summaryRes, checklistsRes, bombChecksRes] = await Promise.all([
+          fetch(`/api/markets/${marketId}/summary-data`),
+          fetch(`/api/markets/${marketId}/checklists`),
+          fetch(`/api/markets/${marketId}/bomb-checks?date=${marketDate}`),
+        ]);
 
         const catQs = marketCategoryId ? `?categoryId=${marketCategoryId}` : "";
         const templateRes = await fetch(`/api/site-checks-template${catQs}`);
