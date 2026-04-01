@@ -210,8 +210,10 @@ export default function OrganiserDashboard() {
       const date = new Date(currentDate);
       date.setDate(currentDate.getDate() + i);
       const dayMarkets = markets.filter(m => {
-        const marketDate = new Date(m.date);
-        return marketDate.toDateString() === date.toDateString();
+        const dateStr = date.toISOString().split('T')[0];
+        const marketStart = m.date;
+        const marketEnd = m.endDate || m.date;
+        return dateStr >= marketStart && dateStr <= marketEnd;
       });
       const dayCalEvents = getCalendarEventsForDate(date);
       days.push({
@@ -246,8 +248,10 @@ export default function OrganiserDashboard() {
     for (let day = 1; day <= lastDay.getDate(); day++) {
       const date = new Date(year, month, day);
       const dayMarkets = markets.filter(m => {
-        const marketDate = new Date(m.date);
-        return marketDate.toDateString() === date.toDateString();
+        const dateStr = date.toISOString().split('T')[0];
+        const marketStart = m.date;
+        const marketEnd = m.endDate || m.date;
+        return dateStr >= marketStart && dateStr <= marketEnd;
       });
       const dayCalEvents = getCalendarEventsForDate(date);
       days.push({
