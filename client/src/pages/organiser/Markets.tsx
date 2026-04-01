@@ -101,6 +101,7 @@ function DocumentUploadButton({
         }}
       />
       {currentFileName && currentFileUrl ? (
+        currentFileUrl.startsWith('/objects/') ? (
         <div className="flex items-center gap-2 bg-muted/50 rounded-md p-2">
           <FileText className="h-4 w-4 text-primary shrink-0" />
           <a
@@ -134,6 +135,24 @@ function DocumentUploadButton({
             {isDeleting ? <Loader2 className="h-3 w-3 animate-spin" /> : <Trash2 className="h-3 w-3" />}
           </Button>
         </div>
+        ) : (
+        <div className="flex items-center gap-2 bg-destructive/10 rounded-md p-2">
+          <AlertTriangle className="h-4 w-4 text-destructive shrink-0" />
+          <span className="text-xs text-destructive flex-1" data-testid={`text-reupload-${documentType}-${marketId}`}>
+            This document needs to be re-uploaded
+          </span>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-6 w-6 shrink-0"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={isUploading}
+            data-testid={`button-replace-${documentType}-${marketId}`}
+          >
+            {isUploading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />}
+          </Button>
+        </div>
+        )
       ) : (
         <Button
           variant="outline"

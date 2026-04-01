@@ -36,7 +36,14 @@ export async function uploadBuffer(
     resumable: false,
   });
 
-  return `/objects/uploads/${objectId}`;
+  const storedPath = `/objects/uploads/${objectId}`;
+  const exists = await objectExists(storedPath);
+  if (!exists) {
+    console.error(`[objectStorage] Post-upload verification failed: file not found at ${storedPath}`);
+    throw new Error("Upload verification failed: file was not stored successfully");
+  }
+
+  return storedPath;
 }
 
 export async function downloadToBuffer(objectPath: string): Promise<{ buffer: Buffer; contentType: string }> {

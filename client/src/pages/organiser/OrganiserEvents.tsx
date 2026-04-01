@@ -2046,6 +2046,28 @@ export default function OrganiserEvents() {
                 );
               }
               if (category.floorplanUrl && category.floorplanFileName) {
+                if (!category.floorplanUrl.startsWith('/objects/')) {
+                  return (
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-3 bg-destructive/10 rounded-lg p-4">
+                        <AlertTriangle className="h-8 w-8 text-destructive shrink-0" />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium" data-testid="text-floorplan-unavailable">Document unavailable</p>
+                          <p className="text-xs text-destructive">This floorplan needs to be re-uploaded</p>
+                        </div>
+                      </div>
+                      <Button
+                        className="w-full"
+                        onClick={() => floorplanFileRef.current?.click()}
+                        disabled={isFloorplanUploading}
+                        data-testid="button-reupload-floorplan"
+                      >
+                        {isFloorplanUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                        Re-upload Floorplan
+                      </Button>
+                    </div>
+                  );
+                }
                 return (
                   <div className="space-y-4">
                     <div className="flex items-center gap-3 bg-muted/50 rounded-lg p-4">

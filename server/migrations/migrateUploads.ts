@@ -8,94 +8,119 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
 export async function migrateUploadsToObjectStorage(db: NodePgDatabase<typeof schema>) {
   const uploadsDir = path.join(process.cwd(), "uploads");
-  if (!fs.existsSync(uploadsDir)) {
-    return;
-  }
+  const uploadsExist = fs.existsSync(uploadsDir);
 
-  const compDocs = await db.select().from(complianceDocuments).where(like(complianceDocuments.fileUrl, "/uploads/%"));
-  const mktDocsCheck = await db.select().from(marketDocuments).where(like(marketDocuments.fileUrl, "/uploads/%"));
-  if (compDocs.length === 0 && mktDocsCheck.length === 0) {
-    return;
-  }
+  if (uploadsExist) {
+    const compDocs = await db.select().from(complianceDocuments).where(like(complianceDocuments.fileUrl, "/uploads/%"));
+    const mktDocsCheck = await db.select().from(marketDocuments).where(like(marketDocuments.fileUrl, "/uploads/%"));
 
-  console.log("[migration] Found legacy /uploads/ references, migrating to Object Storage...");
-  let migratedCount = 0;
-  let errorCount = 0;
-  for (const doc of compDocs) {
-    try {
-      const filename = path.basename(doc.fileUrl);
-      const filePath = path.join(uploadsDir, filename);
-      if (!fs.existsSync(filePath)) {
-        console.warn(`[migration] File not found for compliance doc ${doc.id}: ${filePath}`);
-        continue;
-      }
-      const buffer = fs.readFileSync(filePath);
-      const contentType = getContentType(filename);
-      const newUrl = await uploadBuffer(buffer, filename, contentType);
-      await db.update(complianceDocuments).set({ fileUrl: newUrl }).where(eq(complianceDocuments.id, doc.id));
-      migratedCount++;
-    } catch (err) {
-      console.error(`[migration] Failed to migrate compliance doc ${doc.id}:`, err);
-      errorCount++;
-    }
-  }
-
-  for (const doc of mktDocsCheck) {
-    try {
-      const filename = path.basename(doc.fileUrl);
-      const filePath = path.join(uploadsDir, filename);
-      if (!fs.existsSync(filePath)) {
-        console.warn(`[migration] File not found for market doc ${doc.id}: ${filePath}`);
-        continue;
-      }
-      const buffer = fs.readFileSync(filePath);
-      const contentType = getContentType(filename);
-      const newUrl = await uploadBuffer(buffer, filename, contentType);
-      await db.update(marketDocuments).set({ fileUrl: newUrl }).where(eq(marketDocuments.id, doc.id));
-      migratedCount++;
-    } catch (err) {
-      console.error(`[migration] Failed to migrate market doc ${doc.id}:`, err);
-      errorCount++;
-    }
-  }
-
-  const categories = await db.select().from(marketCategories);
-  for (const cat of categories) {
-    try {
-      let newManualUrl: string | undefined;
-      let newConductUrl: string | undefined;
-
-      if (cat.marketManualUrl?.startsWith("/uploads/")) {
-        const filename = path.basename(cat.marketManualUrl);
-        const filePath = path.join(uploadsDir, filename);
-        if (fs.existsSync(filePath)) {
+    if (compDocs.length > 0 || mktDocsCheck.length > 0) {
+      console.log("[migration] Found legacy /uploads/ references, migrating to Object Storage...");
+      let migratedCount = 0;
+      let errorCount = 0;
+      for (const doc of compDocs) {
+        try {
+          const filename = path.basename(doc.fileUrl);
+          const filePath = path.join(uploadsDir, filename);
+          if (!fs.existsSync(filePath)) {
+            console.warn(`[migration] File not found for compliance doc ${doc.id}: ${filePath}`);
+            continue;
+          }
           const buffer = fs.readFileSync(filePath);
-          newManualUrl = await uploadBuffer(buffer, filename, getContentType(filename));
+          const contentType = getContentType(filename);
+          const newUrl = await uploadBuffer(buffer, filename, contentType);
+          await db.update(complianceDocuments).set({ fileUrl: newUrl }).where(eq(complianceDocuments.id, doc.id));
           migratedCount++;
+        } catch (err) {
+          console.error(`[migration] Failed to migrate compliance doc ${doc.id}:`, err);
+          errorCount++;
         }
       }
-      if (cat.codeOfConductUrl?.startsWith("/uploads/")) {
-        const filename = path.basename(cat.codeOfConductUrl);
-        const filePath = path.join(uploadsDir, filename);
-        if (fs.existsSync(filePath)) {
+
+      for (const doc of mktDocsCheck) {
+        try {
+          const filename = path.basename(doc.fileUrl);
+          const filePath = path.join(uploadsDir, filename);
+          if (!fs.existsSync(filePath)) {
+            console.warn(`[migration] File not found for market doc ${doc.id}: ${filePath}`);
+            continue;
+          }
           const buffer = fs.readFileSync(filePath);
-          newConductUrl = await uploadBuffer(buffer, filename, getContentType(filename));
+          const contentType = getContentType(filename);
+          const newUrl = await uploadBuffer(buffer, filename, contentType);
+          await db.update(marketDocuments).set({ fileUrl: newUrl }).where(eq(marketDocuments.id, doc.id));
           migratedCount++;
+        } catch (err) {
+          console.error(`[migration] Failed to migrate market doc ${doc.id}:`, err);
+          errorCount++;
         }
       }
-      if (newManualUrl || newConductUrl) {
-        await db.update(marketCategories).set({
-          ...(newManualUrl ? { marketManualUrl: newManualUrl } : {}),
-          ...(newConductUrl ? { codeOfConductUrl: newConductUrl } : {}),
-        }).where(eq(marketCategories.id, cat.id));
+
+      const categories = await db.select().from(marketCategories);
+      for (const cat of categories) {
+        try {
+          let newManualUrl: string | undefined;
+          let newConductUrl: string | undefined;
+
+          if (cat.marketManualUrl?.startsWith("/uploads/")) {
+            const filename = path.basename(cat.marketManualUrl);
+            const filePath = path.join(uploadsDir, filename);
+            if (fs.existsSync(filePath)) {
+              const buffer = fs.readFileSync(filePath);
+              newManualUrl = await uploadBuffer(buffer, filename, getContentType(filename));
+              migratedCount++;
+            }
+          }
+          if (cat.codeOfConductUrl?.startsWith("/uploads/")) {
+            const filename = path.basename(cat.codeOfConductUrl);
+            const filePath = path.join(uploadsDir, filename);
+            if (fs.existsSync(filePath)) {
+              const buffer = fs.readFileSync(filePath);
+              newConductUrl = await uploadBuffer(buffer, filename, getContentType(filename));
+              migratedCount++;
+            }
+          }
+          if (newManualUrl || newConductUrl) {
+            await db.update(marketCategories).set({
+              ...(newManualUrl ? { marketManualUrl: newManualUrl } : {}),
+              ...(newConductUrl ? { codeOfConductUrl: newConductUrl } : {}),
+            }).where(eq(marketCategories.id, cat.id));
+          }
+        } catch (err) {
+          console.error(`[migration] Failed to migrate category ${cat.id}:`, err);
+          errorCount++;
+        }
       }
-    } catch (err) {
-      console.error(`[migration] Failed to migrate category ${cat.id}:`, err);
-      errorCount++;
+
+      console.log(`[migration] File migration complete: ${migratedCount} files migrated, ${errorCount} errors.`);
     }
   }
 
-  console.log(`[migration] File migration complete: ${migratedCount} files migrated, ${errorCount} errors.`);
+  const allCategories = await db.select().from(marketCategories);
+  let cleanedCount = 0;
+  for (const cat of allCategories) {
+    const updates: Record<string, null> = {};
+    if (cat.marketManualUrl && cat.marketManualUrl.startsWith("/uploads/")) {
+      updates.marketManualUrl = null;
+      updates.marketManualFileName = null;
+    }
+    if (cat.codeOfConductUrl && cat.codeOfConductUrl.startsWith("/uploads/")) {
+      updates.codeOfConductUrl = null;
+      updates.codeOfConductFileName = null;
+    }
+    if (cat.floorplanUrl && cat.floorplanUrl.startsWith("/uploads/")) {
+      updates.floorplanUrl = null;
+      updates.floorplanFileName = null;
+    }
+    if (Object.keys(updates).length > 0) {
+      await db.update(marketCategories).set(updates).where(eq(marketCategories.id, cat.id));
+      cleanedCount++;
+      console.log(`[migration] Cleared stale document URLs for category "${cat.name}" (${cat.id})`);
+    }
+  }
+  if (cleanedCount > 0) {
+    console.log(`[migration] Cleaned up stale document URLs in ${cleanedCount} market categories.`);
+  }
 }
 
 function getContentType(filename: string): string {

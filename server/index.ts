@@ -219,7 +219,17 @@ app.get('/objects/*', requiresAuth, rlsMiddleware, async (req, res) => {
     await streamToResponse(objectPath, res);
   } catch (error: any) {
     if (error?.code === 404) {
-      return res.status(404).json({ error: "File not found" });
+      return res.status(404).send(`
+        <!DOCTYPE html>
+        <html lang="en">
+        <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Document Not Found</title>
+        <style>body{font-family:system-ui,sans-serif;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;background:#f9fafb;color:#111827}
+        .container{text-align:center;max-width:400px;padding:2rem}.icon{font-size:3rem;margin-bottom:1rem}h1{font-size:1.25rem;margin-bottom:0.5rem}
+        p{color:#6b7280;font-size:0.875rem;line-height:1.5}a{color:#2563eb;text-decoration:none}a:hover{text-decoration:underline}</style></head>
+        <body><div class="container"><div class="icon">&#128196;</div><h1>Document Not Found</h1>
+        <p>This document is no longer available. It may need to be re-uploaded by an organiser.</p>
+        <p style="margin-top:1rem"><a href="javascript:history.back()">Go back</a></p></div></body></html>
+      `);
     }
     console.error("Error serving uploaded file:", error);
     res.status(500).json({ error: "Failed to serve file" });
