@@ -59,7 +59,7 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
     { icon: UserCheck, label: "Shift Sign In/Out", href: `${basePath}/shift` },
     { icon: ClipboardCheck, label: "Site Checklist", href: `${basePath}/checklist` },
     { icon: BookOpen, label: "Site Diary", href: `${basePath}/diary` },
-    { icon: Grid3X3, label: "Stall Map", href: `${basePath}/stall-map` },
+    // { icon: Grid3X3, label: "Stall Map", href: `${basePath}/stall-map` },
     { icon: MessageSquare, label: "Quick Comms", href: `${basePath}/comms` },
     { icon: FileText, label: "Daily Summary", href: `${basePath}/summary` },
     { icon: Shield, label: "Emergency", href: `${basePath}/emergency` },

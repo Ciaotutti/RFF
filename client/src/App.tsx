@@ -170,7 +170,7 @@ function Router() {
       <Route path="/market-manager/:marketId/closing">{(params) => <Redirect to={`/market-manager/${(params as any).marketId}/checklist`} />}</Route>
       <Route path="/market-manager/:marketId/traders">{(params) => <Redirect to={`/market-manager/${(params as any).marketId}/trader-checks`} />}</Route>
       <Route path="/market-manager/:marketId/diary">{(params) => <ProtectedRoute path="/market-manager/:marketId/diary" component={SiteDiary} {...params} />}</Route>
-      <Route path="/market-manager/:marketId/stall-map">{(params) => <ProtectedRoute path="/market-manager/:marketId/stall-map" component={MMStallMap} {...params} />}</Route>
+      <Route path="/market-manager/:marketId/stall-map">{(params) => <Redirect to={`/market-manager/${(params as any).marketId}`} />}</Route>
       <Route path="/market-manager/:marketId/comms">{(params) => <ProtectedRoute path="/market-manager/:marketId/comms" component={QuickComms} {...params} />}</Route>
       <Route path="/market-manager/:marketId/shift">{(params) => <ProtectedRoute path="/market-manager/:marketId/shift" component={ShiftSignInOut} {...params} />}</Route>
       <Route path="/market-manager/:marketId/summary">{(params) => <ProtectedRoute path="/market-manager/:marketId/summary" component={DailySummary} {...params} />}</Route>
