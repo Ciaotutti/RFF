@@ -115,6 +115,14 @@ export default function ManageMarket() {
   const [stallNumbers, setStallNumbers] = useState<Record<string, string>>({});
   const [eventStatus, setEventStatus] = useState<string>("");
   const [isSavingStatus, setIsSavingStatus] = useState(false);
+  const [isSavingMarketInfo, setIsSavingMarketInfo] = useState(false);
+  const [marketName, setMarketName] = useState<string>("");
+  const [marketDate, setMarketDate] = useState<string>("");
+  const [marketEndDate, setMarketEndDate] = useState<string>("");
+  const [marketStartTime, setMarketStartTime] = useState<string>("");
+  const [marketEndTime, setMarketEndTime] = useState<string>("");
+  const [marketLocation, setMarketLocation] = useState<string>("");
+  const [marketDescription, setMarketDescription] = useState<string>("");
   const [filters, setFilters] = useState<TraderFilters>({ ...emptyFilters });
   const [showFilters, setShowFilters] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -142,6 +150,13 @@ export default function ManageMarket() {
         setMarket(marketData);
         setCapacityValue(String(marketData.capacity || ''));
         setEventStatus(marketData.status || "upcoming");
+        setMarketName(marketData.name || "");
+        setMarketDate(marketData.date || "");
+        setMarketEndDate(marketData.endDate || "");
+        setMarketStartTime(marketData.startTime || "");
+        setMarketEndTime(marketData.endTime || "");
+        setMarketLocation(marketData.location || "");
+        setMarketDescription(marketData.description || "");
       }
       if (tradersRes.ok) {
         const tradersData = await tradersRes.json();
@@ -325,6 +340,63 @@ export default function ManageMarket() {
     }
   };
 
+  const handleSaveMarketInfo = async () => {
+    if (!id) return;
+
+    if (!marketName.trim() || !marketDate || !marketEndDate || !marketStartTime || !marketEndTime || !marketLocation.trim()) {
+      toast({
+        title: "Missing Fields",
+        description: "Please fill in all required fields (name, start date, end date, start time, end time, location).",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    setIsSavingMarketInfo(true);
+
+    try {
+      const response = await fetch(`/api/markets/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: marketName,
+          date: marketDate,
+          endDate: marketEndDate || undefined,
+          startTime: marketStartTime,
+          endTime: marketEndTime,
+          location: marketLocation,
+          description: marketDescription,
+        })
+      });
+
+      if (response.ok) {
+        const updatedMarket = await response.json();
+        setMarket(updatedMarket);
+        setMarketName(updatedMarket.name || "");
+        setMarketDate(updatedMarket.date || "");
+        setMarketEndDate(updatedMarket.endDate || "");
+        setMarketStartTime(updatedMarket.startTime || "");
+        setMarketEndTime(updatedMarket.endTime || "");
+        setMarketLocation(updatedMarket.location || "");
+        setMarketDescription(updatedMarket.description || "");
+        toast({
+          title: "Changes Saved",
+          description: "Market information has been updated."
+        });
+      } else {
+        throw new Error('Failed to save market info');
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to save changes. Please try again.",
+        variant: "destructive"
+      });
+    } finally {
+      setIsSavingMarketInfo(false);
+    }
+  };
+
   if (isLoading) {
     return (
       <OrganiserLayout>
@@ -374,8 +446,8 @@ export default function ManageMarket() {
             <Button variant="outline" className="text-destructive border-destructive/20 hover:bg-destructive/10 hover:text-destructive">
               <Trash2 className="mr-2 h-4 w-4" /> Cancel Event
             </Button>
-            <Button>
-              <Save className="mr-2 h-4 w-4" /> Save Changes
+            <Button onClick={handleSaveMarketInfo} disabled={isSavingMarketInfo}>
+              {isSavingMarketInfo ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />} Save Changes
             </Button>
           </div>
         </div>
@@ -404,38 +476,45 @@ export default function ManageMarket() {
                   <CardDescription>Basic details about this market event.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
+                  <div className="space-y-2">
+                    <Label>Event Name</Label>
+                    <Input data-testid="input-market-name" value={marketName} onChange={(e) => setMarketName(e.target.value)} />
+                  </div>
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label>Event Name</Label>
-                      <Input defaultValue={market.name} />
+                      <Label>Start Date</Label>
+                      <DatePicker data-testid="input-market-date" value={marketDate} onChange={(e) => setMarketDate(e.target.value)} required />
                     </div>
                     <div className="space-y-2">
-                      <Label>Date</Label>
-                      <DatePicker defaultValue="2024-06-15" />
+                      <Label>End Date</Label>
+                      <DatePicker data-testid="input-market-end-date" value={marketEndDate} onChange={(e) => setMarketEndDate(e.target.value)} required />
                     </div>
                   </div>
                   
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label>Start Time</Label>
-                      <Input type="time" defaultValue="09:00" />
+                      <Input data-testid="input-market-start-time" type="time" value={marketStartTime} onChange={(e) => setMarketStartTime(e.target.value)} />
                     </div>
                     <div className="space-y-2">
                       <Label>End Time</Label>
-                      <Input type="time" defaultValue="17:00" />
+                      <Input data-testid="input-market-end-time" type="time" value={marketEndTime} onChange={(e) => setMarketEndTime(e.target.value)} />
                     </div>
                   </div>
 
                   <div className="space-y-2">
                     <Label>Location / Address</Label>
-                    <Input defaultValue={market.location} />
+                    <Input data-testid="input-market-location" value={marketLocation} onChange={(e) => setMarketLocation(e.target.value)} />
                   </div>
 
                   <div className="space-y-2">
                     <Label>Description / Bio</Label>
                     <Textarea 
+                      data-testid="input-market-description"
                       className="min-h-[120px]" 
-                      defaultValue="Join us for a wonderful day of fresh local produce, artisan crafts, and delicious street food. Bring the whole family!" 
+                      value={marketDescription}
+                      onChange={(e) => setMarketDescription(e.target.value)}
                     />
                     <p className="text-xs text-muted-foreground">This description will be visible to traders and on the public page.</p>
                   </div>

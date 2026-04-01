@@ -325,6 +325,7 @@ export const markets = pgTable("markets", {
   organiserId: varchar("organiser_id").notNull(),
   categoryId: varchar("category_id").references(() => marketCategories.id, { onDelete: "set null" }),
   name: text("name").notNull(),
+  description: text("description"),
   location: text("location").notNull(),
   date: text("date").notNull(), // Start date (kept for backwards compatibility)
   endDate: text("end_date"), // End date for multi-day events (optional)
@@ -349,6 +350,7 @@ export const markets = pgTable("markets", {
 
 export const insertMarketSchema = createInsertSchema(markets, {
   name: z.string().min(1).max(200),
+  description: z.string().max(5000).optional(),
   location: z.string().min(1).max(500),
   date: z.string().max(50),
   endDate: z.string().max(50).optional(),
