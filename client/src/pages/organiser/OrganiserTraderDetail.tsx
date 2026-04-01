@@ -276,8 +276,12 @@ export default function OrganiserTraderDetail() {
       }
       if (checkInsRes.ok) {
         const checkInsData = await checkInsRes.json();
-        const attended = checkInsData.filter((c: { status: string }) => c.status === 'checked-in').length;
-        setMarketsAttended(attended);
+        const attendedCategoryIds = new Set(
+          checkInsData
+            .filter((c: { status: string; categoryId?: string | null; marketId: string }) => c.status === 'checked-in')
+            .map((c: { categoryId?: string | null; marketId: string }) => c.categoryId || c.marketId)
+        );
+        setMarketsAttended(attendedCategoryIds.size);
       }
       if (documentsRes.ok) {
         const documentsData = await documentsRes.json();

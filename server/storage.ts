@@ -173,7 +173,7 @@ export interface IStorage {
   
   // Trader check-in operations
   getCheckInsByMarketId(marketId: string): Promise<TraderCheckIn[]>;
-  getCheckInsByTraderId(traderId: string): Promise<TraderCheckIn[]>;
+  getCheckInsByTraderId(traderId: string): Promise<(TraderCheckIn & { categoryId: string | null })[]>;
   createCheckIn(checkIn: InsertTraderCheckIn): Promise<TraderCheckIn>;
   updateCheckIn(id: string, checkIn: Partial<InsertTraderCheckIn>): Promise<TraderCheckIn | undefined>;
   
@@ -1026,8 +1026,22 @@ export class DatabaseStorage implements IStorage {
     return await db().select().from(traderCheckIns).where(eq(traderCheckIns.marketId, marketId));
   }
 
-  async getCheckInsByTraderId(traderId: string): Promise<TraderCheckIn[]> {
-    return await db().select().from(traderCheckIns).where(eq(traderCheckIns.traderId, traderId));
+  async getCheckInsByTraderId(traderId: string): Promise<(TraderCheckIn & { categoryId: string | null })[]> {
+    const rows = await db()
+      .select({
+        id: traderCheckIns.id,
+        marketId: traderCheckIns.marketId,
+        traderId: traderCheckIns.traderId,
+        stallNumber: traderCheckIns.stallNumber,
+        checkedInAt: traderCheckIns.checkedInAt,
+        status: traderCheckIns.status,
+        notes: traderCheckIns.notes,
+        categoryId: markets.categoryId,
+      })
+      .from(traderCheckIns)
+      .leftJoin(markets, eq(traderCheckIns.marketId, markets.id))
+      .where(eq(traderCheckIns.traderId, traderId));
+    return rows;
   }
 
   async createCheckIn(checkIn: InsertTraderCheckIn): Promise<TraderCheckIn> {

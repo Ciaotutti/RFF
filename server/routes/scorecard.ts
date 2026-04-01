@@ -172,12 +172,29 @@ export function registerScorecardRoutes(app: Express): void {
       const traderId = req.params.traderId;
 
       const checkIns = await storage.getCheckInsByTraderId(traderId);
-      const totalCheckIns = checkIns.length;
-      const onTime = checkIns.filter(c => c.status === "checked-in").length;
-      const late = checkIns.filter(c => c.status === "late").length;
-      const noShow = checkIns.filter(c => c.status === "no-show").length;
-      const attendanceRate = totalCheckIns > 0 ? ((onTime + late * 0.5) / totalCheckIns) * 100 : 0;
-      const punctualityRate = totalCheckIns > 0 ? (onTime / totalCheckIns) * 100 : 0;
+      const marketGroups = new Map<string, string[]>();
+      for (const c of checkIns) {
+        const groupKey = c.categoryId || c.marketId;
+        if (!marketGroups.has(groupKey)) {
+          marketGroups.set(groupKey, []);
+        }
+        marketGroups.get(groupKey)!.push(c.status);
+      }
+      const totalMarkets = marketGroups.size;
+      let onTime = 0;
+      let late = 0;
+      let noShow = 0;
+      for (const statuses of marketGroups.values()) {
+        if (statuses.includes("checked-in")) {
+          onTime++;
+        } else if (statuses.includes("late")) {
+          late++;
+        } else if (statuses.includes("no-show")) {
+          noShow++;
+        }
+      }
+      const attendanceRate = totalMarkets > 0 ? ((onTime + late * 0.5) / totalMarkets) * 100 : 0;
+      const punctualityRate = totalMarkets > 0 ? (onTime / totalMarkets) * 100 : 0;
 
       const docs = await storage.getDocumentsByTraderId(traderId);
       const totalDocs = docs.length;
@@ -194,7 +211,7 @@ export function registerScorecardRoutes(app: Express): void {
       const avgProduce = feedbackCount > 0 ? feedback.reduce((sum, f) => sum + (f.produceRating || 0), 0) / feedback.filter(f => f.produceRating).length || 0 : 0;
 
       const scores: number[] = [];
-      if (totalCheckIns > 0) scores.push(attendanceRate / 20);
+      if (totalMarkets > 0) scores.push(attendanceRate / 20);
       if (totalDocs > 0) scores.push(complianceRate / 20);
       if (feedback.filter(f => f.attitudeRating).length > 0) scores.push(avgAttitude);
       if (feedback.filter(f => f.presentationRating).length > 0) scores.push(avgPresentation);
@@ -205,7 +222,7 @@ export function registerScorecardRoutes(app: Express): void {
 
       res.json({
         attendance: {
-          total: totalCheckIns,
+          total: totalMarkets,
           onTime,
           late,
           noShow,
