@@ -153,13 +153,13 @@ export default function Dashboard() {
       const date = new Date(currentDate);
       date.setDate(currentDate.getDate() + i);
       const dayMarkets = marketsToShow.filter(m => {
-        const dateStr = date.toISOString().split('T')[0];
+        const dateStr = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
         const marketStart = m.date;
         const marketEnd = m.endDate || m.date;
         return dateStr >= marketStart && dateStr <= marketEnd;
       });
       const myDayMarkets = markets.filter(m => {
-        const dateStr = date.toISOString().split('T')[0];
+        const dateStr = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
         const marketStart = m.date;
         const marketEnd = m.endDate || m.date;
         return dateStr >= marketStart && dateStr <= marketEnd;
@@ -205,13 +205,13 @@ export default function Dashboard() {
     for (let day = 1; day <= lastDay.getDate(); day++) {
       const date = new Date(year, month, day);
       const dayMarkets = marketsToShow.filter(m => {
-        const dateStr = date.toISOString().split('T')[0];
+        const dateStr = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
         const marketStart = m.date;
         const marketEnd = m.endDate || m.date;
         return dateStr >= marketStart && dateStr <= marketEnd;
       });
       const myDayMarkets = markets.filter(m => {
-        const dateStr = date.toISOString().split('T')[0];
+        const dateStr = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
         const marketStart = m.date;
         const marketEnd = m.endDate || m.date;
         return dateStr >= marketStart && dateStr <= marketEnd;
