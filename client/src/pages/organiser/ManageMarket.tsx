@@ -113,8 +113,6 @@ export default function ManageMarket() {
   const [isUploading, setIsUploading] = useState(false);
   const [selectedTraders, setSelectedTraders] = useState<string[]>([]);
   const [stallNumbers, setStallNumbers] = useState<Record<string, string>>({});
-  const [eventStatus, setEventStatus] = useState<string>("");
-  const [isSavingStatus, setIsSavingStatus] = useState(false);
   const [isSavingMarketInfo, setIsSavingMarketInfo] = useState(false);
   const [marketName, setMarketName] = useState<string>("");
   const [marketDate, setMarketDate] = useState<string>("");
@@ -149,7 +147,6 @@ export default function ManageMarket() {
         const marketData = await marketRes.json();
         setMarket(marketData);
         setCapacityValue(String(marketData.capacity || ''));
-        setEventStatus(marketData.status || "upcoming");
         setMarketName(marketData.name || "");
         setMarketDate(marketData.date || "");
         setMarketEndDate(marketData.endDate || "");
@@ -305,38 +302,6 @@ export default function ManageMarket() {
       });
     } finally {
       setIsInviting(false);
-    }
-  };
-
-  const handleSaveStatus = async () => {
-    if (!id || !eventStatus) return;
-    setIsSavingStatus(true);
-    
-    try {
-      const response = await fetch(`/api/markets/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: eventStatus })
-      });
-      
-      if (response.ok) {
-        const updatedMarket = await response.json();
-        setMarket(updatedMarket);
-        toast({
-          title: "Status Updated",
-          description: `Event status changed to ${eventStatus}.`
-        });
-      } else {
-        throw new Error('Failed to update status');
-      }
-    } catch (error) {
-      toast({
-        title: "Error",
-        description: "Failed to save status. Please try again.",
-        variant: "destructive"
-      });
-    } finally {
-      setIsSavingStatus(false);
     }
   };
 
@@ -572,39 +537,6 @@ export default function ManageMarket() {
                   </CardContent>
                 </Card>
 
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Status</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="space-y-2">
-                      <Label>Event Status</Label>
-                      <Select value={eventStatus} onValueChange={setEventStatus}>
-                        <SelectTrigger data-testid="select-event-status">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="upcoming">Upcoming</SelectItem>
-                          <SelectItem value="active">Live Now</SelectItem>
-                          <SelectItem value="completed">Completed</SelectItem>
-                          <SelectItem value="cancelled">Cancelled</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <Button 
-                      onClick={handleSaveStatus} 
-                      disabled={isSavingStatus || eventStatus === market.status}
-                      className="w-full"
-                      data-testid="button-save-status"
-                    >
-                      {isSavingStatus ? (
-                        <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</>
-                      ) : (
-                        <><Save className="mr-2 h-4 w-4" /> Save Changes</>
-                      )}
-                    </Button>
-                  </CardContent>
-                </Card>
               </div>
             </div>
 
