@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { useParams } from "wouter";
+import { useParams, useLocation } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { jsPDF } from "jspdf";
 import MarketManagerLayout from "@/components/MarketManagerLayout";
@@ -23,7 +23,8 @@ import {
   Plus,
   X,
   Save,
-  Loader2
+  Loader2,
+  Check
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { apiRequest } from "@/lib/queryClient";
@@ -41,6 +42,13 @@ interface AttendanceEntry {
   checkedInAt: string | null;
 }
 
+interface SiblingMarket {
+  id: string;
+  date: string;
+  name: string;
+  hasSubmittedSummary: boolean;
+}
+
 interface SummaryData {
   market: Market;
   category: MarketCategory | null;
@@ -52,10 +60,12 @@ interface SummaryData {
   existingSummary: DailySummary | null;
   shiftSignIns: ShiftSignIn[];
   bombChecks: BombCheck[];
+  siblingMarkets: SiblingMarket[];
 }
 
 export default function DailySummaryPage() {
   const { marketId } = useParams<{ marketId: string }>();
+  const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   
@@ -84,8 +94,14 @@ export default function DailySummaryPage() {
       setManagerNotes(summaryData.existingSummary.managerNotes || "");
       setWeatherConditions(summaryData.existingSummary.weatherConditions || "");
       setTemperature(summaryData.existingSummary.temperature || "");
+    } else if (summaryData) {
+      setHighlights([]);
+      setIssues([]);
+      setManagerNotes("");
+      setWeatherConditions("");
+      setTemperature("");
     }
-  }, [summaryData?.existingSummary]);
+  }, [summaryData?.existingSummary, marketId]);
 
   const saveMutation = useMutation({
     mutationFn: async (data: any) => {
@@ -183,7 +199,7 @@ export default function DailySummaryPage() {
     );
   }
 
-  const { market, category, checkIns, attendanceList = [], incidents, diaryEntries, checklists, existingSummary, shiftSignIns = [], bombChecks = [] } = summaryData;
+  const { market, category, checkIns, attendanceList = [], incidents, diaryEntries, checklists, existingSummary, shiftSignIns = [], bombChecks = [], siblingMarkets = [] } = summaryData;
 
   const attendance = attendanceList.length > 0 ? attendanceList : checkIns.map(c => ({
     traderId: c.traderId,
@@ -650,6 +666,50 @@ export default function DailySummaryPage() {
             </Button>
           </div>
         </div>
+
+        {siblingMarkets.length > 1 && (
+          <div className="flex items-center gap-2 overflow-x-auto pb-1" data-testid="date-selector-strip">
+            {siblingMarkets.map((sibling) => {
+              const isSelected = sibling.id === marketId;
+              const dateObj = new Date(sibling.date + "T00:00:00");
+              const dayName = dateObj.toLocaleDateString("en-GB", { weekday: "short" });
+              const dayNum = dateObj.getDate();
+              const monthName = dateObj.toLocaleDateString("en-GB", { month: "short" });
+              return (
+                <button
+                  key={sibling.id}
+                  data-testid={`date-button-${sibling.id}`}
+                  onClick={() => {
+                    if (!isSelected) {
+                      setLocation(`/market-manager/${sibling.id}/summary`);
+                    }
+                  }}
+                  className={cn(
+                    "relative flex flex-col items-center px-4 py-2 rounded-lg border-2 min-w-[72px] transition-all",
+                    isSelected
+                      ? "border-primary bg-primary text-white shadow-md"
+                      : "border-border bg-card hover:border-primary/50 hover:bg-muted"
+                  )}
+                >
+                  <span className="text-xs font-medium uppercase">{dayName}</span>
+                  <span className="text-lg font-bold">{dayNum}</span>
+                  <span className="text-xs opacity-75">{monthName}</span>
+                  {sibling.hasSubmittedSummary && (
+                    <span
+                      className={cn(
+                        "absolute -top-1 -right-1 flex items-center justify-center h-5 w-5 rounded-full",
+                        isSelected ? "bg-white text-primary" : "bg-green-500 text-white"
+                      )}
+                      data-testid={`submitted-indicator-${sibling.id}`}
+                    >
+                      <Check className="h-3 w-3" />
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         <Card className="border-2 overflow-hidden">
           <div className="bg-primary p-6 text-white">

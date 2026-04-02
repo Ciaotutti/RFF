@@ -306,8 +306,20 @@ export function registerMarketManagerRoutes(app: Express): void {
       ]);
 
       let category = null;
+      let siblingMarkets: { id: string; date: string; name: string; hasSubmittedSummary: boolean }[] = [];
       if (market.categoryId) {
         category = await storage.getMarketCategoryById(market.categoryId);
+        const allSiblings = await storage.getMarketsByCategoryId(market.categoryId);
+        const siblingIds = allSiblings.map(m => m.id);
+        const siblingHasSummary = await Promise.all(
+          siblingIds.map(id => storage.getDailySummaryByMarketId(id))
+        );
+        siblingMarkets = allSiblings.map((m, i) => ({
+          id: m.id,
+          date: m.date,
+          name: m.name,
+          hasSubmittedSummary: !!siblingHasSummary[i],
+        }));
       }
 
       const invitations = await storage.getInvitationsByMarketId(marketId);
@@ -346,7 +358,8 @@ export function registerMarketManagerRoutes(app: Express): void {
         checklists,
         existingSummary,
         shiftSignIns,
-        bombChecks: bombChecksList
+        bombChecks: bombChecksList,
+        siblingMarkets
       });
     } catch (error) {
       console.error("Error fetching summary data:", error);
