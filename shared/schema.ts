@@ -954,7 +954,7 @@ export const marketChecklists = pgTable("market_checklists", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   marketId: varchar("market_id").notNull().references(() => markets.id, { onDelete: "cascade" }),
   type: text("type").notNull(), // 'opening' | 'closing'
-  checkDate: text("checklist_date").notNull(), // YYYY-MM-DD
+  checkDate: text("checklist_date"), // YYYY-MM-DD — nullable for legacy rows
   items: text("items").notNull().default("[]"), // JSON array of checklist items with status
   completedAt: timestamp("completed_at"),
   completedBy: text("completed_by"),
@@ -965,7 +965,7 @@ export const marketChecklists = pgTable("market_checklists", {
 
 export const insertMarketChecklistSchema = createInsertSchema(marketChecklists, {
   type: z.string().max(50),
-  checkDate: z.string().max(10),
+  checkDate: z.string().max(10).optional().nullable(),
   items: z.string().max(50000),
   completedBy: z.string().max(200).optional(),
   completedAt: z.coerce.date().optional(),
