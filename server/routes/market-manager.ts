@@ -353,22 +353,24 @@ export function registerMarketManagerRoutes(app: Express): void {
       ]);
 
       let category = null;
-      let siblingMarkets: { id: string; date: string; name: string; hasSubmittedSummary: boolean }[] = [];
       if (market.categoryId) {
         category = await safeQuery(() => storage.getMarketCategoryById(market.categoryId!), null as MarketCategory | null, "category");
-        const allSiblings = await safeQuery(() => storage.getMarketsByCategoryId(market.categoryId!), [] as Market[], "sibling markets");
-        if (allSiblings.length > 0) {
-          const siblingIds = allSiblings.map(m => m.id);
-          const siblingHasSummary = await Promise.all(
-            siblingIds.map(id => safeQuery(() => storage.getDailySummaryByMarketId(id), null as DailySummary | null, `sibling summary ${id}`))
-          );
-          siblingMarkets = allSiblings.map((m, i) => ({
-            id: m.id,
-            date: m.date,
-            name: m.name,
-            hasSubmittedSummary: !!siblingHasSummary[i],
-          }));
+      }
+
+      const marketDays: { date: string; hasSubmittedSummary: boolean }[] = [];
+      const startDate = new Date(market.date + "T00:00:00");
+      const endDate = market.endDate ? new Date(market.endDate + "T00:00:00") : startDate;
+      if (endDate > startDate) {
+        const current = new Date(startDate);
+        while (current <= endDate) {
+          const dayStr = current.toISOString().split("T")[0];
+          marketDays.push({ date: dayStr, hasSubmittedSummary: false });
+          current.setDate(current.getDate() + 1);
         }
+        const daySummaries = await Promise.all(
+          marketDays.map(d => safeQuery(() => storage.getDailySummaryByMarketId(marketId, d.date), null as DailySummary | null, `day summary ${d.date}`))
+        );
+        marketDays.forEach((d, i) => { d.hasSubmittedSummary = !!daySummaries[i]; });
       }
 
       const invitations = await safeQuery(() => storage.getInvitationsByMarketId(marketId), [] as TraderMarketInvitation[], "invitations");
@@ -408,7 +410,7 @@ export function registerMarketManagerRoutes(app: Express): void {
         existingSummary,
         shiftSignIns,
         bombChecks: bombChecksList,
-        siblingMarkets
+        marketDays
       });
     } catch (error) {
       console.error("Error fetching summary data:", error);

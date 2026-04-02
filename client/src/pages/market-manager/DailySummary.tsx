@@ -1,8 +1,9 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { useParams, useLocation } from "wouter";
+import { useParams } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { jsPDF } from "jspdf";
+import { format, eachDayOfInterval, parseISO, isSameDay } from "date-fns";
 import MarketManagerLayout from "@/components/MarketManagerLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -42,10 +43,8 @@ interface AttendanceEntry {
   checkedInAt: string | null;
 }
 
-interface SiblingMarket {
-  id: string;
+interface MarketDay {
   date: string;
-  name: string;
   hasSubmittedSummary: boolean;
 }
 
@@ -60,15 +59,16 @@ interface SummaryData {
   existingSummary: DailySummary | null;
   shiftSignIns: ShiftSignIn[];
   bombChecks: BombCheck[];
-  siblingMarkets: SiblingMarket[];
+  marketDays: MarketDay[];
 }
 
 export default function DailySummaryPage() {
   const { marketId } = useParams<{ marketId: string }>();
-  const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   
+  const [selectedDay, setSelectedDay] = useState<string>("");
+  const [selectedDayInitialized, setSelectedDayInitialized] = useState(false);
   const [highlights, setHighlights] = useState<string[]>([]);
   const [issues, setIssues] = useState<string[]>([]);
   const [managerNotes, setManagerNotes] = useState("");
@@ -87,22 +87,42 @@ export default function DailySummaryPage() {
     enabled: !!marketId,
   });
 
-  const today = new Date().toISOString().split("T")[0];
-  const currentDate = (() => {
-    if (!marketInfo?.date) return today;
+  useEffect(() => {
+    setSelectedDay("");
+    setSelectedDayInitialized(false);
+  }, [marketId]);
+
+  useEffect(() => {
+    if (!marketInfo?.date || selectedDayInitialized) return;
+    const today = new Date().toISOString().split("T")[0];
     const startDate = marketInfo.date;
     const endDate = marketInfo.endDate || startDate;
-    return (today >= startDate && today <= endDate) ? today : startDate;
-  })();
+    if (today >= startDate && today <= endDate) {
+      setSelectedDay(today);
+    } else {
+      setSelectedDay(startDate);
+    }
+    setSelectedDayInitialized(true);
+  }, [marketInfo, selectedDayInitialized]);
+
+  const marketDays = useMemo(() => {
+    if (!marketInfo?.date) return [];
+    const startDate = parseISO(marketInfo.date);
+    const endDate = marketInfo.endDate ? parseISO(marketInfo.endDate) : startDate;
+    if (isSameDay(startDate, endDate)) return [];
+    return eachDayOfInterval({ start: startDate, end: endDate });
+  }, [marketInfo]);
+
+  const isMultiDay = marketDays.length > 1;
 
   const { data: summaryData, isLoading, error } = useQuery<SummaryData>({
-    queryKey: [`/api/markets/${marketId}/summary-data`, currentDate],
+    queryKey: [`/api/markets/${marketId}/summary-data`, selectedDay],
     queryFn: async () => {
-      const res = await fetch(`/api/markets/${marketId}/summary-data?date=${currentDate}`);
+      const res = await fetch(`/api/markets/${marketId}/summary-data?date=${selectedDay}`);
       if (!res.ok) throw new Error("Failed to fetch summary data");
       return res.json();
     },
-    enabled: !!marketId && !!currentDate,
+    enabled: !!marketId && !!selectedDay,
   });
 
   useEffect(() => {
@@ -124,7 +144,7 @@ export default function DailySummaryPage() {
       setWeatherConditions("");
       setTemperature("");
     }
-  }, [summaryData?.existingSummary, summaryData, marketId]);
+  }, [summaryData?.existingSummary, summaryData, marketId, selectedDay]);
 
   const saveMutation = useMutation({
     mutationFn: async (data: any) => {
@@ -135,7 +155,7 @@ export default function DailySummaryPage() {
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/summary-data`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/summary-data`, selectedDay] });
       toast({ title: "Summary Saved", description: "Daily summary has been saved successfully." });
     },
     onError: (error: Error) => {
@@ -180,7 +200,7 @@ export default function DailySummaryPage() {
 
     const summaryPayload = {
       marketId,
-      summaryDate: currentDate,
+      summaryDate: selectedDay,
       totalTraders,
       tradersCheckedIn,
       tradersNoShow,
@@ -223,15 +243,9 @@ export default function DailySummaryPage() {
     );
   }
 
-  const { market, category, checkIns, attendanceList = [], incidents, diaryEntries, checklists, existingSummary, shiftSignIns = [], bombChecks = [], siblingMarkets = [] } = summaryData;
+  const { market, category, checkIns, attendanceList = [], incidents, diaryEntries, checklists, existingSummary, shiftSignIns = [], bombChecks = [], marketDays: serverMarketDays = [] } = summaryData;
 
-  const attendance = attendanceList.length > 0 ? attendanceList : checkIns.map(c => ({
-    traderId: c.traderId,
-    traderName: c.trader?.businessName || "Unknown Trader",
-    stallNumber: c.stallNumber,
-    status: c.status,
-    checkedInAt: c.checkedInAt,
-  }));
+  const attendance = attendanceList;
   const totalTraders = attendance.length;
   const tradersCheckedIn = attendance.filter(a => a.status === "checked-in").length;
   const tradersNoShow = attendance.filter(a => a.status === "no-show").length;
@@ -337,7 +351,7 @@ export default function DailySummaryPage() {
 
     doc.setFontSize(9);
     doc.setFont("helvetica", "normal");
-    doc.text(`${formatDate(market.date)} | ${category?.location || market.location}`, pageWidth - margin, 22, { align: "right" });
+    doc.text(`${formatDate(selectedDay || market.date)} | ${category?.location || market.location}`, pageWidth - margin, 22, { align: "right" });
     doc.text(`${market.startTime} - ${market.endTime}`, pageWidth - margin, 30, { align: "right" });
     doc.text(`Generated: ${new Date().toLocaleString("en-GB")}`, pageWidth - margin, 46, { align: "right" });
 
@@ -647,11 +661,11 @@ export default function DailySummaryPage() {
       doc.setFontSize(8);
       doc.setTextColor(100, 100, 100);
       doc.text("REAL FOOD FESTIVAL", margin, pageHeight - 10);
-      doc.text(`${market.name} | ${market.date}`, pageWidth / 2, pageHeight - 10, { align: "center" });
+      doc.text(`${market.name} | ${selectedDay || market.date}`, pageWidth / 2, pageHeight - 10, { align: "center" });
       doc.text(`Page ${i} of ${pageCount}`, pageWidth - margin, pageHeight - 10, { align: "right" });
     }
 
-    doc.save(`Daily-Summary-${market.name.replace(/\s+/g, "-")}-${market.date}.pdf`);
+    doc.save(`Daily-Summary-${market.name.replace(/\s+/g, "-")}-${selectedDay || market.date}.pdf`);
   };
 
   return (
@@ -691,40 +705,32 @@ export default function DailySummaryPage() {
           </div>
         </div>
 
-        {siblingMarkets.length > 1 && (
-          <div className="flex items-center gap-2 overflow-x-auto pb-1" data-testid="date-selector-strip">
-            {siblingMarkets.map((sibling) => {
-              const isSelected = sibling.id === marketId;
-              const dateObj = new Date(sibling.date + "T00:00:00");
-              const dayName = dateObj.toLocaleDateString("en-GB", { weekday: "short" });
-              const dayNum = dateObj.getDate();
-              const monthName = dateObj.toLocaleDateString("en-GB", { month: "short" });
+        {isMultiDay && (
+          <div className="flex gap-2 overflow-x-auto pb-1" data-testid="day-selector">
+            {marketDays.map((day, idx) => {
+              const dayStr = format(day, "yyyy-MM-dd");
+              const isSelected = selectedDay === dayStr;
+              const serverDay = serverMarketDays.find(d => d.date === dayStr);
               return (
                 <button
-                  key={sibling.id}
-                  data-testid={`date-button-${sibling.id}`}
-                  onClick={() => {
-                    if (!isSelected) {
-                      setLocation(`/market-manager/${sibling.id}/summary`);
-                    }
-                  }}
-                  className={cn(
-                    "relative flex flex-col items-center px-4 py-2 rounded-lg border-2 min-w-[72px] transition-all",
+                  key={dayStr}
+                  onClick={() => setSelectedDay(dayStr)}
+                  className={`relative flex-shrink-0 px-4 py-2 rounded-lg text-sm font-medium transition-colors border ${
                     isSelected
-                      ? "border-primary bg-primary text-white shadow-md"
-                      : "border-border bg-card hover:border-primary/50 hover:bg-muted"
-                  )}
+                      ? "bg-primary text-primary-foreground border-primary"
+                      : "bg-background text-muted-foreground border-border hover:bg-accent"
+                  }`}
+                  data-testid={`button-day-${idx + 1}`}
                 >
-                  <span className="text-xs font-medium uppercase">{dayName}</span>
-                  <span className="text-lg font-bold">{dayNum}</span>
-                  <span className="text-xs opacity-75">{monthName}</span>
-                  {sibling.hasSubmittedSummary && (
+                  <div>Day {idx + 1}</div>
+                  <div className="text-xs opacity-80">{format(day, "EEE d MMM")}</div>
+                  {serverDay?.hasSubmittedSummary && (
                     <span
                       className={cn(
                         "absolute -top-1 -right-1 flex items-center justify-center h-5 w-5 rounded-full",
                         isSelected ? "bg-white text-primary" : "bg-green-500 text-white"
                       )}
-                      data-testid={`submitted-indicator-${sibling.id}`}
+                      data-testid={`submitted-indicator-day-${idx + 1}`}
                     >
                       <Check className="h-3 w-3" />
                     </span>
@@ -748,7 +754,7 @@ export default function DailySummaryPage() {
                 <p className="text-sm opacity-90 mt-0.5">{market.name}</p>
               </div>
               <div className="text-right text-sm opacity-90">
-                <p>{formatDate(market.date)}</p>
+                <p>{formatDate(selectedDay || market.date)}</p>
                 <p>{category?.location || market.location}</p>
               </div>
             </div>
@@ -1100,7 +1106,7 @@ export default function DailySummaryPage() {
             <div className="pt-6 border-t flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-sm text-muted-foreground">
               <div>
                 <p>Market: {market.name}</p>
-                <p>Date: {formatDate(market.date)}</p>
+                <p>Date: {formatDate(selectedDay || market.date)}</p>
                 {existingSummary && (
                   <p>Last saved: {new Date(existingSummary.submittedAt).toLocaleString("en-GB")}</p>
                 )}
