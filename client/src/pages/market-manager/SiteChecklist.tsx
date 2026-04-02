@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useParams } from "wouter";
 import MarketManagerLayout from "@/components/MarketManagerLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -471,7 +471,7 @@ export default function SiteChecklist() {
 
   const [bombChecksList, setBombChecksList] = useState<BombCheck[]>([]);
   const [bombCheckNote, setBombCheckNote] = useState("");
-  const [isSavingBombCheck, setIsSavingBombCheck] = useState(false);
+  const pendingBombChecksRef = useRef<Set<string>>(new Set());
 
   const [market, setMarket] = useState<Market | null>(null);
   const [summaryData, setSummaryData] = useState({
@@ -808,32 +808,40 @@ export default function SiteChecklist() {
   const checkedHours = new Set(bombChecksList.map(c => c.checkHour));
 
   const handleBombCheck = async (hour: string) => {
-    if (!marketId || checkedHours.has(hour)) return;
-    setIsSavingBombCheck(true);
+    if (!marketId || checkedHours.has(hour) || pendingBombChecksRef.current.has(hour)) return;
+    pendingBombChecksRef.current.add(hour);
+
+    const checkDate = selectedDay || market?.date || new Date().toISOString().split("T")[0];
+    const checkedBy = user?.name || user?.email || "Market Manager";
+    const note = bombCheckNote.trim() || undefined;
+
+    const optimisticEntry: BombCheck = {
+      id: `optimistic-${hour}-${Date.now()}`,
+      marketId,
+      checkDate,
+      checkHour: hour,
+      checkedBy: checkedBy || null,
+      checkedAt: new Date(),
+      note: note || null,
+    };
+
+    setBombChecksList(prev => [...prev, optimisticEntry]);
+    setBombCheckNote("");
+
     try {
-      const bombToday = new Date().toISOString().split("T")[0];
-      const bombStartDate = market?.date || bombToday;
-      const bombEndDate = market?.endDate || bombStartDate;
-      const bombDate = (bombToday >= bombStartDate && bombToday <= bombEndDate) ? bombToday : bombStartDate;
       const res = await fetch(`/api/markets/${marketId}/bomb-checks`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          checkDate: selectedDay || market?.date || new Date().toISOString().split("T")[0],
-          checkHour: hour,
-          checkedBy: user?.name || user?.email || "Market Manager",
-          note: bombCheckNote.trim() || undefined,
-        }),
+        body: JSON.stringify({ checkDate, checkHour: hour, checkedBy, note }),
       });
       if (!res.ok) throw new Error("Failed to record bomb check");
       const saved = await res.json();
-      setBombChecksList(prev => [...prev, saved]);
-      setBombCheckNote("");
-      toast({ title: "Bomb Check Recorded", description: `${hour} check completed` });
+      setBombChecksList(prev => prev.map(c => c.id === optimisticEntry.id ? saved : c));
     } catch (error) {
+      setBombChecksList(prev => prev.filter(c => c.id !== optimisticEntry.id));
       toast({ title: "Error", description: "Failed to record bomb check", variant: "destructive" });
     } finally {
-      setIsSavingBombCheck(false);
+      pendingBombChecksRef.current.delete(hour);
     }
   };
 
@@ -1019,10 +1027,9 @@ export default function SiteChecklist() {
                                 size="sm"
                                 className="gap-1.5 bg-red-600 hover:bg-red-700 text-white"
                                 onClick={() => handleBombCheck(hour)}
-                                disabled={isSavingBombCheck}
                                 data-testid={`button-bomb-check-${hour}`}
                               >
-                                {isSavingBombCheck ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+                                <CheckCircle2 className="h-3.5 w-3.5" />
                                 Complete
                               </Button>
                             ) : (
