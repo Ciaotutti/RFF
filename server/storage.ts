@@ -63,6 +63,8 @@ import {
   type BombCheck, type InsertBombCheck,
   equipment,
   type Equipment, type InsertEquipment,
+  traderIssuePhotos,
+  type TraderIssuePhoto, type InsertTraderIssuePhoto,
 } from "@shared/schema";
 import { db as defaultDb, getDb } from "./db";
 import { eq, or, ilike, sql, inArray, and, desc, lt, gte, lte, isNotNull, isNull, not, exists } from "drizzle-orm";
@@ -246,6 +248,17 @@ export interface IStorage {
   // Trader Notes operations
   getTraderNotes(traderId: string): Promise<TraderNote[]>;
   createTraderNote(note: InsertTraderNote): Promise<TraderNote>;
+
+  // Trader Issue Photos operations
+  getIssuePhotosByTraderId(traderId: string): Promise<TraderIssuePhoto[]>;
+  getIssuePhotosByNoteId(traderNoteId: string): Promise<TraderIssuePhoto[]>;
+  getIssuePhotosByScorecardNoteId(scorecardNoteId: string): Promise<TraderIssuePhoto[]>;
+  getIssuePhotoById(id: string): Promise<TraderIssuePhoto | undefined>;
+  createIssuePhoto(photo: InsertTraderIssuePhoto): Promise<TraderIssuePhoto>;
+  deleteIssuePhoto(id: string): Promise<boolean>;
+
+  // Incident operations by trader
+  getIncidentDiaryEntriesByMarketIds(marketIds: string[]): Promise<SiteDiaryEntry[]>;
 
   // Conversation operations
   getConversationThreadsByTrader(traderId: string): Promise<(ConversationThread & { traderName: string })[]>;
@@ -1651,6 +1664,51 @@ export class DatabaseStorage implements IStorage {
   async createTraderNote(note: InsertTraderNote): Promise<TraderNote> {
     const [newNote] = await db().insert(traderNotes).values(note).returning();
     return newNote;
+  }
+
+  // Trader Issue Photos operations
+  async getIssuePhotosByTraderId(traderId: string): Promise<TraderIssuePhoto[]> {
+    return await db().select().from(traderIssuePhotos)
+      .where(eq(traderIssuePhotos.traderId, traderId))
+      .orderBy(desc(traderIssuePhotos.createdAt));
+  }
+
+  async getIssuePhotosByNoteId(traderNoteId: string): Promise<TraderIssuePhoto[]> {
+    return await db().select().from(traderIssuePhotos)
+      .where(eq(traderIssuePhotos.traderNoteId, traderNoteId))
+      .orderBy(desc(traderIssuePhotos.createdAt));
+  }
+
+  async getIssuePhotosByScorecardNoteId(scorecardNoteId: string): Promise<TraderIssuePhoto[]> {
+    return await db().select().from(traderIssuePhotos)
+      .where(eq(traderIssuePhotos.scorecardNoteId, scorecardNoteId))
+      .orderBy(desc(traderIssuePhotos.createdAt));
+  }
+
+  async getIssuePhotoById(id: string): Promise<TraderIssuePhoto | undefined> {
+    const [photo] = await db().select().from(traderIssuePhotos).where(eq(traderIssuePhotos.id, id));
+    return photo || undefined;
+  }
+
+  async createIssuePhoto(photo: InsertTraderIssuePhoto): Promise<TraderIssuePhoto> {
+    const [created] = await db().insert(traderIssuePhotos).values(photo).returning();
+    return created;
+  }
+
+  async deleteIssuePhoto(id: string): Promise<boolean> {
+    const result = await db().delete(traderIssuePhotos).where(eq(traderIssuePhotos.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Incident diary entries by market IDs
+  async getIncidentDiaryEntriesByMarketIds(marketIds: string[]): Promise<SiteDiaryEntry[]> {
+    if (marketIds.length === 0) return [];
+    return await db().select().from(siteDiaryEntries)
+      .where(and(
+        eq(siteDiaryEntries.category, 'incident'),
+        inArray(siteDiaryEntries.marketId, marketIds)
+      ))
+      .orderBy(desc(siteDiaryEntries.createdAt));
   }
 
   // Conversation operations

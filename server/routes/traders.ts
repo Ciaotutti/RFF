@@ -1,11 +1,12 @@
 import type { Express } from "express";
 import { storage } from "../storage";
 import { requiresAuth, requireOrganiser, requireStaff, enforceTraderScope } from "../auth";
-import { expensiveOpLimiter } from "../rateLimit";
+import { expensiveOpLimiter, uploadLimiter } from "../rateLimit";
 import { insertTraderSchema, insertTraderNoteSchema } from "@shared/schema";
 import { z } from "zod";
 import { sanitizeString, sanitizeObject, validateParams, idParamsSchema, traderIdParamsSchema } from "../validation";
-import { isTraderRole, denyAccess, hasExpiredDocuments, paginationSchema } from "./shared";
+import { isTraderRole, denyAccess, hasExpiredDocuments, paginationSchema, upload } from "./shared";
+import { uploadBuffer, deleteObject } from "../objectStorage";
 
 export function registerTraderRoutes(app: Express): void {
   app.get("/api/traders", requireStaff, async (req, res) => {
@@ -257,6 +258,213 @@ export function registerTraderRoutes(app: Express): void {
     } catch (error) {
       console.error("Error creating trader note:", error);
       res.status(500).json({ error: "Failed to create note" });
+    }
+  });
+
+  app.get("/api/traders/:id/issue-photos", requireStaff, validateParams(idParamsSchema), async (req, res) => {
+    try {
+      const photos = await storage.getIssuePhotosByTraderId(req.params.id);
+      res.json(photos);
+    } catch (error) {
+      console.error("Error fetching issue photos:", error);
+      res.status(500).json({ error: "Failed to fetch issue photos" });
+    }
+  });
+
+  app.post("/api/traders/:id/issue-photos", requireStaff, validateParams(idParamsSchema), uploadLimiter, upload.array('photos', 10), async (req, res) => {
+    try {
+      const files = req.files as Express.Multer.File[];
+      if (!files || files.length === 0) {
+        return res.status(400).json({ error: "No files uploaded" });
+      }
+
+      const trader = await storage.getTraderById(req.params.id);
+      if (!trader) {
+        return res.status(404).json({ error: "Trader not found" });
+      }
+
+      const metaSchema = z.object({
+        traderNoteId: z.string().optional(),
+        scorecardNoteId: z.string().optional(),
+        captions: z.string().optional(),
+      });
+      const meta = metaSchema.parse(req.body);
+
+      if (meta.traderNoteId) {
+        const notes = await storage.getTraderNotes(req.params.id);
+        if (!notes.find(n => n.id === meta.traderNoteId)) {
+          return res.status(400).json({ error: "Note does not belong to this trader" });
+        }
+      }
+      if (meta.scorecardNoteId) {
+        const sNotes = await storage.getScorecardNotesByTraderId(req.params.id);
+        if (!sNotes.find(n => n.id === meta.scorecardNoteId)) {
+          return res.status(400).json({ error: "Scorecard note does not belong to this trader" });
+        }
+      }
+
+      let captions: string[] = [];
+      if (meta.captions) {
+        try { captions = JSON.parse(meta.captions); } catch { captions = []; }
+      }
+
+      const uploadedPhotos = [];
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const fileUrl = await uploadBuffer(file.buffer, file.originalname, file.mimetype);
+        const photo = await storage.createIssuePhoto({
+          traderId: req.params.id,
+          traderNoteId: meta.traderNoteId || null,
+          scorecardNoteId: meta.scorecardNoteId || null,
+          fileUrl,
+          fileName: file.originalname,
+          caption: captions[i] || null,
+          uploadedBy: req.session.user?.name || 'Staff',
+        });
+        uploadedPhotos.push(photo);
+      }
+
+      res.status(201).json(uploadedPhotos);
+    } catch (error) {
+      console.error("Error uploading issue photos:", error);
+      res.status(500).json({ error: "Failed to upload photos" });
+    }
+  });
+
+  app.delete("/api/traders/issue-photos/:id", requireStaff, validateParams(idParamsSchema), async (req, res) => {
+    try {
+      const photo = await storage.getIssuePhotoById(req.params.id);
+      if (!photo) {
+        return res.status(404).json({ error: "Photo not found" });
+      }
+
+      if (photo.fileUrl?.startsWith('/objects/')) {
+        try { await deleteObject(photo.fileUrl); } catch (e) { /* ignore */ }
+      }
+
+      const deleted = await storage.deleteIssuePhoto(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Photo not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting issue photo:", error);
+      res.status(500).json({ error: "Failed to delete photo" });
+    }
+  });
+
+  app.get("/api/traders/:id/issue-log", requireStaff, validateParams(idParamsSchema), async (req, res) => {
+    try {
+      const typeFilter = req.query.type as string | undefined;
+
+      const trader = await storage.getTraderById(req.params.id);
+      const traderMarketIds = trader?.markets || [];
+      const allMarkets = await storage.getMarkets();
+      const matchedMarketIds = allMarkets
+        .filter(m => traderMarketIds.includes(m.name))
+        .map(m => m.id);
+
+      const [notes, scorecardNotesData, incidents, photos] = await Promise.all([
+        storage.getTraderNotes(req.params.id),
+        storage.getScorecardNotesByTraderId(req.params.id),
+        storage.getIncidentDiaryEntriesByMarketIds(matchedMarketIds),
+        storage.getIssuePhotosByTraderId(req.params.id),
+      ]);
+
+      const photosByNoteId = new Map<string, typeof photos>();
+      const photosByScorecardNoteId = new Map<string, typeof photos>();
+      const standalonePhotos: typeof photos = [];
+      for (const photo of photos) {
+        if (photo.traderNoteId) {
+          if (!photosByNoteId.has(photo.traderNoteId)) photosByNoteId.set(photo.traderNoteId, []);
+          photosByNoteId.get(photo.traderNoteId)!.push(photo);
+        } else if (photo.scorecardNoteId) {
+          if (!photosByScorecardNoteId.has(photo.scorecardNoteId)) photosByScorecardNoteId.set(photo.scorecardNoteId, []);
+          photosByScorecardNoteId.get(photo.scorecardNoteId)!.push(photo);
+        } else {
+          standalonePhotos.push(photo);
+        }
+      }
+
+      type IssueLogEntry = {
+        id: string;
+        type: string;
+        category: string;
+        content: string;
+        severity?: string;
+        authorName: string;
+        createdAt: string;
+        photos: typeof photos;
+        resolved?: boolean;
+        marketId?: string;
+      };
+
+      let entries: IssueLogEntry[] = [];
+
+      for (const note of notes) {
+        entries.push({
+          id: note.id,
+          type: 'note',
+          category: 'general',
+          content: note.content,
+          authorName: note.authorName,
+          createdAt: new Date(note.createdAt).toISOString(),
+          photos: photosByNoteId.get(note.id) || [],
+        });
+      }
+
+      for (const sn of scorecardNotesData) {
+        entries.push({
+          id: sn.id,
+          type: 'scorecard_note',
+          category: sn.noteType,
+          content: sn.content,
+          authorName: sn.authorName,
+          createdAt: new Date(sn.createdAt).toISOString(),
+          photos: photosByScorecardNoteId.get(sn.id) || [],
+        });
+      }
+
+      for (const inc of incidents) {
+        entries.push({
+          id: inc.id,
+          type: 'incident',
+          category: 'incident',
+          severity: inc.severity || undefined,
+          content: inc.content,
+          authorName: inc.author || 'Market Manager',
+          createdAt: new Date(inc.createdAt).toISOString(),
+          photos: [],
+          resolved: inc.resolved || false,
+          marketId: inc.marketId,
+        });
+      }
+
+      for (const photo of standalonePhotos) {
+        entries.push({
+          id: `photo-${photo.id}`,
+          type: 'photo',
+          category: 'general',
+          content: photo.caption || 'Photo evidence uploaded',
+          authorName: photo.uploadedBy,
+          createdAt: new Date(photo.createdAt).toISOString(),
+          photos: [photo],
+        });
+      }
+
+      if (typeFilter) {
+        const filters = typeFilter.split(',');
+        entries = entries.filter(e => {
+          return filters.some(f => e.type === f || e.category === f);
+        });
+      }
+
+      entries.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+      res.json(entries);
+    } catch (error) {
+      console.error("Error fetching issue log:", error);
+      res.status(500).json({ error: "Failed to fetch issue log" });
     }
   });
 }

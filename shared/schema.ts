@@ -1262,6 +1262,35 @@ export const traderNotesRelations = relations(traderNotes, ({ one }) => ({
   }),
 }));
 
+export const traderIssuePhotos = pgTable("trader_issue_photos", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  traderId: varchar("trader_id").notNull().references(() => traders.id, { onDelete: "cascade" }),
+  traderNoteId: varchar("trader_note_id").references(() => traderNotes.id, { onDelete: "cascade" }),
+  scorecardNoteId: varchar("scorecard_note_id").references(() => scorecardNotes.id, { onDelete: "cascade" }),
+  fileUrl: text("file_url").notNull(),
+  fileName: text("file_name").notNull(),
+  caption: text("caption"),
+  uploadedBy: text("uploaded_by").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => [
+  index("trader_issue_photos_trader_id_idx").on(table.traderId),
+  index("trader_issue_photos_trader_note_id_idx").on(table.traderNoteId),
+  index("trader_issue_photos_scorecard_note_id_idx").on(table.scorecardNoteId),
+]);
+
+export const insertTraderIssuePhotoSchema = createInsertSchema(traderIssuePhotos, {
+  fileUrl: z.string().min(1),
+  fileName: z.string().min(1).max(500),
+  caption: z.string().max(1000).optional().nullable(),
+  uploadedBy: z.string().min(1).max(200),
+}).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertTraderIssuePhoto = z.infer<typeof insertTraderIssuePhotoSchema>;
+export type TraderIssuePhoto = typeof traderIssuePhotos.$inferSelect;
+
 // Conversation Threads - two-way messaging between traders and organisers
 export const conversationThreads = pgTable("conversation_threads", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

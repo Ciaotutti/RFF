@@ -152,6 +152,9 @@ Note: `staff-members.ts` handles organiser-level staff members (users who log in
 - **Accessibility**: All icon-only buttons have descriptive `aria-label` attributes.
 - **Mobile Optimization**: Touch-friendly UI with 44px minimum tap targets on buttons/inputs/icon buttons, mobile-first bottom-sheet dialogs, safe-area inset support for notched devices, always-visible action buttons on photo cards (no hover dependency), tap-to-open popovers replacing hover tooltips on stall maps, sidebar auto-close on navigation for all portals, and optimized image loading for mobile bandwidth.
 
+### Trader Issue Photos & Issue Log
+The `trader_issue_photos` table stores photos attached to trader notes or scorecard notes, linked via `traderNoteId` and `scorecardNoteId`. Photos are stored in object storage via the existing upload pipeline. The `market_incidents` table has an optional `traderId` field allowing incidents to be linked to specific traders. The organiser trader detail page includes an "Issue Log" tab that displays a unified chronological timeline of all trader notes, scorecard notes, and linked incidents — each with photo thumbnails, severity badges, and author info. The timeline is filterable by type (warning, complaint, equipment, safety, etc.). Managers can upload photos to notes, view them full-size, and delete individual photos with confirmation.
+
 ### Category-Based Market Access
 A category-based permission model allows traders to access markets associated with specific venue brands (e.g., "Canopy Market"). Organisers grant access at the brand level, and traders can then view and request spots at events under those categories.
 

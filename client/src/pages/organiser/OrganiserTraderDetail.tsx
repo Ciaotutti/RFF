@@ -48,7 +48,11 @@ import {
   Save,
   X,
   Check,
-  Upload
+  Upload,
+  Camera,
+  Image,
+  Eye,
+  Filter
 } from "lucide-react";
 import { Link, useRoute } from "wouter";
 import { Separator } from "@/components/ui/separator";
@@ -62,7 +66,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
-import type { Trader, MarketCategory, TraderCategoryAccess, ComplianceDocument, TraderNote, ConversationThread, ConversationMessage, ScorecardFeedback, ScorecardNote, Market } from "@shared/schema";
+import type { Trader, MarketCategory, TraderCategoryAccess, ComplianceDocument, TraderNote, ConversationThread, ConversationMessage, ScorecardFeedback, ScorecardNote, Market, TraderIssuePhoto } from "@shared/schema";
 import { PRIMARY_TAGS, PRIMARY_TAG_LABELS, SUB_CATEGORIES_BY_PRIMARY, type PrimaryTag, type TraderSubTags } from "@shared/tagConstants";
 
 const DOCUMENT_TYPE_LABELS: Record<string, string> = {
@@ -170,7 +174,7 @@ export default function OrganiserTraderDetail() {
   const [messageSubject, setMessageSubject] = useState("");
   const [messageContent, setMessageContent] = useState("");
   const [sendingMessage, setSendingMessage] = useState(false);
-  const validTabs = ["profile", "notes", "documents", "bookings", "scorecard", "market-access", "calendar"];
+  const validTabs = ["profile", "notes", "documents", "bookings", "scorecard", "issue-log", "market-access", "calendar"];
   const urlTab = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tab') : null;
   const [activeDetailTab, setActiveDetailTab] = useState(urlTab && validTabs.includes(urlTab) ? urlTab : "profile");
   const [leftSection, setLeftSection] = useState(urlTab && validTabs.includes(urlTab) ? urlTab : "profile");
@@ -241,6 +245,31 @@ export default function OrganiserTraderDetail() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileEditForm, setProfileEditForm] = useState<Record<string, any>>({});
   
+  type IssueLogEntry = {
+    id: string;
+    type: string;
+    category: string;
+    content: string;
+    severity?: string;
+    authorName: string;
+    createdAt: string;
+    photos: TraderIssuePhoto[];
+    resolved?: boolean;
+    marketId?: string;
+  };
+  const [issueLogEntries, setIssueLogEntries] = useState<IssueLogEntry[]>([]);
+  const [issueLogLoading, setIssueLogLoading] = useState(false);
+  const [issueLogFilter, setIssueLogFilter] = useState<string>("all");
+  const [issuePhotoDialogOpen, setIssuePhotoDialogOpen] = useState(false);
+  const [issuePhotoFiles, setIssuePhotoFiles] = useState<File[]>([]);
+  const [issuePhotoCaptions, setIssuePhotoCaptions] = useState<string[]>([]);
+  const [issuePhotoNoteId, setIssuePhotoNoteId] = useState<string>("");
+  const [issuePhotoScorecardNoteId, setIssuePhotoScorecardNoteId] = useState<string>("");
+  const [uploadingIssuePhotos, setUploadingIssuePhotos] = useState(false);
+  const [fullSizePhoto, setFullSizePhoto] = useState<string | null>(null);
+  const [deletingPhotoId, setDeletingPhotoId] = useState<string | null>(null);
+  const issuePhotoInputRef = useRef<HTMLInputElement>(null);
+
   const [calendarMonth, setCalendarMonth] = useState(new Date().getMonth());
   const [calendarYear, setCalendarYear] = useState(new Date().getFullYear());
   const [calendarInvitations, setCalendarInvitations] = useState<any[]>([]);
@@ -516,6 +545,121 @@ export default function OrganiserTraderDetail() {
       fetchCalendarData();
     }
   }, [activeDetailTab, leftSection, rightSection, traderId]);
+
+  const fetchIssueLog = async () => {
+    if (!traderId) return;
+    setIssueLogLoading(true);
+    try {
+      const filterParam = issueLogFilter !== 'all' ? `?type=${issueLogFilter}` : '';
+      const res = await fetch(`/api/traders/${traderId}/issue-log${filterParam}`);
+      if (res.ok) {
+        setIssueLogEntries(await res.json());
+      }
+    } catch (error) {
+      console.error('Failed to fetch issue log:', error);
+    } finally {
+      setIssueLogLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if ((activeDetailTab === 'issue-log' || leftSection === 'issue-log' || rightSection === 'issue-log') && traderId) {
+      fetchIssueLog();
+    }
+  }, [activeDetailTab, leftSection, rightSection, traderId, issueLogFilter]);
+
+  const handleUploadIssuePhotos = async () => {
+    if (!traderId || issuePhotoFiles.length === 0) return;
+    setUploadingIssuePhotos(true);
+    try {
+      const formData = new FormData();
+      issuePhotoFiles.forEach(file => formData.append('photos', file));
+      if (issuePhotoNoteId) formData.append('traderNoteId', issuePhotoNoteId);
+      if (issuePhotoScorecardNoteId) formData.append('scorecardNoteId', issuePhotoScorecardNoteId);
+      if (issuePhotoCaptions.some(c => c.trim())) {
+        formData.append('captions', JSON.stringify(issuePhotoCaptions));
+      }
+      const res = await fetch(`/api/traders/${traderId}/issue-photos`, {
+        method: 'POST',
+        body: formData,
+      });
+      if (res.ok) {
+        toast({ title: "Photos Uploaded", description: `${issuePhotoFiles.length} photo(s) attached successfully.` });
+        setIssuePhotoDialogOpen(false);
+        setIssuePhotoFiles([]);
+        setIssuePhotoCaptions([]);
+        setIssuePhotoNoteId("");
+        setIssuePhotoScorecardNoteId("");
+        fetchIssueLog();
+      } else {
+        throw new Error('Failed to upload photos');
+      }
+    } catch (error) {
+      toast({ variant: "destructive", title: "Error", description: "Failed to upload photos." });
+    } finally {
+      setUploadingIssuePhotos(false);
+    }
+  };
+
+  const handleDeleteIssuePhoto = async (photoId: string) => {
+    if (!window.confirm('Are you sure you want to delete this photo? This cannot be undone.')) return;
+    setDeletingPhotoId(photoId);
+    try {
+      const res = await fetch(`/api/traders/issue-photos/${photoId}`, { method: 'DELETE' });
+      if (res.ok) {
+        toast({ title: "Photo Deleted" });
+        fetchIssueLog();
+      } else {
+        throw new Error('Failed to delete');
+      }
+    } catch (error) {
+      toast({ variant: "destructive", title: "Error", description: "Failed to delete photo." });
+    } finally {
+      setDeletingPhotoId(null);
+    }
+  };
+
+  const getIssueTypeLabel = (type: string, category: string) => {
+    if (type === 'note') return 'Internal Note';
+    if (type === 'photo') return 'Photo Evidence';
+    if (type === 'scorecard_note') {
+      switch (category) {
+        case 'warning': return 'Warning';
+        case 'complaint': return 'Complaint';
+        case 'positive': return 'Positive';
+        default: return 'Scorecard Note';
+      }
+    }
+    if (type === 'incident') {
+      return category.charAt(0).toUpperCase() + category.slice(1) + ' Incident';
+    }
+    return type;
+  };
+
+  const getIssueTypeBadgeColor = (type: string, category: string) => {
+    if (type === 'incident') return 'bg-red-100 text-red-700';
+    if (type === 'photo') return 'bg-violet-100 text-violet-700';
+    if (type === 'scorecard_note') {
+      switch (category) {
+        case 'warning': return 'bg-amber-100 text-amber-700';
+        case 'complaint': return 'bg-red-100 text-red-700';
+        case 'positive': return 'bg-emerald-100 text-emerald-700';
+        default: return 'bg-blue-100 text-blue-700';
+      }
+    }
+    return 'bg-slate-100 text-slate-700';
+  };
+
+  const getSeverityBadge = (severity?: string) => {
+    if (!severity) return null;
+    const colors: Record<string, string> = {
+      critical: 'bg-red-600 text-white',
+      high: 'bg-orange-100 text-orange-700',
+      medium: 'bg-yellow-100 text-yellow-700',
+      low: 'bg-green-100 text-green-700',
+    };
+    return <Badge className={`text-[10px] ${colors[severity] || 'bg-slate-100 text-slate-700'}`}>{severity.toUpperCase()}</Badge>;
+  };
 
   const isCategoryAssigned = (categoryId: string) => {
     return categoryAccess.some(access => access.categoryId === categoryId);
@@ -1047,6 +1191,7 @@ export default function OrganiserTraderDetail() {
     "documents": "Documents & Compliance",
     "bookings": "Booking History",
     "scorecard": "Scorecard",
+    "issue-log": `Issue Log${issueLogEntries.length > 0 ? ` (${issueLogEntries.length})` : ''}`,
     "market-access": "Market Access",
     "calendar": "Calendar",
   };
@@ -2283,6 +2428,145 @@ export default function OrganiserTraderDetail() {
         )}
           </>
         );
+      case "issue-log":
+        return (
+          <>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <Camera className="h-5 w-5" />
+                    Issue Log
+                  </CardTitle>
+                  <CardDescription>Chronological timeline of all notes, issues, and incidents with photo evidence.</CardDescription>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setIssuePhotoNoteId("");
+                    setIssuePhotoScorecardNoteId("");
+                    setIssuePhotoFiles([]);
+                    setIssuePhotoCaptions([]);
+                    setIssuePhotoDialogOpen(true);
+                  }}
+                  data-testid="button-upload-issue-photos"
+                >
+                  <Camera className="h-4 w-4 mr-2" /> Attach Photos
+                </Button>
+              </CardHeader>
+              <CardContent>
+                <div className="flex items-center gap-2 mb-4">
+                  <Filter className="h-4 w-4 text-muted-foreground" />
+                  <Select value={issueLogFilter} onValueChange={setIssueLogFilter}>
+                    <SelectTrigger className="w-[180px]" data-testid="select-issue-log-filter">
+                      <SelectValue placeholder="Filter by type" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Entries</SelectItem>
+                      <SelectItem value="note">Internal Notes</SelectItem>
+                      <SelectItem value="warning">Warnings</SelectItem>
+                      <SelectItem value="complaint">Complaints</SelectItem>
+                      <SelectItem value="positive">Positive</SelectItem>
+                      <SelectItem value="scorecard_note">Scorecard Notes</SelectItem>
+                      <SelectItem value="incident">Incidents</SelectItem>
+                      <SelectItem value="safety">Safety</SelectItem>
+                      <SelectItem value="equipment">Equipment</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {issueLogLoading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                  </div>
+                ) : issueLogEntries.length === 0 ? (
+                  <div className="text-center py-8">
+                    <FileText className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
+                    <p className="text-sm text-muted-foreground">No issue log entries found.</p>
+                    <p className="text-xs text-muted-foreground mt-1">Notes, scorecard entries, and incidents with this trader will appear here.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4" data-testid="issue-log-timeline">
+                    {issueLogEntries.map((entry) => (
+                      <div key={`${entry.type}-${entry.id}`} className="border-l-2 border-primary/20 pl-4 py-2" data-testid={`issue-log-entry-${entry.id}`}>
+                        <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+                          <Badge className={`text-xs px-2 py-0.5 ${getIssueTypeBadgeColor(entry.type, entry.category)}`}>
+                            {getIssueTypeLabel(entry.type, entry.category)}
+                          </Badge>
+                          {entry.severity && getSeverityBadge(entry.severity)}
+                          {entry.resolved !== undefined && (
+                            <Badge variant="outline" className={entry.resolved ? "bg-green-50 text-green-700 text-[10px]" : "bg-amber-50 text-amber-700 text-[10px]"}>
+                              {entry.resolved ? "Resolved" : "Open"}
+                            </Badge>
+                          )}
+                          <span className="text-xs text-muted-foreground">
+                            {entry.authorName} &middot; {new Date(entry.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                        </div>
+                        <p className="text-sm mb-2">{entry.content}</p>
+
+                        {entry.photos.length > 0 && (
+                          <div className="flex flex-wrap gap-2 mt-2">
+                            {entry.photos.map((photo) => (
+                              <div key={photo.id} className="relative group" data-testid={`issue-photo-${photo.id}`}>
+                                <img
+                                  src={photo.fileUrl}
+                                  alt={photo.caption || photo.fileName}
+                                  className="h-20 w-20 object-cover rounded-lg border cursor-pointer hover:opacity-80 transition-opacity"
+                                  onClick={() => setFullSizePhoto(photo.fileUrl)}
+                                  data-testid={`img-issue-photo-${photo.id}`}
+                                />
+                                <button
+                                  onClick={() => handleDeleteIssuePhoto(photo.id)}
+                                  className="absolute -top-1.5 -right-1.5 bg-red-500 text-white rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                                  disabled={deletingPhotoId === photo.id}
+                                  data-testid={`button-delete-photo-${photo.id}`}
+                                >
+                                  {deletingPhotoId === photo.id ? (
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                  ) : (
+                                    <X className="h-3 w-3" />
+                                  )}
+                                </button>
+                                {photo.caption && (
+                                  <p className="text-[10px] text-muted-foreground mt-0.5 max-w-[80px] truncate">{photo.caption}</p>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {(entry.type === 'note' || entry.type === 'scorecard_note') && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="mt-1 h-7 text-xs text-muted-foreground"
+                            onClick={() => {
+                              if (entry.type === 'note') {
+                                setIssuePhotoNoteId(entry.id);
+                                setIssuePhotoScorecardNoteId("");
+                              } else {
+                                setIssuePhotoScorecardNoteId(entry.id);
+                                setIssuePhotoNoteId("");
+                              }
+                              setIssuePhotoFiles([]);
+                              setIssuePhotoCaptions([]);
+                              setIssuePhotoDialogOpen(true);
+                            }}
+                            data-testid={`button-attach-photo-${entry.id}`}
+                          >
+                            <Camera className="h-3 w-3 mr-1" /> Attach Photo
+                          </Button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </>
+        );
       case "market-access":
         return (
           <>
@@ -2838,6 +3122,9 @@ export default function OrganiserTraderDetail() {
             </TabsContent>
             <TabsContent value="market-access" className="space-y-6 mt-6">
               {renderSectionContent("market-access")}
+            </TabsContent>
+            <TabsContent value="issue-log" className="space-y-6 mt-6">
+              {renderSectionContent("issue-log")}
             </TabsContent>
             <TabsContent value="calendar" className="space-y-6 mt-6">
               {renderSectionContent("calendar")}
@@ -3445,6 +3732,123 @@ export default function OrganiserTraderDetail() {
                 </Button>
               </div>
             </div>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={issuePhotoDialogOpen} onOpenChange={setIssuePhotoDialogOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Camera className="h-5 w-5" />
+                Attach Issue Photos
+              </DialogTitle>
+              <DialogDescription>
+                Upload photos to document issues for {trader.businessName}'s record.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-2">
+              {issuePhotoNoteId && (
+                <p className="text-xs text-muted-foreground bg-muted p-2 rounded">Attaching to note: {issuePhotoNoteId.slice(0, 8)}...</p>
+              )}
+              {issuePhotoScorecardNoteId && (
+                <p className="text-xs text-muted-foreground bg-muted p-2 rounded">Attaching to scorecard note: {issuePhotoScorecardNoteId.slice(0, 8)}...</p>
+              )}
+              {!issuePhotoNoteId && !issuePhotoScorecardNoteId && (
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium">Link to (optional)</Label>
+                  <Select
+                    value={issuePhotoNoteId || issuePhotoScorecardNoteId || "standalone"}
+                    onValueChange={(v) => {
+                      if (v === "standalone") {
+                        setIssuePhotoNoteId("");
+                        setIssuePhotoScorecardNoteId("");
+                      } else if (traderNotes.find(n => n.id === v)) {
+                        setIssuePhotoNoteId(v);
+                        setIssuePhotoScorecardNoteId("");
+                      } else if (scorecardNotes.find(n => n.id === v)) {
+                        setIssuePhotoScorecardNoteId(v);
+                        setIssuePhotoNoteId("");
+                      }
+                    }}
+                  >
+                    <SelectTrigger data-testid="select-photo-link">
+                      <SelectValue placeholder="Standalone photo" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="standalone">Standalone (no link)</SelectItem>
+                      {traderNotes.slice(0, 10).map(n => (
+                        <SelectItem key={n.id} value={n.id}>Note: {n.content.slice(0, 40)}...</SelectItem>
+                      ))}
+                      {scorecardNotes.slice(0, 10).map(n => (
+                        <SelectItem key={n.id} value={n.id}>Scorecard: {n.content.slice(0, 40)}...</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">Photos</Label>
+                <input
+                  ref={issuePhotoInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={(e) => {
+                    const files = Array.from(e.target.files || []);
+                    setIssuePhotoFiles(files);
+                    setIssuePhotoCaptions(files.map(() => ""));
+                  }}
+                  className="block w-full text-sm text-muted-foreground file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:bg-primary file:text-primary-foreground hover:file:bg-primary/90"
+                  data-testid="input-issue-photos"
+                />
+              </div>
+              {issuePhotoFiles.length > 0 && (
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium">Captions (optional)</Label>
+                  {issuePhotoFiles.map((file, i) => (
+                    <div key={i} className="flex items-center gap-2">
+                      <Image className="h-4 w-4 text-muted-foreground shrink-0" />
+                      <span className="text-xs text-muted-foreground truncate max-w-[100px]">{file.name}</span>
+                      <Input
+                        placeholder="Caption..."
+                        value={issuePhotoCaptions[i] || ""}
+                        onChange={(e) => {
+                          const updated = [...issuePhotoCaptions];
+                          updated[i] = e.target.value;
+                          setIssuePhotoCaptions(updated);
+                        }}
+                        className="flex-1 h-8 text-xs"
+                        data-testid={`input-photo-caption-${i}`}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="flex justify-end gap-2 pt-2">
+                <Button variant="outline" onClick={() => setIssuePhotoDialogOpen(false)}>Cancel</Button>
+                <Button
+                  onClick={handleUploadIssuePhotos}
+                  disabled={uploadingIssuePhotos || issuePhotoFiles.length === 0}
+                  data-testid="button-submit-issue-photos"
+                >
+                  {uploadingIssuePhotos && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+                  Upload {issuePhotoFiles.length > 0 ? `${issuePhotoFiles.length} Photo(s)` : ''}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={!!fullSizePhoto} onOpenChange={() => setFullSizePhoto(null)}>
+          <DialogContent className="sm:max-w-3xl p-2">
+            {fullSizePhoto && (
+              <img
+                src={fullSizePhoto}
+                alt="Issue photo full size"
+                className="w-full h-auto max-h-[80vh] object-contain rounded"
+                data-testid="img-fullsize-photo"
+              />
+            )}
           </DialogContent>
         </Dialog>
     </OrganiserLayout>
