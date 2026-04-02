@@ -96,7 +96,8 @@ export default function TraderChecks() {
   const [activeView, setActiveView] = useState<ViewMode>(initialView);
   const [searchQuery, setSearchQuery] = useState("");
   const [showIssuesOnly, setShowIssuesOnly] = useState(false);
-  const [selectedDay, setSelectedDay] = useState<string>(new Date().toISOString().split("T")[0]);
+  const [selectedDay, setSelectedDay] = useState<string>("");
+  const [selectedDayInitialized, setSelectedDayInitialized] = useState(false);
 
   const [selectedTrader, setSelectedTrader] = useState<Trader | null>(null);
   const [traderDocuments, setTraderDocuments] = useState<ComplianceDocument[]>([]);
@@ -131,16 +132,29 @@ export default function TraderChecks() {
     },
   });
 
+  useEffect(() => {
+    if (market?.date && !selectedDayInitialized) {
+      const today = new Date().toISOString().split("T")[0];
+      const startDate = market.date;
+      const endDate = market.endDate || market.date;
+      if (today >= startDate && today <= endDate) {
+        setSelectedDay(today);
+      } else {
+        setSelectedDay(startDate);
+      }
+      setSelectedDayInitialized(true);
+    }
+  }, [market, selectedDayInitialized]);
+
   const { data: checkIns = [] } = useQuery<TraderCheckInType[]>({
     queryKey: [`/api/markets/${marketId}/check-ins`, selectedDay],
     queryFn: async () => {
-      const url = selectedDay
-        ? `/api/markets/${marketId}/check-ins?date=${selectedDay}`
-        : `/api/markets/${marketId}/check-ins`;
+      const url = `/api/markets/${marketId}/check-ins?date=${selectedDay}`;
       const res = await fetch(url);
       if (!res.ok) throw new Error("Failed to fetch check-ins");
       return res.json();
     },
+    enabled: !!selectedDay,
   });
 
   const { data: invitations = [], isLoading: loadingInvitations } = useQuery<TraderMarketInvitation[]>({
