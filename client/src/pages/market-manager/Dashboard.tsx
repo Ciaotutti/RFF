@@ -16,7 +16,8 @@ import {
   LogIn,
   MessageSquare,
   MapPin,
-  FileText
+  FileText,
+  Wrench
 } from "lucide-react";
 import { Link, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
@@ -373,6 +374,16 @@ export default function MarketManagerDashboard() {
                 <FileText className="h-8 w-8 opacity-90 mb-3" />
                 <p className="font-semibold">Documents</p>
                 <p className="text-sm opacity-80 mt-1">Policies & floorplans</p>
+              </CardContent>
+            </Card>
+          </Link>
+
+          <Link href={`${basePath}/equipment`} className="block">
+            <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-stone-600 text-white h-full" data-testid="card-quick-equipment">
+              <CardContent className="p-6">
+                <Wrench className="h-8 w-8 opacity-90 mb-3" />
+                <p className="font-semibold">Equipment</p>
+                <p className="text-sm opacity-80 mt-1">Track site equipment</p>
               </CardContent>
             </Card>
           </Link>

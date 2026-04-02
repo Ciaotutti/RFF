@@ -1798,5 +1798,28 @@ export const insertBombCheckSchema = createInsertSchema(bombChecks, {
 export type InsertBombCheck = z.infer<typeof insertBombCheckSchema>;
 export type BombCheck = typeof bombChecks.$inferSelect;
 
+// Equipment tracking table (per market category)
+export const equipment = pgTable("equipment", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  marketId: varchar("market_id").notNull().references(() => marketCategories.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  status: text("status").notNull().default("yes"), // 'yes' | 'missing' | 'broken'
+  notes: text("notes"),
+  sortOrder: integer("sort_order").notNull().default(0),
+}, (table) => [
+  index("equipment_market_id_idx").on(table.marketId),
+]);
+
+export const insertEquipmentSchema = createInsertSchema(equipment, {
+  name: z.string().min(1).max(200),
+  status: z.enum(["yes", "missing", "broken"]),
+  notes: z.string().max(2000).optional(),
+}).omit({
+  id: true,
+});
+
+export type InsertEquipment = z.infer<typeof insertEquipmentSchema>;
+export type Equipment = typeof equipment.$inferSelect;
+
 // Re-export chat models for AI integration
 export * from "./models/chat";

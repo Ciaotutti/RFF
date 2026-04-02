@@ -4,11 +4,13 @@ import { requireStaff } from "../auth";
 import {
   insertTraderCheckInSchema, insertMarketIncidentSchema, insertSiteDiaryEntrySchema,
   insertMarketChecklistSchema, insertDailySummarySchema, insertBombCheckSchema,
+  insertEquipmentSchema,
   type TraderCheckIn, type MarketIncident, type SiteDiaryEntry,
   type MarketChecklist, type DailySummary, type ShiftSignIn, type BombCheck,
-  type MarketCategory, type Market, type TraderMarketInvitation, type Trader
+  type MarketCategory, type Market, type TraderMarketInvitation, type Trader,
+  type InsertEquipment,
 } from "@shared/schema";
-import { sanitizeObject, validateParams, idParamsSchema, marketIdParamsSchema, marketIdAndTypeParamsSchema, marketIdAndIdParamsSchema } from "../validation";
+import { sanitizeObject, validateParams, idParamsSchema, marketIdParamsSchema, marketIdAndTypeParamsSchema, marketIdAndIdParamsSchema, categoryIdParamsSchema } from "../validation";
 import { paginationSchema } from "./shared";
 
 function getTodayDateString(): string {
@@ -442,6 +444,83 @@ export function registerMarketManagerRoutes(app: Express): void {
     } catch (error) {
       console.error("Error fetching checklist summary:", error);
       res.status(500).json({ error: "Failed to fetch checklist summary" });
+    }
+  });
+
+  const DEFAULT_EQUIPMENT: string[] = [
+    "Broom",
+    "Tool Box 1",
+    "Tool Box 2",
+    "Long Trolley 1",
+    "Long Trolley 2",
+    "Long Trolley 3",
+    "Electric Cables 5m",
+    "Electric Cables 10m x2",
+  ];
+
+  app.get("/api/categories/:categoryId/equipment", requireStaff, validateParams(categoryIdParamsSchema), async (req, res) => {
+    try {
+      let items = await storage.getEquipmentByMarketId(req.params.categoryId);
+      if (items.length === 0) {
+        const seeds: InsertEquipment[] = DEFAULT_EQUIPMENT.map((name, i) => ({
+          marketId: req.params.categoryId,
+          name,
+          status: "yes",
+          sortOrder: i,
+        }));
+        items = await storage.bulkCreateEquipment(seeds);
+      }
+      res.json(items);
+    } catch (error) {
+      console.error("Error fetching equipment:", error);
+      res.status(500).json({ error: "Failed to fetch equipment" });
+    }
+  });
+
+  app.post("/api/categories/:categoryId/equipment", requireStaff, validateParams(categoryIdParamsSchema), async (req, res) => {
+    try {
+      const existing = await storage.getEquipmentByMarketId(req.params.categoryId);
+      const validatedData = sanitizeObject(insertEquipmentSchema.parse({
+        ...req.body,
+        marketId: req.params.categoryId,
+        sortOrder: existing.length,
+      }));
+      const item = await storage.createEquipment(validatedData);
+      res.status(201).json(item);
+    } catch (error: any) {
+      console.error("Error creating equipment:", error);
+      if (error.name === "ZodError") return res.status(400).json({ error: "Invalid data", details: error.errors });
+      res.status(500).json({ error: "Failed to create equipment" });
+    }
+  });
+
+  const updateEquipmentSchema = insertEquipmentSchema.pick({ status: true, notes: true, name: true }).partial();
+
+  app.patch("/api/equipment/:id", requireStaff, validateParams(idParamsSchema), async (req, res) => {
+    try {
+      const validatedData = sanitizeObject(updateEquipmentSchema.parse(req.body));
+      const item = await storage.updateEquipment(req.params.id, validatedData);
+      if (!item) {
+        return res.status(404).json({ error: "Equipment not found" });
+      }
+      res.json(item);
+    } catch (error: any) {
+      console.error("Error updating equipment:", error);
+      if (error.name === "ZodError") return res.status(400).json({ error: "Invalid data", details: error.errors });
+      res.status(500).json({ error: "Failed to update equipment" });
+    }
+  });
+
+  app.delete("/api/equipment/:id", requireStaff, validateParams(idParamsSchema), async (req, res) => {
+    try {
+      const deleted = await storage.deleteEquipment(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Equipment not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting equipment:", error);
+      res.status(500).json({ error: "Failed to delete equipment" });
     }
   });
 }

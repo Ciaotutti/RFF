@@ -63,6 +63,7 @@ import TraderCheckForm from "@/pages/market-manager/TraderCheckForm";
 import ShiftSignInOut from "@/pages/market-manager/ShiftSignInOut";
 import IssuesDashboard from "@/pages/market-manager/IssuesDashboard";
 import MMDocuments from "@/pages/market-manager/Documents";
+import MMEquipment from "@/pages/market-manager/Equipment";
 import MMTraderProfile from "@/pages/market-manager/MMTraderProfile";
 
 function ScrollToTop() {
@@ -182,6 +183,7 @@ function Router() {
       <Route path="/market-manager/:marketId/trader-checks/:traderId">{(params) => <ProtectedRoute path="/market-manager/:marketId/trader-checks/:traderId" component={TraderCheckForm} {...params} />}</Route>
       <Route path="/market-manager/:marketId/trader-profile/:traderId">{(params) => <ProtectedRoute path="/market-manager/:marketId/trader-profile/:traderId" component={MMTraderProfile} {...params} />}</Route>
       <Route path="/market-manager/:marketId/documents">{(params) => <ProtectedRoute path="/market-manager/:marketId/documents" component={MMDocuments} {...params} />}</Route>
+      <Route path="/market-manager/:marketId/equipment">{(params) => <ProtectedRoute path="/market-manager/:marketId/equipment" component={MMEquipment} {...params} />}</Route>
       <Route path="/market-manager/:marketId/issues">{(params) => <ProtectedRoute path="/market-manager/:marketId/issues" component={IssuesDashboard} {...params} />}</Route>
       <Route path="/market-manager/:marketId/my-profile">{(params: { marketId: string }) => <ProtectedRoute path="/market-manager/:marketId/my-profile" component={() => <MarketManagerStaffProfile marketId={params.marketId} />} />}</Route>
 

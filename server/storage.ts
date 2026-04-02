@@ -62,6 +62,8 @@ import {
   type CalendarEvent, type InsertCalendarEvent,
   bombChecks,
   type BombCheck, type InsertBombCheck,
+  equipment,
+  type Equipment, type InsertEquipment,
 } from "@shared/schema";
 import { db as defaultDb, getDb } from "./db";
 import { eq, or, ilike, sql, inArray, and, desc, lt, isNotNull, isNull, not, exists } from "drizzle-orm";
@@ -370,6 +372,13 @@ export interface IStorage {
   // Bomb check operations
   getBombChecksByMarketId(marketId: string, checkDate?: string): Promise<BombCheck[]>;
   createBombCheck(data: InsertBombCheck): Promise<BombCheck>;
+
+  // Equipment operations
+  getEquipmentByMarketId(marketId: string): Promise<Equipment[]>;
+  createEquipment(data: InsertEquipment): Promise<Equipment>;
+  updateEquipment(id: string, data: Partial<InsertEquipment>): Promise<Equipment | undefined>;
+  deleteEquipment(id: string): Promise<boolean>;
+  bulkCreateEquipment(items: InsertEquipment[]): Promise<Equipment[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2237,6 +2246,30 @@ export class DatabaseStorage implements IStorage {
   async createBombCheck(data: InsertBombCheck): Promise<BombCheck> {
     const [created] = await db().insert(bombChecks).values(data).returning();
     return created;
+  }
+
+  async getEquipmentByMarketId(marketId: string): Promise<Equipment[]> {
+    return await db().select().from(equipment).where(eq(equipment.marketId, marketId)).orderBy(equipment.sortOrder);
+  }
+
+  async createEquipment(data: InsertEquipment): Promise<Equipment> {
+    const [created] = await db().insert(equipment).values(data).returning();
+    return created;
+  }
+
+  async updateEquipment(id: string, data: Partial<InsertEquipment>): Promise<Equipment | undefined> {
+    const [updated] = await db().update(equipment).set(data).where(eq(equipment.id, id)).returning();
+    return updated || undefined;
+  }
+
+  async deleteEquipment(id: string): Promise<boolean> {
+    const [deleted] = await db().delete(equipment).where(eq(equipment.id, id)).returning();
+    return !!deleted;
+  }
+
+  async bulkCreateEquipment(items: InsertEquipment[]): Promise<Equipment[]> {
+    if (items.length === 0) return [];
+    return await db().insert(equipment).values(items).returning();
   }
 }
 

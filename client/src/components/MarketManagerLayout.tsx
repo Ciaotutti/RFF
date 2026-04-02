@@ -18,6 +18,7 @@ import {
   UserCircle,
   ChevronDown,
   Loader2,
+  Wrench,
   Home,
   ArrowRightLeft
 } from "lucide-react";
@@ -65,6 +66,7 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
     { icon: FileText, label: "Daily Summary", href: `${basePath}/summary` },
     { icon: Shield, label: "Emergency", href: `${basePath}/emergency` },
     { icon: ClipboardList, label: "Trader Checks", href: `${basePath}/trader-checks` },
+    { icon: Wrench, label: "Equipment", href: `${basePath}/equipment` },
     { icon: UserCircle, label: "My Profile", href: `${basePath}/my-profile` },
   ];
 
