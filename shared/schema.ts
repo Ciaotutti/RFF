@@ -845,9 +845,11 @@ export const traderCheckIns = pgTable("trader_check_ins", {
   checkedInAt: timestamp("checked_in_at"),
   status: text("status").notNull().default("expected"), // 'expected' | 'checked-in' | 'no-show' | 'late'
   notes: text("notes"),
+  checkInDate: text("check_in_date"),
 }, (table) => [
   index("trader_check_ins_market_id_idx").on(table.marketId),
   index("trader_check_ins_trader_id_idx").on(table.traderId),
+  index("trader_check_ins_market_date_idx").on(table.marketId, table.checkInDate),
 ]);
 
 export const insertTraderCheckInSchema = createInsertSchema(traderCheckIns, {
@@ -855,6 +857,7 @@ export const insertTraderCheckInSchema = createInsertSchema(traderCheckIns, {
   status: z.string().max(50),
   notes: z.string().max(5000).optional(),
   checkedInAt: z.coerce.date().optional().nullable(),
+  checkInDate: z.string().max(20).optional(),
 }).omit({
   id: true,
 });

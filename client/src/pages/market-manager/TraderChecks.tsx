@@ -132,9 +132,12 @@ export default function TraderChecks() {
   });
 
   const { data: checkIns = [] } = useQuery<TraderCheckInType[]>({
-    queryKey: [`/api/markets/${marketId}/check-ins`],
+    queryKey: [`/api/markets/${marketId}/check-ins`, selectedDay],
     queryFn: async () => {
-      const res = await fetch(`/api/markets/${marketId}/check-ins`);
+      const url = selectedDay
+        ? `/api/markets/${marketId}/check-ins?date=${selectedDay}`
+        : `/api/markets/${marketId}/check-ins`;
+      const res = await fetch(url);
       if (!res.ok) throw new Error("Failed to fetch check-ins");
       return res.json();
     },
@@ -194,7 +197,7 @@ export default function TraderChecks() {
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/check-ins`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/check-ins`, selectedDay] });
     },
     onError: (error: Error) => {
       toast({ variant: "destructive", title: "Error", description: error.message });
@@ -203,6 +206,7 @@ export default function TraderChecks() {
 
   const createCheckInMutation = useMutation({
     mutationFn: async ({ traderId, status, notes }: { traderId: string; status: string; notes?: string }) => {
+      const checkInDate = selectedDay || market?.date || new Date().toISOString().split("T")[0];
       const res = await fetch(`/api/markets/${marketId}/check-ins`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -212,13 +216,14 @@ export default function TraderChecks() {
           status,
           checkedInAt: status === "checked-in" || status === "late" ? new Date().toISOString() : null,
           notes,
+          checkInDate,
         }),
       });
       await throwIfFetchFailed(res, "Failed to create check-in");
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/check-ins`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/check-ins`, selectedDay] });
     },
     onError: (error: Error) => {
       toast({ variant: "destructive", title: "Error", description: error.message });

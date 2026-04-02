@@ -172,7 +172,7 @@ export interface IStorage {
   createApplicationMessage(data: InsertApplicationMessage): Promise<ApplicationMessage>;
   
   // Trader check-in operations
-  getCheckInsByMarketId(marketId: string): Promise<TraderCheckIn[]>;
+  getCheckInsByMarketId(marketId: string, date?: string): Promise<TraderCheckIn[]>;
   getCheckInsByTraderId(traderId: string): Promise<(TraderCheckIn & { categoryId: string | null })[]>;
   createCheckIn(checkIn: InsertTraderCheckIn): Promise<TraderCheckIn>;
   updateCheckIn(id: string, checkIn: Partial<InsertTraderCheckIn>): Promise<TraderCheckIn | undefined>;
@@ -1022,7 +1022,12 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Trader check-in operations
-  async getCheckInsByMarketId(marketId: string): Promise<TraderCheckIn[]> {
+  async getCheckInsByMarketId(marketId: string, date?: string): Promise<TraderCheckIn[]> {
+    if (date) {
+      return await db().select().from(traderCheckIns).where(
+        and(eq(traderCheckIns.marketId, marketId), eq(traderCheckIns.checkInDate, date))
+      );
+    }
     return await db().select().from(traderCheckIns).where(eq(traderCheckIns.marketId, marketId));
   }
 
@@ -1036,6 +1041,7 @@ export class DatabaseStorage implements IStorage {
         checkedInAt: traderCheckIns.checkedInAt,
         status: traderCheckIns.status,
         notes: traderCheckIns.notes,
+        checkInDate: traderCheckIns.checkInDate,
         categoryId: markets.categoryId,
       })
       .from(traderCheckIns)
