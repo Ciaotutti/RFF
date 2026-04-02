@@ -65,6 +65,8 @@ import {
   type Equipment, type InsertEquipment,
   traderIssuePhotos,
   type TraderIssuePhoto, type InsertTraderIssuePhoto,
+  gearRequests,
+  type GearRequest, type InsertGearRequest,
 } from "@shared/schema";
 import { db as defaultDb, getDb } from "./db";
 import { eq, or, ilike, sql, inArray, and, desc, lt, gte, lte, isNotNull, isNull, not, exists } from "drizzle-orm";
@@ -391,6 +393,11 @@ export interface IStorage {
   updateEquipment(id: string, data: Partial<InsertEquipment>): Promise<Equipment | undefined>;
   deleteEquipment(id: string): Promise<boolean>;
   bulkCreateEquipment(items: InsertEquipment[]): Promise<Equipment[]>;
+
+  getGearRequestsByMarketId(marketId: string): Promise<(GearRequest & { requesterName?: string })[]>;
+  createGearRequest(data: InsertGearRequest): Promise<GearRequest>;
+  updateGearRequest(id: string, marketId: string, data: Partial<InsertGearRequest>): Promise<GearRequest | undefined>;
+  deleteGearRequest(id: string, marketId: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2322,6 +2329,47 @@ export class DatabaseStorage implements IStorage {
   async bulkCreateEquipment(items: InsertEquipment[]): Promise<Equipment[]> {
     if (items.length === 0) return [];
     return await db().insert(equipment).values(items).returning();
+  }
+
+  async getGearRequestsByMarketId(marketId: string): Promise<(GearRequest & { requesterName?: string })[]> {
+    const rows = await db()
+      .select({
+        id: gearRequests.id,
+        marketId: gearRequests.marketId,
+        itemName: gearRequests.itemName,
+        notes: gearRequests.notes,
+        status: gearRequests.status,
+        requestedBy: gearRequests.requestedBy,
+        createdAt: gearRequests.createdAt,
+        fulfilledAt: gearRequests.fulfilledAt,
+        requesterName: staffMembers.name,
+      })
+      .from(gearRequests)
+      .leftJoin(staffMembers, eq(gearRequests.requestedBy, staffMembers.id))
+      .where(eq(gearRequests.marketId, marketId))
+      .orderBy(desc(gearRequests.createdAt));
+    return rows.map(r => ({ ...r, requesterName: r.requesterName ?? undefined }));
+  }
+
+  async createGearRequest(data: InsertGearRequest): Promise<GearRequest> {
+    const [created] = await db().insert(gearRequests).values(data).returning();
+    return created;
+  }
+
+  async updateGearRequest(id: string, marketId: string, data: Partial<InsertGearRequest>): Promise<GearRequest | undefined> {
+    const setData: Record<string, unknown> = { ...data };
+    if (data.status === "fulfilled") {
+      setData.fulfilledAt = new Date();
+    } else if (data.status === "pending") {
+      setData.fulfilledAt = null;
+    }
+    const [updated] = await db().update(gearRequests).set(setData).where(and(eq(gearRequests.id, id), eq(gearRequests.marketId, marketId))).returning();
+    return updated || undefined;
+  }
+
+  async deleteGearRequest(id: string, marketId: string): Promise<boolean> {
+    const [deleted] = await db().delete(gearRequests).where(and(eq(gearRequests.id, id), eq(gearRequests.marketId, marketId))).returning();
+    return !!deleted;
   }
 }
 

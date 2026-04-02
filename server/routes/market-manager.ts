@@ -4,13 +4,13 @@ import { requireStaff } from "../auth";
 import {
   insertTraderCheckInSchema, insertSiteDiaryEntrySchema,
   insertMarketChecklistSchema, insertDailySummarySchema, insertBombCheckSchema,
-  insertEquipmentSchema,
+  insertEquipmentSchema, insertGearRequestSchema,
   type TraderCheckIn, type SiteDiaryEntry,
   type MarketChecklist, type DailySummary, type ShiftSignIn, type BombCheck,
   type MarketCategory, type Market, type TraderMarketInvitation, type Trader,
   type InsertEquipment,
 } from "@shared/schema";
-import { sanitizeObject, validateParams, idParamsSchema, marketIdParamsSchema, marketIdAndTypeParamsSchema, marketIdAndIdParamsSchema, categoryIdParamsSchema } from "../validation";
+import { sanitizeObject, validateParams, idParamsSchema, marketIdParamsSchema, marketIdAndTypeParamsSchema, marketIdAndIdParamsSchema, categoryIdParamsSchema, categoryIdAndIdParamsSchema } from "../validation";
 import { paginationSchema } from "./shared";
 
 function getTodayDateString(): string {
@@ -483,6 +483,63 @@ export function registerMarketManagerRoutes(app: Express): void {
     } catch (error) {
       console.error("Error deleting equipment:", error);
       res.status(500).json({ error: "Failed to delete equipment" });
+    }
+  });
+
+  // Gear Requests
+  app.get("/api/categories/:categoryId/gear-requests", requireStaff, validateParams(categoryIdParamsSchema), async (req, res) => {
+    try {
+      const requests = await storage.getGearRequestsByMarketId(req.params.categoryId);
+      res.json(requests);
+    } catch (error) {
+      console.error("Error fetching gear requests:", error);
+      res.status(500).json({ error: "Failed to fetch gear requests" });
+    }
+  });
+
+  app.post("/api/categories/:categoryId/gear-requests", requireStaff, validateParams(categoryIdParamsSchema), async (req, res) => {
+    try {
+      const validatedData = sanitizeObject(insertGearRequestSchema.parse({
+        ...req.body,
+        marketId: req.params.categoryId,
+        requestedBy: req.session.user?.entityId || null,
+      }));
+      const request = await storage.createGearRequest(validatedData);
+      res.status(201).json(request);
+    } catch (error: any) {
+      console.error("Error creating gear request:", error);
+      if (error.name === "ZodError") return res.status(400).json({ error: "Invalid data", details: error.errors });
+      res.status(500).json({ error: "Failed to create gear request" });
+    }
+  });
+
+  const updateGearRequestSchema = insertGearRequestSchema.pick({ status: true, itemName: true, notes: true }).partial();
+
+  app.patch("/api/categories/:categoryId/gear-requests/:id", requireStaff, validateParams(categoryIdAndIdParamsSchema), async (req, res) => {
+    try {
+      const validatedData = sanitizeObject(updateGearRequestSchema.parse(req.body));
+      const request = await storage.updateGearRequest(req.params.id, req.params.categoryId, validatedData);
+      if (!request) {
+        return res.status(404).json({ error: "Gear request not found" });
+      }
+      res.json(request);
+    } catch (error: any) {
+      console.error("Error updating gear request:", error);
+      if (error.name === "ZodError") return res.status(400).json({ error: "Invalid data", details: error.errors });
+      res.status(500).json({ error: "Failed to update gear request" });
+    }
+  });
+
+  app.delete("/api/categories/:categoryId/gear-requests/:id", requireStaff, validateParams(categoryIdAndIdParamsSchema), async (req, res) => {
+    try {
+      const deleted = await storage.deleteGearRequest(req.params.id, req.params.categoryId);
+      if (!deleted) {
+        return res.status(404).json({ error: "Gear request not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting gear request:", error);
+      res.status(500).json({ error: "Failed to delete gear request" });
     }
   });
 }

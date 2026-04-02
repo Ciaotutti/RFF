@@ -1826,5 +1826,32 @@ export const insertEquipmentSchema = createInsertSchema(equipment, {
 export type InsertEquipment = z.infer<typeof insertEquipmentSchema>;
 export type Equipment = typeof equipment.$inferSelect;
 
+// Gear supply requests table (per market category)
+export const gearRequests = pgTable("gear_requests", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  marketId: varchar("market_id").notNull().references(() => marketCategories.id, { onDelete: "cascade" }),
+  itemName: text("item_name").notNull(),
+  notes: text("notes"),
+  status: text("status").notNull().default("pending"), // 'pending' | 'fulfilled'
+  requestedBy: varchar("requested_by").references(() => staffMembers.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  fulfilledAt: timestamp("fulfilled_at"),
+}, (table) => [
+  index("gear_requests_market_id_idx").on(table.marketId),
+]);
+
+export const insertGearRequestSchema = createInsertSchema(gearRequests, {
+  itemName: z.string().min(1).max(200),
+  notes: z.string().max(2000).optional(),
+  status: z.enum(["pending", "fulfilled"]).optional().default("pending"),
+}).omit({
+  id: true,
+  createdAt: true,
+  fulfilledAt: true,
+});
+
+export type InsertGearRequest = z.infer<typeof insertGearRequestSchema>;
+export type GearRequest = typeof gearRequests.$inferSelect;
+
 // Re-export chat models for AI integration
 export * from "./models/chat";

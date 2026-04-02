@@ -4,10 +4,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Plus, Trash2, Wrench, CheckCircle2, AlertTriangle, XCircle } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { Loader2, Plus, Trash2, Wrench, CheckCircle2, AlertTriangle, XCircle, Package, Check } from "lucide-react";
 import { useParams } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import type { Equipment, Market } from "@shared/schema";
+import type { Equipment, Market, GearRequest } from "@shared/schema";
+
+type GearRequestWithRequester = GearRequest & { requesterName?: string };
 
 const STATUS_OPTIONS = [
   { value: "yes", label: "Yes", icon: CheckCircle2, color: "bg-green-100 text-green-800 border-green-300" },
@@ -21,6 +24,8 @@ export default function EquipmentPage() {
   const queryClient = useQueryClient();
   const [newItemName, setNewItemName] = useState("");
   const [editingNotes, setEditingNotes] = useState<Record<string, string>>({});
+  const [newRequestName, setNewRequestName] = useState("");
+  const [newRequestNotes, setNewRequestNotes] = useState("");
 
   const { data: market } = useQuery<Market>({
     queryKey: ["/api/markets", marketId],
@@ -38,6 +43,16 @@ export default function EquipmentPage() {
     queryFn: async () => {
       const res = await fetch(`/api/categories/${categoryId}/equipment`);
       if (!res.ok) throw new Error("Failed to fetch equipment");
+      return res.json();
+    },
+    enabled: !!categoryId,
+  });
+
+  const { data: gearRequests = [] } = useQuery<GearRequestWithRequester[]>({
+    queryKey: ["/api/categories", categoryId, "gear-requests"],
+    queryFn: async () => {
+      const res = await fetch(`/api/categories/${categoryId}/gear-requests`);
+      if (!res.ok) throw new Error("Failed to fetch gear requests");
       return res.json();
     },
     enabled: !!categoryId,
@@ -85,6 +100,49 @@ export default function EquipmentPage() {
     },
   });
 
+  const addGearRequestMutation = useMutation({
+    mutationFn: async ({ itemName, notes }: { itemName: string; notes?: string }) => {
+      const res = await fetch(`/api/categories/${categoryId}/gear-requests`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ itemName, notes: notes || undefined }),
+      });
+      if (!res.ok) throw new Error("Failed to submit gear request");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/categories", categoryId, "gear-requests"] });
+      setNewRequestName("");
+      setNewRequestNotes("");
+    },
+  });
+
+  const fulfillGearRequestMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/categories/${categoryId}/gear-requests/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "fulfilled" }),
+      });
+      if (!res.ok) throw new Error("Failed to fulfill gear request");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/categories", categoryId, "gear-requests"] });
+    },
+  });
+
+  const deleteGearRequestMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/categories/${categoryId}/gear-requests/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete gear request");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/categories", categoryId, "gear-requests"] });
+    },
+  });
+
   const handleAddItem = (e: React.FormEvent) => {
     e.preventDefault();
     if (newItemName.trim()) {
@@ -107,6 +165,22 @@ export default function EquipmentPage() {
     setEditingNotes(prev => ({ ...prev, [itemId]: value }));
   };
 
+  const handleAddGearRequest = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newRequestName.trim()) {
+      addGearRequestMutation.mutate({
+        itemName: newRequestName.trim(),
+        notes: newRequestNotes.trim() || undefined,
+      });
+    }
+  };
+
+  const formatDate = (dateStr: string | Date | null) => {
+    if (!dateStr) return "";
+    const date = new Date(dateStr);
+    return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  };
+
   if (isLoading) {
     return (
       <MarketManagerLayout>
@@ -116,6 +190,9 @@ export default function EquipmentPage() {
       </MarketManagerLayout>
     );
   }
+
+  const pendingRequests = gearRequests.filter(r => r.status === "pending");
+  const fulfilledRequests = gearRequests.filter(r => r.status === "fulfilled");
 
   return (
     <MarketManagerLayout>
@@ -201,6 +278,127 @@ export default function EquipmentPage() {
                     </Button>
                   </div>
                 ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-3">
+            <div className="flex items-center gap-2">
+              <Package className="h-5 w-5 text-primary" />
+              <CardTitle className="text-base" data-testid="text-gear-requests-title">Gear Requests</CardTitle>
+            </div>
+            <p className="text-sm text-muted-foreground">Request consumable supplies and replacement items</p>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <form onSubmit={handleAddGearRequest} className="space-y-2" data-testid="form-add-gear-request">
+              <div className="flex gap-2">
+                <Input
+                  placeholder="Item name (e.g. Tape refill, New bulbs x3)..."
+                  value={newRequestName}
+                  onChange={(e) => setNewRequestName(e.target.value)}
+                  className="flex-1"
+                  data-testid="input-gear-request-name"
+                />
+                <Button type="submit" disabled={!newRequestName.trim() || addGearRequestMutation.isPending} data-testid="button-submit-gear-request">
+                  <Plus className="h-4 w-4 mr-1" />
+                  Request
+                </Button>
+              </div>
+              <Textarea
+                placeholder="Additional notes (optional)..."
+                value={newRequestNotes}
+                onChange={(e) => setNewRequestNotes(e.target.value)}
+                className="text-sm min-h-[60px]"
+                data-testid="input-gear-request-notes"
+              />
+            </form>
+
+            {gearRequests.length === 0 ? (
+              <p className="text-center text-muted-foreground py-6" data-testid="text-no-gear-requests">No gear requests yet</p>
+            ) : (
+              <div className="space-y-4">
+                {pendingRequests.length > 0 && (
+                  <div className="space-y-2">
+                    <h4 className="text-sm font-medium text-muted-foreground" data-testid="text-pending-header">Pending ({pendingRequests.length})</h4>
+                    {pendingRequests.map((request) => (
+                      <div
+                        key={request.id}
+                        className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 rounded-lg border bg-card"
+                        data-testid={`row-gear-request-${request.id}`}
+                      >
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium" data-testid={`text-gear-request-name-${request.id}`}>{request.itemName}</p>
+                          {request.notes && (
+                            <p className="text-sm text-muted-foreground mt-0.5" data-testid={`text-gear-request-notes-${request.id}`}>{request.notes}</p>
+                          )}
+                          <p className="text-xs text-muted-foreground mt-1" data-testid={`text-gear-request-date-${request.id}`}>
+                            {request.requesterName && <span data-testid={`text-gear-request-requester-${request.id}`}>{request.requesterName} · </span>}
+                            Requested {formatDate(request.createdAt)}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5 flex-shrink-0">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="text-green-700 border-green-300 hover:bg-green-50"
+                            onClick={() => fulfillGearRequestMutation.mutate(request.id)}
+                            disabled={fulfillGearRequestMutation.isPending}
+                            data-testid={`button-fulfill-${request.id}`}
+                          >
+                            <Check className="h-3.5 w-3.5 mr-1" />
+                            Fulfilled
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="text-destructive hover:text-destructive h-8 w-8"
+                            onClick={() => deleteGearRequestMutation.mutate(request.id)}
+                            disabled={deleteGearRequestMutation.isPending}
+                            data-testid={`button-delete-gear-request-${request.id}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {fulfilledRequests.length > 0 && (
+                  <div className="space-y-2">
+                    <h4 className="text-sm font-medium text-muted-foreground" data-testid="text-fulfilled-header">Fulfilled ({fulfilledRequests.length})</h4>
+                    {fulfilledRequests.map((request) => (
+                      <div
+                        key={request.id}
+                        className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 rounded-lg border bg-muted/50 opacity-60"
+                        data-testid={`row-gear-request-${request.id}`}
+                      >
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium line-through" data-testid={`text-gear-request-name-${request.id}`}>{request.itemName}</p>
+                          {request.notes && (
+                            <p className="text-sm text-muted-foreground mt-0.5 line-through" data-testid={`text-gear-request-notes-${request.id}`}>{request.notes}</p>
+                          )}
+                          <p className="text-xs text-muted-foreground mt-1" data-testid={`text-gear-request-date-${request.id}`}>
+                            {request.requesterName && <span data-testid={`text-gear-request-requester-${request.id}`}>{request.requesterName} · </span>}
+                            Fulfilled {formatDate(request.fulfilledAt)}
+                          </p>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="text-destructive hover:text-destructive h-8 w-8 flex-shrink-0"
+                          onClick={() => deleteGearRequestMutation.mutate(request.id)}
+                          disabled={deleteGearRequestMutation.isPending}
+                          data-testid={`button-delete-gear-request-${request.id}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </CardContent>
