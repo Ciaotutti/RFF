@@ -965,6 +965,7 @@ export const insertMarketChecklistSchema = createInsertSchema(marketChecklists, 
   type: z.string().max(50),
   items: z.string().max(50000),
   completedBy: z.string().max(200).optional(),
+  completedAt: z.coerce.date().optional(),
 }).omit({
   id: true,
 });
