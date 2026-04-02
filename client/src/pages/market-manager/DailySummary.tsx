@@ -77,9 +77,32 @@ export default function DailySummaryPage() {
   const [newHighlight, setNewHighlight] = useState("");
   const [newIssue, setNewIssue] = useState("");
 
-  const { data: summaryData, isLoading, error } = useQuery<SummaryData>({
-    queryKey: [`/api/markets/${marketId}/summary-data`],
+  const { data: marketInfo } = useQuery<Market>({
+    queryKey: [`/api/markets/${marketId}`],
+    queryFn: async () => {
+      const res = await fetch(`/api/markets/${marketId}`);
+      if (!res.ok) throw new Error("Failed to fetch market");
+      return res.json();
+    },
     enabled: !!marketId,
+  });
+
+  const today = new Date().toISOString().split("T")[0];
+  const currentDate = (() => {
+    if (!marketInfo?.date) return today;
+    const startDate = marketInfo.date;
+    const endDate = marketInfo.endDate || startDate;
+    return (today >= startDate && today <= endDate) ? today : startDate;
+  })();
+
+  const { data: summaryData, isLoading, error } = useQuery<SummaryData>({
+    queryKey: [`/api/markets/${marketId}/summary-data`, currentDate],
+    queryFn: async () => {
+      const res = await fetch(`/api/markets/${marketId}/summary-data?date=${currentDate}`);
+      if (!res.ok) throw new Error("Failed to fetch summary data");
+      return res.json();
+    },
+    enabled: !!marketId && !!currentDate,
   });
 
   useEffect(() => {
@@ -101,7 +124,7 @@ export default function DailySummaryPage() {
       setWeatherConditions("");
       setTemperature("");
     }
-  }, [summaryData?.existingSummary, marketId]);
+  }, [summaryData?.existingSummary, summaryData, marketId]);
 
   const saveMutation = useMutation({
     mutationFn: async (data: any) => {
@@ -157,6 +180,7 @@ export default function DailySummaryPage() {
 
     const summaryPayload = {
       marketId,
+      summaryDate: currentDate,
       totalTraders,
       tradersCheckedIn,
       tradersNoShow,

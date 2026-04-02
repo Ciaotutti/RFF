@@ -482,10 +482,8 @@ export default function SiteChecklist() {
     const loadData = async () => {
       setLoading(true);
       try {
-        const [marketRes, checklistsRes, summaryRes, templateRes] = await Promise.all([
+        const [marketRes, templateRes] = await Promise.all([
           fetch(`/api/markets/${marketId}`),
-          fetch(`/api/markets/${marketId}/checklists`),
-          fetch(`/api/markets/${marketId}/checklist-summary`),
           fetch(`/api/site-checks-template`),
         ]);
 
@@ -497,8 +495,15 @@ export default function SiteChecklist() {
           marketCategoryId = marketData?.categoryId || undefined;
         }
 
-        const marketDate = marketData?.date || new Date().toISOString().split("T")[0];
-        const bombChecksRes = await fetch(`/api/markets/${marketId}/bomb-checks?date=${marketDate}`);
+        const today = new Date().toISOString().split("T")[0];
+        const startDate = marketData?.date || today;
+        const endDate = marketData?.endDate || startDate;
+        const marketDate = (today >= startDate && today <= endDate) ? today : startDate;
+        const [summaryRes, checklistsRes, bombChecksRes] = await Promise.all([
+          fetch(`/api/markets/${marketId}/summary-data?date=${marketDate}`),
+          fetch(`/api/markets/${marketId}/checklists?date=${marketDate}`),
+          fetch(`/api/markets/${marketId}/bomb-checks?date=${marketDate}`),
+        ]);
 
         if (templateRes.ok) {
           const tmpl = await templateRes.json();
@@ -595,10 +600,16 @@ export default function SiteChecklist() {
       generalNotes,
     };
 
+    const today = new Date().toISOString().split("T")[0];
+    const startDate = market?.date || today;
+    const endDate = market?.endDate || startDate;
+    const checklistDate = (today >= startDate && today <= endDate) ? today : startDate;
+
     const payload: Record<string, string> = {
       type,
       items: JSON.stringify(itemsData),
       marketId,
+      checklistDate,
     };
 
     if (submit) {
@@ -750,11 +761,15 @@ export default function SiteChecklist() {
     if (!marketId || checkedHours.has(hour)) return;
     setIsSavingBombCheck(true);
     try {
+      const bombToday = new Date().toISOString().split("T")[0];
+      const bombStartDate = market?.date || bombToday;
+      const bombEndDate = market?.endDate || bombStartDate;
+      const bombDate = (bombToday >= bombStartDate && bombToday <= bombEndDate) ? bombToday : bombStartDate;
       const res = await fetch(`/api/markets/${marketId}/bomb-checks`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          checkDate: market?.date || new Date().toISOString().split("T")[0],
+          checkDate: bombDate,
           checkHour: hour,
           checkedBy: user?.name || user?.email || "Market Manager",
           note: bombCheckNote.trim() || undefined,

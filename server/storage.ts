@@ -323,8 +323,8 @@ export interface IStorage {
   deleteDiaryEntry(id: string, marketId: string): Promise<boolean>;
 
   // Market checklist operations
-  getChecklistsByMarketId(marketId: string): Promise<MarketChecklist[]>;
-  getChecklistByMarketAndType(marketId: string, type: string): Promise<MarketChecklist | undefined>;
+  getChecklistsByMarketId(marketId: string, date?: string): Promise<MarketChecklist[]>;
+  getChecklistByMarketAndType(marketId: string, type: string, date?: string): Promise<MarketChecklist | undefined>;
   createChecklist(checklist: InsertMarketChecklist): Promise<MarketChecklist>;
   updateChecklist(id: string, checklist: Partial<InsertMarketChecklist>): Promise<MarketChecklist | undefined>;
   getAllChecklistsWithMarketInfo(categoryId?: string): Promise<(MarketChecklist & { marketName: string; marketDate: string; marketCategoryId: string | null })[]>;
@@ -1112,11 +1112,28 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Market checklist operations
-  async getChecklistsByMarketId(marketId: string): Promise<MarketChecklist[]> {
+  async getChecklistsByMarketId(marketId: string, date?: string): Promise<MarketChecklist[]> {
+    if (date) {
+      const dated = await db().select().from(marketChecklists).where(
+        and(eq(marketChecklists.marketId, marketId), eq(marketChecklists.checklistDate, date))
+      );
+      if (dated.length > 0) return dated;
+      return await db().select().from(marketChecklists).where(
+        and(eq(marketChecklists.marketId, marketId), sql`${marketChecklists.checklistDate} IS NULL`)
+      );
+    }
     return await db().select().from(marketChecklists).where(eq(marketChecklists.marketId, marketId));
   }
 
-  async getChecklistByMarketAndType(marketId: string, type: string): Promise<MarketChecklist | undefined> {
+  async getChecklistByMarketAndType(marketId: string, type: string, date?: string): Promise<MarketChecklist | undefined> {
+    if (date) {
+      const [dated] = await db().select().from(marketChecklists)
+        .where(and(eq(marketChecklists.marketId, marketId), eq(marketChecklists.type, type), eq(marketChecklists.checklistDate, date)));
+      if (dated) return dated;
+      const [legacy] = await db().select().from(marketChecklists)
+        .where(and(eq(marketChecklists.marketId, marketId), eq(marketChecklists.type, type), sql`${marketChecklists.checklistDate} IS NULL`));
+      return legacy || undefined;
+    }
     const [checklist] = await db().select().from(marketChecklists)
       .where(and(eq(marketChecklists.marketId, marketId), eq(marketChecklists.type, type)));
     return checklist || undefined;
@@ -1174,7 +1191,17 @@ export class DatabaseStorage implements IStorage {
     }));
   }
 
-  async getDailySummaryByMarketId(marketId: string): Promise<DailySummary | undefined> {
+  async getDailySummaryByMarketId(marketId: string, date?: string): Promise<DailySummary | undefined> {
+    if (date) {
+      const [dated] = await db().select().from(dailySummaries).where(
+        and(eq(dailySummaries.marketId, marketId), eq(dailySummaries.summaryDate, date))
+      );
+      if (dated) return dated;
+      const [legacy] = await db().select().from(dailySummaries).where(
+        and(eq(dailySummaries.marketId, marketId), sql`${dailySummaries.summaryDate} IS NULL`)
+      );
+      return legacy || undefined;
+    }
     const [summary] = await db().select().from(dailySummaries).where(eq(dailySummaries.marketId, marketId));
     return summary || undefined;
   }

@@ -158,7 +158,8 @@ export function registerMarketManagerRoutes(app: Express): void {
 
   app.get("/api/markets/:marketId/checklists", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
     try {
-      const checklists = await storage.getChecklistsByMarketId(req.params.marketId);
+      const date = req.query.date as string | undefined;
+      const checklists = await storage.getChecklistsByMarketId(req.params.marketId, date);
       res.json(checklists);
     } catch (error) {
       console.error("Error fetching checklists:", error);
@@ -168,7 +169,8 @@ export function registerMarketManagerRoutes(app: Express): void {
 
   app.get("/api/markets/:marketId/checklists/:type", requireStaff, validateParams(marketIdAndTypeParamsSchema), async (req, res) => {
     try {
-      const checklist = await storage.getChecklistByMarketAndType(req.params.marketId, req.params.type);
+      const date = req.query.date as string | undefined;
+      const checklist = await storage.getChecklistByMarketAndType(req.params.marketId, req.params.type, date);
       res.json(checklist || null);
     } catch (error) {
       console.error("Error fetching checklist:", error);
@@ -222,7 +224,8 @@ export function registerMarketManagerRoutes(app: Express): void {
 
   app.get("/api/markets/:marketId/daily-summary", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
     try {
-      const summary = await storage.getDailySummaryByMarketId(req.params.marketId);
+      const date = req.query.date as string | undefined;
+      const summary = await storage.getDailySummaryByMarketId(req.params.marketId, date);
       res.json(summary || null);
     } catch (error) {
       console.error("Error fetching daily summary:", error);
@@ -295,14 +298,15 @@ export function registerMarketManagerRoutes(app: Express): void {
         return res.status(404).json({ error: "Market not found" });
       }
 
+      const effectiveDate = date || market.date;
       const [checkIns, incidents, diaryEntries, checklists, existingSummary, shiftSignIns, bombChecksList] = await Promise.all([
-        storage.getCheckInsByMarketId(marketId, date),
+        storage.getCheckInsByMarketId(marketId, effectiveDate),
         storage.getIncidentsByMarketId(marketId),
         storage.getDiaryEntriesByMarketId(marketId),
-        storage.getChecklistsByMarketId(marketId),
-        storage.getDailySummaryByMarketId(marketId),
+        storage.getChecklistsByMarketId(marketId, effectiveDate),
+        storage.getDailySummaryByMarketId(marketId, effectiveDate),
         storage.getShiftSignInsByMarketId(marketId),
-        storage.getBombChecksByMarketId(marketId, market.date)
+        storage.getBombChecksByMarketId(marketId, effectiveDate)
       ]);
 
       let category = null;

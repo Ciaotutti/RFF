@@ -32,6 +32,15 @@ interface IssueSummary {
   resolved: number;
 }
 
+function getMarketDayDate(market: Market | undefined): string {
+  const today = new Date().toISOString().split("T")[0];
+  if (!market?.date) return today;
+  const startDate = market.date;
+  const endDate = market.endDate || market.date;
+  if (today >= startDate && today <= endDate) return today;
+  return startDate;
+}
+
 export default function MarketManagerDashboard() {
   const params = useParams<{ marketId: string }>();
   const marketId = params.marketId || "1";
@@ -47,13 +56,16 @@ export default function MarketManagerDashboard() {
     },
   });
 
+  const currentDate = getMarketDayDate(market);
+
   const { data: checkIns = [] } = useQuery<TraderCheckIn[]>({
-    queryKey: [`/api/markets/${marketId}/check-ins`],
+    queryKey: [`/api/markets/${marketId}/check-ins`, currentDate],
     queryFn: async () => {
-      const res = await fetch(`/api/markets/${marketId}/check-ins`);
+      const res = await fetch(`/api/markets/${marketId}/check-ins?date=${currentDate}`);
       if (!res.ok) throw new Error("Failed to fetch check-ins");
       return res.json();
     },
+    enabled: !!currentDate,
   });
 
   const { data: invitations = [] } = useQuery<TraderMarketInvitation[]>({
@@ -84,12 +96,13 @@ export default function MarketManagerDashboard() {
   });
 
   const { data: checklists = [] } = useQuery<MarketChecklist[]>({
-    queryKey: [`/api/markets/${marketId}/checklists`],
+    queryKey: [`/api/markets/${marketId}/checklists`, currentDate],
     queryFn: async () => {
-      const res = await fetch(`/api/markets/${marketId}/checklists`);
+      const res = await fetch(`/api/markets/${marketId}/checklists?date=${currentDate}`);
       if (!res.ok) throw new Error("Failed to fetch checklists");
       return res.json();
     },
+    enabled: !!currentDate,
   });
 
   const openingChecklist = checklists.find(c => c.type === "opening");

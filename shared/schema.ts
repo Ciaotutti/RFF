@@ -957,8 +957,10 @@ export const marketChecklists = pgTable("market_checklists", {
   items: text("items").notNull().default("[]"), // JSON array of checklist items with status
   completedAt: timestamp("completed_at"),
   completedBy: text("completed_by"),
+  checklistDate: text("checklist_date"),
 }, (table) => [
   index("market_checklists_market_id_idx").on(table.marketId),
+  index("market_checklists_market_date_idx").on(table.marketId, table.checklistDate),
 ]);
 
 export const insertMarketChecklistSchema = createInsertSchema(marketChecklists, {
@@ -966,6 +968,7 @@ export const insertMarketChecklistSchema = createInsertSchema(marketChecklists, 
   items: z.string().max(50000),
   completedBy: z.string().max(200).optional(),
   completedAt: z.coerce.date().optional(),
+  checklistDate: z.string().max(20).optional(),
 }).omit({
   id: true,
 });
@@ -977,6 +980,7 @@ export type MarketChecklist = typeof marketChecklists.$inferSelect;
 export const dailySummaries = pgTable("daily_summaries", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   marketId: varchar("market_id").notNull().references(() => markets.id, { onDelete: "cascade" }),
+  summaryDate: text("summary_date"),
   
   // Attendance summary
   totalTraders: integer("total_traders").notNull().default(0),
@@ -1020,6 +1024,7 @@ export const insertDailySummarySchema = createInsertSchema(dailySummaries, {
   issues: z.string().max(10000).optional(),
   managerNotes: z.string().max(10000).optional(),
   submittedBy: z.string().max(200).optional(),
+  summaryDate: z.string().max(20).optional(),
 }).omit({
   id: true,
   submittedAt: true,
