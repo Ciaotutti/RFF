@@ -568,7 +568,14 @@ export default function TraderChecks() {
                         isSignedIn ? "bg-green-50 border-green-200" :
                         hasOpenIssues ? "border-red-300" : hasEscalatedIssues ? "border-orange-300" : ""
                       }`}
-                      onClick={() => navigate(`/market-manager/${marketId}/trader-checks/${trader.traderId}?date=${selectedDay}`)}
+                      onClick={() => {
+                        const ciStatus = checkInMap.get(trader.traderId)?.status;
+                        if (ciStatus !== "checked-in" && ciStatus !== "late") {
+                          toast({ variant: "destructive", title: "Not signed in", description: "Please sign in this trader before completing checks" });
+                          return;
+                        }
+                        navigate(`/market-manager/${marketId}/trader-checks/${trader.traderId}?date=${selectedDay}`);
+                      }}
                       data-testid={`card-trader-${trader.traderId}`}
                     >
                       <CardContent className="py-4 px-3 sm:px-6">
