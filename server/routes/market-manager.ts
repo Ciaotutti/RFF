@@ -3,7 +3,10 @@ import { storage } from "../storage";
 import { requireStaff } from "../auth";
 import {
   insertTraderCheckInSchema, insertMarketIncidentSchema, insertSiteDiaryEntrySchema,
-  insertMarketChecklistSchema, insertDailySummarySchema, insertBombCheckSchema
+  insertMarketChecklistSchema, insertDailySummarySchema, insertBombCheckSchema,
+  type TraderCheckIn, type MarketIncident, type SiteDiaryEntry,
+  type MarketChecklist, type DailySummary, type ShiftSignIn, type BombCheck,
+  type MarketCategory, type Market, type TraderMarketInvitation, type Trader
 } from "@shared/schema";
 import { sanitizeObject, validateParams, idParamsSchema, marketIdParamsSchema, marketIdAndTypeParamsSchema, marketIdAndIdParamsSchema } from "../validation";
 import { paginationSchema } from "./shared";
@@ -329,40 +332,52 @@ export function registerMarketManagerRoutes(app: Express): void {
       }
 
       const effectiveDate = date || market.date;
+
+      const safeQuery = async <T>(fn: () => Promise<T>, fallback: T, label: string): Promise<T> => {
+        try {
+          return await fn();
+        } catch (err) {
+          console.error(`Summary data: ${label} query failed, using fallback:`, err);
+          return fallback;
+        }
+      };
+
       const [checkIns, incidents, diaryEntries, checklists, existingSummary, shiftSignIns, bombChecksList] = await Promise.all([
-        storage.getCheckInsByMarketId(marketId, effectiveDate),
-        storage.getIncidentsByMarketId(marketId),
-        storage.getDiaryEntriesByMarketId(marketId),
-        storage.getChecklistsByMarketId(marketId, effectiveDate),
-        storage.getDailySummaryByMarketId(marketId, effectiveDate),
-        storage.getShiftSignInsByMarketId(marketId),
-        storage.getBombChecksByMarketId(marketId, effectiveDate)
+        safeQuery(() => storage.getCheckInsByMarketId(marketId, effectiveDate), [] as TraderCheckIn[], "check-ins"),
+        safeQuery(() => storage.getIncidentsByMarketId(marketId), [] as MarketIncident[], "incidents"),
+        safeQuery(() => storage.getDiaryEntriesByMarketId(marketId), [] as SiteDiaryEntry[], "diary entries"),
+        safeQuery(() => storage.getChecklistsByMarketId(marketId, effectiveDate), [] as MarketChecklist[], "checklists"),
+        safeQuery(() => storage.getDailySummaryByMarketId(marketId, effectiveDate), null as DailySummary | null, "existing summary"),
+        safeQuery(() => storage.getShiftSignInsByMarketId(marketId), [] as ShiftSignIn[], "shift sign-ins"),
+        safeQuery(() => storage.getBombChecksByMarketId(marketId, effectiveDate), [] as BombCheck[], "bomb checks")
       ]);
 
       let category = null;
       let siblingMarkets: { id: string; date: string; name: string; hasSubmittedSummary: boolean }[] = [];
       if (market.categoryId) {
-        category = await storage.getMarketCategoryById(market.categoryId);
-        const allSiblings = await storage.getMarketsByCategoryId(market.categoryId);
-        const siblingIds = allSiblings.map(m => m.id);
-        const siblingHasSummary = await Promise.all(
-          siblingIds.map(id => storage.getDailySummaryByMarketId(id))
-        );
-        siblingMarkets = allSiblings.map((m, i) => ({
-          id: m.id,
-          date: m.date,
-          name: m.name,
-          hasSubmittedSummary: !!siblingHasSummary[i],
-        }));
+        category = await safeQuery(() => storage.getMarketCategoryById(market.categoryId!), null as MarketCategory | null, "category");
+        const allSiblings = await safeQuery(() => storage.getMarketsByCategoryId(market.categoryId!), [] as Market[], "sibling markets");
+        if (allSiblings.length > 0) {
+          const siblingIds = allSiblings.map(m => m.id);
+          const siblingHasSummary = await Promise.all(
+            siblingIds.map(id => safeQuery(() => storage.getDailySummaryByMarketId(id), null as DailySummary | null, `sibling summary ${id}`))
+          );
+          siblingMarkets = allSiblings.map((m, i) => ({
+            id: m.id,
+            date: m.date,
+            name: m.name,
+            hasSubmittedSummary: !!siblingHasSummary[i],
+          }));
+        }
       }
 
-      const invitations = await storage.getInvitationsByMarketId(marketId);
+      const invitations = await safeQuery(() => storage.getInvitationsByMarketId(marketId), [] as TraderMarketInvitation[], "invitations");
       const acceptedInvitations = invitations.filter(inv => inv.status === "accepted");
 
       const checkInTraderIds = checkIns.map(c => c.traderId);
       const invitedTraderIds = acceptedInvitations.map(inv => inv.traderId);
       const allTraderIds = Array.from(new Set([...checkInTraderIds, ...invitedTraderIds]));
-      const tradersList = await storage.getTradersByIds(allTraderIds);
+      const tradersList = await safeQuery(() => storage.getTradersByIds(allTraderIds), [] as Trader[], "traders");
       const tradersMap = Object.fromEntries(tradersList.map(t => [t.id, t]));
 
       const checkInsWithTraders = checkIns.map(checkIn => ({
