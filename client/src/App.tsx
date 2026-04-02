@@ -5,9 +5,10 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/useAuth";
 import { Loader2 } from "lucide-react";
-import React, { useEffect } from "react";
+import React, { useCallback, useEffect } from "react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import PwaInstallBanner from "@/components/PwaInstallBanner";
+import PullToRefresh from "@/components/PullToRefresh";
 
 import NotFound from "@/pages/not-found";
 import Login from "@/pages/trader/Login";
@@ -191,13 +192,19 @@ function Router() {
 }
 
 function App() {
+  const handleRefresh = useCallback(async () => {
+    await queryClient.invalidateQueries();
+  }, []);
+
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
           <PwaInstallBanner />
           <Toaster />
-          <Router />
+          <PullToRefresh onRefresh={handleRefresh}>
+            <Router />
+          </PullToRefresh>
         </TooltipProvider>
       </QueryClientProvider>
     </ErrorBoundary>
