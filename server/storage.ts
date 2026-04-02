@@ -175,6 +175,7 @@ export interface IStorage {
   // Trader check-in operations
   getCheckInsByMarketId(marketId: string, date?: string): Promise<TraderCheckIn[]>;
   getCheckInsByTraderId(traderId: string): Promise<(TraderCheckIn & { categoryId: string | null })[]>;
+  getCheckInById(id: string): Promise<TraderCheckIn | undefined>;
   createCheckIn(checkIn: InsertTraderCheckIn): Promise<TraderCheckIn>;
   updateCheckIn(id: string, checkIn: Partial<InsertTraderCheckIn>): Promise<TraderCheckIn | undefined>;
   
@@ -323,8 +324,9 @@ export interface IStorage {
   deleteDiaryEntry(id: string, marketId: string): Promise<boolean>;
 
   // Market checklist operations
-  getChecklistsByMarketId(marketId: string, date?: string): Promise<MarketChecklist[]>;
-  getChecklistByMarketAndType(marketId: string, type: string, date?: string): Promise<MarketChecklist | undefined>;
+  getChecklistsByMarketId(marketId: string, checkDate?: string): Promise<MarketChecklist[]>;
+  getChecklistByMarketAndType(marketId: string, type: string, checkDate?: string): Promise<MarketChecklist | undefined>;
+  getChecklistById(id: string): Promise<MarketChecklist | undefined>;
   createChecklist(checklist: InsertMarketChecklist): Promise<MarketChecklist>;
   updateChecklist(id: string, checklist: Partial<InsertMarketChecklist>): Promise<MarketChecklist | undefined>;
   getAllChecklistsWithMarketInfo(categoryId?: string): Promise<(MarketChecklist & { marketName: string; marketDate: string; marketCategoryId: string | null })[]>;
@@ -1056,6 +1058,11 @@ export class DatabaseStorage implements IStorage {
     return rows;
   }
 
+  async getCheckInById(id: string): Promise<TraderCheckIn | undefined> {
+    const [checkIn] = await db().select().from(traderCheckIns).where(eq(traderCheckIns.id, id));
+    return checkIn || undefined;
+  }
+
   async createCheckIn(checkIn: InsertTraderCheckIn): Promise<TraderCheckIn> {
     const [created] = await db().insert(traderCheckIns).values(checkIn).returning();
     return created;
@@ -1112,30 +1119,26 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Market checklist operations
-  async getChecklistsByMarketId(marketId: string, date?: string): Promise<MarketChecklist[]> {
-    if (date) {
-      const dated = await db().select().from(marketChecklists).where(
-        and(eq(marketChecklists.marketId, marketId), eq(marketChecklists.checklistDate, date))
-      );
-      if (dated.length > 0) return dated;
-      return await db().select().from(marketChecklists).where(
-        and(eq(marketChecklists.marketId, marketId), sql`${marketChecklists.checklistDate} IS NULL`)
-      );
+  async getChecklistsByMarketId(marketId: string, checkDate?: string): Promise<MarketChecklist[]> {
+    const conditions = [eq(marketChecklists.marketId, marketId)];
+    if (checkDate) {
+      conditions.push(eq(marketChecklists.checkDate, checkDate));
     }
-    return await db().select().from(marketChecklists).where(eq(marketChecklists.marketId, marketId));
+    return await db().select().from(marketChecklists).where(and(...conditions));
   }
 
-  async getChecklistByMarketAndType(marketId: string, type: string, date?: string): Promise<MarketChecklist | undefined> {
-    if (date) {
-      const [dated] = await db().select().from(marketChecklists)
-        .where(and(eq(marketChecklists.marketId, marketId), eq(marketChecklists.type, type), eq(marketChecklists.checklistDate, date)));
-      if (dated) return dated;
-      const [legacy] = await db().select().from(marketChecklists)
-        .where(and(eq(marketChecklists.marketId, marketId), eq(marketChecklists.type, type), sql`${marketChecklists.checklistDate} IS NULL`));
-      return legacy || undefined;
+  async getChecklistByMarketAndType(marketId: string, type: string, checkDate?: string): Promise<MarketChecklist | undefined> {
+    const conditions = [eq(marketChecklists.marketId, marketId), eq(marketChecklists.type, type)];
+    if (checkDate) {
+      conditions.push(eq(marketChecklists.checkDate, checkDate));
     }
     const [checklist] = await db().select().from(marketChecklists)
-      .where(and(eq(marketChecklists.marketId, marketId), eq(marketChecklists.type, type)));
+      .where(and(...conditions));
+    return checklist || undefined;
+  }
+
+  async getChecklistById(id: string): Promise<MarketChecklist | undefined> {
+    const [checklist] = await db().select().from(marketChecklists).where(eq(marketChecklists.id, id));
     return checklist || undefined;
   }
 
@@ -1155,6 +1158,7 @@ export class DatabaseStorage implements IStorage {
         id: marketChecklists.id,
         marketId: marketChecklists.marketId,
         type: marketChecklists.type,
+        checkDate: marketChecklists.checkDate,
         items: marketChecklists.items,
         completedAt: marketChecklists.completedAt,
         completedBy: marketChecklists.completedBy,

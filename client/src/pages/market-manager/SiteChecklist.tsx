@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useParams } from "wouter";
 import MarketManagerLayout from "@/components/MarketManagerLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -44,6 +44,7 @@ import {
   DEFAULT_OPENING_TEMPLATE,
   DEFAULT_CLOSING_TEMPLATE,
 } from "@shared/site-checks-defaults";
+import { format, parseISO, eachDayOfInterval, isSameDay } from "date-fns";
 
 interface CheckItem {
   id: string;
@@ -133,6 +134,7 @@ function ChecklistSection({
   icon: SectionIcon,
   isSubmitted,
   isSaving,
+  isReadOnly = false,
 }: {
   title: string;
   description: string;
@@ -160,6 +162,7 @@ function ChecklistSection({
   icon: React.ElementType;
   isSubmitted: boolean;
   isSaving: boolean;
+  isReadOnly?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const respondedCount = checkItems.filter(item => itemStatuses[item.id] === "yes" || itemStatuses[item.id] === "no").length;
@@ -295,7 +298,7 @@ function ChecklistSection({
                                   </span>
                                 </div>
 
-                                {!isSubmitted && (
+                                {!isSubmitted && !isReadOnly && (
                                   <div className="flex gap-2 mb-2">
                                     <Button
                                       type="button"
@@ -322,7 +325,7 @@ function ChecklistSection({
                                   </div>
                                 )}
 
-                                {isSubmitted && (
+                                {(isSubmitted || isReadOnly) && (
                                   <div className="mb-2">
                                     {isYes && (
                                       <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200">
@@ -337,7 +340,7 @@ function ChecklistSection({
                                   </div>
                                 )}
 
-                                {isNo && !isSubmitted && (
+                                {isNo && !isSubmitted && !isReadOnly && (
                                   <div className="mt-2">
                                     <Textarea
                                       placeholder="Please explain why this item could not be completed (required)..."
@@ -355,7 +358,7 @@ function ChecklistSection({
                                   </div>
                                 )}
 
-                                {isNo && isSubmitted && notes[item.id] && (
+                                {isNo && (isSubmitted || isReadOnly) && notes[item.id] && (
                                   <div className="mt-2 p-3 rounded-lg bg-amber-100/50 border border-amber-200">
                                     <p className="text-sm text-amber-800">
                                       <span className="font-medium">Note:</span> {notes[item.id]}
@@ -363,7 +366,7 @@ function ChecklistSection({
                                   </div>
                                 )}
 
-                                {isYes && notes[item.id] && isSubmitted && (
+                                {isYes && notes[item.id] && (isSubmitted || isReadOnly) && (
                                   <div className="mt-2 p-3 rounded-lg bg-slate-50 border border-slate-200">
                                     <p className="text-sm text-slate-600">
                                       <span className="font-medium">Note:</span> {notes[item.id]}
@@ -371,7 +374,7 @@ function ChecklistSection({
                                   </div>
                                 )}
 
-                                {isYes && !isSubmitted && (item.requiresNote || notes[item.id]) && (
+                                {isYes && !isSubmitted && !isReadOnly && (item.requiresNote || notes[item.id]) && (
                                   <div className="mt-2">
                                     <Textarea
                                       placeholder="Add a comment..."
@@ -406,14 +409,14 @@ function ChecklistSection({
                     : "Any additional observations, issues to follow up, or notes for tomorrow..."}
                   value={generalNotes}
                   onChange={(e) => onGeneralNotesChange(e.target.value)}
-                  disabled={isSubmitted}
+                  disabled={isSubmitted || isReadOnly}
                   className="min-h-[120px]"
                   data-testid={`textarea-general-notes-${title.toLowerCase().replace(/\s+/g, '-')}`}
                 />
               </CardContent>
             </Card>
 
-            {!isSubmitted && (
+            {!isSubmitted && !isReadOnly && (
               <div className="flex flex-col sm:flex-row gap-4 justify-end">
                 <Button 
                   variant="outline" 
@@ -448,6 +451,9 @@ export default function SiteChecklist() {
   const { toast } = useToast();
   const { user } = useAuth();
 
+  const [selectedDay, setSelectedDay] = useState<string>("");
+  const [selectedDayInitialized, setSelectedDayInitialized] = useState(false);
+
   const [openingStatuses, setOpeningStatuses] = useState<Record<string, ItemStatus>>({});
   const [openingNotes, setOpeningNotes] = useState<Record<string, string>>({});
   const [openingGeneralNotes, setOpeningGeneralNotes] = useState("");
@@ -476,34 +482,69 @@ export default function SiteChecklist() {
   const [isSavingClosing, setIsSavingClosing] = useState(false);
   const [loading, setLoading] = useState(true);
 
+  const marketDays = useMemo(() => {
+    if (!market?.date) return [];
+    const startDate = parseISO(market.date);
+    const endDate = market.endDate ? parseISO(market.endDate) : startDate;
+    if (isSameDay(startDate, endDate)) return [];
+    return eachDayOfInterval({ start: startDate, end: endDate });
+  }, [market]);
+
+  const isMultiDay = marketDays.length > 1;
+
+  const isCurrentDay = useMemo(() => {
+    if (!selectedDay) return false;
+    const today = new Date().toISOString().split("T")[0];
+    return selectedDay === today;
+  }, [selectedDay]);
+
   useEffect(() => {
     if (!marketId) return;
 
-    const loadData = async () => {
+    const loadMarket = async () => {
       setLoading(true);
       try {
-        const [marketRes, templateRes] = await Promise.all([
-          fetch(`/api/markets/${marketId}`),
+        const marketRes = await fetch(`/api/markets/${marketId}`);
+        if (marketRes.ok) {
+          const marketData: Market = await marketRes.json();
+          setMarket(marketData);
+
+          if (!selectedDayInitialized) {
+            const today = new Date().toISOString().split("T")[0];
+            const startDate = marketData.date;
+            const endDate = marketData.endDate || marketData.date;
+            if (today >= startDate && today <= endDate) {
+              setSelectedDay(today);
+            } else {
+              setSelectedDay(startDate);
+            }
+            setSelectedDayInitialized(true);
+          }
+        }
+      } catch (error) {
+        console.error("Error loading market:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadMarket();
+  }, [marketId]);
+
+  useEffect(() => {
+    if (!marketId || !selectedDay || !market) return;
+
+    const loadDayData = async () => {
+      try {
+        const marketCategoryId = market?.categoryId || undefined;
+
+        const [checklistsRes, summaryRes, templateRes] = await Promise.all([
+          fetch(`/api/markets/${marketId}/checklists?date=${selectedDay}`),
+          fetch(`/api/markets/${marketId}/checklist-summary`),
           fetch(`/api/site-checks-template`),
         ]);
 
-        let marketData: Market | null = null;
-        let marketCategoryId: string | undefined;
-        if (marketRes.ok) {
-          marketData = await marketRes.json();
-          setMarket(marketData);
-          marketCategoryId = marketData?.categoryId || undefined;
-        }
-
-        const today = new Date().toISOString().split("T")[0];
-        const startDate = marketData?.date || today;
-        const endDate = marketData?.endDate || startDate;
-        const marketDate = (today >= startDate && today <= endDate) ? today : startDate;
-        const [summaryRes, checklistsRes, bombChecksRes] = await Promise.all([
-          fetch(`/api/markets/${marketId}/summary-data?date=${marketDate}`),
-          fetch(`/api/markets/${marketId}/checklists?date=${marketDate}`),
-          fetch(`/api/markets/${marketId}/bomb-checks?date=${marketDate}`),
-        ]);
+        const bombChecksRes = await fetch(`/api/markets/${marketId}/bomb-checks?date=${selectedDay}`);
 
         if (templateRes.ok) {
           const tmpl = await templateRes.json();
@@ -539,6 +580,17 @@ export default function SiteChecklist() {
           }
         }
 
+        setOpeningChecklistId(null);
+        setOpeningSubmitted(false);
+        setOpeningStatuses({});
+        setOpeningNotes({});
+        setOpeningGeneralNotes("");
+        setClosingChecklistId(null);
+        setClosingSubmitted(false);
+        setClosingStatuses({});
+        setClosingNotes({});
+        setClosingGeneralNotes("");
+
         if (checklistsRes.ok) {
           const checklists: MarketChecklist[] = await checklistsRes.json();
 
@@ -568,14 +620,12 @@ export default function SiteChecklist() {
           setBombChecksList(checks);
         }
       } catch (error) {
-        console.error("Error loading checklist data:", error);
-      } finally {
-        setLoading(false);
+        console.error("Error loading day data:", error);
       }
     };
 
-    loadData();
-  }, [marketId]);
+    loadDayData();
+  }, [marketId, selectedDay, market]);
 
   const saveChecklist = useCallback(async (
     type: "opening" | "closing",
@@ -609,7 +659,7 @@ export default function SiteChecklist() {
       type,
       items: JSON.stringify(itemsData),
       marketId,
-      checklistDate,
+      checkDate: selectedDay || new Date().toISOString().split("T")[0],
     };
 
     if (submit) {
@@ -665,7 +715,7 @@ export default function SiteChecklist() {
     } finally {
       setIsSaving(false);
     }
-  }, [marketId, user, toast]);
+  }, [marketId, selectedDay, user, toast]);
 
   const handleOpeningToggle = (id: string, status: ItemStatus) => {
     if (openingSubmitted) return;
@@ -769,7 +819,7 @@ export default function SiteChecklist() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          checkDate: bombDate,
+          checkDate: selectedDay || market?.date || new Date().toISOString().split("T")[0],
           checkHour: hour,
           checkedBy: user?.name || user?.email || "Market Manager",
           note: bombCheckNote.trim() || undefined,
@@ -828,8 +878,41 @@ export default function SiteChecklist() {
           <h1 className="text-3xl font-bold text-slate-900 tracking-tight" data-testid="text-page-title">
             Site Checklist
           </h1>
-          <p className="text-slate-500 mt-1">Opening and closing checklists for today's market</p>
+          <p className="text-slate-500 mt-1">Opening and closing checklists for {isMultiDay ? "each market day" : "today's market"}</p>
         </div>
+
+        {isMultiDay && (
+          <div className="flex gap-2 overflow-x-auto pb-1" data-testid="day-selector">
+            {marketDays.map((day, idx) => {
+              const dayStr = format(day, "yyyy-MM-dd");
+              const isSelected = selectedDay === dayStr;
+              return (
+                <button
+                  key={dayStr}
+                  onClick={() => setSelectedDay(dayStr)}
+                  className={`flex-shrink-0 px-4 py-2 rounded-lg text-sm font-medium transition-colors border ${
+                    isSelected
+                      ? "bg-primary text-primary-foreground border-primary"
+                      : "bg-background text-muted-foreground border-border hover:bg-accent"
+                  }`}
+                  data-testid={`button-day-${idx + 1}`}
+                >
+                  <div>Day {idx + 1}</div>
+                  <div className="text-xs opacity-80">{format(day, "EEE d MMM")}</div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {!isCurrentDay && selectedDay && (
+          <div className="flex items-center gap-3 p-3 rounded-lg bg-amber-50 border border-amber-200" data-testid="banner-readonly">
+            <Eye className="h-5 w-5 text-amber-600 shrink-0" />
+            <p className="text-sm text-amber-700 font-medium">
+              You are viewing {selectedDay < new Date().toISOString().split("T")[0] ? "a past" : "an upcoming"} day — checklists are read-only
+            </p>
+          </div>
+        )}
 
         <ChecklistSection
           title="Opening Checks"
@@ -846,6 +929,7 @@ export default function SiteChecklist() {
           submitLabel="Submit Opening Checks"
           isSubmitted={openingSubmitted}
           isSaving={isSavingOpening}
+          isReadOnly={!isCurrentDay}
           colorScheme={{
             gradient: "bg-gradient-to-r from-emerald-500 to-teal-600",
             hoverGradient: "hover:from-emerald-600 hover:to-teal-700",
@@ -930,7 +1014,7 @@ export default function SiteChecklist() {
                               <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200">
                                 <CheckCircle2 className="h-3 w-3 mr-1" /> Done
                               </Badge>
-                            ) : (
+                            ) : isCurrentDay ? (
                               <Button
                                 size="sm"
                                 className="gap-1.5 bg-red-600 hover:bg-red-700 text-white"
@@ -941,6 +1025,10 @@ export default function SiteChecklist() {
                                 {isSavingBombCheck ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
                                 Complete
                               </Button>
+                            ) : (
+                              <Badge variant="secondary" className="text-slate-500">
+                                <Clock className="h-3 w-3 mr-1" /> Pending
+                              </Badge>
                             )}
                           </div>
                         </div>
@@ -983,6 +1071,7 @@ export default function SiteChecklist() {
           submitLabel="Close Market"
           isSubmitted={closingSubmitted}
           isSaving={isSavingClosing}
+          isReadOnly={!isCurrentDay}
           colorScheme={{
             gradient: "bg-gradient-to-r from-indigo-500 to-purple-600",
             hoverGradient: "hover:from-indigo-600 hover:to-purple-700",

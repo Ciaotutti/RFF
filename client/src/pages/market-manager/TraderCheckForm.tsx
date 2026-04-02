@@ -368,6 +368,7 @@ export default function TraderCheckForm() {
 
   const searchParams = new URLSearchParams(searchString);
   const dateParam = searchParams.get("date") || new Date().toISOString().split("T")[0];
+  const isCurrentDay = dateParam === new Date().toISOString().split("T")[0];
 
   const [checkItems, setCheckItems] = useState<CheckItem[]>(() => buildInitialCheckItems());
   const [loaded, setLoaded] = useState(false);
@@ -593,7 +594,7 @@ export default function TraderCheckForm() {
   };
 
   const isSubmitted = existingCheck?.status === "submitted";
-  const isFormLocked = isSubmitted && !isEditing;
+  const isFormLocked = (isSubmitted && !isEditing) || !isCurrentDay;
 
   const getUnansweredItems = () => {
     return checkItems.filter(item => !item.response);
@@ -693,6 +694,15 @@ export default function TraderCheckForm() {
           </Card>
         )}
 
+        {!isCurrentDay && (
+          <div className="flex items-center gap-3 p-3 rounded-lg bg-amber-50 border border-amber-200" data-testid="banner-readonly">
+            <Eye className="h-5 w-5 text-amber-600 shrink-0" />
+            <p className="text-sm text-amber-700 font-medium">
+              You are viewing {dateParam < new Date().toISOString().split("T")[0] ? "a past" : "an upcoming"} day — this checklist is read-only
+            </p>
+          </div>
+        )}
+
         <PreviousIssuesSection
           issues={issues}
           onResolve={handleResolveIssue}
@@ -752,7 +762,7 @@ export default function TraderCheckForm() {
 
             <IssueHistorySection issues={issues} />
 
-            {isFormLocked ? (
+            {isFormLocked && isCurrentDay && isSubmitted ? (
               <div className="flex justify-center sticky bottom-4 bg-background/95 backdrop-blur-sm p-4 rounded-lg border shadow-lg">
                 <Button
                   variant="outline"
@@ -763,7 +773,7 @@ export default function TraderCheckForm() {
                   Edit Checklist
                 </Button>
               </div>
-            ) : (
+            ) : !isFormLocked ? (
               <div className="flex flex-col sm:flex-row gap-3 sticky bottom-4 bg-background/95 backdrop-blur-sm p-4 rounded-lg border shadow-lg">
                 <Button
                   variant="outline"
@@ -793,7 +803,7 @@ export default function TraderCheckForm() {
                   Submit Visual Check
                 </Button>
               </div>
-            )}
+            ) : null}
           </>
         ) : (
           <>
@@ -880,7 +890,7 @@ export default function TraderCheckForm() {
 
             <IssueHistorySection issues={issues} />
 
-            {isFormLocked ? (
+            {isFormLocked && isCurrentDay && isSubmitted ? (
               <div className="flex justify-center sticky bottom-4 bg-background/95 backdrop-blur-sm p-4 rounded-lg border shadow-lg">
                 <Button
                   variant="outline"
@@ -891,7 +901,7 @@ export default function TraderCheckForm() {
                   Edit Checklist
                 </Button>
               </div>
-            ) : (
+            ) : !isFormLocked ? (
               <div className="flex flex-col sm:flex-row gap-3 sticky bottom-4 bg-background/95 backdrop-blur-sm p-4 rounded-lg border shadow-lg">
                 <Button
                   variant="outline"
@@ -921,7 +931,7 @@ export default function TraderCheckForm() {
                   Submit
                 </Button>
               </div>
-            )}
+            ) : null}
           </>
         )}
       </div>

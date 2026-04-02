@@ -295,6 +295,10 @@ export function registerScorecardRoutes(app: Express): void {
       }
       const { checkItems, checkType, visualCheckNotes, status, submittedBy } = parsed.data;
       const checkDate = parsed.data.checkDate || new Date().toISOString().split("T")[0];
+      const today = new Date().toISOString().split("T")[0];
+      if (checkDate !== today) {
+        return res.status(403).json({ error: "Trader checks can only be created or updated for today's date" });
+      }
       const data = {
         marketId: req.params.marketId,
         traderId: req.params.traderId,

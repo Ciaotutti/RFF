@@ -238,6 +238,12 @@ export default function TraderChecks() {
 
   const isMultiDay = marketDays.length > 1;
 
+  const isCurrentDay = useMemo(() => {
+    if (!selectedDay) return false;
+    const today = new Date().toISOString().split("T")[0];
+    return selectedDay === today;
+  }, [selectedDay]);
+
   const submittedTraderIds = new Set(
     traderChecks.filter(c => c.status === "submitted").map(c => c.traderId)
   );
@@ -496,6 +502,15 @@ export default function TraderChecks() {
               </div>
             )}
 
+            {!isCurrentDay && selectedDay && (
+              <div className="flex items-center gap-3 p-3 rounded-lg bg-amber-50 border border-amber-200" data-testid="banner-readonly">
+                <Eye className="h-5 w-5 text-amber-600 shrink-0" />
+                <p className="text-sm text-amber-700 font-medium">
+                  You are viewing {selectedDay < new Date().toISOString().split("T")[0] ? "a past" : "an upcoming"} day — actions are read-only
+                </p>
+              </div>
+            )}
+
             <div className="flex items-center gap-2 sm:gap-4">
               <div className="relative flex-1 min-w-0">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -639,7 +654,7 @@ export default function TraderChecks() {
                             </div>
                           )}
 
-                          {(isExpected || isNoShow) && (
+                          {(isExpected || isNoShow) && isCurrentDay && (
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <Button
                                 size="sm"
@@ -678,7 +693,7 @@ export default function TraderChecks() {
                               )}
                             </div>
                           )}
-                          {isSignedIn && (
+                          {isSignedIn && isCurrentDay && (
                             <Button
                               size="sm"
                               variant="outline"
