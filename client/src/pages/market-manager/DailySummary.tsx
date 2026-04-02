@@ -188,9 +188,7 @@ export default function DailySummaryPage() {
   const handleSaveSummary = () => {
     if (!summaryData) return;
 
-    const attList = (summaryData.attendanceList && summaryData.attendanceList.length > 0)
-      ? summaryData.attendanceList
-      : (summaryData.checkIns || []).map(c => ({ status: c.status }));
+    const attList = summaryData.attendanceList || [];
     const totalTraders = attList.length;
     const tradersCheckedIn = attList.filter(a => a.status === "checked-in").length;
     const tradersNoShow = attList.filter(a => a.status === "no-show").length;
@@ -223,7 +221,7 @@ export default function DailySummaryPage() {
     saveMutation.mutate(summaryPayload);
   };
 
-  if (isLoading) {
+  if (isLoading || !selectedDay) {
     return (
       <MarketManagerLayout>
         <div className="flex items-center justify-center h-64">
