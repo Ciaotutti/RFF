@@ -82,6 +82,7 @@ export interface IStorage {
   getAllTraders(limit?: number, offset?: number): Promise<Trader[]>;
   getAllTradersForList(limit?: number, offset?: number): Promise<TraderListItem[]>;
   getTraderById(id: string): Promise<Trader | undefined>;
+  getTradersByIds(ids: string[]): Promise<Trader[]>;
   getTraderByEmail(email: string): Promise<Trader | undefined>;
   getTraderByAuth0UserId(auth0UserId: string): Promise<Trader | undefined>;
   getTraderByInviteToken(token: string): Promise<Trader | undefined>;
@@ -418,6 +419,11 @@ export class DatabaseStorage implements IStorage {
   async getTraderById(id: string): Promise<Trader | undefined> {
     const [trader] = await db().select().from(traders).where(eq(traders.id, id));
     return trader || undefined;
+  }
+
+  async getTradersByIds(ids: string[]): Promise<Trader[]> {
+    if (ids.length === 0) return [];
+    return await db().select().from(traders).where(inArray(traders.id, ids));
   }
 
   async getTraderByEmail(email: string): Promise<Trader | undefined> {

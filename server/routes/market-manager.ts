@@ -316,8 +316,8 @@ export function registerMarketManagerRoutes(app: Express): void {
       const checkInTraderIds = checkIns.map(c => c.traderId);
       const invitedTraderIds = acceptedInvitations.map(inv => inv.traderId);
       const allTraderIds = Array.from(new Set([...checkInTraderIds, ...invitedTraderIds]));
-      const traders = await Promise.all(allTraderIds.map(id => storage.getTraderById(id)));
-      const tradersMap = Object.fromEntries(traders.filter(Boolean).map(t => [t!.id, t]));
+      const tradersList = await storage.getTradersByIds(allTraderIds);
+      const tradersMap = Object.fromEntries(tradersList.map(t => [t.id, t]));
 
       const checkInsWithTraders = checkIns.map(checkIn => ({
         ...checkIn,
@@ -351,6 +351,28 @@ export function registerMarketManagerRoutes(app: Express): void {
     } catch (error) {
       console.error("Error fetching summary data:", error);
       res.status(500).json({ error: "Failed to fetch summary data" });
+    }
+  });
+
+  app.get("/api/markets/:marketId/checklist-summary", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
+    try {
+      const marketId = req.params.marketId;
+      const date = req.query.date as string | undefined;
+
+      const [checkIns, incidents] = await Promise.all([
+        storage.getCheckInsByMarketId(marketId, date),
+        storage.getIncidentsByMarketId(marketId),
+      ]);
+
+      const tradersAttended = checkIns.filter(c => c.status === 'checked-in').length;
+
+      res.json({
+        tradersAttended,
+        incidentsCount: incidents.length,
+      });
+    } catch (error) {
+      console.error("Error fetching checklist summary:", error);
+      res.status(500).json({ error: "Failed to fetch checklist summary" });
     }
   });
 }

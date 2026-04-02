@@ -482,7 +482,13 @@ export default function SiteChecklist() {
     const loadData = async () => {
       setLoading(true);
       try {
-        const marketRes = await fetch(`/api/markets/${marketId}`);
+        const [marketRes, checklistsRes, summaryRes, templateRes] = await Promise.all([
+          fetch(`/api/markets/${marketId}`),
+          fetch(`/api/markets/${marketId}/checklists`),
+          fetch(`/api/markets/${marketId}/checklist-summary`),
+          fetch(`/api/site-checks-template`),
+        ]);
+
         let marketData: Market | null = null;
         let marketCategoryId: string | undefined;
         if (marketRes.ok) {
@@ -492,18 +498,10 @@ export default function SiteChecklist() {
         }
 
         const marketDate = marketData?.date || new Date().toISOString().split("T")[0];
-        const [summaryRes, checklistsRes, bombChecksRes] = await Promise.all([
-          fetch(`/api/markets/${marketId}/summary-data`),
-          fetch(`/api/markets/${marketId}/checklists`),
-          fetch(`/api/markets/${marketId}/bomb-checks?date=${marketDate}`),
-        ]);
+        const bombChecksRes = await fetch(`/api/markets/${marketId}/bomb-checks?date=${marketDate}`);
 
-        const catQs = marketCategoryId ? `?categoryId=${marketCategoryId}` : "";
-        const templateRes = await fetch(`/api/site-checks-template${catQs}`);
         if (templateRes.ok) {
           const tmpl = await templateRes.json();
-          const needsOpeningFallback = !tmpl.openingTemplate && marketCategoryId;
-          const needsClosingFallback = !tmpl.closingTemplate && marketCategoryId;
 
           if (tmpl.openingTemplate) {
             setOpeningCheckItems(templateToCheckItems(tmpl.openingTemplate));
@@ -512,15 +510,15 @@ export default function SiteChecklist() {
             setClosingCheckItems(templateToCheckItems(tmpl.closingTemplate));
           }
 
-          if (needsOpeningFallback || needsClosingFallback) {
-            const fallbackRes = await fetch("/api/site-checks-template");
-            if (fallbackRes.ok) {
-              const fallback = await fallbackRes.json();
-              if (needsOpeningFallback && fallback.openingTemplate) {
-                setOpeningCheckItems(templateToCheckItems(fallback.openingTemplate));
+          if (marketCategoryId) {
+            const catTemplateRes = await fetch(`/api/site-checks-template?categoryId=${marketCategoryId}`);
+            if (catTemplateRes.ok) {
+              const catTmpl = await catTemplateRes.json();
+              if (catTmpl.openingTemplate) {
+                setOpeningCheckItems(templateToCheckItems(catTmpl.openingTemplate));
               }
-              if (needsClosingFallback && fallback.closingTemplate) {
-                setClosingCheckItems(templateToCheckItems(fallback.closingTemplate));
+              if (catTmpl.closingTemplate) {
+                setClosingCheckItems(templateToCheckItems(catTmpl.closingTemplate));
               }
             }
           }
@@ -529,10 +527,9 @@ export default function SiteChecklist() {
         if (summaryRes.ok) {
           const data = await summaryRes.json();
           if (data) {
-            const attended = data.checkIns?.filter((c: any) => c.status === 'checked-in').length || 0;
             setSummaryData({
-              tradersAttended: attended,
-              incidentsCount: data.incidents?.length || 0
+              tradersAttended: data.tradersAttended || 0,
+              incidentsCount: data.incidentsCount || 0
             });
           }
         }
