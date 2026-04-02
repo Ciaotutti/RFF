@@ -92,14 +92,20 @@ export function registerStaffMemberRoutes(app: Express): void {
       const rawInviteToken = crypto.randomBytes(32).toString("hex");
       await storage.updateStaffMember(staff.id, { inviteToken: hashToken(rawInviteToken) });
 
-      await sendStaffInviteEmail({
-        to: staff.email,
-        staffName: staff.name,
-        role: staff.role,
-        inviteToken: rawInviteToken,
-      });
+      let emailSent = true;
+      try {
+        await sendStaffInviteEmail({
+          to: staff.email,
+          staffName: staff.name,
+          role: staff.role,
+          inviteToken: rawInviteToken,
+        });
+      } catch (emailError) {
+        console.error("Failed to send staff invite email (token still updated):", emailError);
+        emailSent = false;
+      }
 
-      res.json({ inviteToken: rawInviteToken, message: "Invite regenerated successfully" });
+      res.json({ inviteToken: rawInviteToken, emailSent, message: emailSent ? "Invite regenerated successfully" : "Invite token regenerated but email could not be sent" });
     } catch (error) {
       console.error("Error resending staff invite:", error);
       res.status(500).json({ error: "Failed to resend invite" });

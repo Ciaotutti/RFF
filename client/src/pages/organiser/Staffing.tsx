@@ -107,10 +107,18 @@ export default function Staffing() {
       await throwIfFetchFailed(res, "Failed to resend invite");
       return res.json();
     },
-    onSuccess: (data) => {
+    onSuccess: async (data) => {
       const link = `${window.location.origin}/staff-invite/${data.inviteToken}`;
-      navigator.clipboard.writeText(link);
-      toast({ title: "Invite resent & link copied", description: "A fresh invite email has been sent and the link copied to clipboard." });
+      let copied = false;
+      try {
+        await navigator.clipboard.writeText(link);
+        copied = true;
+      } catch {}
+      if (data.emailSent === false) {
+        toast({ title: copied ? "Link copied but email couldn't be sent" : "Email couldn't be sent", description: copied ? "The invite link has been copied to your clipboard, but the email could not be delivered. Please share the link manually." : `The email could not be delivered and the link could not be copied. Here is the invite link: ${link}`, variant: "destructive" });
+      } else {
+        toast({ title: copied ? "Invite resent & link copied" : "Invite resent", description: copied ? "A fresh invite email has been sent and the link copied to clipboard." : "A fresh invite email has been sent." });
+      }
     },
     onError: (error: Error) => {
       toast({ title: "Error", description: error.message, variant: "destructive" });

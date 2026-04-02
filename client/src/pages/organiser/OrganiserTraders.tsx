@@ -306,10 +306,28 @@ export default function OrganiserTraders() {
         const err = await res.json().catch(() => ({ error: "Failed" }));
         throw new Error(err.error || 'Failed to send invite');
       }
-      toast({
-        title: 'Invite Sent',
-        description: `Invitation email sent to ${trader.businessName} (${trader.email}).`,
-      });
+      const data = await res.json();
+      let copied = false;
+      let link = "";
+      if (data.inviteToken) {
+        link = `${window.location.origin}/trader-invite/${data.inviteToken}`;
+        try {
+          await navigator.clipboard.writeText(link);
+          copied = true;
+        } catch {}
+      }
+      if (data.emailSent === false) {
+        toast({
+          title: copied ? 'Link copied but email couldn\'t be sent' : 'Email couldn\'t be sent',
+          description: copied ? 'The invite link has been copied to your clipboard, but the email could not be delivered. Please share the link manually.' : `The email could not be delivered. ${link ? `Here is the invite link: ${link}` : 'Please try again.'}`,
+          variant: 'destructive',
+        });
+      } else {
+        toast({
+          title: 'Invite Sent',
+          description: `Invitation email sent to ${trader.businessName} (${trader.email}).`,
+        });
+      }
       queryClient.invalidateQueries({ queryKey: ['traders'] });
     } catch (error: any) {
       toast({

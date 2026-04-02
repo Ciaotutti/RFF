@@ -405,14 +405,20 @@ export function registerApplicationRoutes(app: Express): void {
       const rawInviteToken = crypto.randomBytes(32).toString("hex");
       await storage.updateTrader(trader.id, { inviteToken: hashToken(rawInviteToken) });
 
-      await sendTraderInviteEmail({
-        to: trader.email,
-        traderName: trader.contactName,
-        businessName: trader.businessName,
-        inviteToken: rawInviteToken,
-      });
+      let emailSent = true;
+      try {
+        await sendTraderInviteEmail({
+          to: trader.email,
+          traderName: trader.contactName,
+          businessName: trader.businessName,
+          inviteToken: rawInviteToken,
+        });
+      } catch (emailError) {
+        console.error("Failed to send trader invite email (token still updated):", emailError);
+        emailSent = false;
+      }
 
-      res.json({ message: "Invite email resent successfully" });
+      res.json({ inviteToken: rawInviteToken, emailSent, message: emailSent ? "Invite email resent successfully" : "Invite token regenerated but email could not be sent" });
     } catch (error) {
       console.error("Error resending trader invite:", error);
       res.status(500).json({ error: "Failed to resend invite email" });
