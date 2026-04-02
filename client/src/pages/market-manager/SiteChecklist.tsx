@@ -505,7 +505,7 @@ export default function SiteChecklist() {
 
   const isCurrentDay = useMemo(() => {
     if (!selectedDay) return false;
-    const today = new Date().toISOString().split("T")[0];
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
     return selectedDay === today;
   }, [selectedDay]);
 
@@ -521,7 +521,7 @@ export default function SiteChecklist() {
           setMarket(marketData);
 
           if (!selectedDayInitialized) {
-            const today = new Date().toISOString().split("T")[0];
+            const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
             const startDate = marketData.date;
             const endDate = marketData.endDate || marketData.date;
             if (today >= startDate && today <= endDate) {
@@ -720,16 +720,11 @@ export default function SiteChecklist() {
       generalNotes,
     };
 
-    const today = new Date().toISOString().split("T")[0];
-    const startDate = market?.date || today;
-    const endDate = market?.endDate || startDate;
-    const checklistDate = (today >= startDate && today <= endDate) ? today : startDate;
-
     const payload: Record<string, string> = {
       type,
       items: JSON.stringify(itemsData),
       marketId,
-      checkDate: selectedDay || new Date().toISOString().split("T")[0],
+      checkDate: selectedDay || new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" }),
     };
 
     if (submit) {
@@ -883,7 +878,7 @@ export default function SiteChecklist() {
     if (!marketId || checkedHours.has(hour) || pendingBombChecksRef.current.has(hour)) return;
     pendingBombChecksRef.current.add(hour);
 
-    const checkDate = selectedDay || market?.date || new Date().toISOString().split("T")[0];
+    const checkDate = selectedDay || market?.date || new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
     const checkedBy = user?.name || user?.email || "Market Manager";
     const note = bombCheckNote.trim() || undefined;
 
@@ -990,7 +985,7 @@ export default function SiteChecklist() {
           <div className="flex items-center gap-3 p-3 rounded-lg bg-amber-50 border border-amber-200" data-testid="banner-readonly">
             <Eye className="h-5 w-5 text-amber-600 shrink-0" />
             <p className="text-sm text-amber-700 font-medium">
-              You are viewing {selectedDay < new Date().toISOString().split("T")[0] ? "a past" : "an upcoming"} day — checklists are read-only
+              You are viewing {selectedDay < new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" }) ? "a past" : "an upcoming"} day — checklists are read-only
             </p>
           </div>
         )}

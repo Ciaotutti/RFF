@@ -15,6 +15,7 @@ import { storage } from "./storage";
 import { runTokenHashMigration } from "./migrations/hashTokens";
 import { migrateUploadsToObjectStorage } from "./migrations/migrateUploads";
 import { backfillCheckInDates } from "./migrations/backfillCheckInDates";
+import { backfillChecklistDates } from "./migrations/backfillChecklistDates";
 import { db as defaultDb } from "./db";
 
 registerRlsProvider(getRlsDb);
@@ -354,6 +355,12 @@ import { startDocumentExpiryScheduler } from "./services/documentExpiryScheduler
         await backfillCheckInDates(defaultDb);
       } catch (err) {
         console.error("[migration] Check-in date backfill failed:", err);
+      }
+
+      try {
+        await backfillChecklistDates(defaultDb);
+      } catch (err) {
+        console.error("[migration] Checklist date backfill failed:", err);
       }
 
       try {

@@ -12,7 +12,7 @@ import { sanitizeObject, validateParams, idParamsSchema, marketIdParamsSchema, m
 import { paginationSchema } from "./shared";
 
 function getTodayDateString(): string {
-  return new Date().toISOString().split("T")[0];
+  return new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
 }
 
 export function registerMarketManagerRoutes(app: Express): void {
@@ -33,7 +33,7 @@ export function registerMarketManagerRoutes(app: Express): void {
       const body = { ...req.body, marketId };
       if (!body.checkInDate) {
         const market = await storage.getMarketById(marketId);
-        body.checkInDate = market?.date || new Date().toISOString().split("T")[0];
+        body.checkInDate = market?.date || getTodayDateString();
       }
       const today = getTodayDateString();
       if (body.checkInDate !== today) {
@@ -227,11 +227,14 @@ export function registerMarketManagerRoutes(app: Express): void {
         return res.status(404).json({ error: "Checklist not found" });
       }
       const today = getTodayDateString();
-      const effectiveDate = existing.checkDate || (await storage.getMarketById(existing.marketId))?.date || today;
+      const effectiveDate = existing.checkDate || today;
       if (effectiveDate !== today) {
         return res.status(403).json({ error: "Checklists can only be modified on the current day" });
       }
       const validatedData = sanitizeObject(insertMarketChecklistSchema.partial().parse(req.body));
+      if (!existing.checkDate) {
+        validatedData.checkDate = today;
+      }
       const checklist = await storage.updateChecklist(req.params.id, validatedData);
       if (!checklist) {
         return res.status(404).json({ error: "Checklist not found" });
