@@ -106,9 +106,9 @@ export function registerDocumentRoutes(app: Express): void {
       }
 
       const userRole = req.session.user?.role;
-      const isStaffUpload = userRole === 'organiser' || userRole === 'market_manager';
+      const isOrganiserUpload = userRole === 'organiser';
       const isExpired = expiryDate ? new Date(expiryDate) <= new Date() : false;
-      const docStatus = isStaffUpload && !isExpired ? 'approved' : 'pending';
+      const docStatus = isOrganiserUpload && !isExpired ? 'approved' : 'pending';
 
       const fileUrl = await uploadBuffer(req.file.buffer, req.file.originalname, req.file.mimetype);
       const fileName = req.file.originalname;
@@ -136,11 +136,12 @@ export function registerDocumentRoutes(app: Express): void {
           try { await deleteObject(oldFileUrl); } catch (e) { /* ignore */ }
         }
 
-        if (!isStaffUpload) {
+        if (!isOrganiserUpload) {
+          const uploaderLabel = userRole === 'market_manager' ? 'Market manager' : trader.businessName;
           await storage.createOrganiserNotification({
             type: 'document',
             title: 'Document Updated',
-            content: `${trader.businessName} has updated their ${documentType.replace(/_/g, ' ')} document.`,
+            content: `${uploaderLabel} has updated ${documentType.replace(/_/g, ' ')} for ${trader.businessName}.`,
             traderId,
             traderName: trader.businessName,
             relatedId: existing.id
@@ -162,7 +163,7 @@ export function registerDocumentRoutes(app: Express): void {
         status: docStatus
       });
 
-      if (isStaffUpload) {
+      if (isOrganiserUpload) {
         const docLabel = documentType.replace(/_/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase());
         await logActivity({
           actionType: 'document_uploaded',
@@ -174,10 +175,12 @@ export function registerDocumentRoutes(app: Express): void {
           targetName: docLabel,
         });
       } else {
+        const uploaderLabel = userRole === 'market_manager' ? (req.session.user?.name || 'Market Manager') : trader.businessName;
+        const actorType = userRole === 'market_manager' ? 'staff' : 'trader';
         await storage.createOrganiserNotification({
           type: 'document',
           title: 'New Document Uploaded',
-          content: `${trader.businessName} has uploaded a new ${documentType.replace(/_/g, ' ')} document for review.`,
+          content: `${uploaderLabel} has uploaded a new ${documentType.replace(/_/g, ' ')} document for ${trader.businessName} for review.`,
           traderId,
           traderName: trader.businessName,
           relatedId: document.id
@@ -186,9 +189,9 @@ export function registerDocumentRoutes(app: Express): void {
         const docLabel = documentType.replace(/_/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase());
         await logActivity({
           actionType: 'document_uploaded',
-          description: `${trader.businessName} uploaded ${docLabel} document`,
-          actorType: 'trader',
-          actorName: trader.businessName,
+          description: `${uploaderLabel} uploaded ${docLabel} document for ${trader.businessName}`,
+          actorType,
+          actorName: uploaderLabel,
           targetType: 'document',
           targetId: document.id,
           targetName: docLabel,
