@@ -1122,7 +1122,7 @@ export class DatabaseStorage implements IStorage {
   async getChecklistsByMarketId(marketId: string, checkDate?: string): Promise<MarketChecklist[]> {
     const conditions = [eq(marketChecklists.marketId, marketId)];
     if (checkDate) {
-      conditions.push(eq(marketChecklists.checkDate, checkDate));
+      conditions.push(or(eq(marketChecklists.checkDate, checkDate), isNull(marketChecklists.checkDate))!);
     }
     return await db().select().from(marketChecklists).where(and(...conditions));
   }
@@ -1130,7 +1130,7 @@ export class DatabaseStorage implements IStorage {
   async getChecklistByMarketAndType(marketId: string, type: string, checkDate?: string): Promise<MarketChecklist | undefined> {
     const conditions = [eq(marketChecklists.marketId, marketId), eq(marketChecklists.type, type)];
     if (checkDate) {
-      conditions.push(eq(marketChecklists.checkDate, checkDate));
+      conditions.push(or(eq(marketChecklists.checkDate, checkDate), isNull(marketChecklists.checkDate))!);
     }
     const [checklist] = await db().select().from(marketChecklists)
       .where(and(...conditions));

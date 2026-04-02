@@ -227,7 +227,8 @@ export function registerMarketManagerRoutes(app: Express): void {
         return res.status(404).json({ error: "Checklist not found" });
       }
       const today = getTodayDateString();
-      if (existing.checkDate !== today) {
+      const effectiveDate = existing.checkDate || (await storage.getMarketById(existing.marketId))?.date || today;
+      if (effectiveDate !== today) {
         return res.status(403).json({ error: "Checklists can only be modified on the current day" });
       }
       const validatedData = sanitizeObject(insertMarketChecklistSchema.partial().parse(req.body));
