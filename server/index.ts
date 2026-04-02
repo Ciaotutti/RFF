@@ -14,6 +14,7 @@ import crypto from "crypto";
 import { storage } from "./storage";
 import { runTokenHashMigration } from "./migrations/hashTokens";
 import { migrateUploadsToObjectStorage } from "./migrations/migrateUploads";
+import { backfillCheckInDates } from "./migrations/backfillCheckInDates";
 import { db as defaultDb } from "./db";
 
 registerRlsProvider(getRlsDb);
@@ -347,6 +348,12 @@ import { startDocumentExpiryScheduler } from "./services/documentExpiryScheduler
         await migrateUploadsToObjectStorage(defaultDb);
       } catch (err) {
         console.error("[migration] File upload migration failed:", err);
+      }
+
+      try {
+        await backfillCheckInDates(defaultDb);
+      } catch (err) {
+        console.error("[migration] Check-in date backfill failed:", err);
       }
 
       try {
