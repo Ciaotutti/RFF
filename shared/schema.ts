@@ -954,13 +954,13 @@ export const marketChecklists = pgTable("market_checklists", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   marketId: varchar("market_id").notNull().references(() => markets.id, { onDelete: "cascade" }),
   type: text("type").notNull(), // 'opening' | 'closing'
-  checkDate: text("check_date").notNull(), // YYYY-MM-DD
+  checkDate: text("checklist_date").notNull(), // YYYY-MM-DD
   items: text("items").notNull().default("[]"), // JSON array of checklist items with status
   completedAt: timestamp("completed_at"),
   completedBy: text("completed_by"),
 }, (table) => [
   index("market_checklists_market_id_idx").on(table.marketId),
-  uniqueIndex("market_checklists_market_type_date_idx").on(table.marketId, table.type, table.checkDate),
+  uniqueIndex("market_checklists_market_date_idx").on(table.marketId, table.type, table.checkDate),
 ]);
 
 export const insertMarketChecklistSchema = createInsertSchema(marketChecklists, {
