@@ -47,7 +47,8 @@ import {
   Pencil,
   Save,
   X,
-  Check
+  Check,
+  Upload
 } from "lucide-react";
 import { Link, useRoute } from "wouter";
 import { Separator } from "@/components/ui/separator";
@@ -194,6 +195,14 @@ export default function OrganiserTraderDetail() {
   const [reviewStatus, setReviewStatus] = useState<'approved' | 'rejected'>('approved');
   const [reviewNotes, setReviewNotes] = useState("");
   const [selectedDocForReview, setSelectedDocForReview] = useState<ComplianceDocument | null>(null);
+  
+  const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
+  const [uploadDocType, setUploadDocType] = useState<string>("");
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadExpiryDate, setUploadExpiryDate] = useState("");
+  const [isUploading, setIsUploading] = useState(false);
+  const [isReplacing, setIsReplacing] = useState(false);
+  const uploadFileInputRef = useRef<HTMLInputElement>(null);
   
   const [bookingSummaryDialogOpen, setBookingSummaryDialogOpen] = useState(false);
   const [summaryStartDate, setSummaryStartDate] = useState('');
@@ -688,6 +697,68 @@ export default function OrganiserTraderDetail() {
       });
     } finally {
       setReviewingDocId(null);
+    }
+  };
+
+  const openUploadDialog = (docType: string, replacing: boolean) => {
+    setUploadDocType(docType);
+    setIsReplacing(replacing);
+    setUploadFile(null);
+    setUploadExpiryDate("");
+    setUploadDialogOpen(true);
+  };
+
+  const handleDocumentUpload = async () => {
+    if (!uploadFile || !uploadDocType || !trader) return;
+    
+    if (isReplacing) {
+      const confirmed = window.confirm(
+        `This will replace the existing ${DOCUMENT_TYPE_LABELS[uploadDocType] || uploadDocType.replace(/_/g, ' ')} document. Are you sure?`
+      );
+      if (!confirmed) return;
+    }
+
+    setIsUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", uploadFile);
+      formData.append("documentType", uploadDocType);
+      formData.append("traderId", trader.id);
+      if (uploadExpiryDate) {
+        formData.append("expiryDate", uploadExpiryDate);
+      }
+
+      const res = await fetch("/api/documents/upload", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (res.ok) {
+        const uploadedDoc = await res.json();
+        setComplianceDocuments(prev => {
+          const existing = prev.findIndex(d => d.documentType === uploadDocType);
+          if (existing >= 0) {
+            return prev.map(d => d.documentType === uploadDocType ? uploadedDoc : d);
+          }
+          return [...prev, uploadedDoc];
+        });
+        toast({
+          title: isReplacing ? "Document Replaced" : "Document Uploaded",
+          description: `${DOCUMENT_TYPE_LABELS[uploadDocType] || uploadDocType.replace(/_/g, ' ')} has been uploaded and approved.`,
+        });
+        setUploadDialogOpen(false);
+      } else {
+        const errorData = await res.json().catch(() => null);
+        throw new Error(errorData?.error || "Upload failed");
+      }
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Upload Failed",
+        description: error instanceof Error ? error.message : "Failed to upload document.",
+      });
+    } finally {
+      setIsUploading(false);
     }
   };
 
@@ -1881,6 +1952,15 @@ export default function OrganiserTraderDetail() {
                         </Button>
                       </>
                     )}
+                    <Button
+                      size="sm"
+                      variant={doc ? "ghost" : "outline"}
+                      onClick={() => openUploadDialog(docType, !!doc)}
+                      data-testid={`upload-document-${docType}`}
+                    >
+                      <Upload className="h-4 w-4 mr-1" />
+                      {doc ? "Replace" : "Upload"}
+                    </Button>
                   </div>
                 </div>
               );
@@ -3087,6 +3167,75 @@ export default function OrganiserTraderDetail() {
                   <XCircle className="h-4 w-4 mr-2" />
                 )}
                 {reviewStatus === 'approved' ? 'Approve' : 'Reject'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={uploadDialogOpen} onOpenChange={(open) => {
+          setUploadDialogOpen(open);
+          if (!open) {
+            setUploadFile(null);
+            setUploadExpiryDate("");
+          }
+        }}>
+          <DialogContent className="sm:max-w-[450px]">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Upload className="h-5 w-5" />
+                {isReplacing ? 'Replace' : 'Upload'} {DOCUMENT_TYPE_LABELS[uploadDocType] || uploadDocType.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
+              </DialogTitle>
+              <DialogDescription>
+                {isReplacing
+                  ? 'Select a new file to replace the existing document. The document will be automatically approved.'
+                  : 'Upload a document on behalf of the trader. The document will be automatically approved.'}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-2">
+              <div>
+                <Label htmlFor="upload-file">File</Label>
+                <Input
+                  id="upload-file"
+                  type="file"
+                  ref={uploadFileInputRef}
+                  accept=".pdf,.jpg,.jpeg,.png,.gif,.webp"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    setUploadFile(file || null);
+                  }}
+                  data-testid="organiser-upload-file-input"
+                />
+              </div>
+              <div>
+                <Label htmlFor="upload-expiry">Expiry Date (optional)</Label>
+                <DatePicker
+                  id="upload-expiry"
+                  value={uploadExpiryDate}
+                  onChange={(e) => setUploadExpiryDate(e.target.value)}
+                  data-testid="organiser-upload-expiry-date"
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setUploadDialogOpen(false)} data-testid="button-cancel-upload">
+                Cancel
+              </Button>
+              <Button
+                onClick={handleDocumentUpload}
+                disabled={!uploadFile || isUploading}
+                data-testid="button-submit-upload"
+              >
+                {isUploading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                    Uploading...
+                  </>
+                ) : (
+                  <>
+                    <Upload className="h-4 w-4 mr-2" />
+                    {isReplacing ? 'Replace' : 'Upload'}
+                  </>
+                )}
               </Button>
             </DialogFooter>
           </DialogContent>

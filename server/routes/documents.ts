@@ -105,6 +105,11 @@ export function registerDocumentRoutes(app: Express): void {
         return res.status(404).json({ error: "Trader not found" });
       }
 
+      const userRole = req.session.user?.role;
+      const isStaffUpload = userRole === 'organiser' || userRole === 'market_manager';
+      const isExpired = expiryDate ? new Date(expiryDate) <= new Date() : false;
+      const docStatus = isStaffUpload && !isExpired ? 'approved' : 'pending';
+
       const fileUrl = await uploadBuffer(req.file.buffer, req.file.originalname, req.file.mimetype);
       const fileName = req.file.originalname;
 
@@ -117,7 +122,7 @@ export function registerDocumentRoutes(app: Express): void {
           fileName,
           fileUrl,
           expiryDate: expiryDate || undefined,
-          status: 'pending',
+          status: docStatus,
           alert30DaySent: false,
           alert7DaySent: false,
           alertExpiredSent: false,
@@ -131,14 +136,16 @@ export function registerDocumentRoutes(app: Express): void {
           try { await deleteObject(oldFileUrl); } catch (e) { /* ignore */ }
         }
 
-        await storage.createOrganiserNotification({
-          type: 'document',
-          title: 'Document Updated',
-          content: `${trader.businessName} has updated their ${documentType.replace(/_/g, ' ')} document.`,
-          traderId,
-          traderName: trader.businessName,
-          relatedId: existing.id
-        });
+        if (!isStaffUpload) {
+          await storage.createOrganiserNotification({
+            type: 'document',
+            title: 'Document Updated',
+            content: `${trader.businessName} has updated their ${documentType.replace(/_/g, ' ')} document.`,
+            traderId,
+            traderName: trader.businessName,
+            relatedId: existing.id
+          });
+        }
 
         io.to(`trader_${traderId}`).to('staff').emit('document:updated', { traderId, documentId: existing.id });
         io.to('staff').emit('notifications:updated', { type: 'organiser' });
@@ -151,31 +158,45 @@ export function registerDocumentRoutes(app: Express): void {
         documentType,
         fileName,
         fileUrl,
-        expiryDate: expiryDate || undefined
+        expiryDate: expiryDate || undefined,
+        status: docStatus
       });
 
-      await storage.createOrganiserNotification({
-        type: 'document',
-        title: 'New Document Uploaded',
-        content: `${trader.businessName} has uploaded a new ${documentType.replace(/_/g, ' ')} document for review.`,
-        traderId,
-        traderName: trader.businessName,
-        relatedId: document.id
-      });
+      if (isStaffUpload) {
+        const docLabel = documentType.replace(/_/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase());
+        await logActivity({
+          actionType: 'document_uploaded',
+          description: `Organiser uploaded and approved ${docLabel} for ${trader.businessName}`,
+          actorType: 'staff',
+          actorName: req.session.user?.name || 'Organiser',
+          targetType: 'document',
+          targetId: document.id,
+          targetName: docLabel,
+        });
+      } else {
+        await storage.createOrganiserNotification({
+          type: 'document',
+          title: 'New Document Uploaded',
+          content: `${trader.businessName} has uploaded a new ${documentType.replace(/_/g, ' ')} document for review.`,
+          traderId,
+          traderName: trader.businessName,
+          relatedId: document.id
+        });
+
+        const docLabel = documentType.replace(/_/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase());
+        await logActivity({
+          actionType: 'document_uploaded',
+          description: `${trader.businessName} uploaded ${docLabel} document`,
+          actorType: 'trader',
+          actorName: trader.businessName,
+          targetType: 'document',
+          targetId: document.id,
+          targetName: docLabel,
+        });
+      }
 
       io.to(`trader_${traderId}`).to('staff').emit('document:created', { traderId, documentId: document.id });
       io.to('staff').emit('notifications:updated', { type: 'organiser' });
-
-      const docLabel = documentType.replace(/_/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase());
-      await logActivity({
-        actionType: 'document_uploaded',
-        description: `${trader.businessName} uploaded ${docLabel} document`,
-        actorType: 'trader',
-        actorName: trader.businessName,
-        targetType: 'document',
-        targetId: document.id,
-        targetName: docLabel,
-      });
 
       res.status(201).json(document);
     } catch (error) {
