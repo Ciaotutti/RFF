@@ -120,11 +120,10 @@ export default function Staffing() {
       }
       if (data.emailSent === false) {
         toast({
-          title: copied ? "Link copied but email couldn't be sent" : "Email couldn't be sent",
+          title: copied ? "Invite link copied" : "Invite link ready",
           description: copied
-            ? "The invite link has been copied to your clipboard, but the email could not be delivered. Please share the link manually."
-            : "The email could not be delivered and the link could not be copied automatically. Use the button to copy the invite link.",
-          variant: "destructive",
+            ? "The link has been copied to your clipboard. Please share it with the staff member directly."
+            : "Copy the invite link below and share it with the staff member directly.",
           action: !copied && link ? (
             <ToastAction altText="Copy Link" onClick={() => navigator.clipboard.writeText(link)}>Copy Link</ToastAction>
           ) : undefined,
