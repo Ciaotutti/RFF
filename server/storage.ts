@@ -3,7 +3,7 @@ import {
   users, traders, markets, traderMarketInvitations,
   marketCategories, traderCategoryAccess, stalls,
   messageTemplates, messages, traderMessages, traderApplications,
-  traderCheckIns, marketIncidents, siteDiaryEntries, marketPhotos, marketChecklists, dailySummaries,
+  traderCheckIns, siteDiaryEntries, marketPhotos, marketChecklists, dailySummaries,
   organiserNotifications, traderNotifications, complianceDocuments, traderInterestRequests,
   traderStaff, staffInductions, marketBroadcasts, traderNotes,
   marketDocuments,
@@ -27,7 +27,6 @@ import {
   type TraderMessage, type InsertTraderMessage,
   type TraderApplication, type InsertTraderApplication,
   type TraderCheckIn, type InsertTraderCheckIn,
-  type MarketIncident, type InsertMarketIncident,
   type SiteDiaryEntry, type InsertSiteDiaryEntry,
   type MarketPhoto, type InsertMarketPhoto,
   type MarketChecklist, type InsertMarketChecklist,
@@ -66,7 +65,7 @@ import {
   type Equipment, type InsertEquipment,
 } from "@shared/schema";
 import { db as defaultDb, getDb } from "./db";
-import { eq, or, ilike, sql, inArray, and, desc, lt, isNotNull, isNull, not, exists } from "drizzle-orm";
+import { eq, or, ilike, sql, inArray, and, desc, lt, gte, lte, isNotNull, isNull, not, exists } from "drizzle-orm";
 import { hashToken } from "./utils/tokenHash";
 import { cache, CACHE_KEYS, CACHE_TTL } from "./cache";
 
@@ -320,7 +319,7 @@ export interface IStorage {
   updateShiftSignInName(id: string, marketId: string, personName: string): Promise<ShiftSignIn | undefined>;
 
   // Site diary entry operations
-  getDiaryEntriesByMarketId(marketId: string): Promise<SiteDiaryEntry[]>;
+  getDiaryEntriesByMarketId(marketId: string, date?: string): Promise<SiteDiaryEntry[]>;
   createDiaryEntry(entry: InsertSiteDiaryEntry): Promise<SiteDiaryEntry>;
   updateDiaryEntry(id: string, marketId: string, entry: Partial<InsertSiteDiaryEntry>): Promise<SiteDiaryEntry | undefined>;
   deleteDiaryEntry(id: string, marketId: string): Promise<boolean>;
@@ -1082,33 +1081,28 @@ export class DatabaseStorage implements IStorage {
     return updated || undefined;
   }
 
-  // Market incident operations
-  async getIncidentsByMarketId(marketId: string): Promise<MarketIncident[]> {
-    return await db().select().from(marketIncidents).where(eq(marketIncidents.marketId, marketId)).orderBy(desc(marketIncidents.reportedAt));
-  }
-
-  async createIncident(incident: InsertMarketIncident): Promise<MarketIncident> {
-    const [created] = await db().insert(marketIncidents).values(incident).returning();
-    return created;
-  }
-
-  async updateIncident(id: string, incident: Partial<InsertMarketIncident>): Promise<MarketIncident | undefined> {
-    const [updated] = await db().update(marketIncidents).set(incident).where(eq(marketIncidents.id, id)).returning();
-    return updated || undefined;
-  }
-
   // Site diary entry operations
-  async getDiaryEntriesByMarketId(marketId: string): Promise<SiteDiaryEntry[]> {
-    return await db().select().from(siteDiaryEntries).where(eq(siteDiaryEntries.marketId, marketId)).orderBy(desc(siteDiaryEntries.createdAt));
+  async getDiaryEntriesByMarketId(marketId: string, date?: string): Promise<SiteDiaryEntry[]> {
+    const conditions = [eq(siteDiaryEntries.marketId, marketId)];
+    if (date) {
+      const dayStart = new Date(date + "T00:00:00");
+      const dayEnd = new Date(date + "T23:59:59.999");
+      conditions.push(gte(siteDiaryEntries.createdAt, dayStart));
+      conditions.push(lte(siteDiaryEntries.createdAt, dayEnd));
+    }
+    return await db().select().from(siteDiaryEntries).where(and(...conditions)).orderBy(desc(siteDiaryEntries.createdAt));
   }
 
   async createDiaryEntry(entry: InsertSiteDiaryEntry): Promise<SiteDiaryEntry> {
-    const [created] = await db().insert(siteDiaryEntries).values(entry).returning();
+    const values = { ...entry, resolvedAt: entry.resolved ? new Date() : undefined };
+    const [created] = await db().insert(siteDiaryEntries).values(values).returning();
     return created;
   }
 
   async updateDiaryEntry(id: string, marketId: string, entry: Partial<InsertSiteDiaryEntry>): Promise<SiteDiaryEntry | undefined> {
-    const [updated] = await db().update(siteDiaryEntries).set(entry).where(and(eq(siteDiaryEntries.id, id), eq(siteDiaryEntries.marketId, marketId))).returning();
+    const resolvedAt = entry.resolved === true ? new Date() : (entry.resolved === false || entry.resolved === null) ? null : undefined;
+    const values = resolvedAt !== undefined ? { ...entry, resolvedAt } : entry;
+    const [updated] = await db().update(siteDiaryEntries).set(values).where(and(eq(siteDiaryEntries.id, id), eq(siteDiaryEntries.marketId, marketId))).returning();
     return updated || undefined;
   }
 

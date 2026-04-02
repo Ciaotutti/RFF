@@ -865,39 +865,7 @@ export const insertTraderCheckInSchema = createInsertSchema(traderCheckIns, {
 export type InsertTraderCheckIn = z.infer<typeof insertTraderCheckInSchema>;
 export type TraderCheckIn = typeof traderCheckIns.$inferSelect;
 
-// Market incidents
-export const marketIncidents = pgTable("market_incidents", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  marketId: varchar("market_id").notNull().references(() => markets.id, { onDelete: "cascade" }),
-  type: text("type").notNull(), // 'safety' | 'dispute' | 'equipment' | 'medical' | 'theft' | 'other'
-  severity: text("severity").notNull().default("low"), // 'low' | 'medium' | 'high' | 'critical'
-  description: text("description").notNull(),
-  location: text("location"),
-  actionsTaken: text("actions_taken"),
-  resolved: boolean("resolved").notNull().default(false),
-  reportedAt: timestamp("reported_at").notNull().defaultNow(),
-  resolvedAt: timestamp("resolved_at"),
-}, (table) => [
-  index("market_incidents_market_id_idx").on(table.marketId),
-  index("market_incidents_resolved_idx").on(table.resolved),
-]);
-
-export const insertMarketIncidentSchema = createInsertSchema(marketIncidents, {
-  type: z.string().max(100),
-  severity: z.string().max(50),
-  description: z.string().min(1).max(10000),
-  location: z.string().max(500).optional(),
-  actionsTaken: z.string().max(5000).optional(),
-}).omit({
-  id: true,
-  reportedAt: true,
-  resolvedAt: true,
-});
-
-export type InsertMarketIncident = z.infer<typeof insertMarketIncidentSchema>;
-export type MarketIncident = typeof marketIncidents.$inferSelect;
-
-// Site diary entries
+// Site diary entries (also used for incidents)
 export const siteDiaryEntries = pgTable("site_diary_entries", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   marketId: varchar("market_id").notNull().references(() => markets.id, { onDelete: "cascade" }),
@@ -906,6 +874,10 @@ export const siteDiaryEntries = pgTable("site_diary_entries", {
   priority: text("priority").notNull().default("low"),
   content: text("content").notNull(),
   author: text("author"),
+  severity: text("severity"),
+  location: text("location"),
+  resolved: boolean("resolved"),
+  resolvedAt: timestamp("resolved_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (table) => [
   index("site_diary_entries_market_id_idx").on(table.marketId),
@@ -917,9 +889,13 @@ export const insertSiteDiaryEntrySchema = createInsertSchema(siteDiaryEntries, {
   priority: z.string().max(50),
   content: z.string().min(1).max(10000),
   author: z.string().max(200).optional(),
+  severity: z.string().max(50).optional().nullable(),
+  location: z.string().max(500).optional().nullable(),
+  resolved: z.boolean().optional().nullable(),
 }).omit({
   id: true,
   createdAt: true,
+  resolvedAt: true,
 });
 
 export type InsertSiteDiaryEntry = z.infer<typeof insertSiteDiaryEntrySchema>;

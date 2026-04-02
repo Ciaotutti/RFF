@@ -2,10 +2,10 @@ import type { Express } from "express";
 import { storage } from "../storage";
 import { requireStaff } from "../auth";
 import {
-  insertTraderCheckInSchema, insertMarketIncidentSchema, insertSiteDiaryEntrySchema,
+  insertTraderCheckInSchema, insertSiteDiaryEntrySchema,
   insertMarketChecklistSchema, insertDailySummarySchema, insertBombCheckSchema,
   insertEquipmentSchema,
-  type TraderCheckIn, type MarketIncident, type SiteDiaryEntry,
+  type TraderCheckIn, type SiteDiaryEntry,
   type MarketChecklist, type DailySummary, type ShiftSignIn, type BombCheck,
   type MarketCategory, type Market, type TraderMarketInvitation, type Trader,
   type InsertEquipment,
@@ -72,46 +72,6 @@ export function registerMarketManagerRoutes(app: Express): void {
       console.error("Error updating check-in:", error);
       if (error.name === "ZodError") return res.status(400).json({ error: "Invalid data", details: error.errors });
       res.status(500).json({ error: "Failed to update check-in" });
-    }
-  });
-
-  app.get("/api/markets/:marketId/incidents", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
-    try {
-      const incidents = await storage.getIncidentsByMarketId(req.params.marketId);
-      res.json(incidents);
-    } catch (error) {
-      console.error("Error fetching incidents:", error);
-      res.status(500).json({ error: "Failed to fetch incidents" });
-    }
-  });
-
-  app.post("/api/markets/:marketId/incidents", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
-    try {
-      const validatedData = sanitizeObject(insertMarketIncidentSchema.parse({
-        ...req.body,
-        marketId: req.params.marketId
-      }));
-      const incident = await storage.createIncident(validatedData);
-      res.status(201).json(incident);
-    } catch (error: any) {
-      console.error("Error creating incident:", error);
-      if (error.name === "ZodError") return res.status(400).json({ error: "Invalid data", details: error.errors });
-      res.status(500).json({ error: "Failed to create incident" });
-    }
-  });
-
-  app.patch("/api/incidents/:id", requireStaff, validateParams(idParamsSchema), async (req, res) => {
-    try {
-      const validatedData = sanitizeObject(insertMarketIncidentSchema.partial().parse(req.body));
-      const incident = await storage.updateIncident(req.params.id, validatedData);
-      if (!incident) {
-        return res.status(404).json({ error: "Incident not found" });
-      }
-      res.json(incident);
-    } catch (error: any) {
-      console.error("Error updating incident:", error);
-      if (error.name === "ZodError") return res.status(400).json({ error: "Invalid data", details: error.errors });
-      res.status(500).json({ error: "Failed to update incident" });
     }
   });
 
@@ -349,10 +309,9 @@ export function registerMarketManagerRoutes(app: Express): void {
         }
       };
 
-      const [checkIns, incidents, diaryEntries, checklists, existingSummary, shiftSignIns, bombChecksList] = await Promise.all([
+      const [checkIns, diaryEntries, checklists, existingSummary, shiftSignIns, bombChecksList] = await Promise.all([
         safeQuery(() => storage.getCheckInsByMarketId(marketId, effectiveDate), [] as TraderCheckIn[], "check-ins"),
-        safeQuery(() => storage.getIncidentsByMarketId(marketId), [] as MarketIncident[], "incidents"),
-        safeQuery(() => storage.getDiaryEntriesByMarketId(marketId), [] as SiteDiaryEntry[], "diary entries"),
+        safeQuery(() => storage.getDiaryEntriesByMarketId(marketId, effectiveDate), [] as SiteDiaryEntry[], "diary entries"),
         safeQuery(() => storage.getChecklistsByMarketId(marketId, effectiveDate), [] as MarketChecklist[], "checklists"),
         safeQuery(() => storage.getDailySummaryByMarketId(marketId, effectiveDate), null as DailySummary | null, "existing summary"),
         safeQuery(() => storage.getShiftSignInsByMarketId(marketId), [] as ShiftSignIn[], "shift sign-ins"),
@@ -406,12 +365,14 @@ export function registerMarketManagerRoutes(app: Express): void {
         };
       });
 
+      const incidentEntries = diaryEntries.filter((e: SiteDiaryEntry) => e.category === "incident");
+
       res.json({
         market,
         category,
         checkIns: checkInsWithTraders,
         attendanceList,
-        incidents,
+        incidents: incidentEntries,
         diaryEntries,
         checklists,
         existingSummary,
@@ -430,16 +391,17 @@ export function registerMarketManagerRoutes(app: Express): void {
       const marketId = req.params.marketId;
       const date = req.query.date as string | undefined;
 
-      const [checkIns, incidents] = await Promise.all([
+      const [checkIns, diaryEntries] = await Promise.all([
         storage.getCheckInsByMarketId(marketId, date),
-        storage.getIncidentsByMarketId(marketId),
+        storage.getDiaryEntriesByMarketId(marketId, date),
       ]);
 
       const tradersAttended = checkIns.filter(c => c.status === 'checked-in').length;
+      const incidentEntries = diaryEntries.filter(e => e.category === "incident");
 
       res.json({
         tradersAttended,
-        incidentsCount: incidents.length,
+        incidentsCount: incidentEntries.length,
       });
     } catch (error) {
       console.error("Error fetching checklist summary:", error);

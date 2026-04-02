@@ -23,7 +23,6 @@ import {
   Cloud,
   Users,
   Wrench,
-  ShieldAlert,
   X
 } from "lucide-react";
 import {
@@ -47,10 +46,23 @@ import {
 } from "@/components/ui/popover";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
+import { cn } from "@/lib/utils";
 import type { SiteDiaryEntry } from "@shared/schema";
 
-type DiaryCategory = "general" | "incident" | "weather" | "trader" | "maintenance" | "safety";
+type DiaryCategory = "general" | "incident" | "weather" | "trader" | "maintenance";
 type DiaryPriority = "low" | "medium" | "high";
+type IncidentSeverity = "low" | "medium" | "high" | "critical";
+
+interface DiaryEntryPayload {
+  title: string;
+  content: string;
+  category: string;
+  priority: string;
+  author?: string;
+  severity?: string | null;
+  location?: string | null;
+  resolved?: boolean | null;
+}
 
 const categoryConfig: Record<DiaryCategory, { icon: typeof Info; color: string; label: string }> = {
   general: { icon: Info, color: "bg-slate-100 text-slate-700", label: "General" },
@@ -58,7 +70,6 @@ const categoryConfig: Record<DiaryCategory, { icon: typeof Info; color: string; 
   weather: { icon: Cloud, color: "bg-blue-100 text-blue-700", label: "Weather" },
   trader: { icon: Users, color: "bg-emerald-100 text-emerald-700", label: "Trader" },
   maintenance: { icon: Wrench, color: "bg-amber-100 text-amber-700", label: "Maintenance" },
-  safety: { icon: ShieldAlert, color: "bg-purple-100 text-purple-700", label: "Safety" },
 };
 
 const priorityConfig: Record<DiaryPriority, { color: string; label: string }> = {
@@ -67,7 +78,7 @@ const priorityConfig: Record<DiaryPriority, { color: string; label: string }> = 
   high: { color: "bg-red-100 text-red-700", label: "High" },
 };
 
-const allCategories: DiaryCategory[] = ["general", "incident", "weather", "trader", "maintenance", "safety"];
+const allCategories: DiaryCategory[] = ["general", "incident", "weather", "trader", "maintenance"];
 const allPriorities: DiaryPriority[] = ["low", "medium", "high"];
 
 export default function SiteDiary() {
@@ -88,6 +99,9 @@ export default function SiteDiary() {
     content: "",
     category: "general" as DiaryCategory,
     priority: "medium" as DiaryPriority,
+    severity: "low" as IncidentSeverity,
+    location: "",
+    resolved: false,
   });
 
   const [editForm, setEditForm] = useState({
@@ -95,6 +109,9 @@ export default function SiteDiary() {
     content: "",
     category: "general" as DiaryCategory,
     priority: "medium" as DiaryPriority,
+    severity: "low" as IncidentSeverity,
+    location: "",
+    resolved: false,
   });
 
   const queryKey = [`/api/markets/${marketId}/diary`];
@@ -105,7 +122,7 @@ export default function SiteDiary() {
   });
 
   const createMutation = useMutation({
-    mutationFn: async (data: { title: string; content: string; category: string; priority: string; author: string }) => {
+    mutationFn: async (data: DiaryEntryPayload) => {
       const res = await apiRequest("POST", `/api/markets/${marketId}/diary`, data);
       return res.json();
     },
@@ -113,7 +130,7 @@ export default function SiteDiary() {
       queryClient.invalidateQueries({ queryKey });
       toast({ title: "Entry Added", description: "Your diary entry has been saved" });
       setDialogOpen(false);
-      setNewEntry({ title: "", content: "", category: "general", priority: "medium" });
+      setNewEntry({ title: "", content: "", category: "general", priority: "medium", severity: "low", location: "", resolved: false });
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to save diary entry", variant: "destructive" });
@@ -121,7 +138,7 @@ export default function SiteDiary() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: string; data: { title?: string; content?: string; category?: string; priority?: string } }) => {
+    mutationFn: async ({ id, data }: { id: string; data: Partial<DiaryEntryPayload> }) => {
       const res = await apiRequest("PUT", `/api/markets/${marketId}/diary/${id}`, data);
       return res.json();
     },
@@ -151,10 +168,19 @@ export default function SiteDiary() {
 
   const handleAddEntry = () => {
     if (newEntry.title && newEntry.content) {
-      createMutation.mutate({
-        ...newEntry,
+      const data: DiaryEntryPayload = {
+        title: newEntry.title,
+        content: newEntry.content,
+        category: newEntry.category,
+        priority: newEntry.priority,
         author: "Market Manager",
-      });
+      };
+      if (newEntry.category === "incident") {
+        data.severity = newEntry.severity;
+        data.location = newEntry.location || null;
+        data.resolved = newEntry.resolved;
+      }
+      createMutation.mutate(data);
     }
   };
 
@@ -165,20 +191,33 @@ export default function SiteDiary() {
       content: entry.content,
       category: (entry.category as DiaryCategory) || "general",
       priority: (entry.priority as DiaryPriority) || "medium",
+      severity: (entry.severity as IncidentSeverity) || "low",
+      location: entry.location || "",
+      resolved: entry.resolved || false,
     });
     setEditDialogOpen(true);
   };
 
   const handleSaveEdit = () => {
     if (editingEntry && editForm.content) {
+      const data: Partial<DiaryEntryPayload> = {
+        title: editForm.title,
+        content: editForm.content,
+        category: editForm.category,
+        priority: editForm.priority,
+      };
+      if (editForm.category === "incident") {
+        data.severity = editForm.severity;
+        data.location = editForm.location || null;
+        data.resolved = editForm.resolved;
+      } else {
+        data.severity = null;
+        data.location = null;
+        data.resolved = null;
+      }
       updateMutation.mutate({
         id: editingEntry.id,
-        data: {
-          title: editForm.title,
-          content: editForm.content,
-          category: editForm.category,
-          priority: editForm.priority,
-        },
+        data,
       });
     }
   };
@@ -211,7 +250,7 @@ export default function SiteDiary() {
   const stats = {
     total: entries.length,
     highPriority: entries.filter((e) => e.priority === "high").length,
-    incidents: entries.filter((e) => e.category === "incident" || e.category === "safety").length,
+    incidents: entries.filter((e) => e.category === "incident").length,
   };
 
   const formatTimestamp = (createdAt: string | Date) => {
@@ -288,6 +327,43 @@ export default function SiteDiary() {
                     </SelectContent>
                   </Select>
                 </div>
+                {newEntry.category === "incident" && (
+                  <div className="space-y-3 p-3 rounded-lg border border-red-200 bg-red-50/50">
+                    <p className="text-sm font-medium text-red-700">Incident Details</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <Select
+                        value={newEntry.severity}
+                        onValueChange={(val) => setNewEntry({ ...newEntry, severity: val as IncidentSeverity })}
+                      >
+                        <SelectTrigger data-testid="select-entry-severity">
+                          <SelectValue placeholder="Severity" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="low">Low</SelectItem>
+                          <SelectItem value="medium">Medium</SelectItem>
+                          <SelectItem value="high">High</SelectItem>
+                          <SelectItem value="critical">Critical</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <Input
+                        placeholder="Location (optional)"
+                        value={newEntry.location}
+                        onChange={(e) => setNewEntry({ ...newEntry, location: e.target.value })}
+                        data-testid="input-entry-location"
+                      />
+                    </div>
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={newEntry.resolved}
+                        onChange={(e) => setNewEntry({ ...newEntry, resolved: e.target.checked })}
+                        className="rounded border-gray-300"
+                        data-testid="checkbox-entry-resolved"
+                      />
+                      <span className="text-sm">Resolved</span>
+                    </label>
+                  </div>
+                )}
                 <Button
                   className="w-full bg-gradient-to-r from-blue-500 to-indigo-600"
                   onClick={handleAddEntry}
@@ -349,6 +425,43 @@ export default function SiteDiary() {
                   </SelectContent>
                 </Select>
               </div>
+              {editForm.category === "incident" && (
+                <div className="space-y-3 p-3 rounded-lg border border-red-200 bg-red-50/50">
+                  <p className="text-sm font-medium text-red-700">Incident Details</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <Select
+                      value={editForm.severity}
+                      onValueChange={(val) => setEditForm({ ...editForm, severity: val as IncidentSeverity })}
+                    >
+                      <SelectTrigger data-testid="select-edit-severity">
+                        <SelectValue placeholder="Severity" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="low">Low</SelectItem>
+                        <SelectItem value="medium">Medium</SelectItem>
+                        <SelectItem value="high">High</SelectItem>
+                        <SelectItem value="critical">Critical</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Input
+                      placeholder="Location (optional)"
+                      value={editForm.location}
+                      onChange={(e) => setEditForm({ ...editForm, location: e.target.value })}
+                      data-testid="input-edit-location"
+                    />
+                  </div>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editForm.resolved}
+                      onChange={(e) => setEditForm({ ...editForm, resolved: e.target.checked })}
+                      className="rounded border-gray-300"
+                      data-testid="checkbox-edit-resolved"
+                    />
+                    <span className="text-sm">Resolved</span>
+                  </label>
+                </div>
+              )}
               <Button
                 className="w-full bg-gradient-to-r from-blue-500 to-indigo-600"
                 onClick={handleSaveEdit}
@@ -378,7 +491,7 @@ export default function SiteDiary() {
           <Card className="border-0 shadow-lg shadow-slate-200/50 bg-amber-50 border-amber-100 border-l-4 border-l-primary/20">
             <CardContent className="p-4 text-center">
               <p className="text-3xl font-bold text-amber-600" data-testid="text-incidents">{stats.incidents}</p>
-              <p className="text-sm text-amber-700">Incidents/Safety</p>
+              <p className="text-sm text-amber-700">Incidents</p>
             </CardContent>
           </Card>
         </div>
@@ -535,14 +648,15 @@ export default function SiteDiary() {
               <div className="absolute left-6 top-0 bottom-0 w-px bg-slate-200" />
               <div className="space-y-4">
                 {filteredEntries.map((entry) => {
-                  const cat = (entry.category as DiaryCategory) || "general";
+                  const rawCat = entry.category || "general";
+                  const cat: DiaryCategory = rawCat in categoryConfig ? (rawCat as DiaryCategory) : "general";
                   const pri = (entry.priority as DiaryPriority) || "low";
-                  const catConfig = categoryConfig[cat];
-                  const Icon = catConfig.icon;
+                  const catCfg = categoryConfig[cat];
+                  const Icon = catCfg.icon;
 
                   return (
                     <div key={entry.id} className="relative pl-16" data-testid={`card-entry-${entry.id}`}>
-                      <div className={`absolute left-3 w-6 h-6 rounded-full flex items-center justify-center ${catConfig.color}`}>
+                      <div className={`absolute left-3 w-6 h-6 rounded-full flex items-center justify-center ${catCfg.color}`}>
                         <Icon className="h-3 w-3" />
                       </div>
                       <Card className="border-0 shadow-lg shadow-slate-200/50 bg-white/80 backdrop-blur hover:shadow-xl transition-shadow">
@@ -551,11 +665,11 @@ export default function SiteDiary() {
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center gap-2 mb-2 flex-wrap">
                                 <Badge
-                                  className={`cursor-pointer hover:opacity-80 transition-opacity ${catConfig.color} ${categoryFilter === cat ? "ring-2 ring-blue-500 ring-offset-1" : ""}`}
+                                  className={`cursor-pointer hover:opacity-80 transition-opacity ${catCfg.color} ${categoryFilter === cat ? "ring-2 ring-blue-500 ring-offset-1" : ""}`}
                                   onClick={() => handleCategoryBadgeClick(cat)}
                                   data-testid={`badge-category-${entry.id}`}
                                 >
-                                  {catConfig.label}
+                                  {catCfg.label}
                                 </Badge>
                                 <Badge className={priorityConfig[pri].color} data-testid={`badge-priority-${entry.id}`}>
                                   {priorityConfig[pri].label}
@@ -564,8 +678,30 @@ export default function SiteDiary() {
                                   <Clock className="h-3 w-3" /> {formatTimestamp(entry.createdAt)}
                                 </span>
                               </div>
+                              {entry.category === "incident" && entry.severity && (
+                                <Badge className={cn(
+                                  "text-xs",
+                                  entry.severity === "critical" ? "bg-red-600 text-white" :
+                                  entry.severity === "high" ? "bg-orange-100 text-orange-700" :
+                                  entry.severity === "medium" ? "bg-yellow-100 text-yellow-700" :
+                                  "bg-gray-100 text-gray-600"
+                                )} data-testid={`badge-severity-${entry.id}`}>
+                                  {entry.severity}
+                                </Badge>
+                              )}
+                              {entry.category === "incident" && entry.resolved !== null && (
+                                <Badge variant="outline" className={cn(
+                                  "text-xs",
+                                  entry.resolved ? "bg-green-50 text-green-700 border-green-200" : "bg-amber-50 text-amber-700 border-amber-200"
+                                )} data-testid={`badge-resolved-${entry.id}`}>
+                                  {entry.resolved ? "Resolved" : "Open"}
+                                </Badge>
+                              )}
                               <h3 className="font-semibold text-slate-900" data-testid={`text-title-${entry.id}`}>{getDisplayTitle(entry)}</h3>
                               <p className="text-slate-600 mt-1" data-testid={`text-content-${entry.id}`}>{entry.content}</p>
+                              {entry.category === "incident" && entry.location && (
+                                <p className="text-xs text-slate-500 mt-1">Location: {entry.location}</p>
+                              )}
                               {entry.author && (
                                 <div className="flex items-center gap-2 mt-3">
                                   <Avatar className="h-6 w-6">

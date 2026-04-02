@@ -29,7 +29,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { apiRequest } from "@/lib/queryClient";
-import type { Market, MarketCategory, TraderCheckIn, MarketIncident, SiteDiaryEntry, MarketChecklist, DailySummary, Trader, ShiftSignIn, BombCheck } from "@shared/schema";
+import type { Market, MarketCategory, TraderCheckIn, SiteDiaryEntry, MarketChecklist, DailySummary, Trader, ShiftSignIn, BombCheck } from "@shared/schema";
 
 interface CheckInWithTrader extends TraderCheckIn {
   trader: Trader | null;
@@ -53,7 +53,7 @@ interface SummaryData {
   category: MarketCategory | null;
   checkIns: CheckInWithTrader[];
   attendanceList: AttendanceEntry[];
-  incidents: MarketIncident[];
+  incidents: SiteDiaryEntry[];
   diaryEntries: SiteDiaryEntry[];
   checklists: MarketChecklist[];
   existingSummary: DailySummary | null;
@@ -563,35 +563,55 @@ export default function DailySummaryPage() {
       drawSectionHeader("INCIDENTS REPORTED", [220, 53, 69]);
       
       incidents.forEach((incident) => {
-        checkPageBreak(35);
+        const hasLocation = !!incident.location;
+        const hasResolved = incident.resolved !== null && incident.resolved !== undefined;
+        const extraLines = (hasLocation ? 1 : 0) + (hasResolved ? 1 : 0);
+        const blockHeight = 28 + (extraLines * 7);
+        checkPageBreak(blockHeight + 5);
         
         doc.setFillColor(254, 242, 242);
-        doc.roundedRect(margin, y - 2, contentWidth, 28, 2, 2, "F");
+        doc.roundedRect(margin, y - 2, contentWidth, blockHeight, 2, 2, "F");
         
         doc.setFontSize(10);
         doc.setFont("helvetica", "bold");
         doc.setTextColor(220, 53, 69);
-        doc.text(`${incident.type}`, margin + 4, y + 5);
+        doc.text(incident.title || "Incident", margin + 4, y + 5);
         
         const severityColors: Record<string, [number, number, number]> = {
+          "critical": [220, 53, 69],
           "high": [220, 53, 69],
           "medium": [255, 193, 7],
           "low": [100, 100, 100]
         };
-        const sevColor = severityColors[incident.severity] || [100, 100, 100];
+        const sev = incident.severity || "low";
+        const sevColor = severityColors[sev] || [100, 100, 100];
         doc.setFillColor(sevColor[0], sevColor[1], sevColor[2]);
         doc.roundedRect(margin + 60, y - 1, 20, 6, 1, 1, "F");
         doc.setTextColor(255, 255, 255);
         doc.setFontSize(7);
-        doc.text(incident.severity.toUpperCase(), margin + 62, y + 4);
+        doc.text(sev.toUpperCase(), margin + 62, y + 4);
         
         doc.setTextColor(0, 0, 0);
         doc.setFont("helvetica", "normal");
         doc.setFontSize(9);
-        const descLines = doc.splitTextToSize(incident.description, contentWidth - 10);
+        const descLines = doc.splitTextToSize(incident.content, contentWidth - 10);
         doc.text(descLines.slice(0, 3), margin + 4, y + 14);
         
-        y += 32;
+        let detailY = y + 14 + Math.min(descLines.length, 3) * 5;
+        if (hasLocation) {
+          doc.setFontSize(8);
+          doc.setTextColor(100, 100, 100);
+          doc.text(`Location: ${incident.location}`, margin + 4, detailY);
+          detailY += 7;
+        }
+        if (hasResolved) {
+          doc.setFontSize(8);
+          const resolvedColor: [number, number, number] = incident.resolved ? [34, 139, 34] : [255, 193, 7];
+          doc.setTextColor(resolvedColor[0], resolvedColor[1], resolvedColor[2]);
+          doc.text(incident.resolved ? "Status: Resolved" : "Status: Open", margin + 4, detailY);
+        }
+        
+        y += blockHeight + 4;
       });
       y += 4;
     }
@@ -942,21 +962,27 @@ export default function DailySummaryPage() {
                     <div key={incident.id} className="p-4 rounded-lg border bg-card">
                       <div className="flex items-start justify-between gap-4">
                         <div>
-                          <Badge variant="outline" className={cn(
-                            incident.severity === "high" || incident.severity === "critical" ? "bg-orange-100 text-orange-700 border-orange-200" :
-                            incident.severity === "medium" ? "bg-yellow-100 text-yellow-700 border-yellow-200" :
-                            "bg-blue-100 text-blue-700 border-blue-200"
-                          )}>
-                            {incident.type}
-                          </Badge>
-                          <p className="mt-2 text-sm">{incident.description}</p>
-                          {incident.actionsTaken && (
-                            <p className="mt-1 text-xs text-muted-foreground">Actions: {incident.actionsTaken}</p>
+                          <div className="flex items-center gap-2">
+                            {incident.severity && (
+                              <Badge variant="outline" className={cn(
+                                incident.severity === "high" || incident.severity === "critical" ? "bg-orange-100 text-orange-700 border-orange-200" :
+                                incident.severity === "medium" ? "bg-yellow-100 text-yellow-700 border-yellow-200" :
+                                "bg-blue-100 text-blue-700 border-blue-200"
+                              )}>
+                                {incident.severity}
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="mt-2 text-sm">{incident.content}</p>
+                          {incident.location && (
+                            <p className="mt-1 text-xs text-muted-foreground">Location: {incident.location}</p>
                           )}
                         </div>
-                        <Badge variant="outline" className={incident.resolved ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700"}>
-                          {incident.resolved ? "Resolved" : "Open"}
-                        </Badge>
+                        {incident.resolved !== null && (
+                          <Badge variant="outline" className={incident.resolved ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700"}>
+                            {incident.resolved ? "Resolved" : "Open"}
+                          </Badge>
+                        )}
                       </div>
                     </div>
                   ))}

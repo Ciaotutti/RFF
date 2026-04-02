@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
-import type { MarketIncident, SiteDiaryEntry, MarketChecklist, Trader, TraderCheckIn, TraderCheck } from "@shared/schema";
+import type { SiteDiaryEntry, MarketChecklist, Trader, TraderCheckIn, TraderCheck } from "@shared/schema";
 
 interface DailySummaryWithMarket {
   id: string;
@@ -53,7 +53,7 @@ interface CheckInWithTrader extends TraderCheckIn {
 interface MarketSummaryData {
   attendanceList: AttendanceEntry[];
   checkIns: CheckInWithTrader[];
-  incidents: MarketIncident[];
+  incidents: SiteDiaryEntry[];
   diaryEntries: SiteDiaryEntry[];
   checklists: MarketChecklist[];
 }
@@ -228,37 +228,34 @@ function ExpandedSummaryView({ summary, fullData, isLoadingData }: { summary: Da
               <div key={incident.id} className="rounded-lg border p-3 space-y-2" data-testid={`card-incident-${incident.id}`}>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Badge variant="outline" className={cn(
-                      "text-xs",
-                      incident.severity === "critical" ? "bg-red-100 text-red-800 border-red-300" :
-                      incident.severity === "high" ? "bg-orange-100 text-orange-800 border-orange-300" :
-                      incident.severity === "medium" ? "bg-amber-100 text-amber-800 border-amber-300" :
-                      "bg-gray-100 text-gray-700 border-gray-300"
-                    )}>
-                      {incident.severity}
-                    </Badge>
-                    <Badge variant="outline" className="text-xs capitalize">{incident.type}</Badge>
+                    {incident.severity && (
+                      <Badge variant="outline" className={cn(
+                        "text-xs",
+                        incident.severity === "critical" ? "bg-red-100 text-red-800 border-red-300" :
+                        incident.severity === "high" ? "bg-orange-100 text-orange-800 border-orange-300" :
+                        incident.severity === "medium" ? "bg-amber-100 text-amber-800 border-amber-300" :
+                        "bg-gray-100 text-gray-700 border-gray-300"
+                      )}>
+                        {incident.severity}
+                      </Badge>
+                    )}
                   </div>
                   <div className="flex items-center gap-2">
-                    {incident.resolved ? (
-                      <Badge className="text-xs bg-green-100 text-green-700 border-green-200">Resolved</Badge>
-                    ) : (
-                      <Badge variant="outline" className="text-xs bg-amber-50 text-amber-700 border-amber-200">Open</Badge>
+                    {incident.resolved !== null && (
+                      incident.resolved ? (
+                        <Badge className="text-xs bg-green-100 text-green-700 border-green-200">Resolved</Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-xs bg-amber-50 text-amber-700 border-amber-200">Open</Badge>
+                      )
                     )}
                   </div>
                 </div>
-                <p className="text-sm">{incident.description}</p>
+                <p className="text-sm">{incident.content}</p>
                 {incident.location && (
                   <p className="text-xs text-muted-foreground">Location: {incident.location}</p>
                 )}
-                {incident.actionsTaken && (
-                  <div>
-                    <p className="text-xs font-medium text-muted-foreground">Actions Taken</p>
-                    <p className="text-sm">{incident.actionsTaken}</p>
-                  </div>
-                )}
                 <p className="text-xs text-muted-foreground">
-                  Reported: {format(new Date(incident.reportedAt), "d MMM yyyy, HH:mm")}
+                  Logged: {format(new Date(incident.createdAt), "d MMM yyyy, HH:mm")}
                 </p>
               </div>
             ))}
@@ -833,22 +830,25 @@ async function downloadFullSummaryPDF(summary: DailySummaryWithMarket, fullData?
       doc.roundedRect(margin + 2, y - 4, contentWidth - 4, 6, 1, 1, "F");
       doc.setFontSize(8);
       doc.setFont("helvetica", "bold");
-      const sevColor = inc.severity === "critical" || inc.severity === "high"
+      const sev = inc.severity || "low";
+      const sevColor = sev === "critical" || sev === "high"
         ? { r: 180, g: 50, b: 40 } : { r: 180, g: 130, b: 20 };
       doc.setTextColor(sevColor.r, sevColor.g, sevColor.b);
-      doc.text(`${idx + 1}. [${inc.severity.toUpperCase()}] ${inc.type}`, margin + 5, y);
+      doc.text(`${idx + 1}. [${sev.toUpperCase()}] ${inc.title || "Incident"}`, margin + 5, y);
       y += 7;
 
       doc.setFont("helvetica", "normal");
       doc.setTextColor(CHARCOAL.r, CHARCOAL.g, CHARCOAL.b);
-      addText(inc.description, 8, false, CHARCOAL, 5);
+      addText(inc.content, 8, false, CHARCOAL, 5);
       if (inc.location) addText(`Location: ${inc.location}`, 8, false, GREY, 5);
-      if (inc.actionsTaken) addText(`Actions: ${inc.actionsTaken}`, 8, false, GREY, 5);
 
+      const resolvedLabel = inc.resolved !== null ? (inc.resolved ? "Resolved" : "Open") : "";
+      const loggedAt = format(new Date(inc.createdAt), "d MMM yyyy, HH:mm");
+      const statusLine = resolvedLabel ? `${resolvedLabel} — Logged: ${loggedAt}` : `Logged: ${loggedAt}`;
       const resolvedColor = inc.resolved ? GREEN : { r: 180, g: 130, b: 20 };
       doc.setTextColor(resolvedColor.r, resolvedColor.g, resolvedColor.b);
       doc.setFontSize(7);
-      doc.text(`${inc.resolved ? "Resolved" : "Open"} — Reported: ${format(new Date(inc.reportedAt), "d MMM yyyy, HH:mm")}`, margin + 5, y);
+      doc.text(statusLine, margin + 5, y);
       y += 8;
     });
     addGoldDivider();
@@ -930,10 +930,13 @@ function SummaryRow({ summary }: { summary: DailySummaryWithMarket }) {
   const [isDownloading, setIsDownloading] = useState(false);
   const queryClient = useQueryClient();
 
+  const summaryDate = summary.marketDate || "";
+  const summaryDataUrl = `/api/markets/${summary.marketId}/summary-data${summaryDate ? `?date=${summaryDate}` : ""}`;
+
   const { data: fullData, isLoading: isLoadingData } = useQuery<MarketSummaryData>({
-    queryKey: [`/api/markets/${summary.marketId}/summary-data`],
+    queryKey: [summaryDataUrl],
     queryFn: async () => {
-      const res = await fetch(`/api/markets/${summary.marketId}/summary-data`);
+      const res = await fetch(summaryDataUrl);
       if (!res.ok) throw new Error("Failed to fetch");
       return res.json();
     },
@@ -941,24 +944,24 @@ function SummaryRow({ summary }: { summary: DailySummaryWithMarket }) {
   });
 
   const handleDownload = async () => {
-    let data = fullData;
+    let data: MarketSummaryData | null = fullData ?? null;
     if (!data) {
       setIsDownloading(true);
       try {
         data = await queryClient.fetchQuery<MarketSummaryData>({
-          queryKey: [`/api/markets/${summary.marketId}/summary-data`],
+          queryKey: [summaryDataUrl],
           queryFn: async () => {
-            const res = await fetch(`/api/markets/${summary.marketId}/summary-data`);
+            const res = await fetch(summaryDataUrl);
             if (!res.ok) throw new Error("Failed to fetch");
             return res.json();
           },
         });
       } catch {
-        data = null as any;
+        data = null;
       }
       setIsDownloading(false);
     }
-    await downloadFullSummaryPDF(summary, data || null);
+    await downloadFullSummaryPDF(summary, data);
   };
 
   const dateStr = summary.marketDate
