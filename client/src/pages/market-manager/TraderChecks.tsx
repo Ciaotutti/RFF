@@ -341,7 +341,7 @@ export default function TraderChecks() {
     e.stopPropagation();
     const ci = checkInMap.get(traderId);
     const trader = traderList.find(t => t.traderId === traderId);
-    const onSuccess = () => toast({ title: "Signed In", description: `${trader?.name} is now checked in` });
+    const onSuccess = () => toast({ title: "Signed In", description: `${trader?.business} is now checked in` });
     if (ci) {
       updateCheckInMutation.mutate({ checkInId: ci.id, status: "checked-in" }, { onSuccess });
     } else {
@@ -353,7 +353,7 @@ export default function TraderChecks() {
     e.stopPropagation();
     const ci = checkInMap.get(traderId);
     const trader = traderList.find(t => t.traderId === traderId);
-    const onSuccess = () => toast({ title: "Marked Late", description: `${trader?.name} checked in late` });
+    const onSuccess = () => toast({ title: "Marked Late", description: `${trader?.business} checked in late` });
     if (ci) {
       updateCheckInMutation.mutate({ checkInId: ci.id, status: "late", notes: "Late arrival" }, { onSuccess });
     } else {
@@ -365,7 +365,7 @@ export default function TraderChecks() {
     e.stopPropagation();
     const ci = checkInMap.get(traderId);
     const trader = traderList.find(t => t.traderId === traderId);
-    const onSuccess = () => toast({ title: "No Show", description: `${trader?.name} marked as no show`, variant: "destructive" });
+    const onSuccess = () => toast({ title: "No Show", description: `${trader?.business} marked as no show`, variant: "destructive" });
     if (ci) {
       updateCheckInMutation.mutate({ checkInId: ci.id, status: "no-show" }, { onSuccess });
     } else {
