@@ -1132,9 +1132,10 @@ export class DatabaseStorage implements IStorage {
     if (checkDate) {
       conditions.push(or(eq(marketChecklists.checkDate, checkDate), isNull(marketChecklists.checkDate))!);
     }
-    const [checklist] = await db().select().from(marketChecklists)
+    const results = await db().select().from(marketChecklists)
       .where(and(...conditions));
-    return checklist || undefined;
+    if (results.length <= 1) return results[0] || undefined;
+    return results.find(r => r.checkDate === checkDate) || results[0] || undefined;
   }
 
   async getChecklistById(id: string): Promise<MarketChecklist | undefined> {
