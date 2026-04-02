@@ -39,6 +39,7 @@ import {
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+import { useChecklistPersistence } from "@/hooks/usePersistedChecklistState";
 import type { Market, MarketChecklist, BombCheck } from "@shared/schema";
 import {
   DEFAULT_OPENING_TEMPLATE,
@@ -481,6 +482,16 @@ export default function SiteChecklist() {
   const [isSavingOpening, setIsSavingOpening] = useState(false);
   const [isSavingClosing, setIsSavingClosing] = useState(false);
   const [loading, setLoading] = useState(true);
+  const isHydratingDayDataRef = useRef(true);
+
+  const {
+    getPersistedChecklist,
+    persistChecklist,
+    clearPersistedChecklist,
+    getPersistedBombCheckNote,
+    persistBombCheckNote,
+    clearPersistedBombCheckNote,
+  } = useChecklistPersistence(marketId, selectedDay);
 
   const marketDays = useMemo(() => {
     if (!market?.date) return [];
@@ -534,6 +545,7 @@ export default function SiteChecklist() {
   useEffect(() => {
     if (!marketId || !selectedDay || !market) return;
 
+    isHydratingDayDataRef.current = true;
     const loadDayData = async () => {
       try {
         const marketCategoryId = market?.categoryId || undefined;
@@ -590,28 +602,54 @@ export default function SiteChecklist() {
         setClosingStatuses({});
         setClosingNotes({});
         setClosingGeneralNotes("");
+        setBombCheckNote("");
+
+        let hasServerOpening = false;
+        let hasServerClosing = false;
 
         if (checklistsRes.ok) {
           const checklists: MarketChecklist[] = await checklistsRes.json();
 
           const opening = checklists.find(c => c.type === "opening");
           if (opening) {
+            hasServerOpening = true;
             setOpeningChecklistId(opening.id);
             setOpeningSubmitted(!!opening.completedAt);
             const saved = parseChecklistItems(opening.items);
             setOpeningStatuses(saved.itemStatuses);
             setOpeningNotes(saved.notes);
             setOpeningGeneralNotes(saved.generalNotes);
+            clearPersistedChecklist("opening");
           }
 
           const closing = checklists.find(c => c.type === "closing");
           if (closing) {
+            hasServerClosing = true;
             setClosingChecklistId(closing.id);
             setClosingSubmitted(!!closing.completedAt);
             const saved = parseChecklistItems(closing.items);
             setClosingStatuses(saved.itemStatuses);
             setClosingNotes(saved.notes);
             setClosingGeneralNotes(saved.generalNotes);
+            clearPersistedChecklist("closing");
+          }
+        }
+
+        if (!hasServerOpening) {
+          const persisted = getPersistedChecklist("opening");
+          if (persisted) {
+            setOpeningStatuses(persisted.statuses);
+            setOpeningNotes(persisted.notes);
+            setOpeningGeneralNotes(persisted.generalNotes);
+          }
+        }
+
+        if (!hasServerClosing) {
+          const persisted = getPersistedChecklist("closing");
+          if (persisted) {
+            setClosingStatuses(persisted.statuses);
+            setClosingNotes(persisted.notes);
+            setClosingGeneralNotes(persisted.generalNotes);
           }
         }
 
@@ -619,13 +657,45 @@ export default function SiteChecklist() {
           const checks: BombCheck[] = await bombChecksRes.json();
           setBombChecksList(checks);
         }
+
+        const persistedBombNote = getPersistedBombCheckNote();
+        if (persistedBombNote !== null) {
+          setBombCheckNote(persistedBombNote);
+        }
       } catch (error) {
         console.error("Error loading day data:", error);
+      } finally {
+        isHydratingDayDataRef.current = false;
       }
     };
 
     loadDayData();
-  }, [marketId, selectedDay, market]);
+  }, [marketId, selectedDay, market, getPersistedChecklist, getPersistedBombCheckNote, clearPersistedChecklist]);
+
+  useEffect(() => {
+    if (!marketId || !selectedDay || loading || isHydratingDayDataRef.current || openingSubmitted) return;
+    const hasData = Object.keys(openingStatuses).length > 0 || Object.keys(openingNotes).length > 0 || openingGeneralNotes.trim().length > 0;
+    if (hasData) {
+      persistChecklist("opening", openingStatuses, openingNotes, openingGeneralNotes);
+    } else {
+      clearPersistedChecklist("opening");
+    }
+  }, [openingStatuses, openingNotes, openingGeneralNotes, marketId, selectedDay, loading, openingSubmitted, persistChecklist, clearPersistedChecklist]);
+
+  useEffect(() => {
+    if (!marketId || !selectedDay || loading || isHydratingDayDataRef.current || closingSubmitted) return;
+    const hasData = Object.keys(closingStatuses).length > 0 || Object.keys(closingNotes).length > 0 || closingGeneralNotes.trim().length > 0;
+    if (hasData) {
+      persistChecklist("closing", closingStatuses, closingNotes, closingGeneralNotes);
+    } else {
+      clearPersistedChecklist("closing");
+    }
+  }, [closingStatuses, closingNotes, closingGeneralNotes, marketId, selectedDay, loading, closingSubmitted, persistChecklist, clearPersistedChecklist]);
+
+  useEffect(() => {
+    if (!marketId || !selectedDay || loading || isHydratingDayDataRef.current) return;
+    persistBombCheckNote(bombCheckNote);
+  }, [bombCheckNote, marketId, selectedDay, loading, persistBombCheckNote]);
 
   const saveChecklist = useCallback(async (
     type: "opening" | "closing",
@@ -759,6 +829,7 @@ export default function SiteChecklist() {
     if (saved) {
       setOpeningChecklistId(saved.id);
       setOpeningSubmitted(true);
+      clearPersistedChecklist("opening");
       toast({
         title: "Opening Checks Submitted",
         description: `All ${openingCheckItems.length} items reviewed at ${new Date().toLocaleTimeString("en-GB")}`,
@@ -782,6 +853,7 @@ export default function SiteChecklist() {
     if (saved) {
       setClosingChecklistId(saved.id);
       setClosingSubmitted(true);
+      clearPersistedChecklist("closing");
       toast({
         title: "Closing Checks Submitted",
         description: `Market closed successfully at ${new Date().toLocaleTimeString("en-GB")}`,
@@ -827,6 +899,7 @@ export default function SiteChecklist() {
 
     setBombChecksList(prev => [...prev, optimisticEntry]);
     setBombCheckNote("");
+    clearPersistedBombCheckNote();
 
     try {
       const res = await fetch(`/api/markets/${marketId}/bomb-checks`, {
