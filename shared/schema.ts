@@ -1016,15 +1016,15 @@ export const dailySummaries = pgTable("daily_summaries", {
 ]);
 
 export const insertDailySummarySchema = createInsertSchema(dailySummaries, {
-  openingTime: z.string().max(20).optional(),
-  closingTime: z.string().max(20).optional(),
-  weatherConditions: z.string().max(200).optional(),
-  temperature: z.string().max(50).optional(),
-  highlights: z.string().max(10000).optional(),
-  issues: z.string().max(10000).optional(),
-  managerNotes: z.string().max(10000).optional(),
-  submittedBy: z.string().max(200).optional(),
-  summaryDate: z.string().max(20).optional(),
+  openingTime: z.string().max(20).nullable().optional(),
+  closingTime: z.string().max(20).nullable().optional(),
+  weatherConditions: z.string().max(200).nullable().optional(),
+  temperature: z.string().max(50).nullable().optional(),
+  highlights: z.string().max(10000).nullable().optional(),
+  issues: z.string().max(10000).nullable().optional(),
+  managerNotes: z.string().max(10000).nullable().optional(),
+  submittedBy: z.string().max(200).nullable().optional(),
+  summaryDate: z.string().max(20).nullable().optional(),
 }).omit({
   id: true,
   submittedAt: true,

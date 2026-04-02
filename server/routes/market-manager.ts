@@ -278,9 +278,10 @@ export function registerMarketManagerRoutes(app: Express): void {
       });
       const summary = await storage.createDailySummary(validatedData);
       res.status(201).json(summary);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error creating daily summary:", error);
-      res.status(400).json({ error: "Invalid daily summary data" });
+      if (error.name === "ZodError") return res.status(400).json({ error: "Invalid daily summary data", details: error.errors });
+      res.status(500).json({ error: error instanceof Error ? error.message : "Failed to create daily summary" });
     }
   });
 
