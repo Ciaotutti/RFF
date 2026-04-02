@@ -1,14 +1,11 @@
 import { useState } from "react";
 import MarketManagerLayout from "@/components/MarketManagerLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { 
-  ClipboardCheck, 
   Users, 
   AlertCircle,
   CheckCircle2,
   Clock,
-  TrendingUp,
   ChevronRight,
   ChevronDown,
   ClipboardList,
@@ -146,8 +143,6 @@ export default function MarketManagerDashboard() {
         stall: inv.stallNumber || "—",
       };
     });
-
-  const recentActivity: { time: string; action: string; detail: string; type: string }[] = [];
 
 
   return (
@@ -383,45 +378,6 @@ export default function MarketManagerDashboard() {
           </Link>
         </div>
 
-        <Card>
-          <CardHeader className="pb-4">
-            <CardTitle className="text-lg font-semibold">Recent Activity</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {recentActivity.length === 0 ? (
-                <p className="text-sm text-muted-foreground italic py-4 text-center">No activity yet today</p>
-              ) : (
-                recentActivity.map((activity, idx) => (
-                  <div key={idx} className="flex gap-3" data-testid={`card-activity-${idx}`}>
-                    <div className="relative">
-                      <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
-                        activity.type === 'checkin' ? 'bg-primary/10' :
-                        activity.type === 'check' ? 'bg-blue-100' :
-                        activity.type === 'open' ? 'bg-green-100' : 'bg-muted'
-                      }`}>
-                        {activity.type === 'checkin' && <Users className="h-4 w-4 text-primary" />}
-                        {activity.type === 'check' && <ClipboardCheck className="h-4 w-4 text-blue-600" />}
-                        {activity.type === 'open' && <CheckCircle2 className="h-4 w-4 text-green-600" />}
-                        {activity.type === 'note' && <Clock className="h-4 w-4 text-muted-foreground" />}
-                      </div>
-                      {idx < recentActivity.length - 1 && (
-                        <div className="absolute left-4 top-8 w-px h-full bg-border" />
-                      )}
-                    </div>
-                    <div className="flex-1 pb-4">
-                      <div className="flex items-center justify-between">
-                        <p className="font-medium text-foreground text-sm">{activity.action}</p>
-                        <span className="text-xs text-muted-foreground">{activity.time}</span>
-                      </div>
-                      <p className="text-sm text-muted-foreground mt-0.5">{activity.detail}</p>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </CardContent>
-        </Card>
       </div>
     </MarketManagerLayout>
   );
