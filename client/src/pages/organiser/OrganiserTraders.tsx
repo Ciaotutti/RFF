@@ -9,6 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
+import { ToastAction } from "@/components/ui/toast";
 import type { Trader, MarketCategory, TraderCategoryAccess } from "@shared/schema";
 import { PRIMARY_TAGS, PRIMARY_TAG_LABELS, SUB_CATEGORIES_BY_PRIMARY, type PrimaryTag } from "@shared/tagConstants";
 import { formatDistanceToNow, format } from "date-fns";
@@ -319,8 +320,13 @@ export default function OrganiserTraders() {
       if (data.emailSent === false) {
         toast({
           title: copied ? 'Link copied but email couldn\'t be sent' : 'Email couldn\'t be sent',
-          description: copied ? 'The invite link has been copied to your clipboard, but the email could not be delivered. Please share the link manually.' : `The email could not be delivered. ${link ? `Here is the invite link: ${link}` : 'Please try again.'}`,
+          description: copied
+            ? 'The invite link has been copied to your clipboard, but the email could not be delivered. Please share the link manually.'
+            : 'The email could not be delivered and the link could not be copied automatically. Use the button to copy the invite link.',
           variant: 'destructive',
+          action: !copied && link ? (
+            <ToastAction altText="Copy Link" onClick={() => navigator.clipboard.writeText(link)}>Copy Link</ToastAction>
+          ) : undefined,
         });
       } else {
         toast({

@@ -45,6 +45,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { ToastAction } from "@/components/ui/toast";
 import { useState } from "react";
 import TraderTaggingDialog, { type PerMarketTags } from "@/components/TraderTaggingDialog";
 import TagFilter from "@/components/TagFilter";
@@ -253,7 +254,16 @@ export default function Waitlist() {
         } catch {}
       }
       if (data.emailSent === false) {
-        toast({ title: copied ? "Link copied but email couldn't be sent" : "Email couldn't be sent", description: copied ? "The invite link has been copied to your clipboard, but the email could not be delivered. Please share the link manually." : `The email could not be delivered. ${link ? `Here is the invite link: ${link}` : "Please try again."}`, variant: "destructive" });
+        toast({
+          title: copied ? "Link copied but email couldn't be sent" : "Email couldn't be sent",
+          description: copied
+            ? "The invite link has been copied to your clipboard, but the email could not be delivered. Please share the link manually."
+            : "The email could not be delivered and the link could not be copied automatically. Use the button to copy the invite link.",
+          variant: "destructive",
+          action: !copied && link ? (
+            <ToastAction altText="Copy Link" onClick={() => navigator.clipboard.writeText(link)}>Copy Link</ToastAction>
+          ) : undefined,
+        });
       } else {
         toast({ title: copied ? "Invite resent & link copied" : "Invite resent", description: copied ? "A fresh invite email has been sent and the link copied to clipboard." : "A fresh invite email has been sent." });
       }
