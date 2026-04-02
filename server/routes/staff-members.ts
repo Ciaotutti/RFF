@@ -5,7 +5,7 @@ import { authLimiter, inviteTokenLimiter } from "../rateLimit";
 import { insertStaffMemberSchema } from "@shared/schema";
 import { z } from "zod";
 import { sanitizeObject, validateParams, idParamsSchema, tokenParamsSchema } from "../validation";
-import { hashToken } from "../utils/tokenHash";
+import { hashToken, encryptToken, decryptToken } from "../utils/tokenHash";
 import { sendStaffInviteEmail, sendTraderInviteEmail } from "../resend";
 import { createAuth0User, getAuth0UserByEmail, extractAuth0ErrorMessage, deleteAuth0User, updateAuth0UserPassword } from "../auth0Management";
 import { logActivity } from "./shared";
@@ -54,7 +54,7 @@ export function registerStaffMemberRoutes(app: Express): void {
       const crypto = await import("crypto");
       const rawInviteToken = crypto.randomBytes(32).toString("hex");
       const hashedInviteToken = hashToken(rawInviteToken);
-      const data = insertStaffMemberSchema.parse({ ...sanitizeObject(staffInput), inviteToken: hashedInviteToken });
+      const data = insertStaffMemberSchema.parse({ ...sanitizeObject(staffInput), inviteToken: hashedInviteToken, encryptedInviteToken: encryptToken(rawInviteToken) });
       const staff = await storage.createStaffMember(data);
 
       try {
@@ -90,7 +90,7 @@ export function registerStaffMemberRoutes(app: Express): void {
 
       const crypto = await import("crypto");
       const rawInviteToken = crypto.randomBytes(32).toString("hex");
-      await storage.updateStaffMember(staff.id, { inviteToken: hashToken(rawInviteToken) });
+      await storage.updateStaffMember(staff.id, { inviteToken: hashToken(rawInviteToken), encryptedInviteToken: encryptToken(rawInviteToken) });
 
       let emailSent = true;
       try {
@@ -109,6 +109,34 @@ export function registerStaffMemberRoutes(app: Express): void {
     } catch (error) {
       console.error("Error resending staff invite:", error);
       res.status(500).json({ error: "Failed to resend invite" });
+    }
+  });
+
+  app.post("/api/staff-members/:id/invite-link", requireOrganiser, validateParams(idParamsSchema), async (req, res) => {
+    try {
+      const staff = await storage.getStaffMemberById(req.params.id);
+      if (!staff) {
+        return res.status(404).json({ error: "Staff member not found" });
+      }
+      if (staff.inviteStatus === "accepted") {
+        return res.status(400).json({ error: "This staff member has already accepted their invite" });
+      }
+
+      if (staff.encryptedInviteToken) {
+        const existingToken = decryptToken(staff.encryptedInviteToken);
+        if (existingToken) {
+          return res.json({ inviteToken: existingToken });
+        }
+      }
+
+      const crypto = await import("crypto");
+      const rawInviteToken = crypto.randomBytes(32).toString("hex");
+      await storage.updateStaffMember(staff.id, { inviteToken: hashToken(rawInviteToken), encryptedInviteToken: encryptToken(rawInviteToken) });
+
+      res.json({ inviteToken: rawInviteToken });
+    } catch (error) {
+      console.error("Error generating invite link:", error);
+      res.status(500).json({ error: "Failed to generate invite link" });
     }
   });
 
@@ -273,6 +301,7 @@ export function registerStaffMemberRoutes(app: Express): void {
         inviteStatus: "accepted",
         profileCompleted: true,
         inviteToken: null,
+        encryptedInviteToken: null,
       });
       res.json(updated);
     } catch (error: any) {

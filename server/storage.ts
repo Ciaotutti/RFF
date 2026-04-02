@@ -264,7 +264,7 @@ export interface IStorage {
   getStaffMemberByInviteToken(token: string): Promise<StaffMember | undefined>;
   getStaffMemberByAuth0UserId(auth0UserId: string): Promise<StaffMember | undefined>;
   createStaffMember(staff: InsertStaffMember): Promise<StaffMember>;
-  updateStaffMember(id: string, staff: Partial<InsertStaffMember> & { inviteToken?: string | null }): Promise<StaffMember | undefined>;
+  updateStaffMember(id: string, staff: Partial<InsertStaffMember> & { inviteToken?: string | null; encryptedInviteToken?: string | null }): Promise<StaffMember | undefined>;
   deleteStaffMember(id: string): Promise<boolean>;
 
   // Cross-table email uniqueness check
@@ -1747,7 +1747,7 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
-  async updateStaffMember(id: string, staff: Partial<InsertStaffMember> & { inviteToken?: string | null }): Promise<StaffMember | undefined> {
+  async updateStaffMember(id: string, staff: Partial<InsertStaffMember> & { inviteToken?: string | null; encryptedInviteToken?: string | null }): Promise<StaffMember | undefined> {
     const [updated] = await db()
       .update(staffMembers)
       .set({ ...staff, updatedAt: new Date() })

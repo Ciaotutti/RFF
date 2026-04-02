@@ -1360,6 +1360,7 @@ export const staffMembers = pgTable("staff_members", {
   canManageWaitlist: boolean("can_manage_waitlist").notNull().default(false),
   canManageMarkets: boolean("can_manage_markets").notNull().default(false),
   inviteToken: text("invite_token").unique(),
+  encryptedInviteToken: text("encrypted_invite_token"),
   inviteStatus: text("invite_status").notNull().default("pending"), // 'pending' | 'accepted'
   profileCompleted: boolean("profile_completed").notNull().default(false),
   auth0UserId: text("auth0_user_id"),

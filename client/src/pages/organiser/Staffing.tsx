@@ -10,7 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { 
   UserPlus, Copy, Search, Trash2, Eye, Users, Shield, 
-  CheckCircle2, Clock, Mail, Phone, MapPin, UserCheck, Store
+  CheckCircle2, Clock, Mail, Phone, MapPin, UserCheck, Store, Send
 } from "lucide-react";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -109,27 +109,44 @@ export default function Staffing() {
       return res.json();
     },
     onSuccess: async (data) => {
-      let copied = false;
-      let link = "";
-      if (data.inviteToken) {
-        link = `${window.location.origin}/staff-invite/${data.inviteToken}`;
-        try {
-          await navigator.clipboard.writeText(link);
-          copied = true;
-        } catch {}
-      }
       if (data.emailSent === false) {
         toast({
-          title: copied ? "Invite link copied" : "Invite link ready",
-          description: copied
-            ? "The link has been copied to your clipboard. Please share it with the staff member directly."
-            : "Copy the invite link below and share it with the staff member directly.",
-          action: !copied && link ? (
-            <ToastAction altText="Copy Link" onClick={() => navigator.clipboard.writeText(link)}>Copy Link</ToastAction>
-          ) : undefined,
+          title: "Invite regenerated",
+          description: "The invite token was regenerated but the email could not be sent.",
+          variant: "destructive",
         });
       } else {
-        toast({ title: copied ? "Invite resent & link copied" : "Invite resent", description: copied ? "A fresh invite email has been sent and the link copied to clipboard." : "A fresh invite email has been sent." });
+        toast({ title: "Invite resent", description: "A fresh invite email has been sent." });
+      }
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const copyLinkMutation = useMutation({
+    mutationFn: async (staffId: string) => {
+      const res = await fetch(`/api/staff-members/${staffId}/invite-link`, {
+        method: "POST",
+      });
+      await throwIfFetchFailed(res, "Failed to get invite link");
+      return res.json();
+    },
+    onSuccess: async (data) => {
+      if (data.inviteToken) {
+        const link = `${window.location.origin}/staff-invite/${data.inviteToken}`;
+        try {
+          await navigator.clipboard.writeText(link);
+          toast({ title: "Link copied", description: "The invite link has been copied to your clipboard." });
+        } catch {
+          toast({
+            title: "Invite link ready",
+            description: "Copy the invite link below and share it with the staff member directly.",
+            action: (
+              <ToastAction altText="Copy Link" onClick={() => navigator.clipboard.writeText(link)}>Copy Link</ToastAction>
+            ),
+          });
+        }
       }
     },
     onError: (error: Error) => {
@@ -384,11 +401,20 @@ export default function Staffing() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        onClick={() => resendInviteMutation.mutate(staff.id)}
-                        title="Resend invite & copy link"
+                        onClick={() => copyLinkMutation.mutate(staff.id)}
+                        title="Copy invite link"
                         data-testid={`button-copy-link-${staff.id}`}
                       >
                         <Copy className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => resendInviteMutation.mutate(staff.id)}
+                        title="Resend invite email"
+                        data-testid={`button-resend-invite-${staff.id}`}
+                      >
+                        <Send className="h-4 w-4" />
                       </Button>
                       <Button
                         variant="ghost"
@@ -539,16 +565,28 @@ export default function Staffing() {
               </div>
 
               <div className="border-t pt-4 flex items-center justify-between">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => resendInviteMutation.mutate(selectedStaff.id)}
-                  data-testid="button-copy-invite-link"
-                  disabled={resendInviteMutation.isPending}
-                >
-                  <Copy className="h-4 w-4 mr-2" />
-                  {resendInviteMutation.isPending ? "Sending..." : "Resend Invite & Copy Link"}
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => resendInviteMutation.mutate(selectedStaff.id)}
+                    data-testid="button-resend-invite"
+                    disabled={resendInviteMutation.isPending}
+                  >
+                    <Send className="h-4 w-4 mr-2" />
+                    {resendInviteMutation.isPending ? "Sending..." : "Resend"}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => copyLinkMutation.mutate(selectedStaff.id)}
+                    data-testid="button-copy-invite-link"
+                    disabled={copyLinkMutation.isPending}
+                  >
+                    <Copy className="h-4 w-4 mr-2" />
+                    {copyLinkMutation.isPending ? "Copying..." : "Copy Link"}
+                  </Button>
+                </div>
                 <Button
                   variant="destructive"
                   size="sm"
