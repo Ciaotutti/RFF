@@ -16,6 +16,10 @@ import {
   Clipboard,
   Undo2,
   ChevronRight,
+  Menu,
+  Bell,
+  Home,
+  BookOpen,
 } from 'lucide-react';
 
 type AttendanceStatus = 'checked-in' | 'late' | 'no-show' | 'expected';
@@ -46,10 +50,10 @@ const MOCK_TRADERS: MockTrader[] = [
 ];
 
 const MARKET_DAYS = [
-  { label: 'Day 1', date: 'Tue 31 Mar' },
-  { label: 'Day 2', date: 'Wed 1 Apr' },
-  { label: 'Day 3', date: 'Thu 2 Apr' },
-  { label: 'Day 4', date: 'Fri 3 Apr' },
+  { label: 'Day 1', date: 'Tue 31' },
+  { label: 'Day 2', date: 'Wed 1' },
+  { label: 'Day 3', date: 'Thu 2' },
+  { label: 'Day 4', date: 'Fri 3' },
 ];
 
 function getStatusBadge(attendance: AttendanceStatus) {
@@ -67,6 +71,7 @@ export function RefinedInlineCta() {
   const [showIssuesOnly, setShowIssuesOnly] = useState(false);
   const [traders, setTraders] = useState(MOCK_TRADERS);
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState('traders');
 
   const handleSignIn = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -105,44 +110,76 @@ export function RefinedInlineCta() {
   const checksSubmitted = filtered.filter(t => t.checkStatus === 'submitted').length;
   const signedInCount = filtered.filter(t => t.attendance === 'checked-in' || t.attendance === 'late').length;
 
+  const footerItems = [
+    { icon: Home, label: 'Home', id: 'home' },
+    { icon: ClipboardList, label: 'Traders', id: 'traders' },
+    { icon: UserCheck, label: 'Shifts', id: 'shifts' },
+    { icon: BookOpen, label: 'Diary', id: 'diary' },
+  ];
+
   return (
     <div className="flex justify-center min-h-screen font-sans" style={{ backgroundColor: 'hsl(var(--background))', color: 'hsl(var(--foreground))', fontFamily: 'Inter, sans-serif' }}>
-      <div className="w-[390px] h-[844px] shadow-2xl overflow-hidden flex flex-col relative" style={{ backgroundColor: 'hsl(var(--card))' }}>
+      <div className="w-[390px] h-[844px] shadow-2xl overflow-hidden flex flex-col relative" style={{ backgroundColor: 'hsl(var(--background))' }}>
 
-        <header className="px-4 pt-12 pb-3 sticky top-0 z-10" style={{ backgroundColor: 'hsl(var(--card))', borderBottom: '1px solid hsl(var(--border))' }}>
-          <div className="flex items-center justify-between mb-3">
+        <header
+          className="flex items-center justify-between px-4 h-14 flex-shrink-0 shadow-md"
+          style={{ background: 'linear-gradient(to right, hsl(var(--primary)), hsl(var(--primary) / 0.85))' }}
+        >
+          <div className="flex items-center gap-3">
+            <button className="text-white/90 hover:text-white p-1" data-testid="button-mobile-menu">
+              <Menu className="h-5 w-5" />
+            </button>
+            <div className="flex items-center gap-2">
+              <img
+                src="https://www.realfoodfestival.co.uk/wp-content/uploads/2021/02/logo.svg"
+                alt="Logo"
+                className="h-6 w-6 brightness-0 invert"
+              />
+              <span className="font-bold text-white text-sm" style={{ fontFamily: 'Playfair Display, serif' }}>Manager</span>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button className="relative text-white/90 hover:text-white p-1.5" data-testid="button-notifications">
+              <Bell className="h-5 w-5" />
+              <span className="absolute top-0.5 right-0.5 h-2 w-2 rounded-full" style={{ backgroundColor: 'hsl(var(--chart-2))' }} />
+            </button>
+          </div>
+        </header>
+
+        <div className="px-3 pt-3 pb-2 flex-shrink-0" style={{ backgroundColor: 'hsl(var(--card))', borderBottom: '1px solid hsl(var(--border))' }}>
+          <div className="flex items-center justify-between mb-2.5">
             <div>
-              <h1 className="text-xl font-bold tracking-tight" style={{ fontFamily: 'Playfair Display, serif', color: 'hsl(var(--foreground))' }}>
+              <h1 className="text-lg font-bold tracking-tight" style={{ fontFamily: 'Playfair Display, serif', color: 'hsl(var(--foreground))' }}>
                 Trader Checks
               </h1>
-              <p className="text-xs mt-0.5" style={{ color: 'hsl(var(--muted-foreground))' }}>
+              <p className="text-[11px]" style={{ color: 'hsl(var(--muted-foreground))' }}>
                 Attendance & H&S Compliance
               </p>
             </div>
-            <div className="flex items-center gap-3 text-right">
+            <div className="flex items-center gap-2.5 text-right">
               <div className="flex flex-col items-center">
-                <div className="text-base font-bold leading-none" style={{ color: 'hsl(var(--foreground))' }}>
-                  {signedInCount}<span className="text-xs font-medium" style={{ color: 'hsl(var(--muted-foreground))' }}>/{filtered.length}</span>
+                <div className="text-sm font-bold leading-none" style={{ color: 'hsl(var(--foreground))' }}>
+                  {signedInCount}<span className="text-[10px] font-medium" style={{ color: 'hsl(var(--muted-foreground))' }}>/{filtered.length}</span>
                 </div>
-                <div className="text-[9px] font-semibold mt-0.5 uppercase tracking-wider" style={{ color: 'hsl(var(--muted-foreground))' }}>In</div>
+                <div className="text-[8px] font-semibold mt-0.5 uppercase tracking-wider" style={{ color: 'hsl(var(--muted-foreground))' }}>In</div>
               </div>
-              <div className="h-7 w-px" style={{ backgroundColor: 'hsl(var(--border))' }} />
+              <div className="h-6 w-px" style={{ backgroundColor: 'hsl(var(--border))' }} />
               <div className="flex flex-col items-center">
-                <div className="text-base font-bold leading-none" style={{ color: 'hsl(var(--foreground))' }}>
-                  {checksSubmitted}<span className="text-xs font-medium" style={{ color: 'hsl(var(--muted-foreground))' }}>/{filtered.length}</span>
+                <div className="text-sm font-bold leading-none" style={{ color: 'hsl(var(--foreground))' }}>
+                  {checksSubmitted}<span className="text-[10px] font-medium" style={{ color: 'hsl(var(--muted-foreground))' }}>/{filtered.length}</span>
                 </div>
-                <div className="text-[9px] font-semibold mt-0.5 uppercase tracking-wider" style={{ color: 'hsl(var(--muted-foreground))' }}>Checks</div>
+                <div className="text-[8px] font-semibold mt-0.5 uppercase tracking-wider" style={{ color: 'hsl(var(--muted-foreground))' }}>Checks</div>
               </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-4 gap-1.5 mb-3">
+          <div className="grid grid-cols-4 gap-1 mb-2.5">
             {MARKET_DAYS.map((day, idx) => (
               <button
                 key={idx}
                 onClick={() => setSelectedDay(idx)}
                 data-testid={`button-day-${idx}`}
-                className="px-1 py-1.5 rounded-lg text-center transition-all"
+                className="py-1.5 rounded-lg text-center transition-all"
                 style={selectedDay === idx ? {
                   backgroundColor: 'hsl(var(--primary))',
                   color: 'hsl(var(--primary-foreground))',
@@ -151,7 +188,7 @@ export function RefinedInlineCta() {
                   color: 'hsl(var(--muted-foreground))',
                 }}
               >
-                <div className="text-xs font-semibold">{day.label}</div>
+                <div className="text-[11px] font-semibold">{day.label}</div>
                 <div className="text-[9px] opacity-80">{day.date}</div>
               </button>
             ))}
@@ -182,10 +219,10 @@ export function RefinedInlineCta() {
               </Label>
             </div>
           </div>
-        </header>
+        </div>
 
         <ScrollArea className="flex-1" style={{ backgroundColor: 'hsl(var(--background))' }}>
-          <div className="px-3 py-3 space-y-2">
+          <div className="px-3 py-2.5 space-y-1.5">
 
             <div className="grid grid-cols-[4px_1fr_44px_56px_24px] items-center px-2 py-1 text-[9px] font-bold uppercase tracking-wider" style={{ color: 'hsl(var(--muted-foreground))' }}>
               <div />
@@ -231,7 +268,7 @@ export function RefinedInlineCta() {
                     }}
                   >
                     <div
-                      className="grid grid-cols-[4px_1fr_44px_56px_24px] items-stretch cursor-pointer min-h-[60px]"
+                      className="grid grid-cols-[4px_1fr_44px_56px_24px] items-stretch cursor-pointer min-h-[58px]"
                       onClick={() => setExpandedRow(isExpanded ? null : trader.id)}
                     >
                       <div className="w-full rounded-r-sm" style={{ backgroundColor: stripColor }} />
@@ -378,9 +415,31 @@ export function RefinedInlineCta() {
               })}
             </div>
 
-            <div className="h-8" />
+            <div className="h-20" />
           </div>
         </ScrollArea>
+
+        <nav
+          className="flex-shrink-0 shadow-[0_-2px_10px_rgba(0,0,0,0.15)]"
+          style={{ background: 'linear-gradient(to right, hsl(var(--primary)), hsl(var(--primary) / 0.85))' }}
+        >
+          <div className="flex items-center justify-around h-16">
+            {footerItems.map((item) => {
+              const isActive = item.id === activeTab;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => setActiveTab(item.id)}
+                  className="flex flex-col items-center justify-center gap-1 flex-1 h-full"
+                  data-testid={`nav-${item.id}`}
+                >
+                  <item.icon className="h-5 w-5" style={{ color: isActive ? 'white' : 'rgba(255,255,255,0.55)' }} />
+                  <span className="text-[10px] font-medium" style={{ color: isActive ? 'white' : 'rgba(255,255,255,0.55)' }}>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
       </div>
     </div>
   );
