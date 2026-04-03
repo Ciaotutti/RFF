@@ -1,26 +1,21 @@
 import React, { useState } from 'react';
 import './_group.css';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import {
   Search,
-  AlertCircle,
   AlertTriangle,
   Clock,
   UserCheck,
   XCircle,
-  User,
   ClipboardList,
   ClipboardCheck,
   Clipboard,
   Undo2,
   ChevronRight,
-  ChevronDown
 } from 'lucide-react';
 
 type AttendanceStatus = 'checked-in' | 'late' | 'no-show' | 'expected';
@@ -57,21 +52,12 @@ const MARKET_DAYS = [
   { label: 'Day 4', date: 'Fri 3 Apr' },
 ];
 
-function getStatusStrip(attendance: AttendanceStatus) {
-  switch (attendance) {
-    case 'checked-in': return 'hsl(140 35% 35%)';
-    case 'late': return 'hsl(35 80% 50%)';
-    case 'no-show': return 'hsl(0 65% 55%)';
-    case 'expected': return 'hsl(140 10% 85%)';
-  }
-}
-
 function getStatusBadge(attendance: AttendanceStatus) {
   switch (attendance) {
     case 'checked-in': return { text: 'IN', bg: 'hsl(140 40% 92%)', color: 'hsl(140 45% 25%)', border: 'hsl(140 30% 80%)' };
-    case 'late': return { text: 'LATE', bg: 'hsl(35 80% 94%)', color: 'hsl(35 70% 35%)', border: 'hsl(35 60% 80%)' };
-    case 'no-show': return { text: 'N/S', bg: 'hsl(0 70% 96%)', color: 'hsl(0 60% 40%)', border: 'hsl(0 50% 85%)' };
-    case 'expected': return { text: 'EXP', bg: 'hsl(40 15% 95%)', color: 'hsl(140 10% 45%)', border: 'hsl(40 20% 85%)' };
+    case 'late': return { text: 'LATE', bg: 'hsl(var(--chart-2) / 0.15)', color: 'hsl(35 70% 35%)', border: 'hsl(35 60% 80%)' };
+    case 'no-show': return { text: 'N/S', bg: 'hsl(var(--destructive) / 0.1)', color: 'hsl(var(--destructive))', border: 'hsl(0 50% 85%)' };
+    case 'expected': return { text: 'EXP', bg: 'hsl(var(--muted))', color: 'hsl(var(--muted-foreground))', border: 'hsl(var(--border))' };
   }
 }
 
@@ -120,238 +106,267 @@ export function RefinedInlineCta() {
   const signedInCount = filtered.filter(t => t.attendance === 'checked-in' || t.attendance === 'late').length;
 
   return (
-    <div className="flex justify-center min-h-screen font-sans bg-[#F9F8F6] text-[#1D2A22]" style={{ fontFamily: 'Inter, sans-serif' }}>
-      <div className="w-[390px] h-[844px] shadow-2xl overflow-hidden flex flex-col relative bg-white">
+    <div className="flex justify-center min-h-screen font-sans" style={{ backgroundColor: 'hsl(var(--background))', color: 'hsl(var(--foreground))', fontFamily: 'Inter, sans-serif' }}>
+      <div className="w-[390px] h-[844px] shadow-2xl overflow-hidden flex flex-col relative" style={{ backgroundColor: 'hsl(var(--card))' }}>
 
-        {/* Header */}
-        <header className="px-5 pt-12 pb-4 bg-white border-b border-[#E6EBE8] sticky top-0 z-10">
-          <div className="flex items-center justify-between mb-4">
+        <header className="px-4 pt-12 pb-3 sticky top-0 z-10" style={{ backgroundColor: 'hsl(var(--card))', borderBottom: '1px solid hsl(var(--border))' }}>
+          <div className="flex items-center justify-between mb-3">
             <div>
-              <h1 className="text-2xl font-bold tracking-tight" style={{ fontFamily: 'Playfair Display, serif', color: '#1A2E20' }}>
+              <h1 className="text-xl font-bold tracking-tight" style={{ fontFamily: 'Playfair Display, serif', color: 'hsl(var(--foreground))' }}>
                 Trader Checks
               </h1>
-              <p className="text-xs text-[#5C6B61] mt-0.5">
+              <p className="text-xs mt-0.5" style={{ color: 'hsl(var(--muted-foreground))' }}>
                 Attendance & H&S Compliance
               </p>
             </div>
-            <div className="flex items-center gap-4 text-right">
+            <div className="flex items-center gap-3 text-right">
               <div className="flex flex-col items-center">
-                <div className="text-lg font-bold text-[#1A2E20] leading-none">{signedInCount}<span className="text-sm font-medium text-[#8F9E93]">/{filtered.length}</span></div>
-                <div className="text-[10px] font-medium text-[#5C6B61] mt-1 uppercase tracking-wider">In</div>
+                <div className="text-base font-bold leading-none" style={{ color: 'hsl(var(--foreground))' }}>
+                  {signedInCount}<span className="text-xs font-medium" style={{ color: 'hsl(var(--muted-foreground))' }}>/{filtered.length}</span>
+                </div>
+                <div className="text-[9px] font-semibold mt-0.5 uppercase tracking-wider" style={{ color: 'hsl(var(--muted-foreground))' }}>In</div>
               </div>
-              <div className="h-8 w-px bg-[#E6EBE8]" />
+              <div className="h-7 w-px" style={{ backgroundColor: 'hsl(var(--border))' }} />
               <div className="flex flex-col items-center">
-                <div className="text-lg font-bold text-[#1A2E20] leading-none">{checksSubmitted}<span className="text-sm font-medium text-[#8F9E93]">/{filtered.length}</span></div>
-                <div className="text-[10px] font-medium text-[#5C6B61] mt-1 uppercase tracking-wider">Checks</div>
+                <div className="text-base font-bold leading-none" style={{ color: 'hsl(var(--foreground))' }}>
+                  {checksSubmitted}<span className="text-xs font-medium" style={{ color: 'hsl(var(--muted-foreground))' }}>/{filtered.length}</span>
+                </div>
+                <div className="text-[9px] font-semibold mt-0.5 uppercase tracking-wider" style={{ color: 'hsl(var(--muted-foreground))' }}>Checks</div>
               </div>
             </div>
           </div>
 
-          <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide -mx-1 px-1">
+          <div className="grid grid-cols-4 gap-1.5 mb-3">
             {MARKET_DAYS.map((day, idx) => (
               <button
                 key={idx}
                 onClick={() => setSelectedDay(idx)}
-                className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all ${
-                  selectedDay === idx 
-                    ? 'bg-[#1A2E20] text-white shadow-md' 
-                    : 'bg-[#F2F5F3] text-[#5C6B61] hover:bg-[#E6EBE8]'
-                }`}
+                data-testid={`button-day-${idx}`}
+                className="px-1 py-1.5 rounded-lg text-center transition-all"
+                style={selectedDay === idx ? {
+                  backgroundColor: 'hsl(var(--primary))',
+                  color: 'hsl(var(--primary-foreground))',
+                } : {
+                  backgroundColor: 'hsl(var(--muted))',
+                  color: 'hsl(var(--muted-foreground))',
+                }}
               >
-                <div>{day.label}</div>
-                <div className={`text-[10px] ${selectedDay === idx ? 'text-white/80' : 'text-[#8F9E93]'}`}>{day.date}</div>
+                <div className="text-xs font-semibold">{day.label}</div>
+                <div className="text-[9px] opacity-80">{day.date}</div>
               </button>
             ))}
           </div>
+
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5" style={{ color: 'hsl(var(--muted-foreground))' }} />
+              <Input
+                placeholder="Search traders..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                data-testid="input-search"
+                className="pl-8 h-8 text-xs rounded-lg"
+                style={{ borderColor: 'hsl(var(--border))', backgroundColor: 'hsl(var(--background))' }}
+              />
+            </div>
+            <div className="flex items-center gap-1.5 px-2 h-8 rounded-lg" style={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }}>
+              <Switch
+                id="issues-only"
+                checked={showIssuesOnly}
+                onCheckedChange={setShowIssuesOnly}
+                className="scale-[0.65]"
+                data-testid="switch-issues-only"
+              />
+              <Label htmlFor="issues-only" className="text-[10px] font-semibold cursor-pointer" style={{ color: 'hsl(var(--muted-foreground))' }}>
+                Issues
+              </Label>
+            </div>
+          </div>
         </header>
 
-        <ScrollArea className="flex-1 bg-[#F9F8F6]">
-          <div className="px-3 py-4 space-y-3">
-            
-            {/* Filters */}
-            <div className="flex items-center gap-3 px-1 mb-2">
-              <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#8F9E93]" />
-                <Input
-                  placeholder="Search traders..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-9 h-10 text-sm rounded-xl border-[#E6EBE8] bg-white shadow-sm focus-visible:ring-[#1A2E20]"
-                />
-              </div>
-              <div className="flex items-center gap-2 bg-white px-3 h-10 rounded-xl border border-[#E6EBE8] shadow-sm">
-                <Switch
-                  id="issues-only"
-                  checked={showIssuesOnly}
-                  onCheckedChange={setShowIssuesOnly}
-                  className="scale-75 data-[state=checked]:bg-[#D94A38]"
-                />
-                <Label htmlFor="issues-only" className="text-xs font-semibold cursor-pointer text-[#5C6B61]">
-                  Issues
-                </Label>
-              </div>
-            </div>
+        <ScrollArea className="flex-1" style={{ backgroundColor: 'hsl(var(--background))' }}>
+          <div className="px-3 py-3 space-y-2">
 
-            {/* List Header */}
-            <div className="grid grid-cols-[4px_1fr_54px_64px_32px] items-center px-2 py-2 text-[10px] font-bold uppercase tracking-wider text-[#8F9E93]">
+            <div className="grid grid-cols-[4px_1fr_44px_56px_24px] items-center px-2 py-1 text-[9px] font-bold uppercase tracking-wider" style={{ color: 'hsl(var(--muted-foreground))' }}>
               <div />
-              <div className="pl-3">Trader</div>
+              <div className="pl-2">Trader</div>
               <div className="text-center">Status</div>
               <div className="text-center">H&S</div>
               <div />
             </div>
 
-            {/* Traders List */}
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               {filtered.map((trader) => {
                 const badge = getStatusBadge(trader.attendance);
-                const stripColor = getStatusStrip(trader.attendance);
                 const isSignedIn = trader.attendance === 'checked-in' || trader.attendance === 'late';
                 const isExpanded = expandedRow === trader.id;
-                
-                const hasIssues = trader.openIssues > 0 || trader.escalatedIssues > 0;
+                const isCheckedIn = trader.attendance === 'checked-in';
                 const hasFails = trader.failedItems > 0;
 
+                const cardBg = isCheckedIn
+                  ? 'hsl(140 35% 96%)'
+                  : 'hsl(var(--card))';
+                const cardBorder = isCheckedIn
+                  ? 'hsl(140 30% 82%)'
+                  : isExpanded
+                    ? 'hsl(var(--primary) / 0.25)'
+                    : 'hsl(var(--border))';
+                const stripColor = isCheckedIn
+                  ? 'hsl(var(--primary))'
+                  : trader.attendance === 'late'
+                    ? 'hsl(var(--chart-2))'
+                    : trader.attendance === 'no-show'
+                      ? 'hsl(var(--destructive))'
+                      : 'hsl(var(--border))';
+
                 return (
-                  <div 
-                    key={trader.id} 
-                    className={`bg-white rounded-2xl shadow-sm border transition-all overflow-hidden ${
-                      isExpanded ? 'border-[#1A2E20]/20 shadow-md' : 'border-[#E6EBE8] hover:border-[#1A2E20]/30'
-                    }`}
+                  <div
+                    key={trader.id}
+                    data-testid={`card-trader-${trader.id}`}
+                    className="rounded-xl overflow-hidden transition-all"
+                    style={{
+                      backgroundColor: cardBg,
+                      border: `1px solid ${cardBorder}`,
+                      boxShadow: isCheckedIn ? '0 1px 3px hsl(140 30% 80% / 0.4)' : '0 1px 2px hsl(0 0% 0% / 0.04)',
+                    }}
                   >
                     <div
-                      className="grid grid-cols-[6px_1fr_54px_64px_32px] items-stretch cursor-pointer min-h-[68px]"
+                      className="grid grid-cols-[4px_1fr_44px_56px_24px] items-stretch cursor-pointer min-h-[60px]"
                       onClick={() => setExpandedRow(isExpanded ? null : trader.id)}
                     >
-                      {/* Color Strip */}
-                      <div className="w-full" style={{ backgroundColor: stripColor }} />
+                      <div className="w-full rounded-r-sm" style={{ backgroundColor: stripColor }} />
 
-                      {/* Trader Info */}
-                      <div className="flex flex-col justify-center py-3 pl-3 pr-2 min-w-0">
-                        <div className="flex items-center gap-1.5 mb-0.5">
-                          <span className="text-sm font-bold truncate text-[#1A2E20]">
+                      <div className="flex flex-col justify-center py-2 pl-2 pr-1 min-w-0">
+                        <div className="flex items-center gap-1 mb-0.5">
+                          <span className="text-xs font-bold truncate" style={{ color: 'hsl(var(--foreground))' }}>
                             {trader.business}
                           </span>
                           {hasFails && (
-                            <span className="flex-shrink-0 px-1.5 py-0.5 bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA] rounded text-[9px] font-bold tracking-wide">
-                              {trader.failedItems} FAIL
+                            <span className="flex-shrink-0 px-1 py-px text-[8px] font-bold rounded" style={{ backgroundColor: 'hsl(var(--destructive) / 0.1)', color: 'hsl(var(--destructive))', border: '1px solid hsl(var(--destructive) / 0.2)' }}>
+                              {trader.failedItems}F
                             </span>
                           )}
                           {!hasFails && trader.openIssues > 0 && (
-                            <span className="flex-shrink-0 flex items-center justify-center h-4 w-4 bg-[#FFF7ED] text-[#EA580C] border border-[#FFEDD5] rounded-full text-[9px] font-bold">
+                            <span className="flex-shrink-0 flex items-center justify-center h-3.5 w-3.5 rounded-full text-[8px] font-bold" style={{ backgroundColor: 'hsl(var(--chart-4) / 0.15)', color: 'hsl(var(--chart-4))' }}>
                               {trader.openIssues}
                             </span>
                           )}
                           {trader.escalatedIssues > 0 && (
-                            <AlertTriangle className="h-3.5 w-3.5 flex-shrink-0 text-[#EA580C]" />
+                            <AlertTriangle className="h-3 w-3 flex-shrink-0" style={{ color: 'hsl(var(--chart-4))' }} />
                           )}
                         </div>
-                        <div className="flex items-center text-[11px] text-[#5C6B61] gap-1.5">
-                          <span className="font-medium text-[#1A2E20]">Stall {trader.stall}</span>
-                          <span className="text-[#8F9E93]">•</span>
+                        <div className="flex items-center text-[10px] gap-1" style={{ color: 'hsl(var(--muted-foreground))' }}>
+                          <span className="font-medium" style={{ color: 'hsl(var(--foreground) / 0.7)' }}>Stall {trader.stall}</span>
+                          <span style={{ color: 'hsl(var(--border))' }}>|</span>
                           <span className="truncate">{trader.contact}</span>
                         </div>
                       </div>
 
-                      {/* Attendance Badge */}
                       <div className="flex justify-center items-center">
                         <span
-                          className="text-[10px] font-bold px-2 py-1 rounded-md border"
-                          style={{ backgroundColor: badge.bg, color: badge.color, borderColor: badge.border }}
+                          className="text-[9px] font-bold px-1.5 py-0.5 rounded"
+                          style={{ backgroundColor: badge.bg, color: badge.color, border: `1px solid ${badge.border}` }}
                         >
                           {badge.text}
                         </span>
                       </div>
 
-                      {/* Inline H&S CTA */}
                       <div className="flex justify-center items-center">
-                        <button 
-                          className="group relative flex flex-col items-center justify-center w-12 h-12 rounded-xl transition-all border shadow-sm hover:shadow active:scale-95"
+                        <button
+                          className="relative flex flex-col items-center justify-center w-11 h-11 rounded-lg transition-all active:scale-95"
+                          data-testid={`button-hs-checklist-${trader.id}`}
                           style={
-                            trader.checkStatus === 'submitted' 
-                              ? { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0', color: '#166534' }
+                            trader.checkStatus === 'submitted'
+                              ? { backgroundColor: 'hsl(140 35% 93%)', border: '1px solid hsl(140 30% 80%)', color: 'hsl(var(--primary))' }
                               : trader.checkStatus === 'draft'
-                                ? { backgroundColor: '#FFFBEB', borderColor: '#FED7AA', color: '#C2410C' }
-                                : { backgroundColor: '#F9F8F6', borderColor: '#E6EBE8', color: '#8F9E93' }
+                                ? { backgroundColor: 'hsl(var(--chart-2) / 0.12)', border: '1px solid hsl(var(--chart-2) / 0.35)', color: 'hsl(35 70% 35%)' }
+                                : { backgroundColor: 'hsl(var(--muted))', border: '1px solid hsl(var(--border))', color: 'hsl(var(--muted-foreground))' }
                           }
                           onClick={(e) => {
                             e.stopPropagation();
-                            // Handle H&S click
                           }}
                         >
                           {trader.checkStatus === 'submitted' ? (
                             <>
-                              <ClipboardCheck className="h-5 w-5 mb-0.5" />
-                              <span className="text-[8px] font-bold tracking-wide uppercase">Done</span>
+                              <ClipboardCheck className="h-4 w-4 mb-px" />
+                              <span className="text-[7px] font-bold uppercase">Done</span>
                             </>
                           ) : trader.checkStatus === 'draft' ? (
                             <>
-                              <ClipboardList className="h-5 w-5 mb-0.5" />
-                              <div className="flex items-center gap-0.5">
-                                <span className="h-1.5 w-1.5 rounded-full bg-[#F97316] animate-pulse" />
-                                <span className="text-[9px] font-bold leading-none">{trader.checkProgress.done}/{trader.checkProgress.total}</span>
-                              </div>
+                              <ClipboardList className="h-4 w-4 mb-px" />
+                              <span className="text-[8px] font-bold leading-none">{trader.checkProgress.done}/{trader.checkProgress.total}</span>
                             </>
                           ) : (
                             <>
-                              <Clipboard className="h-5 w-5 mb-0.5" />
-                              <span className="text-[8px] font-bold tracking-wide uppercase">Start</span>
+                              <Clipboard className="h-4 w-4 mb-px" />
+                              <span className="text-[7px] font-bold uppercase">Start</span>
                             </>
                           )}
                         </button>
                       </div>
 
-                      {/* Expand Chevron */}
-                      <div className="flex items-center justify-center pr-2">
-                        <div className={`flex items-center justify-center h-6 w-6 rounded-full transition-colors ${isExpanded ? 'bg-[#F2F5F3]' : ''}`}>
-                          <ChevronRight
-                            className="h-4 w-4 text-[#8F9E93] transition-transform duration-200"
-                            style={{ transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)' }}
-                          />
-                        </div>
+                      <div className="flex items-center justify-center">
+                        <ChevronRight
+                          className="h-3.5 w-3.5 transition-transform duration-200"
+                          style={{
+                            color: 'hsl(var(--muted-foreground))',
+                            transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)',
+                          }}
+                        />
                       </div>
                     </div>
 
-                    {/* Expanded Content (Cleaned up for purely attendance actions) */}
                     {isExpanded && (
-                      <div className="bg-[#F9F8F6] border-t border-[#E6EBE8] px-4 py-3">
-                        <div className="text-xs font-semibold text-[#5C6B61] mb-2 uppercase tracking-wider">Attendance Action</div>
-                        <div className="flex items-center gap-2">
+                      <div className="px-3 py-2.5" style={{ backgroundColor: isCheckedIn ? 'hsl(140 30% 94%)' : 'hsl(var(--background))', borderTop: '1px solid hsl(var(--border))' }}>
+                        <div className="text-[9px] font-bold uppercase tracking-wider mb-2" style={{ color: 'hsl(var(--muted-foreground))' }}>Attendance</div>
+                        <div className="flex items-center gap-1.5">
                           {!isSignedIn && trader.attendance !== 'no-show' && (
                             <>
                               <Button
-                                className="h-9 flex-1 bg-[#1A2E20] hover:bg-[#1A2E20]/90 text-white rounded-xl shadow-sm text-sm font-semibold"
+                                size="sm"
+                                className="h-8 flex-1 rounded-lg text-xs font-semibold"
+                                style={{ backgroundColor: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}
                                 onClick={(e) => handleSignIn(trader.id, e)}
+                                data-testid={`button-signin-${trader.id}`}
                               >
-                                <UserCheck className="h-4 w-4 mr-1.5" /> Sign In
+                                <UserCheck className="h-3.5 w-3.5 mr-1" /> Sign In
                               </Button>
                               <Button
+                                size="sm"
                                 variant="outline"
-                                className="h-9 px-4 border-[#F59E0B] text-[#D97706] hover:bg-[#FFFBEB] rounded-xl text-sm font-semibold"
+                                className="h-8 px-3 rounded-lg text-xs font-semibold"
+                                style={{ borderColor: 'hsl(var(--chart-2))', color: 'hsl(35 70% 35%)' }}
                                 onClick={(e) => handleLate(trader.id, e)}
+                                data-testid={`button-late-${trader.id}`}
                               >
-                                Late
+                                <Clock className="h-3 w-3 mr-0.5" /> Late
                               </Button>
                               <Button
+                                size="sm"
                                 variant="outline"
-                                className="h-9 px-4 border-[#EF4444] text-[#DC2626] hover:bg-[#FEF2F2] rounded-xl text-sm font-semibold"
+                                className="h-8 px-3 rounded-lg text-xs font-semibold"
+                                style={{ borderColor: 'hsl(var(--destructive) / 0.5)', color: 'hsl(var(--destructive))' }}
                                 onClick={(e) => handleNoShow(trader.id, e)}
+                                data-testid={`button-noshow-${trader.id}`}
                               >
-                                No Show
+                                <XCircle className="h-3 w-3 mr-0.5" /> N/S
                               </Button>
                             </>
                           )}
                           {(isSignedIn || trader.attendance === 'no-show') && (
                             <>
-                              <div className="flex-1 flex items-center justify-center bg-white border border-[#E6EBE8] rounded-xl h-9">
-                                <span className="text-sm font-medium text-[#5C6B61]">Marked as {badge.text}</span>
+                              <div className="flex-1 flex items-center justify-center h-8 rounded-lg text-xs font-medium" style={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', color: 'hsl(var(--muted-foreground))' }}>
+                                Marked as {badge.text}
                               </div>
                               <Button
+                                size="sm"
                                 variant="outline"
-                                className="h-9 px-4 border-[#E6EBE8] text-[#5C6B61] hover:bg-white hover:text-[#1A2E20] rounded-xl text-sm font-semibold"
+                                className="h-8 px-3 rounded-lg text-xs font-semibold"
+                                style={{ borderColor: 'hsl(var(--border))', color: 'hsl(var(--muted-foreground))' }}
                                 onClick={(e) => handleUndo(trader.id, e)}
+                                data-testid={`button-undo-${trader.id}`}
                               >
-                                <Undo2 className="h-4 w-4 mr-1.5" /> Undo
+                                <Undo2 className="h-3 w-3 mr-0.5" /> Undo
                               </Button>
                             </>
                           )}
@@ -363,7 +378,7 @@ export function RefinedInlineCta() {
               })}
             </div>
 
-            <div className="h-12" />
+            <div className="h-8" />
           </div>
         </ScrollArea>
       </div>
