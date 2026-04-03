@@ -3,6 +3,14 @@ import { Loader2, Star, Users, MapPin, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 const testimonials = [
   {
@@ -25,16 +33,29 @@ const stats = [
   { icon: Calendar, value: "10+", label: "Years running" },
 ];
 
+function mockRedirectByRole(role: string) {
+  if (role === "organiser") return "/organiser/dashboard";
+  if (role === "market_manager") return "/market-manager";
+  return "/dashboard";
+}
+
 export default function TrustSocialProof() {
   const [isLoading, setIsLoading] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showLogin, setShowLogin] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotLoading, setForgotLoading] = useState(false);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
-    setTimeout(() => setIsLoading(false), 1500);
+    setTimeout(() => {
+      const redirectTo = mockRedirectByRole("trader");
+      console.log("Would redirect to:", redirectTo);
+      setIsLoading(false);
+    }, 1500);
   };
 
   return (
@@ -60,6 +81,7 @@ export default function TrustSocialProof() {
             <div
               key={stat.label}
               className="text-center py-3 px-2 rounded-xl bg-white/8 border border-white/10"
+              data-testid={`stat-${stat.label.toLowerCase().replace(/\s+/g, '-')}`}
             >
               <stat.icon className="w-4 h-4 text-[#a8cda8] mx-auto mb-1.5" />
               <p className="text-xl font-bold text-white leading-none">{stat.value}</p>
@@ -68,7 +90,7 @@ export default function TrustSocialProof() {
           ))}
         </div>
 
-        <h1 className="text-xl font-serif font-medium text-white leading-snug">
+        <h1 className="text-xl font-serif font-medium text-white leading-snug" data-testid="text-login-title">
           Join London's most trusted{" "}
           <span className="text-[#a8cda8] italic">food & craft</span> market network
         </h1>
@@ -95,6 +117,7 @@ export default function TrustSocialProof() {
                 <Label htmlFor="password" className="text-xs text-zinc-500">Password</Label>
                 <button
                   type="button"
+                  onClick={() => { setForgotEmail(email); setForgotOpen(true); }}
                   className="text-[11px] text-[#1a3824] hover:underline"
                   data-testid="link-forgot-password"
                 >
@@ -136,6 +159,7 @@ export default function TrustSocialProof() {
             <div
               key={i}
               className="bg-white rounded-xl p-4 border border-zinc-100 shadow-sm"
+              data-testid={`card-testimonial-${i}`}
             >
               <div className="flex gap-0.5 mb-2">
                 {Array.from({ length: t.rating }).map((_, j) => (
@@ -189,6 +213,53 @@ export default function TrustSocialProof() {
           &copy; {new Date().getFullYear()} Real Food Markets
         </p>
       </div>
+
+      <Dialog open={forgotOpen} onOpenChange={setForgotOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Reset Your Password</DialogTitle>
+            <DialogDescription>
+              Enter your email address and we'll send you a link to reset your password.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              setForgotLoading(true);
+              setTimeout(() => {
+                setForgotLoading(false);
+                setForgotOpen(false);
+              }, 1000);
+            }}
+          >
+            <div className="space-y-2 py-2">
+              <Label htmlFor="forgot-email">Email Address</Label>
+              <Input
+                id="forgot-email"
+                type="email"
+                placeholder="you@example.com"
+                value={forgotEmail}
+                onChange={(e) => setForgotEmail(e.target.value)}
+                required
+                data-testid="input-forgot-email"
+              />
+            </div>
+            <DialogFooter className="mt-4">
+              <Button type="button" variant="outline" onClick={() => setForgotOpen(false)} data-testid="button-forgot-cancel">
+                Cancel
+              </Button>
+              <Button type="submit" disabled={forgotLoading} className="bg-[#1a3824] hover:bg-[#254d32]" data-testid="button-forgot-submit">
+                {forgotLoading ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Sending...
+                  </>
+                ) : "Send Reset Link"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

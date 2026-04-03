@@ -3,16 +3,37 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+function mockRedirectByRole(role: string) {
+  if (role === "organiser") return "/organiser/dashboard";
+  if (role === "market_manager") return "/market-manager";
+  return "/dashboard";
+}
 
 export default function MobileFirstUtility() {
   const [isLoading, setIsLoading] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotLoading, setForgotLoading] = useState(false);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
-    setTimeout(() => setIsLoading(false), 1500);
+    setTimeout(() => {
+      const redirectTo = mockRedirectByRole("trader");
+      console.log("Would redirect to:", redirectTo);
+      setIsLoading(false);
+    }, 1500);
   };
 
   return (
@@ -59,6 +80,7 @@ export default function MobileFirstUtility() {
               </Label>
               <button
                 type="button"
+                onClick={() => { setForgotEmail(email); setForgotOpen(true); }}
                 className="text-xs text-[#1a3824] hover:underline font-medium"
                 data-testid="link-forgot-password"
               >
@@ -125,6 +147,53 @@ export default function MobileFirstUtility() {
           </p>
         </div>
       </div>
+
+      <Dialog open={forgotOpen} onOpenChange={setForgotOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Reset Your Password</DialogTitle>
+            <DialogDescription>
+              Enter your email address and we'll send you a link to reset your password.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              setForgotLoading(true);
+              setTimeout(() => {
+                setForgotLoading(false);
+                setForgotOpen(false);
+              }, 1000);
+            }}
+          >
+            <div className="space-y-2 py-2">
+              <Label htmlFor="forgot-email">Email Address</Label>
+              <Input
+                id="forgot-email"
+                type="email"
+                placeholder="you@example.com"
+                value={forgotEmail}
+                onChange={(e) => setForgotEmail(e.target.value)}
+                required
+                data-testid="input-forgot-email"
+              />
+            </div>
+            <DialogFooter className="mt-4">
+              <Button type="button" variant="outline" onClick={() => setForgotOpen(false)} data-testid="button-forgot-cancel">
+                Cancel
+              </Button>
+              <Button type="submit" disabled={forgotLoading} className="bg-[#1a3824] hover:bg-[#254d32]" data-testid="button-forgot-submit">
+                {forgotLoading ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Sending...
+                  </>
+                ) : "Send Reset Link"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
