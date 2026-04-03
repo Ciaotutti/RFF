@@ -131,28 +131,31 @@ export default function Login() {
           </form>
         </div>
 
-        <div className="mb-4">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-[#a8cda8] mb-2">Register your interest</p>
-          <div className="grid grid-cols-2 gap-2">
+        <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4 border border-white/15 mb-4">
+          <p className="text-xs font-semibold uppercase tracking-widest text-[#a8cda8] mb-3">Register your interest</p>
+          <div className="space-y-2">
             <Link href="/register">
               <Button
                 variant="secondary"
-                className="w-full h-11 text-sm font-semibold bg-white text-[#1a3824] hover:bg-[#f0f5f0] rounded-lg shadow-md"
+                className="w-full h-12 text-sm font-semibold bg-white text-[#1a3824] hover:bg-[#f0f5f0] rounded-lg shadow-md"
                 data-testid="button-register-food"
               >
-                Food & Drink
+                Food & Drink →
               </Button>
             </Link>
             <Link href="/register/craft">
               <Button
                 variant="secondary"
-                className="w-full h-11 text-sm font-semibold bg-white/10 text-white border border-white/25 hover:bg-white/20 rounded-lg"
+                className="w-full h-12 text-sm font-semibold bg-white text-[#1a3824] hover:bg-[#f0f5f0] rounded-lg shadow-md"
                 data-testid="button-register-craft"
               >
-                Craft & Design
+                Craft & Design →
               </Button>
             </Link>
           </div>
+          <p className="text-[10px] text-white/50 mt-2">
+            Street food, artisan produce, handmade goods, jewellery, ceramics & more.
+          </p>
         </div>
 
         <div className="mt-auto pt-3 border-t border-white/10">
