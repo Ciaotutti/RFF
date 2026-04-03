@@ -1,5 +1,6 @@
 import type { Express } from "express";
 import { storage } from "../storage";
+import { io } from "../index";
 import { requiresAuth, requireOrganiser, requireStaff } from "../auth";
 import { authLimiter, inviteTokenLimiter } from "../rateLimit";
 import { insertStaffMemberSchema } from "@shared/schema";
@@ -56,6 +57,7 @@ export function registerStaffMemberRoutes(app: Express): void {
       const hashedInviteToken = hashToken(rawInviteToken);
       const data = insertStaffMemberSchema.parse({ ...sanitizeObject(staffInput), inviteToken: hashedInviteToken, encryptedInviteToken: encryptToken(rawInviteToken) });
       const staff = await storage.createStaffMember(data);
+      io.to("staff").emit("staff-member:created", { staffId: staff.id });
 
       try {
         await sendStaffInviteEmail({
@@ -157,6 +159,7 @@ export function registerStaffMemberRoutes(app: Express): void {
       if (!staff) {
         return res.status(404).json({ error: "Staff member not found" });
       }
+      io.to("staff").emit("staff-member:updated", { staffId: staff.id });
       res.json(staff);
     } catch (error: any) {
       console.error("Error updating staff member:", error);
@@ -186,6 +189,7 @@ export function registerStaffMemberRoutes(app: Express): void {
       if (!deleted) {
         return res.status(404).json({ error: "Staff member not found" });
       }
+      io.to("staff").emit("staff-member:deleted", { staffId: req.params.id });
       res.json({ success: true });
     } catch (error) {
       console.error("Error deleting staff member:", error);

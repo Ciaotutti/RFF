@@ -46,6 +46,7 @@ export function registerMarketRoutes(app: Express): void {
     try {
       const validatedData = sanitizeObject(insertMarketCategorySchema.parse(req.body));
       const category = await storage.createMarketCategory(validatedData);
+      io.to("staff").emit("market-category:created", { categoryId: category.id });
       res.status(201).json(category);
     } catch (error) {
       console.error("Error creating market category:", error);
@@ -60,6 +61,7 @@ export function registerMarketRoutes(app: Express): void {
       if (!category) {
         return res.status(404).json({ error: "Market category not found" });
       }
+      io.to("staff").emit("market-category:updated", { categoryId: category.id });
       res.json(category);
     } catch (error: any) {
       console.error("Error updating market category:", error);
@@ -370,6 +372,7 @@ export function registerMarketRoutes(app: Express): void {
         targetId: market.id,
         targetName: market.name,
       });
+      io.to("staff").emit("market:created", { marketId: market.id });
       res.status(201).json(withAutoStatus(market));
     } catch (error) {
       console.error("Error creating market:", error);
@@ -384,6 +387,7 @@ export function registerMarketRoutes(app: Express): void {
       if (!market) {
         return res.status(404).json({ error: "Market not found" });
       }
+      io.to("staff").emit("market:updated", { marketId: market.id });
       res.json(withAutoStatus(market));
     } catch (error: any) {
       console.error("Error updating market:", error);
@@ -504,6 +508,7 @@ export function registerMarketRoutes(app: Express): void {
       if (!success) {
         return res.status(404).json({ error: "Market not found" });
       }
+      io.to("staff").emit("market:deleted", { marketId: req.params.id });
       res.status(204).send();
     } catch (error) {
       console.error("Error deleting market:", error);
@@ -755,6 +760,7 @@ export function registerMarketRoutes(app: Express): void {
     try {
       const validatedData = sanitizeObject(insertStallSchema.parse(req.body));
       const stall = await storage.createStall(validatedData);
+      io.to("staff").emit("stall:created", { categoryId: stall.categoryId });
       res.status(201).json(stall);
     } catch (error) {
       console.error("Error creating stall:", error);
@@ -770,6 +776,7 @@ export function registerMarketRoutes(app: Express): void {
       if (!stall) {
         return res.status(404).json({ error: "Stall not found" });
       }
+      io.to("staff").emit("stall:updated", { stallId: stall.id, categoryId: stall.categoryId });
       res.json(stall);
     } catch (error) {
       console.error("Error updating stall:", error);
@@ -783,6 +790,7 @@ export function registerMarketRoutes(app: Express): void {
       if (!success) {
         return res.status(404).json({ error: "Stall not found" });
       }
+      io.to("staff").emit("stall:deleted", { stallId: req.params.id });
       res.status(204).send();
     } catch (error) {
       console.error("Error deleting stall:", error);

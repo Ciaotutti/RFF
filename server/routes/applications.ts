@@ -208,6 +208,7 @@ export function registerApplicationRoutes(app: Express): void {
       if (!application) {
         return res.status(404).json({ error: "Application not found" });
       }
+      io.to("staff").emit("application:updated", { applicationId: req.params.id });
       res.json(application);
     } catch (error: any) {
       console.error("Error updating trader application:", error);
@@ -240,6 +241,7 @@ export function registerApplicationRoutes(app: Express): void {
       if (!application) {
         return res.status(404).json({ error: "Application not found" });
       }
+      io.to("staff").emit("application:updated", { applicationId: req.params.id });
 
       if (automatedMessage && (status === 'rejected' || status === 'saved')) {
         await storage.createApplicationMessage({

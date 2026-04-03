@@ -102,6 +102,8 @@ export function registerInvitationRoutes(app: Express): void {
         targetName: trader?.businessName || undefined,
       });
       
+      io.to("staff").emit("invitation:created", { marketId: invitation.marketId, traderId: invitation.traderId });
+      io.to(`trader_${invitation.traderId}`).emit("invitation:created", { marketId: invitation.marketId, traderId: invitation.traderId });
       res.status(201).json(invitation);
     } catch (error) {
       console.error("Error creating invitation:", error);
@@ -124,6 +126,8 @@ export function registerInvitationRoutes(app: Express): void {
       if (!invitation) {
         return res.status(404).json({ error: "Invitation not found" });
       }
+      io.to("staff").emit("invitation:updated", { marketId: invitation.marketId, traderId: invitation.traderId });
+      io.to(`trader_${invitation.traderId}`).emit("invitation:updated", { marketId: invitation.marketId, traderId: invitation.traderId });
       res.json(invitation);
     } catch (error: any) {
       console.error("Error updating invitation:", error);
@@ -134,9 +138,14 @@ export function registerInvitationRoutes(app: Express): void {
 
   app.delete("/api/invitations/:id", requireStaff, validateParams(idParamsSchema), async (req, res) => {
     try {
+      const existing = await storage.getInvitationById(req.params.id);
       const success = await storage.deleteInvitation(req.params.id);
       if (!success) {
         return res.status(404).json({ error: "Invitation not found" });
+      }
+      if (existing) {
+        io.to("staff").emit("invitation:deleted", { marketId: existing.marketId, traderId: existing.traderId });
+        io.to(`trader_${existing.traderId}`).emit("invitation:deleted", { marketId: existing.marketId, traderId: existing.traderId });
       }
       res.status(204).send();
     } catch (error) {
@@ -202,6 +211,8 @@ export function registerInvitationRoutes(app: Express): void {
       if (!invitation) {
         return res.status(404).json({ error: "Invitation not found" });
       }
+      io.to("staff").emit("invitation:updated", { marketId: invitation.marketId, traderId: invitation.traderId });
+      io.to(`trader_${invitation.traderId}`).emit("invitation:updated", { marketId: invitation.marketId, traderId: invitation.traderId });
       res.json(invitation);
     } catch (error) {
       console.error("Error updating invitation details:", error);

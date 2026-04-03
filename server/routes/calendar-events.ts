@@ -1,5 +1,6 @@
 import type { Express } from "express";
 import { storage } from "../storage";
+import { io } from "../index";
 import { requiresAuth, requireStaff } from "../auth";
 import { insertCalendarEventSchema, type CalendarEvent } from "@shared/schema";
 import { z } from "zod";
@@ -126,6 +127,7 @@ export function registerCalendarEventRoutes(app: Express): void {
         ...validatedData,
         createdBy: staffId || undefined,
       });
+      io.to("staff").emit("calendar-event:created", { eventId: event.id });
       res.status(201).json(event);
     } catch (error: any) {
       console.error("Error creating calendar event:", error);
@@ -155,6 +157,7 @@ export function registerCalendarEventRoutes(app: Express): void {
       if (!event) {
         return res.status(404).json({ error: "Calendar event not found" });
       }
+      io.to("staff").emit("calendar-event:updated", { eventId: event.id });
       res.json(event);
     } catch (error: any) {
       console.error("Error updating calendar event:", error);
@@ -169,6 +172,7 @@ export function registerCalendarEventRoutes(app: Express): void {
       if (!success) {
         return res.status(404).json({ error: "Calendar event not found" });
       }
+      io.to("staff").emit("calendar-event:deleted", { eventId: req.params.id });
       res.status(204).send();
     } catch (error) {
       console.error("Error deleting calendar event:", error);
@@ -183,6 +187,7 @@ export function registerCalendarEventRoutes(app: Express): void {
       if (!event) {
         return res.status(404).json({ error: "Calendar event not found" });
       }
+      io.to("staff").emit("calendar-event:updated", { eventId: event.id });
       res.json(event);
     } catch (error: any) {
       console.error("Error excluding date:", error);
@@ -198,6 +203,7 @@ export function registerCalendarEventRoutes(app: Express): void {
       if (!success) {
         return res.status(404).json({ error: "Calendar event not found" });
       }
+      io.to("staff").emit("calendar-event:deleted", { eventId: req.params.id });
       res.status(204).send();
     } catch (error: any) {
       console.error("Error deleting future events:", error);

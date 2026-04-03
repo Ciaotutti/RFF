@@ -1,5 +1,6 @@
 import type { Express } from "express";
 import { storage } from "../storage";
+import { io } from "../index";
 import { requireOrganiser, requireStaff } from "../auth";
 import { z } from "zod";
 
@@ -37,6 +38,7 @@ export function registerHsChecklistRoutes(app: Express): void {
       const { template, updatedBy } = parsed.data;
       const categoryId = typeof req.query.categoryId === "string" ? req.query.categoryId : undefined;
       const result = await storage.upsertHsChecklistTemplate(template, updatedBy, categoryId);
+      io.to("staff").emit("checklist-template:updated", { categoryId });
       res.json(result);
     } catch (error) {
       console.error("Error saving H&S checklist template:", error);
