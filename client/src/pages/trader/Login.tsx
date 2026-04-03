@@ -136,18 +136,18 @@ export default function Login() {
       </div>
 
       <div className="flex flex-1 lg:flex-none items-center justify-center px-4 py-4 lg:p-8 relative overflow-hidden order-last lg:order-last">
-        <div className="absolute inset-0" style={{backdropFilter: 'grayscale(1) contrast(1.3) brightness(1.15)'}}></div>
-        <div className="absolute inset-0 bg-white/70"></div>
-        <div className="absolute inset-0 bg-gradient-to-r from-white/40 via-white/60 to-white/75"></div>
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#1a3824] via-[#2d7a4a] to-[#a8cda8] lg:hidden"></div>
+        <div className="absolute inset-0 bg-[#1a3824]/85 lg:hidden"></div>
+        <div className="hidden lg:block absolute inset-0" style={{backdropFilter: 'grayscale(1) contrast(1.3) brightness(1.15)'}}></div>
+        <div className="hidden lg:block absolute inset-0 bg-white/70"></div>
+        <div className="hidden lg:block absolute inset-0 bg-gradient-to-r from-white/40 via-white/60 to-white/75"></div>
 
         <div className="relative z-10 w-full max-w-[420px] space-y-3 lg:space-y-8 animate-in fade-in duration-500">
           <div className="text-center lg:text-left space-y-0.5 lg:space-y-2">
-            <h2 className="text-xl lg:text-3xl font-serif font-bold text-zinc-900" data-testid="text-login-title">Sign In</h2>
-            <p className="text-zinc-500 font-sans text-xs lg:text-sm">Sign in to manage your bookings and profile.</p>
+            <h2 className="text-xl lg:text-3xl font-serif font-bold text-white lg:text-zinc-900" data-testid="text-login-title">Sign In</h2>
+            <p className="text-white/60 lg:text-zinc-500 font-sans text-xs lg:text-sm">Sign in to manage your bookings and profile.</p>
           </div>
 
-          <div className="bg-white/90 backdrop-blur-sm p-4 lg:p-8 rounded-xl lg:rounded-2xl shadow-sm border border-zinc-200/80">
+          <div className="bg-white rounded-xl lg:rounded-2xl p-4 lg:p-8 shadow-sm border border-zinc-200/80">
             <form onSubmit={handleLogin} className="space-y-2.5 lg:space-y-5">
               <div className="space-y-1 lg:space-y-2">
                 <Label htmlFor="email" className="text-zinc-700 font-medium text-xs lg:text-sm">Email Address</Label>
@@ -155,7 +155,7 @@ export default function Login() {
                   id="email" 
                   type="email" 
                   placeholder="you@example.com"
-                  className="h-9 lg:h-12 text-sm bg-white/80 border-zinc-200 focus-visible:ring-green-600 focus-visible:border-green-600 transition-colors"
+                  className="h-9 lg:h-12 text-sm bg-white border-zinc-200 focus-visible:ring-green-600 focus-visible:border-green-600 transition-colors"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
@@ -178,7 +178,7 @@ export default function Login() {
                 <Input 
                   id="password" 
                   type="password" 
-                  className="h-9 lg:h-12 text-sm bg-white/80 border-zinc-200 focus-visible:ring-green-600 focus-visible:border-green-600 transition-colors"
+                  className="h-9 lg:h-12 text-sm bg-white border-zinc-200 focus-visible:ring-green-600 focus-visible:border-green-600 transition-colors"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
@@ -188,7 +188,7 @@ export default function Login() {
 
               <Button 
                 type="submit" 
-                className="w-full h-9 lg:h-12 text-sm lg:text-base font-semibold bg-[#1a3824] hover:bg-[#254d32] text-white shadow-md hover:shadow-lg transition-all" 
+                className="w-full h-9 lg:h-12 text-sm lg:text-base font-semibold bg-[#1a3824] lg:bg-[#1a3824] hover:bg-[#254d32] text-white shadow-md hover:shadow-lg transition-all" 
                 disabled={isLoading}
                 data-testid="button-login"
               >
@@ -202,8 +202,8 @@ export default function Login() {
             </form>
           </div>
 
-          <div className="text-center text-xs lg:text-sm text-zinc-500 lg:hidden">
-            <p>New trader? <Link href="/register" className="text-green-700 hover:underline font-semibold">Register your interest</Link></p>
+          <div className="text-center text-xs lg:text-sm text-white/50 lg:text-zinc-500 lg:hidden">
+            <p>New trader? <Link href="/register" className="text-[#a8cda8] lg:text-green-700 hover:underline font-semibold">Register your interest</Link></p>
           </div>
         </div>
       </div>
