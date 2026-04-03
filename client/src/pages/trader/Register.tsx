@@ -11,6 +11,8 @@ import { ArrowLeft, CheckCircle2, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import ContactFields from "./registration/ContactFields";
+import InvoiceFields from "./registration/InvoiceFields";
 
 interface ApplicationFormData {
   selectedMarkets: string[];
@@ -390,98 +392,21 @@ export default function Register() {
               </div>
             </div>
 
-            {/* Invoicing Details */}
-            <div className="space-y-4">
-              <h3 className="font-medium text-lg border-b pb-2">Invoicing Details</h3>
-              <p className="text-sm text-muted-foreground">Please provide the registered business address for invoicing purposes.</p>
-              
-              <div className="space-y-2">
-                <Label htmlFor="invoiceAddress">Street Address</Label>
-                <Input 
-                  id="invoiceAddress" 
-                  value={formData.invoiceAddress}
-                  onChange={(e) => setFormData(prev => ({ ...prev, invoiceAddress: e.target.value }))}
-                  autoComplete="street-address"
-                  data-testid="input-invoice-address"
-                />
-              </div>
+            <InvoiceFields
+              invoiceAddress={formData.invoiceAddress}
+              invoiceCity={formData.invoiceCity}
+              invoiceCounty={formData.invoiceCounty}
+              invoicePostcode={formData.invoicePostcode}
+              onChange={(field, value) => setFormData(prev => ({ ...prev, [field]: value }))}
+              description="Please provide the registered business address for invoicing purposes."
+            />
 
-              <div className="grid md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="invoiceCity">City</Label>
-                  <Input 
-                    id="invoiceCity" 
-                    value={formData.invoiceCity}
-                    onChange={(e) => setFormData(prev => ({ ...prev, invoiceCity: e.target.value }))}
-                    autoComplete="address-level2"
-                    data-testid="input-invoice-city"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="invoiceCounty">County</Label>
-                  <Input 
-                    id="invoiceCounty" 
-                    value={formData.invoiceCounty}
-                    onChange={(e) => setFormData(prev => ({ ...prev, invoiceCounty: e.target.value }))}
-                    autoComplete="address-level1"
-                    data-testid="input-invoice-county"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2 max-w-xs">
-                <Label htmlFor="invoicePostcode">Postcode</Label>
-                <Input 
-                  id="invoicePostcode" 
-                  value={formData.invoicePostcode}
-                  onChange={(e) => setFormData(prev => ({ ...prev, invoicePostcode: e.target.value }))}
-                  autoComplete="postal-code"
-                  data-testid="input-invoice-postcode"
-                />
-              </div>
-            </div>
-
-            {/* Contact Details */}
-            <div className="space-y-4">
-              <h3 className="font-medium text-lg border-b pb-2">Your Contact Details</h3>
-              <div className="grid md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="contactName">Contact Name *</Label>
-                  <Input 
-                    id="contactName" 
-                    required 
-                    value={formData.contactName}
-                    onChange={(e) => setFormData(prev => ({ ...prev, contactName: e.target.value }))}
-                    autoComplete="name"
-                    data-testid="input-contact-name"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="phone">Telephone No. *</Label>
-                  <Input 
-                    id="phone" 
-                    type="tel" 
-                    required 
-                    value={formData.phone}
-                    onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value }))}
-                    autoComplete="tel"
-                    data-testid="input-phone"
-                  />
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="email">E-mail Address *</Label>
-                <Input 
-                  id="email" 
-                  type="email" 
-                  required 
-                  value={formData.email}
-                  onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
-                  autoComplete="email"
-                  data-testid="input-email"
-                />
-              </div>
-            </div>
+            <ContactFields
+              contactName={formData.contactName}
+              phone={formData.phone}
+              email={formData.email}
+              onChange={(field, value) => setFormData(prev => ({ ...prev, [field]: value }))}
+            />
 
             <Button type="submit" className="w-full h-12 text-lg font-serif" disabled={submitMutation.isPending} data-testid="button-submit-application">
               {submitMutation.isPending ? (

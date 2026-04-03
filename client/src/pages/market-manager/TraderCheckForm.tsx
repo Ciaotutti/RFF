@@ -10,7 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible";
-import { Loader2, ArrowLeft, Save, SendHorizonal, AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Clock, Eye, Pencil, AlertCircle, MessageSquare, Camera, Image as ImageIcon, MinusCircle, XCircle } from "lucide-react";
+import { Loader2, ArrowLeft, Save, SendHorizonal, AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Eye, Pencil, AlertCircle, MessageSquare, Camera, Image as ImageIcon, MinusCircle, XCircle } from "lucide-react";
 import { IssueHistorySection } from "@/components/IssueHistorySection";
 import {
   AlertDialog,

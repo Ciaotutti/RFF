@@ -1,0 +1,179 @@
+import {
+  markets, marketCategories, stalls, traderMarketInvitations, marketDocuments,
+  type Market, type InsertMarket,
+  type MarketCategory, type InsertMarketCategory,
+  type Stall, type InsertStall,
+  type TraderMarketInvitation, type InsertTraderMarketInvitation,
+  type MarketDocument, type InsertMarketDocument,
+} from "@shared/schema";
+import { getDb } from "../db";
+import { eq, and, sql, desc } from "drizzle-orm";
+import { cache, CACHE_KEYS, CACHE_TTL } from "../cache";
+
+function db() { return getDb(); }
+
+export async function getAllMarketCategories(): Promise<MarketCategory[]> {
+  const cached = cache.get<MarketCategory[]>(CACHE_KEYS.ALL_MARKET_CATEGORIES);
+  if (cached) return cached;
+  const result = await db().select().from(marketCategories).orderBy(marketCategories.name);
+  cache.set(CACHE_KEYS.ALL_MARKET_CATEGORIES, result, CACHE_TTL.ALL_MARKET_CATEGORIES);
+  return result;
+}
+
+export async function getMarketCategoryById(id: string): Promise<MarketCategory | undefined> {
+  const [category] = await db().select().from(marketCategories).where(eq(marketCategories.id, id));
+  return category || undefined;
+}
+
+export async function createMarketCategory(category: InsertMarketCategory): Promise<MarketCategory> {
+  const [newCategory] = await db().insert(marketCategories).values(category).returning();
+  cache.invalidate(CACHE_KEYS.ALL_MARKET_CATEGORIES);
+  return newCategory;
+}
+
+export async function updateMarketCategory(id: string, category: Partial<InsertMarketCategory> & Record<string, unknown>): Promise<MarketCategory | undefined> {
+  const [updated] = await db()
+    .update(marketCategories)
+    .set({ ...category, updatedAt: new Date() })
+    .where(eq(marketCategories.id, id))
+    .returning();
+  cache.invalidate(CACHE_KEYS.ALL_MARKET_CATEGORIES);
+  return updated || undefined;
+}
+
+export async function deleteMarketCategory(id: string): Promise<boolean> {
+  const result = await db().delete(marketCategories).where(eq(marketCategories.id, id)).returning();
+  cache.invalidate(CACHE_KEYS.ALL_MARKET_CATEGORIES);
+  return result.length > 0;
+}
+
+export async function getAllMarkets(limit?: number, offset?: number): Promise<Market[]> {
+  const base = db().select().from(markets).orderBy(markets.date);
+  if (limit !== undefined && offset !== undefined) return await base.limit(limit).offset(offset);
+  if (limit !== undefined) return await base.limit(limit);
+  if (offset !== undefined) return await base.offset(offset);
+  return await base;
+}
+
+export async function getMarketById(id: string): Promise<Market | undefined> {
+  const [market] = await db().select().from(markets).where(eq(markets.id, id));
+  return market || undefined;
+}
+
+export async function getMarketsByOrganiserId(organiserId: string): Promise<Market[]> {
+  return await db().select().from(markets).where(eq(markets.organiserId, organiserId)).orderBy(markets.date);
+}
+
+export async function getMarketsByCategoryId(categoryId: string): Promise<Market[]> {
+  return await db().select().from(markets).where(eq(markets.categoryId, categoryId)).orderBy(markets.date);
+}
+
+export async function createMarket(market: InsertMarket): Promise<Market> {
+  const [newMarket] = await db().insert(markets).values(market).returning();
+  return newMarket;
+}
+
+export async function updateMarket(id: string, market: Partial<InsertMarket>): Promise<Market | undefined> {
+  const [updated] = await db()
+    .update(markets)
+    .set({ ...market, updatedAt: new Date() })
+    .where(eq(markets.id, id))
+    .returning();
+  return updated || undefined;
+}
+
+export async function deleteMarket(id: string): Promise<boolean> {
+  const result = await db().delete(markets).where(eq(markets.id, id)).returning();
+  return result.length > 0;
+}
+
+export async function getStallsByCategoryId(categoryId: string): Promise<Stall[]> {
+  return await db().select().from(stalls).where(eq(stalls.categoryId, categoryId)).orderBy(stalls.number);
+}
+
+export async function getStallById(id: string): Promise<Stall | undefined> {
+  const [stall] = await db().select().from(stalls).where(eq(stalls.id, id));
+  return stall || undefined;
+}
+
+export async function createStall(stall: InsertStall): Promise<Stall> {
+  const [created] = await db().insert(stalls).values(stall).returning();
+  return created;
+}
+
+export async function updateStall(id: string, stall: Partial<InsertStall>): Promise<Stall | undefined> {
+  const [updated] = await db()
+    .update(stalls)
+    .set({ ...stall, updatedAt: new Date() })
+    .where(eq(stalls.id, id))
+    .returning();
+  return updated || undefined;
+}
+
+export async function deleteStall(id: string): Promise<boolean> {
+  const result = await db().delete(stalls).where(eq(stalls.id, id)).returning();
+  return result.length > 0;
+}
+
+export async function getInvitationsByTraderId(traderId: string): Promise<TraderMarketInvitation[]> {
+  return await db().select().from(traderMarketInvitations).where(eq(traderMarketInvitations.traderId, traderId));
+}
+
+export async function getInvitationById(id: string): Promise<TraderMarketInvitation | undefined> {
+  const [inv] = await db().select().from(traderMarketInvitations).where(eq(traderMarketInvitations.id, id));
+  return inv || undefined;
+}
+
+export async function getInvitationsByMarketId(marketId: string): Promise<TraderMarketInvitation[]> {
+  return await db().select().from(traderMarketInvitations).where(eq(traderMarketInvitations.marketId, marketId));
+}
+
+export async function getAllInvitations(): Promise<TraderMarketInvitation[]> {
+  return await db().select().from(traderMarketInvitations);
+}
+
+export async function createInvitation(invitation: InsertTraderMarketInvitation & { status?: 'pending' | 'accepted' | 'declined'; respondedAt?: Date }): Promise<TraderMarketInvitation> {
+  const [newInvitation] = await db().insert(traderMarketInvitations).values(invitation).returning();
+  return newInvitation;
+}
+
+export async function updateInvitation(id: string, invitation: Partial<InsertTraderMarketInvitation>): Promise<TraderMarketInvitation | undefined> {
+  const [updated] = await db()
+    .update(traderMarketInvitations)
+    .set({ ...invitation, respondedAt: new Date() })
+    .where(eq(traderMarketInvitations.id, id))
+    .returning();
+  return updated || undefined;
+}
+
+export async function deleteInvitation(id: string): Promise<boolean> {
+  const result = await db().delete(traderMarketInvitations).where(eq(traderMarketInvitations.id, id)).returning();
+  return result.length > 0;
+}
+
+export async function deleteInvitationByTraderAndMarket(traderId: string, marketId: string): Promise<boolean> {
+  const result = await db().delete(traderMarketInvitations)
+    .where(sql`${traderMarketInvitations.traderId} = ${traderId} AND ${traderMarketInvitations.marketId} = ${marketId}`)
+    .returning();
+  return result.length > 0;
+}
+
+export async function getMarketDocuments(marketId: string): Promise<MarketDocument[]> {
+  return await db().select().from(marketDocuments).where(eq(marketDocuments.marketId, marketId)).orderBy(marketDocuments.uploadedAt);
+}
+
+export async function getMarketDocumentsByType(marketId: string, documentType: string): Promise<MarketDocument[]> {
+  return await db().select().from(marketDocuments)
+    .where(and(eq(marketDocuments.marketId, marketId), eq(marketDocuments.documentType, documentType)))
+    .orderBy(marketDocuments.uploadedAt);
+}
+
+export async function createMarketDocument(doc: InsertMarketDocument): Promise<MarketDocument> {
+  const [created] = await db().insert(marketDocuments).values(doc).returning();
+  return created;
+}
+
+export async function deleteMarketDocument(id: string): Promise<boolean> {
+  const result = await db().delete(marketDocuments).where(eq(marketDocuments.id, id)).returning();
+  return result.length > 0;
+}

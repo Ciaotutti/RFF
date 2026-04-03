@@ -6,13 +6,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { 
@@ -38,39 +34,7 @@ import {
 import type { MarketCategory, Stall as DbStall, Trader } from "@shared/schema";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-
-interface DisplayStall {
-  id: string;
-  number: string;
-  size: 'small' | 'medium' | 'large';
-  traderName: string | null;
-  category: string | null;
-  status: 'available' | 'booked' | 'reserved' | 'blocked';
-  amenities: string[];
-  positionX: number;
-  positionY: number;
-  width: number;
-  height: number;
-}
-
-function StallTooltipWrapper({ children, content, isMobile }: { children: React.ReactNode; content: React.ReactNode; isMobile: boolean }) {
-  if (isMobile) {
-    return (
-      <Popover>
-        <PopoverTrigger asChild>{children}</PopoverTrigger>
-        <PopoverContent className="w-auto p-3" side="top">
-          {content}
-        </PopoverContent>
-      </Popover>
-    );
-  }
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent>{content}</TooltipContent>
-    </Tooltip>
-  );
-}
+import { StallTooltipWrapper, type DisplayStall } from "@/components/StallTooltipWrapper";
 
 export default function StallMap() {
   const { categoryId } = useParams<{ categoryId: string }>();

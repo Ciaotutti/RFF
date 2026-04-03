@@ -359,7 +359,7 @@ export function registerTraderRoutes(app: Express): void {
 
       const trader = await storage.getTraderById(req.params.id);
       const traderMarketIds = trader?.markets || [];
-      const allMarkets = await storage.getMarkets();
+      const allMarkets = await storage.getAllMarkets();
       const matchedMarketIds = allMarkets
         .filter(m => traderMarketIds.includes(m.name))
         .map(m => m.id);

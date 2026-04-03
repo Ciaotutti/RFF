@@ -1,6 +1,6 @@
 import OrganiserLayout from "@/components/OrganiserLayout";
 import { throwIfFetchFailed } from "@/lib/queryClient";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -11,33 +11,27 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DatePicker } from "@/components/ui/date-picker";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
-import { DatePicker } from "@/components/ui/date-picker";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { 
   Send,
-  Users,
   Mail,
   Clock,
-  CheckCircle2,
   Search,
-  Paperclip,
   Eye,
-  Copy,
-  Trash2,
-  MoreVertical,
-  Plus,
   Edit,
   AlertTriangle,
   Bell,
   FileText,
-  Calendar as CalendarIcon
+  Calendar as CalendarIcon,
+  Inbox
 } from "lucide-react";
-import type { Trader, MessageTemplate, Message, OrganiserNotification, ConversationThread, ConversationMessage } from "@shared/schema";
-import { Inbox, Reply, MessageCircle, Loader2, ArrowLeft } from "lucide-react";
+import type { Trader, MessageTemplate, ConversationThread } from "@shared/schema";
+import BulkMessagingInbox from "./messaging/BulkMessagingInbox";
+import BulkMessagingDialogs from "./messaging/BulkMessagingDialogs";
 
 interface ThreadWithTraderName extends ConversationThread {
   traderName: string;
@@ -77,6 +71,7 @@ export default function BulkMessaging() {
   const [templateContent, setTemplateContent] = useState('');
   const [templateCategory, setTemplateCategory] = useState('general');
   const [activeTab, setActiveTab] = useState('compose');
+  const [pendingConversationId, setPendingConversationId] = useState<string | null>(null);
   const [bulkSummaryStartDate, setBulkSummaryStartDate] = useState('');
   const [bulkSummaryEndDate, setBulkSummaryEndDate] = useState('');
   const [sendingBulkSummary, setSendingBulkSummary] = useState(false);
@@ -104,28 +99,6 @@ export default function BulkMessaging() {
     refetchInterval: 30000,
   });
 
-  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
-  const [replyContent, setReplyContent] = useState("");
-  const [sendingReply, setSendingReply] = useState(false);
-  const [newConvoDialogOpen, setNewConvoDialogOpen] = useState(false);
-  const [newConvoTraderId, setNewConvoTraderId] = useState('');
-  const [newConvoSubject, setNewConvoSubject] = useState('');
-  const [newConvoMessage, setNewConvoMessage] = useState('');
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-
-  const { data: conversationMsgs = [] } = useQuery<ConversationMessage[]>({
-    queryKey: ["/api/conversations", selectedConversationId, "messages"],
-    queryFn: async () => {
-      if (!selectedConversationId) return [];
-      const res = await fetch(`/api/conversations/${selectedConversationId}/messages`);
-      if (!res.ok) return [];
-      return res.json();
-    },
-    enabled: !!selectedConversationId,
-    refetchInterval: 10000,
-  });
-
-  const selectedConversation = conversationThreads.find(t => t.id === selectedConversationId);
   const unreadInboxCount = conversationThreads.reduce((acc, t) => acc + (t.organiserUnreadCount > 0 ? 1 : 0), 0);
 
   useEffect(() => {
@@ -349,115 +322,6 @@ export default function BulkMessaging() {
     setTemplateDialogOpen(true);
   };
 
-  const handleSelectConversation = (thread: ThreadWithTraderName) => {
-    setSelectedConversationId(thread.id);
-    setReplyContent("");
-    if (thread.organiserUnreadCount > 0) {
-      fetch(`/api/conversations/${thread.id}/read`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ side: 'organiser' }),
-      }).then(() => {
-        queryClient.invalidateQueries({ queryKey: ["/api/conversations/organiser"] });
-        queryClient.invalidateQueries({ queryKey: ["/api/organiser-notifications/message-count"] });
-      });
-    }
-  };
-
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [conversationMsgs]);
-
-  const handleSendReply = async () => {
-    if (!selectedConversationId || !replyContent.trim()) return;
-    
-    setSendingReply(true);
-    try {
-      const res = await fetch(`/api/conversations/${selectedConversationId}/messages`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          senderType: 'organiser',
-          content: replyContent.trim(),
-        }),
-      });
-      
-      await throwIfFetchFailed(res, 'Failed to send reply');
-      
-      setReplyContent("");
-      queryClient.invalidateQueries({ queryKey: ["/api/conversations", selectedConversationId, "messages"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/conversations/organiser"] });
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : "Failed to send reply. Please try again.";
-      toast({
-        title: "Error",
-        description: message,
-        variant: "destructive",
-      });
-    } finally {
-      setSendingReply(false);
-    }
-  };
-
-  const handleCreateConversation = async () => {
-    if (!newConvoTraderId || !newConvoSubject.trim() || !newConvoMessage.trim()) return;
-    
-    setSendingReply(true);
-    try {
-      const res = await fetch('/api/conversations', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          traderId: newConvoTraderId,
-          subject: newConvoSubject.trim(),
-          message: newConvoMessage.trim(),
-          senderType: 'organiser',
-        }),
-      });
-      
-      await throwIfFetchFailed(res, 'Failed to create conversation');
-      const data = await res.json();
-      
-      toast({
-        title: "Message Sent",
-        description: "Conversation started with trader.",
-      });
-      
-      setNewConvoDialogOpen(false);
-      setNewConvoTraderId('');
-      setNewConvoSubject('');
-      setNewConvoMessage('');
-      queryClient.invalidateQueries({ queryKey: ["/api/conversations/organiser"] });
-      setSelectedConversationId(data.thread.id);
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : "Failed to start conversation. Please try again.";
-      toast({
-        title: "Error",
-        description: message,
-        variant: "destructive",
-      });
-    } finally {
-      setSendingReply(false);
-    }
-  };
-
-  const formatMessageDate = (dateStr: string) => {
-    const date = new Date(dateStr);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-    
-    if (diffDays === 0) {
-      return date.toLocaleTimeString("en-GB", { hour: '2-digit', minute: '2-digit' });
-    } else if (diffDays === 1) {
-      return 'Yesterday';
-    } else if (diffDays < 7) {
-      return date.toLocaleDateString("en-GB", { weekday: 'short' });
-    } else {
-      return date.toLocaleDateString("en-GB", { month: 'short', day: 'numeric' });
-    }
-  };
-
   return (
     <OrganiserLayout>
       <div className="bg-primary/5 border-l-4 border-primary rounded-lg p-4 mb-6">
@@ -529,249 +393,7 @@ export default function BulkMessaging() {
         </TabsList>
 
         <TabsContent value="inbox" className="space-y-6">
-          <div className="flex justify-end mb-2">
-            <Button onClick={() => setNewConvoDialogOpen(true)} data-testid="button-new-conversation">
-              <Plus className="h-4 w-4 mr-2" />
-              New Conversation
-            </Button>
-          </div>
-          <Card className="overflow-hidden">
-            <div className="flex flex-col lg:grid lg:grid-cols-3 h-[calc(100dvh-24rem)] min-h-[300px] lg:h-[600px]">
-              <div className={cn(
-                "border-r flex flex-col overflow-hidden",
-                selectedConversationId ? "hidden lg:flex" : "flex"
-              )}>
-                <div className="p-3 border-b">
-                  <CardTitle className="text-sm flex items-center gap-2 mb-2">
-                    <MessageCircle className="h-4 w-4" />
-                    Conversations
-                  </CardTitle>
-                  <CardDescription className="text-xs">
-                    {conversationThreads.length} thread{conversationThreads.length !== 1 ? 's' : ''} {unreadInboxCount > 0 ? `• ${unreadInboxCount} unread` : ''}
-                  </CardDescription>
-                </div>
-                <ScrollArea className="flex-1">
-                  {conversationThreads.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center h-full p-8 text-center">
-                      <Inbox className="h-12 w-12 text-muted-foreground/30 mb-3" />
-                      <p className="text-muted-foreground">No conversations yet</p>
-                      <p className="text-sm text-muted-foreground/70">Messages from traders will appear here</p>
-                    </div>
-                  ) : (
-                    <div className="divide-y">
-                      {conversationThreads.map((thread) => (
-                        <div
-                          key={thread.id}
-                          className={cn(
-                            "p-4 cursor-pointer hover:bg-muted/50 transition-colors",
-                            thread.organiserUnreadCount > 0 && "bg-primary/5 border-l-2 border-l-primary",
-                            selectedConversationId === thread.id && "bg-muted"
-                          )}
-                          onClick={() => handleSelectConversation(thread)}
-                          data-testid={`inbox-thread-${thread.id}`}
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <Avatar className="h-8 w-8 shrink-0">
-                                <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
-                                  {(thread.traderName || 'T').substring(0, 2).toUpperCase()}
-                                </AvatarFallback>
-                              </Avatar>
-                              <div className="min-w-0">
-                                <p className={cn("text-sm truncate", thread.organiserUnreadCount > 0 && "font-semibold")}>
-                                  {thread.traderName || 'Unknown Trader'}
-                                </p>
-                                <p className="text-xs text-muted-foreground truncate">{thread.subject}</p>
-                              </div>
-                            </div>
-                            <div className="flex flex-col items-end gap-1">
-                              <span className="text-xs text-muted-foreground whitespace-nowrap">
-                                {formatMessageDate(thread.lastMessageAt.toString())}
-                              </span>
-                              {thread.organiserUnreadCount > 0 && (
-                                <Badge variant="default" className="text-xs h-5 min-w-5 px-1.5">
-                                  {thread.organiserUnreadCount}
-                                </Badge>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </ScrollArea>
-              </div>
-
-              <div className={cn(
-                "lg:col-span-2 flex flex-col overflow-hidden",
-                selectedConversationId ? "flex" : "hidden lg:flex"
-              )}>
-                {selectedConversation ? (
-                  <>
-                    <div className="p-4 border-b flex items-center gap-3">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="lg:hidden shrink-0 h-8 w-8"
-                        onClick={() => setSelectedConversationId(null)}
-                        data-testid="button-back-to-threads"
-                      >
-                        <ArrowLeft className="h-4 w-4" />
-                      </Button>
-                      <Avatar className="h-10 w-10">
-                        <AvatarFallback className="bg-primary/10 text-primary font-semibold">
-                          {(selectedConversation.traderName || 'T').substring(0, 2).toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="flex-1 min-w-0">
-                        <h3 className="font-semibold truncate">{selectedConversation.subject}</h3>
-                        <p className="text-sm text-muted-foreground">{selectedConversation.traderName}</p>
-                      </div>
-                    </div>
-                    <ScrollArea className="flex-1 p-4">
-                      <div className="space-y-4">
-                        {conversationMsgs.map((msg) => {
-                          const msgDate = new Date(msg.createdAt);
-                          const isToday = msgDate.toDateString() === new Date().toDateString();
-                          const timeStr = isToday
-                            ? `Today at ${msgDate.toLocaleTimeString("en-GB", { hour: '2-digit', minute: '2-digit' })}`
-                            : `${msgDate.toLocaleDateString("en-GB", { day: 'numeric', month: 'short', year: 'numeric' })} at ${msgDate.toLocaleTimeString("en-GB", { hour: '2-digit', minute: '2-digit' })}`;
-                          return (
-                            <div
-                              key={msg.id}
-                              className={cn(
-                                "flex",
-                                msg.senderType === 'organiser' ? "justify-end" : "justify-start"
-                              )}
-                            >
-                              <div className={cn(
-                                "max-w-[75%] rounded-lg p-3",
-                                msg.senderType === 'organiser'
-                                  ? "bg-primary text-primary-foreground"
-                                  : "bg-muted"
-                              )}>
-                                <p className="text-xs font-medium mb-1 opacity-80">
-                                  {msg.senderType === 'organiser' ? (msg.senderName || 'Organiser') : selectedConversation.traderName}
-                                </p>
-                                <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
-                                <p className={cn(
-                                  "text-[10px] mt-1",
-                                  msg.senderType === 'organiser' ? "opacity-70" : "text-muted-foreground"
-                                )}>
-                                  {timeStr}
-                                </p>
-                              </div>
-                            </div>
-                          );
-                        })}
-                        <div ref={messagesEndRef} />
-                      </div>
-                    </ScrollArea>
-                    <div className="p-3 border-t shrink-0 bg-card">
-                      <div className="flex gap-2">
-                        <Textarea
-                          placeholder={`Reply to ${selectedConversation.traderName}...`}
-                          value={replyContent}
-                          onChange={(e) => setReplyContent(e.target.value)}
-                          className="min-h-[48px] max-h-[100px] resize-none"
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' && !e.shiftKey) {
-                              e.preventDefault();
-                              handleSendReply();
-                            }
-                          }}
-                          data-testid="input-reply"
-                        />
-                        <Button
-                          onClick={handleSendReply}
-                          disabled={sendingReply || !replyContent.trim()}
-                          size="icon"
-                          className="h-auto shrink-0"
-                          data-testid="button-send-reply"
-                        >
-                          {sendingReply ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <Send className="h-4 w-4" />
-                          )}
-                        </Button>
-                      </div>
-                    </div>
-                  </>
-                ) : (
-                  <div className="flex-1 flex flex-col items-center justify-center text-center p-8">
-                    <Mail className="h-16 w-16 text-muted-foreground/20 mb-4" />
-                    <h3 className="font-semibold text-lg mb-2">Select a conversation</h3>
-                    <p className="text-muted-foreground max-w-sm">
-                      Click on a conversation from the list to view the message history and reply to the trader.
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-          </Card>
-
-          <Dialog open={newConvoDialogOpen} onOpenChange={setNewConvoDialogOpen}>
-            <DialogContent className="sm:max-w-[500px]">
-              <DialogHeader>
-                <DialogTitle>Start New Conversation</DialogTitle>
-                <DialogDescription>
-                  Send a direct message to a trader. They will be notified.
-                </DialogDescription>
-              </DialogHeader>
-              <div className="space-y-4 py-4">
-                <div className="space-y-2">
-                  <Label>Select Trader</Label>
-                  <Select value={newConvoTraderId} onValueChange={setNewConvoTraderId}>
-                    <SelectTrigger data-testid="select-convo-trader">
-                      <SelectValue placeholder="Choose a trader..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {traders.map(t => (
-                        <SelectItem key={t.id} value={t.id}>{t.businessName}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label>Subject</Label>
-                  <Input
-                    placeholder="Enter message subject..."
-                    value={newConvoSubject}
-                    onChange={(e) => setNewConvoSubject(e.target.value)}
-                    data-testid="input-new-convo-subject"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label>Message</Label>
-                  <Textarea
-                    placeholder="Type your message here..."
-                    rows={5}
-                    value={newConvoMessage}
-                    onChange={(e) => setNewConvoMessage(e.target.value)}
-                    data-testid="input-new-convo-message"
-                  />
-                </div>
-              </div>
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setNewConvoDialogOpen(false)}>
-                  Cancel
-                </Button>
-                <Button
-                  onClick={handleCreateConversation}
-                  disabled={sendingReply || !newConvoTraderId || !newConvoSubject.trim() || !newConvoMessage.trim()}
-                  data-testid="button-send-new-convo"
-                >
-                  {sendingReply ? (
-                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                  ) : (
-                    <Send className="h-4 w-4 mr-2" />
-                  )}
-                  Send Message
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+          <BulkMessagingInbox traders={traders} unreadInboxCount={unreadInboxCount} initialConversationId={pendingConversationId} />
         </TabsContent>
 
         <TabsContent value="compose" className="space-y-6">
@@ -1099,9 +721,8 @@ export default function BulkMessaging() {
                           className="border-t hover:bg-muted/30 transition-colors cursor-pointer"
                           data-testid={`sent-thread-${thread.id}`}
                           onClick={() => {
-                            setSelectedConversationId(thread.id);
-                            const tabsEl = document.querySelector('[data-testid="tab-inbox"]') as HTMLElement;
-                            tabsEl?.click();
+                            setPendingConversationId(thread.id);
+                            setActiveTab('inbox');
                           }}
                         >
                           <td className="p-4">
@@ -1133,200 +754,44 @@ export default function BulkMessaging() {
         </TabsContent>
       </Tabs>
 
-      <Dialog open={previewDialogOpen} onOpenChange={setPreviewDialogOpen}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Message Preview</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="border rounded-lg p-4 bg-muted/30">
-              <div className="flex items-center gap-2 mb-2">
-                <Badge variant={messageCategory === 'alert' ? 'destructive' : 'secondary'}>
-                  {MESSAGE_CATEGORIES.find(c => c.value === messageCategory)?.label}
-                </Badge>
-              </div>
-              <p className="text-sm text-muted-foreground mb-1">To: {selectedCount} traders</p>
-              <p className="text-sm text-muted-foreground">Subject: {subject || '(No subject)'}</p>
-            </div>
-            <div className="border rounded-lg p-6 bg-white min-h-[200px] whitespace-pre-wrap">
-              {message || '(No message content)'}
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setPreviewDialogOpen(false)}>Close</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={confirmDialogOpen} onOpenChange={setConfirmDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Confirm Send</DialogTitle>
-            <DialogDescription>
-              You are about to send this message to {selectedCount} traders.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="py-4">
-            {messageCategory === 'alert' && (
-              <div className="flex items-start gap-3 p-4 rounded-lg bg-red-50 text-red-700 mb-4">
-                <AlertTriangle className="h-5 w-5 flex-shrink-0 mt-0.5" />
-                <p className="text-sm">
-                  This is an <strong>Alert</strong> message. It will appear as a popup that traders must acknowledge when they log in.
-                </p>
-              </div>
-            )}
-            <div className="flex items-start gap-3 p-4 rounded-lg bg-amber-50 text-amber-700">
-              <AlertTriangle className="h-5 w-5 flex-shrink-0 mt-0.5" />
-              <p className="text-sm">
-                This action cannot be undone. Please verify that the message content and recipient list are correct before sending.
-              </p>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirmDialogOpen(false)}>Cancel</Button>
-            <Button onClick={() => handleSendMessage(false)} disabled={sendMessageMutation.isPending} data-testid="button-confirm-send">
-              <Send className="h-4 w-4 mr-2" />
-              {sendMessageMutation.isPending ? 'Sending...' : 'Send Message'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={scheduleDialogOpen} onOpenChange={setScheduleDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Schedule Message</DialogTitle>
-            <DialogDescription>
-              Choose when to send this message to {selectedCount} traders.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="py-4 space-y-4">
-            <div>
-              <Label>Date</Label>
-              <DatePicker 
-                value={scheduledDate}
-                onChange={(e) => setScheduledDate(e.target.value)}
-                min={new Date().toISOString().split('T')[0]}
-                className="mt-1"
-              />
-            </div>
-            <div>
-              <Label>Time</Label>
-              <Input 
-                type="time" 
-                value={scheduledTime}
-                onChange={(e) => setScheduledTime(e.target.value)}
-                className="mt-1"
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setScheduleDialogOpen(false)}>Cancel</Button>
-            <Button onClick={() => handleSendMessage(true)} disabled={!scheduledDate || !scheduledTime || sendMessageMutation.isPending}>
-              <CalendarIcon className="h-4 w-4 mr-2" />
-              {sendMessageMutation.isPending ? 'Scheduling...' : 'Schedule Message'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={templateDialogOpen} onOpenChange={setTemplateDialogOpen}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>{editingTemplate ? 'Edit Template' : 'Create New Template'}</DialogTitle>
-          </DialogHeader>
-          <div className="py-4 space-y-4">
-            <div>
-              <Label>Template Name</Label>
-              <Input 
-                value={templateName}
-                onChange={(e) => setTemplateName(e.target.value)}
-                placeholder="e.g., Market Reminder"
-                className="mt-1"
-              />
-            </div>
-            <div>
-              <Label>Category</Label>
-              <Select value={templateCategory} onValueChange={setTemplateCategory}>
-                <SelectTrigger className="mt-1">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {MESSAGE_CATEGORIES.map(cat => (
-                    <SelectItem key={cat.value} value={cat.value}>{cat.label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label>Subject</Label>
-              <Input 
-                value={templateSubject}
-                onChange={(e) => setTemplateSubject(e.target.value)}
-                placeholder="Email subject line..."
-                className="mt-1"
-              />
-            </div>
-            <div>
-              <Label>Content</Label>
-              <Textarea 
-                value={templateContent}
-                onChange={(e) => setTemplateContent(e.target.value)}
-                placeholder="Message content..."
-                className="mt-1 min-h-[150px]"
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setTemplateDialogOpen(false)}>Cancel</Button>
-            <Button 
-              onClick={handleSaveTemplate}
-              disabled={!templateName || !templateSubject || !templateContent || createTemplateMutation.isPending || updateTemplateMutation.isPending}
-            >
-              {(createTemplateMutation.isPending || updateTemplateMutation.isPending) ? 'Saving...' : 'Save Template'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      <Dialog open={bulkSummaryConfirmOpen} onOpenChange={setBulkSummaryConfirmOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Send Booking Summaries</DialogTitle>
-            <DialogDescription>
-              You are about to send personalised booking summaries to {selectedCount} trader{selectedCount !== 1 ? 's' : ''}.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="py-4 space-y-3">
-            <div className="rounded-lg border p-4 bg-muted/30">
-              <p className="text-sm">
-                <strong>Period:</strong>{' '}
-                {bulkSummaryStartDate && new Date(bulkSummaryStartDate + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
-                {' - '}
-                {bulkSummaryEndDate && new Date(bulkSummaryEndDate + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
-              </p>
-              <p className="text-sm mt-1">
-                <strong>Recipients:</strong> {selectedCount} trader{selectedCount !== 1 ? 's' : ''}
-              </p>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              Each trader will receive an in-app message with only their own bookings for this period. Traders with no bookings will not receive a message.
-            </p>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setBulkSummaryConfirmOpen(false)} data-testid="button-cancel-bulk-summary">
-              Cancel
-            </Button>
-            <Button onClick={handleSendBulkSummary} disabled={sendingBulkSummary} data-testid="button-confirm-bulk-summary">
-              {sendingBulkSummary ? (
-                <Loader2 className="h-4 w-4 animate-spin mr-2" />
-              ) : (
-                <Send className="h-4 w-4 mr-2" />
-              )}
-              {sendingBulkSummary ? 'Sending...' : 'Send Summaries'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <BulkMessagingDialogs
+        previewDialogOpen={previewDialogOpen}
+        setPreviewDialogOpen={setPreviewDialogOpen}
+        confirmDialogOpen={confirmDialogOpen}
+        setConfirmDialogOpen={setConfirmDialogOpen}
+        scheduleDialogOpen={scheduleDialogOpen}
+        setScheduleDialogOpen={setScheduleDialogOpen}
+        templateDialogOpen={templateDialogOpen}
+        setTemplateDialogOpen={setTemplateDialogOpen}
+        bulkSummaryConfirmOpen={bulkSummaryConfirmOpen}
+        setBulkSummaryConfirmOpen={setBulkSummaryConfirmOpen}
+        messageCategory={messageCategory}
+        selectedCount={selectedCount}
+        subject={subject}
+        message={message}
+        sendMessageMutationIsPending={sendMessageMutation.isPending}
+        handleSendMessage={handleSendMessage}
+        scheduledDate={scheduledDate}
+        setScheduledDate={setScheduledDate}
+        scheduledTime={scheduledTime}
+        setScheduledTime={setScheduledTime}
+        editingTemplate={editingTemplate}
+        templateName={templateName}
+        setTemplateName={setTemplateName}
+        templateCategory={templateCategory}
+        setTemplateCategory={setTemplateCategory}
+        templateSubject={templateSubject}
+        setTemplateSubject={setTemplateSubject}
+        templateContent={templateContent}
+        setTemplateContent={setTemplateContent}
+        handleSaveTemplate={handleSaveTemplate}
+        createTemplateMutationIsPending={createTemplateMutation.isPending}
+        updateTemplateMutationIsPending={updateTemplateMutation.isPending}
+        bulkSummaryStartDate={bulkSummaryStartDate}
+        bulkSummaryEndDate={bulkSummaryEndDate}
+        sendingBulkSummary={sendingBulkSummary}
+        handleSendBulkSummary={handleSendBulkSummary}
+      />
     </OrganiserLayout>
   );
 }

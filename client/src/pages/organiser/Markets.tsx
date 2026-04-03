@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Plus, MapPin, Loader2, Pencil, Lock, Unlock, X, Check, Store, ChevronRight, Upload, FileText, Trash2, ExternalLink, AlertTriangle, Phone, ChevronDown } from "lucide-react";
+import { Plus, MapPin, Loader2, Pencil, Lock, Unlock, X, Store, ChevronRight, Upload, FileText, Trash2, AlertTriangle, Phone, ChevronDown } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";

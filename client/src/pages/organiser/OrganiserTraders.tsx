@@ -2,7 +2,7 @@ import OrganiserLayout from "@/components/OrganiserLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Search, MoreHorizontal, CheckCircle2, AlertTriangle, XCircle, Clock, Store, MapPin, ChevronDown, X, FileText, Ban, RotateCcw, History, Activity, Calendar, Mail, UserCheck, UserX, FileCheck, FileX, Upload, CheckCircle, Loader2 } from "lucide-react";
+import { Search, MoreHorizontal, CheckCircle2, AlertTriangle, XCircle, Clock, MapPin, ChevronDown, X, FileText, Ban, RotateCcw, History, Activity, Calendar, Mail, UserCheck, UserX, FileCheck, FileX, Upload, CheckCircle, Loader2 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { useState, useMemo, useRef, useEffect, useCallback } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";

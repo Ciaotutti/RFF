@@ -11,6 +11,7 @@ import { ArrowLeft, CheckCircle2, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import InvoiceFields from "./registration/InvoiceFields";
 
 const CRAFT_MARKETS = [
   { id: "canopy-kings-cross", label: "Canopy Market, King's Cross" },
@@ -621,8 +622,6 @@ export default function CraftRegister() {
             </div>
 
             <div className="space-y-4">
-              <h3 className="font-medium text-lg border-b pb-2">Invoicing Details</h3>
-
               <div className="space-y-2">
                 <Label htmlFor="craftInvoiceName">Please provide the invoicing name *</Label>
                 <Input
@@ -634,53 +633,16 @@ export default function CraftRegister() {
                 />
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="craftInvoiceAddress">Please supply invoicing address including post code *</Label>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="craftInvoiceAddressLine" className="text-sm text-muted-foreground">Street Address *</Label>
-                <Input
-                  id="craftInvoiceAddressLine"
-                  required
-                  value={formData.invoiceAddress}
-                  onChange={(e) => setFormData(prev => ({ ...prev, invoiceAddress: e.target.value }))}
-                  data-testid="input-craft-invoice-address"
-                />
-              </div>
-
-              <div className="grid md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="craftInvoiceCity" className="text-sm text-muted-foreground">City *</Label>
-                  <Input
-                    id="craftInvoiceCity"
-                    required
-                    value={formData.invoiceCity}
-                    onChange={(e) => setFormData(prev => ({ ...prev, invoiceCity: e.target.value }))}
-                    data-testid="input-craft-invoice-city"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="craftInvoiceCounty" className="text-sm text-muted-foreground">County</Label>
-                  <Input
-                    id="craftInvoiceCounty"
-                    value={formData.invoiceCounty}
-                    onChange={(e) => setFormData(prev => ({ ...prev, invoiceCounty: e.target.value }))}
-                    data-testid="input-craft-invoice-county"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2 max-w-xs">
-                <Label htmlFor="craftInvoicePostcode" className="text-sm text-muted-foreground">Postcode *</Label>
-                <Input
-                  id="craftInvoicePostcode"
-                  required
-                  value={formData.invoicePostcode}
-                  onChange={(e) => setFormData(prev => ({ ...prev, invoicePostcode: e.target.value }))}
-                  data-testid="input-craft-invoice-postcode"
-                />
-              </div>
+              <InvoiceFields
+                invoiceAddress={formData.invoiceAddress}
+                invoiceCity={formData.invoiceCity}
+                invoiceCounty={formData.invoiceCounty}
+                invoicePostcode={formData.invoicePostcode}
+                onChange={(field, value) => setFormData(prev => ({ ...prev, [field]: value }))}
+                idPrefix="craft"
+                testIdPrefix="craft-"
+                required
+              />
             </div>
 
             <div className="space-y-4">

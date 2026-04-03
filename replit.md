@@ -120,9 +120,17 @@ The main `server/routes.ts` is a thin orchestrator that imports and calls all `r
 
 Note: `staff-members.ts` handles organiser-level staff members (users who log into the admin portal), while `trader-staff.ts` handles trader employees (staff that traders manage within their own team). These are intentionally separate domains.
 
+### Component Extraction (Refactored)
+Large page components have been split into focused sub-components:
+- **OrganiserTraderDetail** (1,137 lines): Uses `TraderDetailContext` pattern; 8 domain files in `trader-detail/`
+- **OrganiserEvents** (1,414 lines): 6 dialogs extracted to `events/EventDialogs.tsx` (~645 lines)
+- **Waitlist** (803 lines): Details + invite dialogs extracted to `waitlist/WaitlistDialogs.tsx` (~799 lines)
+- **BulkMessaging** (794 lines): Inbox tab extracted to `messaging/BulkMessagingInbox.tsx` (~423 lines); 5 dialogs extracted to `messaging/BulkMessagingDialogs.tsx` (~265 lines)
+- **Registration forms**: Shared `ContactFields` and `InvoiceFields` in `trader/registration/` used by both `Register.tsx` and `CraftRegister.tsx`
+
 ### Key Design Patterns
 - **Shared Types**: Centralized schema definitions for client and server.
-- **Storage Interface**: Abstracted database operations (`server/storage.ts`).
+- **Storage Interface**: Abstracted database operations — `server/storage.ts` defines `IStorage` and delegates to 7 domain modules in `server/storage/` (trader, market, messaging, notification, compliance, operations, scorecard, system).
 - **Layout Components**: Role-specific layouts for consistent UI and navigation.
 - **Error Boundary**: Global React error boundary (`client/src/components/ErrorBoundary.tsx`) wraps the app to catch render crashes and show a friendly fallback UI.
 - **Toast Error Notifications**: All data-fetching catch blocks show user-facing toast notifications (destructive variant) instead of silently logging errors.

@@ -27,8 +27,7 @@ import {
   History
 } from "lucide-react";
 import { Link } from "wouter";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import type { Market, TraderMarketInvitation, ComplianceDocument } from "@shared/schema";
+import type { Market, ComplianceDocument } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 
 const DOCUMENT_TYPES = [

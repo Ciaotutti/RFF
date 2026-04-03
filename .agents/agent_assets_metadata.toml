@@ -11,3 +11,9 @@ id = "D5CmW2_Y0DJEm6Yp9adfZ"
 uri = "file://artifacts/mockup-sandbox/public/images/jamies-kitchen.jpg"
 type = "image"
 title = "A friendly male chef working in a food stall, realistic photo"
+
+[[outputs]]
+id = "oUuYdkfI3AVVS2Y_JGCrN"
+uri = "file://.local/feature-audit.md"
+type = "text"
+title = "Complete Feature Audit"

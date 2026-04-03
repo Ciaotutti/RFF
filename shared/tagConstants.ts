@@ -13,7 +13,7 @@ export interface SubTagCategory {
   options: string[];
 }
 
-export const PRODUCE_SUB_CATEGORIES: SubTagCategory[] = [
+const PRODUCE_SUB_CATEGORIES: SubTagCategory[] = [
   {
     key: 'category',
     label: 'Category',
@@ -65,7 +65,7 @@ export const PRODUCE_SUB_CATEGORIES: SubTagCategory[] = [
   },
 ];
 
-export const FOOD_SUB_CATEGORIES: SubTagCategory[] = [
+const FOOD_SUB_CATEGORIES: SubTagCategory[] = [
   {
     key: 'foodType',
     label: 'Food Type / Main Offering',
@@ -140,7 +140,7 @@ export const FOOD_SUB_CATEGORIES: SubTagCategory[] = [
   },
 ];
 
-export const CRAFTS_SUB_CATEGORIES: SubTagCategory[] = [
+const CRAFTS_SUB_CATEGORIES: SubTagCategory[] = [
   {
     key: 'fineArt',
     label: 'Fine Art',

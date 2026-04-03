@@ -1,0 +1,320 @@
+import {
+  traderCheckIns, siteDiaryEntries, marketPhotos, marketChecklists, dailySummaries,
+  markets, bombChecks, shiftSignIns, equipment, gearRequests, staffMembers,
+  type TraderCheckIn, type InsertTraderCheckIn,
+  type SiteDiaryEntry, type InsertSiteDiaryEntry,
+  type MarketPhoto, type InsertMarketPhoto,
+  type MarketChecklist, type InsertMarketChecklist,
+  type DailySummary, type InsertDailySummary,
+  type BombCheck, type InsertBombCheck,
+  type ShiftSignIn, type InsertShiftSignIn,
+  type Equipment as EquipmentType, type InsertEquipment,
+  type GearRequest, type InsertGearRequest,
+} from "@shared/schema";
+import { getDb } from "../db";
+import { eq, and, sql, desc, gte, lte, inArray, isNull, or } from "drizzle-orm";
+
+function db() { return getDb(); }
+
+export async function getCheckInsByMarketId(marketId: string, date?: string): Promise<TraderCheckIn[]> {
+  if (date) {
+    return await db().select().from(traderCheckIns).where(
+      and(eq(traderCheckIns.marketId, marketId), eq(traderCheckIns.checkInDate, date))
+    );
+  }
+  return await db().select().from(traderCheckIns).where(eq(traderCheckIns.marketId, marketId));
+}
+
+export async function getCheckInsByTraderId(traderId: string): Promise<(TraderCheckIn & { categoryId: string | null })[]> {
+  const rows = await db()
+    .select({
+      id: traderCheckIns.id,
+      marketId: traderCheckIns.marketId,
+      traderId: traderCheckIns.traderId,
+      stallNumber: traderCheckIns.stallNumber,
+      checkedInAt: traderCheckIns.checkedInAt,
+      status: traderCheckIns.status,
+      notes: traderCheckIns.notes,
+      checkInDate: traderCheckIns.checkInDate,
+      categoryId: markets.categoryId,
+    })
+    .from(traderCheckIns)
+    .leftJoin(markets, eq(traderCheckIns.marketId, markets.id))
+    .where(eq(traderCheckIns.traderId, traderId));
+  return rows;
+}
+
+export async function getCheckInById(id: string): Promise<TraderCheckIn | undefined> {
+  const [checkIn] = await db().select().from(traderCheckIns).where(eq(traderCheckIns.id, id));
+  return checkIn || undefined;
+}
+
+export async function createCheckIn(checkIn: InsertTraderCheckIn): Promise<TraderCheckIn> {
+  const [created] = await db().insert(traderCheckIns).values(checkIn).returning();
+  return created;
+}
+
+export async function updateCheckIn(id: string, checkIn: Partial<InsertTraderCheckIn>): Promise<TraderCheckIn | undefined> {
+  const [updated] = await db().update(traderCheckIns).set(checkIn).where(eq(traderCheckIns.id, id)).returning();
+  return updated || undefined;
+}
+
+export async function getAllCheckIns(limit?: number, offset?: number): Promise<TraderCheckIn[]> {
+  const base = db().select().from(traderCheckIns);
+  if (limit !== undefined && offset !== undefined) return await base.limit(limit).offset(offset);
+  if (limit !== undefined) return await base.limit(limit);
+  if (offset !== undefined) return await base.offset(offset);
+  return await base;
+}
+
+export async function getDiaryEntriesByMarketId(marketId: string, date?: string): Promise<SiteDiaryEntry[]> {
+  const conditions = [eq(siteDiaryEntries.marketId, marketId)];
+  if (date) {
+    const dayStart = new Date(date + "T00:00:00");
+    const dayEnd = new Date(date + "T23:59:59.999");
+    conditions.push(gte(siteDiaryEntries.createdAt, dayStart));
+    conditions.push(lte(siteDiaryEntries.createdAt, dayEnd));
+  }
+  return await db().select().from(siteDiaryEntries).where(and(...conditions)).orderBy(desc(siteDiaryEntries.createdAt));
+}
+
+export async function createDiaryEntry(entry: InsertSiteDiaryEntry): Promise<SiteDiaryEntry> {
+  const values = { ...entry, resolvedAt: entry.resolved ? new Date() : undefined };
+  const [created] = await db().insert(siteDiaryEntries).values(values).returning();
+  return created;
+}
+
+export async function updateDiaryEntry(id: string, marketId: string, entry: Partial<InsertSiteDiaryEntry>): Promise<SiteDiaryEntry | undefined> {
+  const resolvedAt = entry.resolved === true ? new Date() : (entry.resolved === false || entry.resolved === null) ? null : undefined;
+  const values = resolvedAt !== undefined ? { ...entry, resolvedAt } : entry;
+  const [updated] = await db().update(siteDiaryEntries).set(values).where(and(eq(siteDiaryEntries.id, id), eq(siteDiaryEntries.marketId, marketId))).returning();
+  return updated || undefined;
+}
+
+export async function deleteDiaryEntry(id: string, marketId: string): Promise<boolean> {
+  const result = await db().delete(siteDiaryEntries).where(and(eq(siteDiaryEntries.id, id), eq(siteDiaryEntries.marketId, marketId))).returning();
+  return result.length > 0;
+}
+
+export async function getIncidentDiaryEntriesByMarketIds(marketIds: string[]): Promise<SiteDiaryEntry[]> {
+  if (marketIds.length === 0) return [];
+  return await db().select().from(siteDiaryEntries)
+    .where(and(
+      eq(siteDiaryEntries.category, 'incident'),
+      inArray(siteDiaryEntries.marketId, marketIds)
+    ))
+    .orderBy(desc(siteDiaryEntries.createdAt));
+}
+
+export async function getPhotosByMarketId(marketId: string): Promise<MarketPhoto[]> {
+  return await db().select().from(marketPhotos).where(eq(marketPhotos.marketId, marketId)).orderBy(desc(marketPhotos.takenAt));
+}
+
+export async function createPhoto(photo: InsertMarketPhoto): Promise<MarketPhoto> {
+  const [created] = await db().insert(marketPhotos).values(photo).returning();
+  return created;
+}
+
+export async function getChecklistsByMarketId(marketId: string, checkDate?: string): Promise<MarketChecklist[]> {
+  const conditions = [eq(marketChecklists.marketId, marketId)];
+  if (checkDate) {
+    conditions.push(or(eq(marketChecklists.checkDate, checkDate), isNull(marketChecklists.checkDate))!);
+  }
+  return await db().select().from(marketChecklists).where(and(...conditions));
+}
+
+export async function getChecklistByMarketAndType(marketId: string, type: string, checkDate?: string): Promise<MarketChecklist | undefined> {
+  const conditions = [eq(marketChecklists.marketId, marketId), eq(marketChecklists.type, type)];
+  if (checkDate) {
+    conditions.push(or(eq(marketChecklists.checkDate, checkDate), isNull(marketChecklists.checkDate))!);
+  }
+  const results = await db().select().from(marketChecklists)
+    .where(and(...conditions));
+  if (results.length <= 1) return results[0] || undefined;
+  return results.find(r => r.checkDate === checkDate) || results[0] || undefined;
+}
+
+export async function getChecklistById(id: string): Promise<MarketChecklist | undefined> {
+  const [checklist] = await db().select().from(marketChecklists).where(eq(marketChecklists.id, id));
+  return checklist || undefined;
+}
+
+export async function createChecklist(checklist: InsertMarketChecklist): Promise<MarketChecklist> {
+  const [created] = await db().insert(marketChecklists).values(checklist).returning();
+  return created;
+}
+
+export async function updateChecklist(id: string, checklist: Partial<InsertMarketChecklist>): Promise<MarketChecklist | undefined> {
+  const [updated] = await db().update(marketChecklists).set(checklist).where(eq(marketChecklists.id, id)).returning();
+  return updated || undefined;
+}
+
+export async function getAllChecklistsWithMarketInfo(categoryId?: string): Promise<(MarketChecklist & { marketName: string; marketDate: string; marketCategoryId: string | null })[]> {
+  let query = db()
+    .select({
+      id: marketChecklists.id,
+      marketId: marketChecklists.marketId,
+      type: marketChecklists.type,
+      checkDate: marketChecklists.checkDate,
+      items: marketChecklists.items,
+      completedAt: marketChecklists.completedAt,
+      completedBy: marketChecklists.completedBy,
+      marketName: markets.name,
+      marketDate: markets.date,
+      marketCategoryId: markets.categoryId,
+    })
+    .from(marketChecklists)
+    .innerJoin(markets, eq(marketChecklists.marketId, markets.id))
+    .orderBy(desc(markets.date));
+
+  if (categoryId) {
+    return await query.where(eq(markets.categoryId, categoryId));
+  }
+  return await query;
+}
+
+export async function getAllDailySummaries(): Promise<(DailySummary & { marketName: string; marketDate: string })[]> {
+  const results = await db()
+    .select({
+      summary: dailySummaries,
+      marketName: markets.name,
+      marketDate: markets.date,
+    })
+    .from(dailySummaries)
+    .innerJoin(markets, eq(dailySummaries.marketId, markets.id))
+    .orderBy(desc(dailySummaries.submittedAt));
+  return results.map(r => ({
+    ...r.summary,
+    marketName: r.marketName,
+    marketDate: r.marketDate,
+  }));
+}
+
+export async function getDailySummaryByMarketId(marketId: string, date?: string): Promise<DailySummary | undefined> {
+  if (date) {
+    const [dated] = await db().select().from(dailySummaries).where(
+      and(eq(dailySummaries.marketId, marketId), eq(dailySummaries.summaryDate, date))
+    );
+    if (dated) return dated;
+    const [legacy] = await db().select().from(dailySummaries).where(
+      and(eq(dailySummaries.marketId, marketId), sql`${dailySummaries.summaryDate} IS NULL`)
+    );
+    return legacy || undefined;
+  }
+  const [summary] = await db().select().from(dailySummaries).where(eq(dailySummaries.marketId, marketId));
+  return summary || undefined;
+}
+
+export async function createDailySummary(summary: InsertDailySummary): Promise<DailySummary> {
+  const [created] = await db().insert(dailySummaries).values(summary).returning();
+  return created;
+}
+
+export async function updateDailySummary(id: string, summary: Partial<InsertDailySummary>): Promise<DailySummary | undefined> {
+  const [updated] = await db().update(dailySummaries).set(summary).where(eq(dailySummaries.id, id)).returning();
+  return updated || undefined;
+}
+
+export async function getBombChecksByMarketId(marketId: string, checkDate?: string): Promise<BombCheck[]> {
+  if (checkDate) {
+    return await db().select().from(bombChecks)
+      .where(and(eq(bombChecks.marketId, marketId), eq(bombChecks.checkDate, checkDate)))
+      .orderBy(bombChecks.checkHour);
+  }
+  return await db().select().from(bombChecks).where(eq(bombChecks.marketId, marketId)).orderBy(bombChecks.checkHour);
+}
+
+export async function createBombCheck(data: InsertBombCheck): Promise<BombCheck> {
+  const [created] = await db().insert(bombChecks).values(data).returning();
+  return created;
+}
+
+export async function getShiftSignInsByMarketId(marketId: string): Promise<ShiftSignIn[]> {
+  return await db().select().from(shiftSignIns).where(eq(shiftSignIns.marketId, marketId)).orderBy(desc(shiftSignIns.createdAt));
+}
+
+export async function createShiftSignIn(data: InsertShiftSignIn): Promise<ShiftSignIn> {
+  const [result] = await db().insert(shiftSignIns).values(data).returning();
+  return result;
+}
+
+export async function updateShiftSignOut(id: string, signOutTime: string): Promise<ShiftSignIn | undefined> {
+  const [result] = await db().update(shiftSignIns)
+    .set({ signOutTime })
+    .where(eq(shiftSignIns.id, id))
+    .returning();
+  return result || undefined;
+}
+
+export async function updateShiftSignInName(id: string, marketId: string, personName: string): Promise<ShiftSignIn | undefined> {
+  const [result] = await db().update(shiftSignIns)
+    .set({ personName })
+    .where(and(eq(shiftSignIns.id, id), eq(shiftSignIns.marketId, marketId)))
+    .returning();
+  return result || undefined;
+}
+
+export async function getEquipmentByMarketId(marketId: string): Promise<EquipmentType[]> {
+  return await db().select().from(equipment).where(eq(equipment.marketId, marketId)).orderBy(equipment.sortOrder);
+}
+
+export async function createEquipment(data: InsertEquipment): Promise<EquipmentType> {
+  const [created] = await db().insert(equipment).values(data).returning();
+  return created;
+}
+
+export async function updateEquipment(id: string, data: Partial<InsertEquipment>): Promise<EquipmentType | undefined> {
+  const [updated] = await db().update(equipment).set(data).where(eq(equipment.id, id)).returning();
+  return updated || undefined;
+}
+
+export async function deleteEquipment(id: string): Promise<boolean> {
+  const [deleted] = await db().delete(equipment).where(eq(equipment.id, id)).returning();
+  return !!deleted;
+}
+
+export async function bulkCreateEquipment(items: InsertEquipment[]): Promise<EquipmentType[]> {
+  if (items.length === 0) return [];
+  return await db().insert(equipment).values(items).returning();
+}
+
+export async function getGearRequestsByMarketId(marketId: string): Promise<(GearRequest & { requesterName?: string })[]> {
+  const rows = await db()
+    .select({
+      id: gearRequests.id,
+      marketId: gearRequests.marketId,
+      itemName: gearRequests.itemName,
+      notes: gearRequests.notes,
+      status: gearRequests.status,
+      requestedBy: gearRequests.requestedBy,
+      createdAt: gearRequests.createdAt,
+      fulfilledAt: gearRequests.fulfilledAt,
+      requesterName: staffMembers.name,
+    })
+    .from(gearRequests)
+    .leftJoin(staffMembers, eq(gearRequests.requestedBy, staffMembers.id))
+    .where(eq(gearRequests.marketId, marketId))
+    .orderBy(desc(gearRequests.createdAt));
+  return rows.map(r => ({ ...r, requesterName: r.requesterName ?? undefined }));
+}
+
+export async function createGearRequest(data: InsertGearRequest): Promise<GearRequest> {
+  const [created] = await db().insert(gearRequests).values(data).returning();
+  return created;
+}
+
+export async function updateGearRequest(id: string, marketId: string, data: Partial<InsertGearRequest>): Promise<GearRequest | undefined> {
+  const setData: Record<string, unknown> = { ...data };
+  if (data.status === "fulfilled") {
+    setData.fulfilledAt = new Date();
+  } else if (data.status === "pending") {
+    setData.fulfilledAt = null;
+  }
+  const [updated] = await db().update(gearRequests).set(setData).where(and(eq(gearRequests.id, id), eq(gearRequests.marketId, marketId))).returning();
+  return updated || undefined;
+}
+
+export async function deleteGearRequest(id: string, marketId: string): Promise<boolean> {
+  const [deleted] = await db().delete(gearRequests).where(and(eq(gearRequests.id, id), eq(gearRequests.marketId, marketId))).returning();
+  return !!deleted;
+}
