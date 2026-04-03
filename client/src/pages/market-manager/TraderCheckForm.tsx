@@ -3,15 +3,14 @@ import { throwIfFetchFailed } from "@/lib/queryClient";
 import MarketManagerLayout from "@/components/MarketManagerLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible";
-import { Loader2, ArrowLeft, Save, SendHorizonal, AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Clock, History, Eye, Pencil, AlertCircle } from "lucide-react";
+import { Loader2, ArrowLeft, Save, SendHorizonal, AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Clock, History, Eye, Pencil, AlertCircle, MessageSquare, Camera, Image as ImageIcon, MinusCircle, XCircle } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -380,6 +379,10 @@ export default function TraderCheckForm() {
   const [isEditing, setIsEditing] = useState(false);
   const [showValidationWarning, setShowValidationWarning] = useState(false);
   const [unansweredItems, setUnansweredItems] = useState<CheckItem[]>([]);
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
+  const [showNoteFor, setShowNoteFor] = useState<Record<string, boolean>>({});
+  const [openPhotoMenu, setOpenPhotoMenu] = useState<string | null>(null);
+  const sectionRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   const draftKey = `hs-check-draft-${marketId}-${traderId}-${dateParam}`;
 
@@ -570,6 +573,21 @@ export default function TraderCheckForm() {
 
     setCheckItems(resolvedItems);
     setCollapsedCategories(initialCollapsed);
+
+    const initExpanded: Record<string, boolean> = {};
+    for (const cat of Object.keys(categoryGroups)) {
+      initExpanded[cat] = !initialCollapsed[cat];
+    }
+    setExpandedSections(initExpanded);
+
+    const initShowNote: Record<string, boolean> = {};
+    for (const item of resolvedItems) {
+      if ((item.notes && item.notes.length > 0) || item.response === "no") {
+        initShowNote[item.checkId] = true;
+      }
+    }
+    setShowNoteFor(initShowNote);
+
     setLoaded(true);
     setTemplateLoaded(true);
   }, [existingCheck, checklistTemplateData, trader, loadDraft]);
@@ -677,11 +695,15 @@ export default function TraderCheckForm() {
         item.checkId === checkId ? { ...item, [field]: value } : item
       )
     );
+    if (field === "response" && value === "no") {
+      setShowNoteFor((prev) => ({ ...prev, [checkId]: true }));
+    }
   };
 
   const toggleCategoryApplies = (category: string, applies: boolean) => {
     if (applies) {
       setCollapsedCategories((prev) => ({ ...prev, [category]: false }));
+      setExpandedSections((prev) => ({ ...prev, [category]: true }));
       setCheckItems((prev) =>
         prev.map((item) =>
           item.category === category && item.response === "na"
@@ -691,6 +713,7 @@ export default function TraderCheckForm() {
       );
     } else {
       setCollapsedCategories((prev) => ({ ...prev, [category]: true }));
+      setExpandedSections((prev) => ({ ...prev, [category]: false }));
       setCheckItems((prev) =>
         prev.map((item) =>
           item.category === category
@@ -699,6 +722,25 @@ export default function TraderCheckForm() {
         )
       );
     }
+  };
+
+  const toggleSection = (category: string) => {
+    setExpandedSections((prev) => ({ ...prev, [category]: !(prev[category] ?? true) }));
+  };
+
+  const scrollToSection = useCallback((category: string) => {
+    setExpandedSections((prev) => ({ ...prev, [category]: true }));
+    requestAnimationFrame(() => {
+      sectionRefs.current[category]?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }, []);
+
+  const toggleNote = (checkId: string) => {
+    setShowNoteFor((prev) => ({ ...prev, [checkId]: !prev[checkId] }));
+  };
+
+  const togglePhotoMenu = (itemId: string) => {
+    setOpenPhotoMenu((prev) => (prev === itemId ? null : itemId));
   };
 
   const isSubmitted = existingCheck?.status === "submitted";
@@ -750,6 +792,42 @@ export default function TraderCheckForm() {
   }
 
   const categories = Array.from(new Set(checkItems.map((item) => item.category)));
+
+  const getCategoryProgress = (category: string) => {
+    const items = checkItems.filter((i) => i.category === category);
+    const isNa = collapsedCategories[category] === true;
+    if (isNa) return { answered: items.length, total: items.length, failed: 0, status: "na" as const };
+    const answered = items.filter((i) => i.response !== null).length;
+    const failed = items.filter((i) => i.response === "no").length;
+    const status =
+      answered === items.length && failed === 0
+        ? ("complete" as const)
+        : failed > 0
+        ? ("failed" as const)
+        : answered > 0
+        ? ("in-progress" as const)
+        : ("pending" as const);
+    return { answered, total: items.length, failed, status };
+  };
+
+  const nonNaCategoryItems = checkItems.filter(
+    (i) => !collapsedCategories[i.category]
+  );
+  const effectiveTotal = nonNaCategoryItems.length;
+  const answeredCheckItems = nonNaCategoryItems.filter((i) => i.response !== null).length;
+  const progressPercent =
+    effectiveTotal > 0 ? Math.round((answeredCheckItems / effectiveTotal) * 100) : 100;
+
+  const categoryShortNames: Record<string, string> = {
+    General: "General",
+    "Food Hygiene / Food Safety": "Hygiene",
+    "High-Risk Food Traders": "High Risk",
+    Gas: "Gas",
+    "Electrical Equipment": "Electric",
+    "Fire Fighting Equipment": "Fire",
+    "Low-Risk Food Traders": "Low Risk",
+    "Alcohol Traders": "Alcohol",
+  };
 
   return (
     <MarketManagerLayout>
@@ -915,130 +993,343 @@ export default function TraderCheckForm() {
           </>
         ) : (
           <>
-            {categories.map((category) => {
+            <div className="rounded-xl border bg-card p-4 space-y-3" data-testid="card-progress-overview">
+              <div className="flex justify-between text-xs font-medium text-muted-foreground">
+                <span>Overall Progress</span>
+                <span>{progressPercent}%</span>
+              </div>
+              <div className="h-2 rounded-full overflow-hidden bg-border">
+                <div
+                  className="h-full rounded-full transition-all bg-primary"
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
+
+              <div className="grid grid-cols-4 gap-1.5" data-testid="grid-category-stats">
+                {categories.map((category) => {
+                  const progress = getCategoryProgress(category);
+                  const shortName = categoryShortNames[category] || category.split(" ")[0];
+                  return (
+                    <button
+                      key={category}
+                      data-testid={`category-tile-${category.toLowerCase().replace(/[\s\/]+/g, "-")}`}
+                      onClick={() => scrollToSection(category)}
+                      className="flex flex-col items-center justify-center p-1.5 rounded-lg border text-center relative cursor-pointer transition-transform active:scale-95"
+                      style={{
+                        backgroundColor:
+                          progress.status === "complete"
+                            ? "hsl(var(--accent))"
+                            : progress.status === "failed"
+                            ? "hsl(var(--destructive) / 0.08)"
+                            : progress.status === "in-progress"
+                            ? "hsl(var(--accent))"
+                            : progress.status === "na"
+                            ? "hsl(var(--muted))"
+                            : "hsl(var(--card))",
+                        borderColor:
+                          progress.status === "complete"
+                            ? "hsl(var(--primary) / 0.25)"
+                            : progress.status === "failed"
+                            ? "hsl(var(--destructive) / 0.25)"
+                            : progress.status === "in-progress"
+                            ? "hsl(var(--secondary) / 0.4)"
+                            : "hsl(var(--border))",
+                      }}
+                    >
+                      {progress.failed > 0 && (
+                        <div className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full border-2 border-white bg-destructive" />
+                      )}
+                      <span className="text-[9px] font-medium leading-tight line-clamp-1 mb-0.5 text-muted-foreground">
+                        {shortName}
+                      </span>
+                      {progress.status === "na" ? (
+                        <span className="text-[10px] font-semibold text-muted-foreground">N/A</span>
+                      ) : progress.status === "complete" ? (
+                        <CheckCircle2 className="h-3.5 w-3.5 text-primary" />
+                      ) : (
+                        <span
+                          className="text-[10px] font-bold"
+                          style={{
+                            color:
+                              progress.status === "failed"
+                                ? "hsl(var(--destructive))"
+                                : progress.status === "in-progress"
+                                ? "hsl(var(--secondary))"
+                                : "hsl(var(--muted-foreground))",
+                          }}
+                        >
+                          {progress.answered}/{progress.total}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {categories.map((category, catIdx) => {
               const items = checkItems.filter((item) => item.category === category);
-              const isCategoryCollapsed = collapsedCategories[category] === true;
+              const isCategoryNa = collapsedCategories[category] === true;
+              const isExpanded = expandedSections[category] ?? true;
+              const progress = getCategoryProgress(category);
+              const isComplete = progress.answered === progress.total;
               const categorySlug = category.toLowerCase().replace(/[\s\/]+/g, "-");
+
               return (
-                <Card key={category} data-testid={`card-category-${categorySlug}`}>
-                  <CardHeader>
-                    <div className="flex items-center flex-wrap gap-3">
-                      <CardTitle className="text-base">{category}</CardTitle>
+                <div
+                  key={category}
+                  ref={(el) => { sectionRefs.current[category] = el; }}
+                  className={catIdx > 0 ? "mt-2" : ""}
+                  data-testid={`card-category-${categorySlug}`}
+                >
+                  <button
+                    className="flex items-center gap-2 w-full py-2"
+                    onClick={() => toggleSection(category)}
+                    data-testid={`button-toggle-section-${categorySlug}`}
+                  >
+                    <div className="flex items-center gap-2 flex-1 min-w-0">
+                      {isCategoryNa ? (
+                        <MinusCircle className="w-4 h-4 shrink-0 text-muted-foreground" />
+                      ) : isComplete && progress.failed === 0 ? (
+                        <CheckCircle2 className="w-4 h-4 shrink-0 text-primary" />
+                      ) : progress.failed > 0 ? (
+                        <AlertCircle className="w-4 h-4 shrink-0 text-destructive" />
+                      ) : (
+                        <span className="w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold shrink-0 border-2 border-border text-muted-foreground">
+                          {progress.answered}
+                        </span>
+                      )}
+                      <h2
+                        className={`text-sm font-bold leading-tight truncate text-left ${
+                          isCategoryNa ? "text-muted-foreground" : "text-foreground"
+                        }`}
+                      >
+                        {category}
+                      </h2>
+                    </div>
+                    <span className="text-[11px] font-semibold shrink-0 text-muted-foreground">
+                      {progress.answered}/{progress.total}
+                    </span>
+                    {isExpanded ? (
+                      <ChevronDown className="w-4 h-4 shrink-0 text-muted-foreground" />
+                    ) : (
+                      <ChevronRight className="w-4 h-4 shrink-0 text-muted-foreground" />
+                    )}
+                  </button>
+
+                  {isExpanded && (
+                    <>
                       {!isFormLocked && (
-                        <div className="flex items-center gap-1 shrink-0" data-testid={`toggle-applies-${categorySlug}`}>
-                          <button
-                            type="button"
-                            onClick={() => toggleCategoryApplies(category, true)}
-                            className={`px-3 py-1 text-xs font-medium rounded-l-md border transition-colors ${
-                              !isCategoryCollapsed
-                                ? "bg-emerald-100 text-emerald-700 border-emerald-300"
-                                : "bg-white text-gray-500 border-gray-300 hover:bg-gray-50"
-                            }`}
-                            data-testid={`button-applies-yes-${categorySlug}`}
-                          >
-                            Yes
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => toggleCategoryApplies(category, false)}
-                            className={`px-3 py-1 text-xs font-medium rounded-r-md border border-l-0 transition-colors ${
-                              isCategoryCollapsed
-                                ? "bg-gray-200 text-gray-700 border-gray-400"
-                                : "bg-white text-gray-500 border-gray-300 hover:bg-gray-50"
-                            }`}
-                            data-testid={`button-applies-na-${categorySlug}`}
+                        <div className="mb-3 flex items-center gap-3 pl-6">
+                          <Label
+                            htmlFor={`na-${categorySlug}`}
+                            className="text-xs font-semibold cursor-pointer text-muted-foreground"
                           >
                             N/A
-                          </button>
+                          </Label>
+                          <Switch
+                            id={`na-${categorySlug}`}
+                            checked={isCategoryNa}
+                            onCheckedChange={(checked) =>
+                              toggleCategoryApplies(category, !checked)
+                            }
+                            className="scale-90"
+                            data-testid={`switch-na-${categorySlug}`}
+                          />
                         </div>
                       )}
-                      {isCategoryCollapsed && (
-                        <Badge
-                          variant="secondary"
-                          className="bg-gray-100 text-gray-500 hover:bg-gray-100 shrink-0"
-                          data-testid={`badge-na-${categorySlug}`}
-                        >
-                          N/A
-                        </Badge>
-                      )}
-                      {isFormLocked && isCategoryCollapsed && (
-                        <span className="text-xs text-gray-400 shrink-0">Section not applicable</span>
-                      )}
-                    </div>
-                  </CardHeader>
-                  {!isCategoryCollapsed && (
-                    <CardContent className="space-y-6">
-                      {items.map((item, idx) => {
-                        const borderClass = getItemBorderClass(item.checkId);
-                        const hasOpenIssue = openIssueCheckItemIds.has(item.checkId);
-                        const isUnanswered = !item.response && !isFormLocked;
-                        return (
-                          <div
-                            key={item.checkId}
-                            className={`space-y-2 pb-4 border-b last:border-0 last:pb-0 ${borderClass} ${isUnanswered ? "bg-amber-50/50 rounded-lg px-2 py-2 -mx-2" : ""}`}
-                            data-testid={`check-item-${item.checkId}`}
-                          >
-                            <div className="flex items-start gap-2">
-                              <Label className="text-sm font-medium leading-snug block flex-1">
-                                {idx + 1}. {item.label}
-                              </Label>
-                              {hasOpenIssue && (
-                                <Badge
-                                  variant="secondary"
-                                  className={
-                                    issues.find(
+
+                      <div
+                        className={`space-y-2 ${
+                          isCategoryNa ? "opacity-40 pointer-events-none" : ""
+                        }`}
+                      >
+                        {items.map((item) => {
+                          const borderClass = getItemBorderClass(item.checkId);
+                          const hasOpenIssue = openIssueCheckItemIds.has(item.checkId);
+                          const shouldShowNote =
+                            showNoteFor[item.checkId] ||
+                            item.response === "no" ||
+                            (item.notes && item.notes.length > 0);
+                          const isPhotoMenuOpen = openPhotoMenu === item.checkId;
+
+                          return (
+                            <div
+                              key={item.checkId}
+                              className={`px-3 py-2.5 rounded-xl border bg-card shadow-sm ${borderClass}`}
+                              data-testid={`check-item-${item.checkId}`}
+                            >
+                              <div className="mb-2 flex items-start gap-2">
+                                <h3 className="text-[13px] font-bold leading-snug flex-1">
+                                  {item.label}
+                                </h3>
+                                {hasOpenIssue && (
+                                  <Badge
+                                    variant="secondary"
+                                    className={
+                                      issues.find(
+                                        (i) =>
+                                          i.checkItemId === item.checkId &&
+                                          i.status === "escalated"
+                                      )
+                                        ? "bg-red-100 text-red-700 hover:bg-red-100 shrink-0 text-[10px]"
+                                        : "bg-amber-100 text-amber-800 hover:bg-amber-100 shrink-0 text-[10px]"
+                                    }
+                                    data-testid={`badge-item-issue-${item.checkId}`}
+                                  >
+                                    {issues.find(
                                       (i) =>
-                                        i.checkItemId === item.checkId && i.status === "escalated"
+                                        i.checkItemId === item.checkId &&
+                                        i.status === "escalated"
                                     )
-                                      ? "bg-red-100 text-red-700 hover:bg-red-100 shrink-0"
-                                      : "bg-amber-100 text-amber-800 hover:bg-amber-100 shrink-0"
+                                      ? "Escalated"
+                                      : "Open Issue"}
+                                  </Badge>
+                                )}
+                              </div>
+
+                              <div className="flex gap-1.5 h-9 mb-2">
+                                <button
+                                  type="button"
+                                  data-testid={`button-yes-${item.checkId}`}
+                                  onClick={() => updateItem(item.checkId, "response", "yes")}
+                                  disabled={isFormLocked}
+                                  className={`flex-1 rounded-xl font-bold text-xs transition-all duration-200 flex items-center justify-center gap-1 ${
+                                    isFormLocked ? "opacity-70" : ""
+                                  }`}
+                                  style={
+                                    item.response === "yes"
+                                      ? {
+                                          backgroundColor: "hsl(var(--primary))",
+                                          color: "hsl(var(--primary-foreground))",
+                                          boxShadow: "0 2px 4px -1px hsl(var(--primary) / 0.2)",
+                                        }
+                                      : {
+                                          backgroundColor: "hsl(var(--muted))",
+                                          color: "hsl(var(--muted-foreground))",
+                                        }
                                   }
-                                  data-testid={`badge-item-issue-${item.checkId}`}
                                 >
-                                  {issues.find(
-                                    (i) =>
-                                      i.checkItemId === item.checkId && i.status === "escalated"
-                                  )
-                                    ? "Escalated"
-                                    : "Open Issue"}
-                                </Badge>
-                              )}
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  Yes
+                                </button>
+
+                                <button
+                                  type="button"
+                                  data-testid={`button-no-${item.checkId}`}
+                                  onClick={() => updateItem(item.checkId, "response", "no")}
+                                  disabled={isFormLocked}
+                                  className={`flex-1 rounded-xl font-bold text-xs transition-all duration-200 flex items-center justify-center gap-1 ${
+                                    isFormLocked ? "opacity-70" : ""
+                                  }`}
+                                  style={
+                                    item.response === "no"
+                                      ? {
+                                          backgroundColor: "hsl(var(--destructive))",
+                                          color: "hsl(var(--destructive-foreground))",
+                                          boxShadow:
+                                            "0 2px 4px -1px hsl(var(--destructive) / 0.2)",
+                                        }
+                                      : {
+                                          backgroundColor: "hsl(var(--muted))",
+                                          color: "hsl(var(--muted-foreground))",
+                                        }
+                                  }
+                                >
+                                  <XCircle className="w-3.5 h-3.5" />
+                                  No
+                                </button>
+
+                                <button
+                                  type="button"
+                                  data-testid={`button-na-${item.checkId}`}
+                                  onClick={() => updateItem(item.checkId, "response", "na")}
+                                  disabled={isFormLocked}
+                                  className={`flex-1 rounded-xl font-bold text-xs transition-all duration-200 flex items-center justify-center gap-1 ${
+                                    isFormLocked ? "opacity-70" : ""
+                                  }`}
+                                  style={
+                                    item.response === "na"
+                                      ? {
+                                          backgroundColor: "hsl(var(--primary))",
+                                          color: "hsl(var(--primary-foreground))",
+                                          boxShadow: "0 2px 4px -1px hsl(var(--primary) / 0.2)",
+                                        }
+                                      : {
+                                          backgroundColor: "hsl(var(--muted))",
+                                          color: "hsl(var(--muted-foreground))",
+                                        }
+                                  }
+                                >
+                                  <MinusCircle className="w-3.5 h-3.5" />
+                                  N/A
+                                </button>
+                              </div>
+
+                              {shouldShowNote ? (
+                                <div className="space-y-2 animate-in fade-in slide-in-from-top-2 duration-200">
+                                  <Textarea
+                                    data-testid={`textarea-notes-${item.checkId}`}
+                                    placeholder="Add details about the issue..."
+                                    className="min-h-[60px] resize-none rounded-lg text-sm p-3 text-[16px] sm:text-sm"
+                                    value={item.notes}
+                                    onChange={(e) =>
+                                      updateItem(item.checkId, "notes", e.target.value)
+                                    }
+                                    disabled={isFormLocked}
+                                  />
+                                  {!isFormLocked && (
+                                    <div className="flex gap-2 relative">
+                                      <Button
+                                        data-testid={`button-add-photo-${item.checkId}`}
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-7 rounded-lg font-semibold text-xs"
+                                        onClick={() => togglePhotoMenu(item.checkId)}
+                                      >
+                                        <ImageIcon className="w-3.5 h-3.5 mr-1.5" />
+                                        Add Photo
+                                      </Button>
+                                      {isPhotoMenuOpen && (
+                                        <div className="absolute left-0 top-9 z-50 rounded-lg shadow-lg border p-1 bg-popover animate-in fade-in slide-in-from-top-2 duration-150 min-w-[180px]">
+                                          <button
+                                            data-testid={`button-take-photo-${item.checkId}`}
+                                            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-medium transition-colors text-left hover:bg-accent"
+                                            onClick={() => setOpenPhotoMenu(null)}
+                                          >
+                                            <Camera className="w-3.5 h-3.5 text-primary" />
+                                            Take Photo
+                                          </button>
+                                          <button
+                                            data-testid={`button-upload-photo-${item.checkId}`}
+                                            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-medium transition-colors text-left hover:bg-accent"
+                                            onClick={() => setOpenPhotoMenu(null)}
+                                          >
+                                            <ImageIcon className="w-3.5 h-3.5 text-secondary" />
+                                            Upload from Gallery
+                                          </button>
+                                        </div>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              ) : !isFormLocked ? (
+                                <button
+                                  data-testid={`button-toggle-note-${item.checkId}`}
+                                  onClick={() => toggleNote(item.checkId)}
+                                  className="font-semibold text-xs flex items-center gap-1.5 py-0.5 px-0.5 transition-colors text-muted-foreground"
+                                >
+                                  <MessageSquare className="w-3.5 h-3.5" />
+                                  Add note or photo
+                                </button>
+                              ) : null}
                             </div>
-                            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                              <RadioGroup
-                                value={item.response || ""}
-                                onValueChange={(val) => updateItem(item.checkId, "response", val)}
-                                className="flex gap-4"
-                                disabled={isFormLocked}
-                              >
-                                <div className="flex items-center gap-1.5">
-                                  <RadioGroupItem value="yes" id={`${item.checkId}-yes`} data-testid={`radio-yes-${item.checkId}`} />
-                                  <Label htmlFor={`${item.checkId}-yes`} className="text-sm cursor-pointer">Yes</Label>
-                                </div>
-                                <div className="flex items-center gap-1.5">
-                                  <RadioGroupItem value="no" id={`${item.checkId}-no`} data-testid={`radio-no-${item.checkId}`} />
-                                  <Label htmlFor={`${item.checkId}-no`} className="text-sm cursor-pointer">No</Label>
-                                </div>
-                                <div className="flex items-center gap-1.5">
-                                  <RadioGroupItem value="na" id={`${item.checkId}-na`} data-testid={`radio-na-${item.checkId}`} />
-                                  <Label htmlFor={`${item.checkId}-na`} className="text-sm cursor-pointer">N/A</Label>
-                                </div>
-                              </RadioGroup>
-                              <Input
-                                placeholder="Notes (optional)"
-                                value={item.notes}
-                                onChange={(e) => updateItem(item.checkId, "notes", e.target.value)}
-                                className="flex-1 text-[16px] sm:text-sm"
-                                disabled={isFormLocked}
-                                data-testid={`input-notes-${item.checkId}`}
-                              />
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </CardContent>
+                          );
+                        })}
+                      </div>
+                    </>
                   )}
-                </Card>
+                </div>
               );
             })}
 
