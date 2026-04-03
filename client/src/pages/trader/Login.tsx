@@ -70,7 +70,7 @@ export default function Login() {
     <div className="h-[100dvh] flex flex-col lg:h-auto lg:min-h-screen lg:grid lg:grid-cols-2 relative overflow-hidden">
       <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1488459716781-31db52582fe9?q=80&w=2000&auto=format&fit=crop')] bg-cover bg-center"></div>
 
-      <div className="flex flex-col flex-1 text-white relative overflow-hidden px-4 py-3 lg:p-12 lg:shrink order-last lg:order-first">
+      <div className="flex flex-col flex-1 text-white relative overflow-hidden px-4 py-3 lg:p-12 lg:shrink order-first lg:order-first">
         <div className="absolute inset-0 bg-[#1a3824]/85"></div>
         <div className="absolute inset-0 bg-gradient-to-br from-[#1a3824]/40 via-transparent to-transparent"></div>
         <div className="absolute inset-0 bg-gradient-to-t from-[#0a1a10]/70 via-transparent to-transparent"></div>
@@ -135,7 +135,7 @@ export default function Login() {
         </div>
       </div>
 
-      <div className="flex items-start pt-6 lg:items-center justify-center px-4 py-3 lg:pt-3 lg:p-8 relative overflow-hidden order-first lg:order-last">
+      <div className="flex items-start pt-6 lg:items-center justify-center px-4 py-3 lg:pt-3 lg:p-8 relative overflow-hidden order-last lg:order-last">
         <div className="absolute inset-0" style={{backdropFilter: 'grayscale(1) contrast(1.3) brightness(1.15)'}}></div>
         <div className="absolute inset-0 bg-white/70"></div>
         <div className="absolute inset-0 bg-gradient-to-r from-white/40 via-white/60 to-white/75"></div>
@@ -143,7 +143,7 @@ export default function Login() {
 
         <div className="relative z-10 w-full max-w-[420px] space-y-3 lg:space-y-8 animate-in fade-in duration-500">
           <div className="text-center lg:text-left space-y-0.5 lg:space-y-2">
-            <h2 className="text-xl lg:text-3xl font-serif font-bold text-zinc-900" data-testid="text-login-title">Welcome back</h2>
+            <h2 className="text-xl lg:text-3xl font-serif font-bold text-zinc-900" data-testid="text-login-title">Sign In</h2>
             <p className="text-zinc-500 font-sans text-xs lg:text-sm">Sign in to manage your bookings and profile.</p>
           </div>
 
