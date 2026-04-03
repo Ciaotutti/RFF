@@ -15,7 +15,6 @@ import {
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import { ToastAction } from "@/components/ui/toast";
 import type { StaffMember } from "@shared/schema";
 
 export default function Staffing() {
@@ -141,10 +140,7 @@ export default function Staffing() {
         } catch {
           toast({
             title: "Invite link ready",
-            description: "Copy the invite link below and share it with the staff member directly.",
-            action: (
-              <ToastAction altText="Copy Link" onClick={() => navigator.clipboard.writeText(link)}>Copy Link</ToastAction>
-            ),
+            description: `Could not auto-copy. Please copy this link manually: ${link}`,
           });
         }
       }

@@ -45,7 +45,6 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { ToastAction } from "@/components/ui/toast";
 import { useState } from "react";
 import TraderTaggingDialog, { type PerMarketTags } from "@/components/TraderTaggingDialog";
 import TagFilter from "@/components/TagFilter";
@@ -258,10 +257,7 @@ export default function Waitlist() {
           title: copied ? "Invite link copied" : "Invite link ready",
           description: copied
             ? "The link has been copied to your clipboard. Please share it with the trader directly."
-            : "Copy the invite link below and share it with the trader directly.",
-          action: !copied && link ? (
-            <ToastAction altText="Copy Link" onClick={() => navigator.clipboard.writeText(link)}>Copy Link</ToastAction>
-          ) : undefined,
+            : `Could not auto-copy. Please copy this link manually: ${link}`,
         });
       } else {
         toast({ title: copied ? "Invite resent & link copied" : "Invite resent", description: copied ? "A fresh invite email has been sent and the link copied to clipboard." : "A fresh invite email has been sent." });

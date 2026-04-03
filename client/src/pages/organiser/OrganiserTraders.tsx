@@ -9,7 +9,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import { ToastAction } from "@/components/ui/toast";
 import type { Trader, MarketCategory, TraderCategoryAccess } from "@shared/schema";
 import { PRIMARY_TAGS, PRIMARY_TAG_LABELS, SUB_CATEGORIES_BY_PRIMARY, type PrimaryTag } from "@shared/tagConstants";
 import { formatDistanceToNow, format } from "date-fns";
@@ -322,10 +321,7 @@ export default function OrganiserTraders() {
           title: copied ? 'Invite link copied' : 'Invite link ready',
           description: copied
             ? 'The link has been copied to your clipboard. Please share it with the trader directly.'
-            : 'Copy the invite link below and share it with the trader directly.',
-          action: !copied && link ? (
-            <ToastAction altText="Copy Link" onClick={() => navigator.clipboard.writeText(link)}>Copy Link</ToastAction>
-          ) : undefined,
+            : `Could not auto-copy. Please copy this link manually: ${link}`,
         });
       } else {
         toast({
