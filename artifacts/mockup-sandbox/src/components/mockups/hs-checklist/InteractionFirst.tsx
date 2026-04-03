@@ -350,6 +350,61 @@ export function InteractionFirst() {
                 </Button>
             </div>
 
+            {/* Previous Issues */}
+            <div className="mt-6 rounded-2xl border-2 border-amber-200 bg-amber-50/60 p-4">
+              <h3 className="text-base font-bold text-amber-900 flex items-center gap-2 mb-3">
+                <AlertCircle className="w-5 h-5 text-amber-600" />
+                Previous Issues (Last Visit)
+              </h3>
+              <div className="space-y-3">
+                <div className="flex items-start gap-3">
+                  <XCircle className="w-5 h-5 text-red-500 mt-0.5 shrink-0" />
+                  <div>
+                    <span className="text-sm font-semibold text-zinc-900">Fridge Temp Checks</span>
+                    <p className="text-xs text-zinc-600 mt-0.5">Fridge at 9C - advised to repair seal. 14 Mar</p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-3">
+                  <XCircle className="w-5 h-5 text-red-500 mt-0.5 shrink-0" />
+                  <div>
+                    <span className="text-sm font-semibold text-zinc-900">Gas check sprays</span>
+                    <p className="text-xs text-zinc-600 mt-0.5">No leak detection spray on site. 14 Mar</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Issue History */}
+            <div className="mt-4 mb-6 rounded-2xl border border-zinc-200 bg-zinc-50/60 p-4">
+              <h3 className="text-base font-bold text-zinc-700 flex items-center gap-2 mb-3">
+                <MessageSquare className="w-5 h-5 text-zinc-500" />
+                Issue History
+              </h3>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between py-2 border-b border-zinc-100">
+                  <div>
+                    <span className="text-sm font-semibold text-zinc-900">Euston Market - 22 Feb</span>
+                    <p className="text-xs text-zinc-500">1 issue: Floor matting not secured</p>
+                  </div>
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Resolved</span>
+                </div>
+                <div className="flex items-center justify-between py-2 border-b border-zinc-100">
+                  <div>
+                    <span className="text-sm font-semibold text-zinc-900">Euston Market - 25 Jan</span>
+                    <p className="text-xs text-zinc-500">2 issues: Temp checks, signage</p>
+                  </div>
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-green-100 text-green-800">Clear</span>
+                </div>
+                <div className="flex items-center justify-between py-2">
+                  <div>
+                    <span className="text-sm font-semibold text-zinc-900">Kings Cross - 18 Jan</span>
+                    <p className="text-xs text-zinc-500">No issues found</p>
+                  </div>
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-green-100 text-green-800">Clear</span>
+                </div>
+              </div>
+            </div>
+
           </div>
         </ScrollArea>
 

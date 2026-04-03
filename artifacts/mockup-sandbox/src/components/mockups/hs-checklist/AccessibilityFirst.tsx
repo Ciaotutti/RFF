@@ -344,6 +344,64 @@ export function AccessibilityFirst() {
         })}
       </main>
 
+      {/* Previous Issues */}
+      <div className="px-4 py-4">
+        <div className="rounded-xl border-4 border-amber-300 bg-amber-50 p-4">
+          <h3 className="text-xl font-black text-amber-900 flex items-center gap-3 mb-4">
+            <AlertCircle className="h-6 w-6 text-amber-700 stroke-[3]" />
+            Previous Issues (Last Visit)
+          </h3>
+          <div className="space-y-4">
+            <div className="flex items-start gap-3 p-3 bg-white rounded-lg border-2 border-amber-200">
+              <X className="h-6 w-6 text-red-600 stroke-[3] mt-0.5 shrink-0" />
+              <div>
+                <span className="text-lg font-bold text-slate-900">Fridge Temp Checks</span>
+                <p className="text-base text-slate-600 mt-1">Fridge at 9C - advised to repair seal. 14 Mar</p>
+              </div>
+            </div>
+            <div className="flex items-start gap-3 p-3 bg-white rounded-lg border-2 border-amber-200">
+              <X className="h-6 w-6 text-red-600 stroke-[3] mt-0.5 shrink-0" />
+              <div>
+                <span className="text-lg font-bold text-slate-900">Gas check sprays</span>
+                <p className="text-base text-slate-600 mt-1">No leak detection spray on site. 14 Mar</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Issue History */}
+      <div className="px-4 pb-32">
+        <div className="rounded-xl border-2 border-slate-300 bg-slate-50 p-4">
+          <h3 className="text-xl font-black text-slate-800 flex items-center gap-3 mb-4">
+            Issue History
+          </h3>
+          <div className="space-y-3">
+            <div className="flex items-center justify-between p-3 bg-white rounded-lg border-2 border-slate-200">
+              <div>
+                <span className="text-base font-bold text-slate-900">Euston Market - 22 Feb</span>
+                <p className="text-sm text-slate-500 mt-0.5">1 issue: Floor matting not secured</p>
+              </div>
+              <span className="text-sm font-black px-3 py-1 rounded-full bg-amber-100 text-amber-800 border-2 border-amber-200">Resolved</span>
+            </div>
+            <div className="flex items-center justify-between p-3 bg-white rounded-lg border-2 border-slate-200">
+              <div>
+                <span className="text-base font-bold text-slate-900">Euston Market - 25 Jan</span>
+                <p className="text-sm text-slate-500 mt-0.5">2 issues: Temp checks, signage</p>
+              </div>
+              <span className="text-sm font-black px-3 py-1 rounded-full bg-green-100 text-green-800 border-2 border-green-200">Clear</span>
+            </div>
+            <div className="flex items-center justify-between p-3 bg-white rounded-lg border-2 border-slate-200">
+              <div>
+                <span className="text-base font-bold text-slate-900">Kings Cross - 18 Jan</span>
+                <p className="text-sm text-slate-500 mt-0.5">No issues found</p>
+              </div>
+              <span className="text-sm font-black px-3 py-1 rounded-full bg-green-100 text-green-800 border-2 border-green-200">Clear</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* Sticky Bottom Bar */}
       <div className="fixed bottom-0 w-[390px] bg-white border-t-4 border-slate-200 p-4 pb-6 shadow-[0_-10px_20px_-10px_rgba(0,0,0,0.1)] flex gap-3">
         <Button 

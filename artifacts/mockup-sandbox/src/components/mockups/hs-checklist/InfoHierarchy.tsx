@@ -3,8 +3,6 @@ import './_group.css';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
-import { Separator } from '@/components/ui/separator';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
@@ -116,9 +114,29 @@ const initialData: Category[] = [
   },
 ];
 
+function getCategoryStatsStatic(cat: Category) {
+  if (cat.isNa) return { total: cat.items.length, completed: cat.items.length, failed: 0, status: 'na' as const };
+  const total = cat.items.length;
+  const completed = cat.items.filter(i => i.response !== null).length;
+  const failed = cat.items.filter(i => i.response === 'no').length;
+  let status: 'complete' | 'failed' | 'in-progress' | 'pending' = 'pending';
+  if (failed > 0) status = 'failed';
+  else if (completed === total) status = 'complete';
+  else if (completed > 0) status = 'in-progress';
+  return { total, completed, failed, status };
+}
+
 export function InfoHierarchy() {
   const [categories, setCategories] = useState<Category[]>(initialData);
-  const [expandedCats, setExpandedCats] = useState<string[]>(['food-hygiene', 'gas', 'electrical', 'fire-fighting']);
+  const getAutoExpandedCats = () => {
+    return initialData
+      .filter(cat => {
+        const stats = getCategoryStatsStatic(cat);
+        return stats.status !== 'complete' && stats.status !== 'na';
+      })
+      .map(cat => cat.id);
+  };
+  const [expandedCats, setExpandedCats] = useState<string[]>(getAutoExpandedCats);
 
   const getCategoryStats = (category: Category) => {
     if (category.isNa) {
@@ -136,13 +154,23 @@ export function InfoHierarchy() {
   };
 
   const handleResponse = (catId: string, itemId: string, response: Response) => {
-    setCategories(prev => prev.map(cat => {
-      if (cat.id !== catId) return cat;
-      return {
-        ...cat,
-        items: cat.items.map(item => item.id === itemId ? { ...item, response } : item)
-      };
-    }));
+    setCategories(prev => {
+      const next = prev.map(cat => {
+        if (cat.id !== catId) return cat;
+        return {
+          ...cat,
+          items: cat.items.map(item => item.id === itemId ? { ...item, response } : item)
+        };
+      });
+      const updatedCat = next.find(c => c.id === catId);
+      if (updatedCat) {
+        const stats = getCategoryStatsStatic(updatedCat);
+        if (stats.status === 'complete') {
+          setExpandedCats(prev => prev.filter(id => id !== catId));
+        }
+      }
+      return next;
+    });
   };
 
   const toggleCategoryNa = (catId: string, isNa: boolean) => {
@@ -232,7 +260,12 @@ export function InfoHierarchy() {
               )}
             </div>
 
-            <Progress value={progressPercent} className="h-2 mb-5 bg-gray-100" indicatorClassName={cn("transition-all", overallFailed > 0 ? "bg-amber-500" : "bg-green-500")} />
+            <div className="h-2 mb-5 bg-gray-100 rounded-full overflow-hidden">
+              <div 
+                className={cn("h-full rounded-full transition-all", overallFailed > 0 ? "bg-amber-500" : "bg-green-500")}
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
 
             <div className="grid grid-cols-4 gap-2">
               {categories.map((cat, idx) => {
@@ -409,6 +442,69 @@ export function InfoHierarchy() {
                 );
               })}
             </Accordion>
+          </div>
+
+          {/* Previous Issues */}
+          <div className="px-4 py-3">
+            <Card className="border-amber-200 bg-amber-50/40">
+              <CardHeader className="py-3 px-4">
+                <CardTitle className="text-sm font-semibold text-amber-900 flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 text-amber-600" />
+                  Previous Issues (Last Visit)
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="px-4 pb-3 space-y-2">
+                <div className="flex items-start gap-2 text-sm">
+                  <X className="h-4 w-4 text-red-500 mt-0.5 shrink-0" />
+                  <div>
+                    <span className="font-medium text-gray-900">Fridge Temp Checks</span>
+                    <p className="text-gray-600 text-xs mt-0.5">Fridge at 9C - advised to repair seal. 14 Mar</p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2 text-sm">
+                  <X className="h-4 w-4 text-red-500 mt-0.5 shrink-0" />
+                  <div>
+                    <span className="font-medium text-gray-900">Gas check sprays</span>
+                    <p className="text-gray-600 text-xs mt-0.5">No leak detection spray on site. 14 Mar</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Issue History */}
+          <div className="px-4 pb-28">
+            <Card className="border-gray-200">
+              <CardHeader className="py-3 px-4">
+                <CardTitle className="text-sm font-semibold text-gray-700 flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-gray-500" />
+                  Issue History
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="px-4 pb-3 space-y-2">
+                <div className="flex items-center justify-between text-xs border-b border-gray-100 pb-2">
+                  <div>
+                    <span className="font-medium text-gray-900">Euston Market - 22 Feb</span>
+                    <p className="text-gray-500">1 issue: Floor matting not secured</p>
+                  </div>
+                  <Badge variant="outline" className="text-amber-700 border-amber-200 bg-amber-50 text-[10px]">Resolved</Badge>
+                </div>
+                <div className="flex items-center justify-between text-xs border-b border-gray-100 pb-2">
+                  <div>
+                    <span className="font-medium text-gray-900">Euston Market - 25 Jan</span>
+                    <p className="text-gray-500">2 issues: Temp checks, signage</p>
+                  </div>
+                  <Badge variant="outline" className="text-green-700 border-green-200 bg-green-50 text-[10px]">Clear</Badge>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <div>
+                    <span className="font-medium text-gray-900">Kings Cross - 18 Jan</span>
+                    <p className="text-gray-500">No issues found</p>
+                  </div>
+                  <Badge variant="outline" className="text-green-700 border-green-200 bg-green-50 text-[10px]">Clear</Badge>
+                </div>
+              </CardContent>
+            </Card>
           </div>
         </ScrollArea>
 
