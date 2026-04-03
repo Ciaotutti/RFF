@@ -214,7 +214,7 @@ export function InteractionFirst() {
           <div className="flex gap-2 items-center">
             <div className="w-4 h-4 rounded-full" style={{ backgroundColor: 'hsl(var(--foreground))' }} />
             <div className="w-4 h-4 rounded-full" style={{ backgroundColor: 'hsl(var(--foreground))' }} />
-            <div className="w-6 h-3 rounded-sm p-[1px]" style={{ border: '1px solid hsl(140 10% 70%)' }}>
+            <div className="w-6 h-3 rounded-sm p-[1px]" style={{ border: '1px solid hsl(var(--border))' }}>
               <div className="w-full h-full rounded-[1px]" style={{ backgroundColor: 'hsl(var(--foreground))' }} />
             </div>
           </div>
@@ -223,12 +223,12 @@ export function InteractionFirst() {
         <div className="px-5 pb-4 shrink-0 z-20" style={{ backgroundColor: 'hsl(var(--card))', borderBottom: '1px solid hsl(var(--border))' }}>
           <div className="flex items-center gap-3 mb-4">
             <Avatar className="h-12 w-12" style={{ border: '2px solid hsl(var(--border))' }}>
-              <AvatarFallback style={{ backgroundColor: 'hsl(35 60% 92%)', color: 'hsl(35 60% 40%)', fontWeight: 700 }}>JK</AvatarFallback>
+              <AvatarFallback style={{ backgroundColor: 'hsl(var(--accent))', color: 'hsl(var(--secondary))', fontWeight: 700 }}>JK</AvatarFallback>
             </Avatar>
             <div className="flex-1">
               <h1 className="text-lg font-bold leading-tight" style={{ color: 'hsl(var(--foreground))' }}>Jamie's Kitchen</h1>
               <div className="flex items-center gap-2 mt-1">
-                <Badge variant="outline" className="font-medium px-2 py-0" style={{ backgroundColor: 'hsl(140 35% 94%)', color: 'hsl(var(--primary))', borderColor: 'hsl(140 35% 80%)' }}>Trading</Badge>
+                <Badge variant="outline" className="font-medium px-2 py-0" style={{ backgroundColor: 'hsl(var(--accent))', color: 'hsl(var(--primary))', borderColor: 'hsl(var(--border))' }}>Trading</Badge>
                 <span className="text-sm" style={{ color: 'hsl(var(--muted-foreground))' }}>Pitch 42</span>
               </div>
             </div>
@@ -256,32 +256,32 @@ export function InteractionFirst() {
                   data-testid={`category-tile-${cat.id}`}
                   className="flex flex-col items-center justify-center p-1.5 rounded-lg border text-center relative"
                   style={{
-                    backgroundColor: progress.status === 'complete' ? 'hsl(140 35% 94%)' :
-                      progress.status === 'failed' ? 'hsl(0 65% 96%)' :
-                      progress.status === 'in-progress' ? 'hsl(35 60% 95%)' :
+                    backgroundColor: progress.status === 'complete' ? 'hsl(var(--accent))' :
+                      progress.status === 'failed' ? 'hsl(var(--destructive) / 0.08)' :
+                      progress.status === 'in-progress' ? 'hsl(var(--accent))' :
                       progress.status === 'na' ? 'hsl(var(--muted))' :
                       'hsl(var(--card))',
-                    borderColor: progress.status === 'complete' ? 'hsl(140 35% 80%)' :
-                      progress.status === 'failed' ? 'hsl(0 65% 80%)' :
-                      progress.status === 'in-progress' ? 'hsl(35 60% 75%)' :
+                    borderColor: progress.status === 'complete' ? 'hsl(var(--primary) / 0.25)' :
+                      progress.status === 'failed' ? 'hsl(var(--destructive) / 0.25)' :
+                      progress.status === 'in-progress' ? 'hsl(var(--secondary) / 0.4)' :
                       'hsl(var(--border))'
                   }}
                 >
                   {progress.status === 'failed' && (
                     <div className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full border-2 border-white" style={{ backgroundColor: 'hsl(var(--destructive))' }} />
                   )}
-                  <span className="text-[9px] font-medium leading-tight line-clamp-1 mb-0.5" style={{ color: 'hsl(140 10% 35%)' }}>
+                  <span className="text-[9px] font-medium leading-tight line-clamp-1 mb-0.5" style={{ color: 'hsl(var(--muted-foreground))' }}>
                     {cat.shortName}
                   </span>
                   {progress.status === 'na' ? (
-                    <span className="text-[10px] font-semibold" style={{ color: 'hsl(140 5% 60%)' }}>N/A</span>
+                    <span className="text-[10px] font-semibold" style={{ color: 'hsl(var(--muted-foreground))' }}>N/A</span>
                   ) : progress.status === 'complete' ? (
-                    <CheckCircle2 className="h-3.5 w-3.5" style={{ color: 'hsl(140 35% 30%)' }} />
+                    <CheckCircle2 className="h-3.5 w-3.5" style={{ color: 'hsl(var(--primary))' }} />
                   ) : (
                     <span className="text-[10px] font-bold" style={{
                       color: progress.status === 'failed' ? 'hsl(var(--destructive))' :
-                        progress.status === 'in-progress' ? 'hsl(35 60% 45%)' :
-                        'hsl(140 5% 55%)'
+                        progress.status === 'in-progress' ? 'hsl(var(--secondary))' :
+                        'hsl(var(--muted-foreground))'
                     }}>
                       {progress.answered}/{progress.total}
                     </span>
@@ -292,7 +292,7 @@ export function InteractionFirst() {
           </div>
         </div>
 
-        <ScrollArea className="flex-1" style={{ backgroundColor: 'hsl(40 30% 97%)' }}>
+        <ScrollArea className="flex-1" style={{ backgroundColor: 'hsl(var(--background))' }}>
           <div className="p-5 pb-32">
             
             {CATEGORIES.map((category, catIdx) => {
@@ -309,23 +309,23 @@ export function InteractionFirst() {
                   >
                     <div className="flex items-center gap-2 flex-1 min-w-0">
                       {isCatNa ? (
-                        <MinusCircle className="w-4 h-4 shrink-0" style={{ color: 'hsl(140 5% 60%)' }} />
+                        <MinusCircle className="w-4 h-4 shrink-0" style={{ color: 'hsl(var(--muted-foreground))' }} />
                       ) : isComplete && progress.failed === 0 ? (
-                        <CheckCircle2 className="w-4 h-4 shrink-0" style={{ color: 'hsl(140 35% 30%)' }} />
+                        <CheckCircle2 className="w-4 h-4 shrink-0" style={{ color: 'hsl(var(--primary))' }} />
                       ) : progress.failed > 0 ? (
                         <AlertCircle className="w-4 h-4 shrink-0" style={{ color: 'hsl(var(--destructive))' }} />
                       ) : (
-                        <span className="w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold shrink-0" style={{ border: '2px solid hsl(140 10% 75%)', color: 'hsl(var(--muted-foreground))' }}>
+                        <span className="w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold shrink-0" style={{ border: '2px solid hsl(var(--border))', color: 'hsl(var(--muted-foreground))' }}>
                           {progress.answered}
                         </span>
                       )}
-                      <h2 className="text-sm font-bold leading-tight truncate text-left" style={{ color: isCatNa ? 'hsl(140 5% 55%)' : 'hsl(var(--foreground))' }}>{category.title}</h2>
+                      <h2 className="text-sm font-bold leading-tight truncate text-left" style={{ color: isCatNa ? 'hsl(var(--muted-foreground))' : 'hsl(var(--foreground))' }}>{category.title}</h2>
                     </div>
-                    <span className="text-[11px] font-semibold shrink-0" style={{ color: 'hsl(140 5% 55%)' }}>{progress.answered}/{progress.total}</span>
+                    <span className="text-[11px] font-semibold shrink-0" style={{ color: 'hsl(var(--muted-foreground))' }}>{progress.answered}/{progress.total}</span>
                     {isExpanded ? (
-                      <ChevronDown className="w-4 h-4 shrink-0" style={{ color: 'hsl(140 5% 55%)' }} />
+                      <ChevronDown className="w-4 h-4 shrink-0" style={{ color: 'hsl(var(--muted-foreground))' }} />
                     ) : (
-                      <ChevronRight className="w-4 h-4 shrink-0" style={{ color: 'hsl(140 5% 55%)' }} />
+                      <ChevronRight className="w-4 h-4 shrink-0" style={{ color: 'hsl(var(--muted-foreground))' }} />
                     )}
                   </button>
 
@@ -361,7 +361,7 @@ export function InteractionFirst() {
                                     ? { backgroundColor: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))', boxShadow: '0 2px 4px -1px hsl(var(--primary) / 0.2)' }
                                     : { backgroundColor: 'hsl(var(--muted))', color: 'hsl(var(--muted-foreground))' }}
                                 >
-                                  <CheckCircle2 className="w-3.5 h-3.5" style={{ color: response.status === 'yes' ? 'hsl(var(--primary-foreground))' : 'hsl(140 5% 60%)' }} />
+                                  <CheckCircle2 className="w-3.5 h-3.5" style={{ color: response.status === 'yes' ? 'hsl(var(--primary-foreground))' : 'hsl(var(--muted-foreground))' }} />
                                   Yes
                                 </button>
 
@@ -373,7 +373,7 @@ export function InteractionFirst() {
                                     ? { backgroundColor: 'hsl(var(--destructive))', color: 'hsl(var(--destructive-foreground))', boxShadow: '0 2px 4px -1px hsl(var(--destructive) / 0.2)' }
                                     : { backgroundColor: 'hsl(var(--muted))', color: 'hsl(var(--muted-foreground))' }}
                                 >
-                                  <XCircle className="w-3.5 h-3.5" style={{ color: response.status === 'no' ? 'hsl(var(--destructive-foreground))' : 'hsl(140 5% 60%)' }} />
+                                  <XCircle className="w-3.5 h-3.5" style={{ color: response.status === 'no' ? 'hsl(var(--destructive-foreground))' : 'hsl(var(--muted-foreground))' }} />
                                   No
                                 </button>
 
@@ -382,10 +382,10 @@ export function InteractionFirst() {
                                   onClick={() => handleStatusChange(item.id, 'na')}
                                   className="flex-1 rounded-xl font-bold text-xs transition-all duration-200 flex items-center justify-center gap-1"
                                   style={response.status === 'na'
-                                    ? { backgroundColor: 'hsl(140 10% 25%)', color: 'hsl(var(--primary-foreground))', boxShadow: '0 2px 4px -1px hsl(140 10% 25% / 0.2)' }
+                                    ? { backgroundColor: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))', boxShadow: '0 2px 4px -1px hsl(var(--primary) / 0.2)' }
                                     : { backgroundColor: 'hsl(var(--muted))', color: 'hsl(var(--muted-foreground))' }}
                                 >
-                                  <MinusCircle className="w-3.5 h-3.5" style={{ color: response.status === 'na' ? 'hsl(var(--primary-foreground))' : 'hsl(140 5% 60%)' }} />
+                                  <MinusCircle className="w-3.5 h-3.5" style={{ color: response.status === 'na' ? 'hsl(var(--primary-foreground))' : 'hsl(var(--muted-foreground))' }} />
                                   N/A
                                 </button>
                               </div>
@@ -406,7 +406,7 @@ export function InteractionFirst() {
                                       variant="outline"
                                       size="sm"
                                       className="h-7 rounded-lg font-semibold text-xs"
-                                      style={{ color: 'hsl(140 10% 30%)', borderColor: 'hsl(140 10% 85%)', backgroundColor: 'hsl(var(--card))' }}
+                                      style={{ color: 'hsl(var(--accent-foreground))', borderColor: 'hsl(var(--border))', backgroundColor: 'hsl(var(--card))' }}
                                       onClick={() => togglePhotoMenu(item.id)}
                                     >
                                       <ImageIcon className="w-3.5 h-3.5 mr-1.5" />
@@ -415,7 +415,7 @@ export function InteractionFirst() {
                                     {isPhotoMenuOpen && (
                                       <div
                                         className="absolute left-0 top-9 z-50 rounded-lg shadow-lg border p-1 animate-in fade-in slide-in-from-top-2 duration-150"
-                                        style={{ backgroundColor: 'hsl(var(--popover))', borderColor: 'hsl(140 10% 88%)', minWidth: '180px' }}
+                                        style={{ backgroundColor: 'hsl(var(--popover))', borderColor: 'hsl(var(--border))', minWidth: '180px' }}
                                       >
                                         <button
                                           data-testid={`button-take-photo-${item.id}`}
@@ -425,7 +425,7 @@ export function InteractionFirst() {
                                           onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                                           onClick={() => setOpenPhotoMenu(null)}
                                         >
-                                          <Camera className="w-3.5 h-3.5" style={{ color: 'hsl(140 35% 30%)' }} />
+                                          <Camera className="w-3.5 h-3.5" style={{ color: 'hsl(var(--primary))' }} />
                                           Take Photo
                                         </button>
                                         <button
@@ -464,9 +464,9 @@ export function InteractionFirst() {
               );
             })}
 
-            <div className="mt-8 rounded-2xl p-4" style={{ border: '2px solid hsl(35 60% 80%)', backgroundColor: 'hsl(35 60% 96%)' }}>
-              <h3 className="text-base font-bold flex items-center gap-2 mb-3" style={{ color: 'hsl(35 50% 25%)' }}>
-                <AlertCircle className="w-5 h-5" style={{ color: 'hsl(35 60% 45%)' }} />
+            <div className="mt-8 rounded-2xl p-4" style={{ border: '2px solid hsl(var(--secondary) / 0.35)', backgroundColor: 'hsl(var(--accent))' }}>
+              <h3 className="text-base font-bold flex items-center gap-2 mb-3" style={{ color: 'hsl(var(--foreground))' }}>
+                <AlertCircle className="w-5 h-5" style={{ color: 'hsl(var(--secondary))' }} />
                 Previous Issues (Last Visit)
               </h3>
               <div className="space-y-3">
@@ -474,45 +474,45 @@ export function InteractionFirst() {
                   <XCircle className="w-5 h-5 mt-0.5 shrink-0" style={{ color: 'hsl(var(--destructive))' }} />
                   <div>
                     <span className="text-sm font-semibold" style={{ color: 'hsl(var(--foreground))' }}>Fridge Temp Checks</span>
-                    <p className="text-xs mt-0.5" style={{ color: 'hsl(140 5% 40%)' }}>Fridge at 9C - advised to repair seal. 14 Mar</p>
+                    <p className="text-xs mt-0.5" style={{ color: 'hsl(var(--muted-foreground))' }}>Fridge at 9C - advised to repair seal. 14 Mar</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
                   <XCircle className="w-5 h-5 mt-0.5 shrink-0" style={{ color: 'hsl(var(--destructive))' }} />
                   <div>
                     <span className="text-sm font-semibold" style={{ color: 'hsl(var(--foreground))' }}>Gas check sprays</span>
-                    <p className="text-xs mt-0.5" style={{ color: 'hsl(140 5% 40%)' }}>No leak detection spray on site. 14 Mar</p>
+                    <p className="text-xs mt-0.5" style={{ color: 'hsl(var(--muted-foreground))' }}>No leak detection spray on site. 14 Mar</p>
                   </div>
                 </div>
               </div>
             </div>
 
             <div className="mt-4 mb-6 rounded-2xl p-4" style={{ border: '1px solid hsl(var(--border))', backgroundColor: 'hsl(var(--background))' }}>
-              <h3 className="text-base font-bold flex items-center gap-2 mb-3" style={{ color: 'hsl(140 10% 30%)' }}>
-                <MessageSquare className="w-5 h-5" style={{ color: 'hsl(140 5% 50%)' }} />
+              <h3 className="text-base font-bold flex items-center gap-2 mb-3" style={{ color: 'hsl(var(--accent-foreground))' }}>
+                <MessageSquare className="w-5 h-5" style={{ color: 'hsl(var(--muted-foreground))' }} />
                 Issue History
               </h3>
               <div className="space-y-3">
-                <div className="flex items-center justify-between py-2" style={{ borderBottom: '1px solid hsl(140 10% 93%)' }}>
+                <div className="flex items-center justify-between py-2" style={{ borderBottom: '1px solid hsl(var(--border))' }}>
                   <div>
                     <span className="text-sm font-semibold" style={{ color: 'hsl(var(--foreground))' }}>Euston Market - 22 Feb</span>
-                    <p className="text-xs" style={{ color: 'hsl(140 5% 50%)' }}>1 issue: Floor matting not secured</p>
+                    <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>1 issue: Floor matting not secured</p>
                   </div>
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full" style={{ backgroundColor: 'hsl(35 60% 90%)', color: 'hsl(35 50% 30%)' }}>Resolved</span>
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full" style={{ backgroundColor: 'hsl(var(--accent))', color: 'hsl(var(--secondary))' }}>Resolved</span>
                 </div>
-                <div className="flex items-center justify-between py-2" style={{ borderBottom: '1px solid hsl(140 10% 93%)' }}>
+                <div className="flex items-center justify-between py-2" style={{ borderBottom: '1px solid hsl(var(--border))' }}>
                   <div>
                     <span className="text-sm font-semibold" style={{ color: 'hsl(var(--foreground))' }}>Euston Market - 25 Jan</span>
-                    <p className="text-xs" style={{ color: 'hsl(140 5% 50%)' }}>2 issues: Temp checks, signage</p>
+                    <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>2 issues: Temp checks, signage</p>
                   </div>
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full" style={{ backgroundColor: 'hsl(140 35% 92%)', color: 'hsl(var(--primary))' }}>Clear</span>
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full" style={{ backgroundColor: 'hsl(var(--accent))', color: 'hsl(var(--primary))' }}>Clear</span>
                 </div>
                 <div className="flex items-center justify-between py-2">
                   <div>
                     <span className="text-sm font-semibold" style={{ color: 'hsl(var(--foreground))' }}>Kings Cross - 18 Jan</span>
-                    <p className="text-xs" style={{ color: 'hsl(140 5% 50%)' }}>No issues found</p>
+                    <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>No issues found</p>
                   </div>
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full" style={{ backgroundColor: 'hsl(140 35% 92%)', color: 'hsl(var(--primary))' }}>Clear</span>
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full" style={{ backgroundColor: 'hsl(var(--accent))', color: 'hsl(var(--primary))' }}>Clear</span>
                 </div>
               </div>
             </div>
@@ -525,7 +525,7 @@ export function InteractionFirst() {
             data-testid="button-save-draft"
             variant="ghost"
             className="h-14 flex-1 rounded-2xl font-bold text-base"
-            style={{ color: 'hsl(140 10% 35%)' }}
+            style={{ color: 'hsl(var(--muted-foreground))' }}
           >
             Save Draft
           </Button>
