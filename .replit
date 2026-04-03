@@ -66,4 +66,3 @@ timeoutMs = 120000
 [userenv]
 
 [userenv.shared]
-INVITE_TOKEN_ENCRYPTION_KEY = "654f7c83312347708c866078751742cee3750af1f8934c08beb83f277affb8c6"
