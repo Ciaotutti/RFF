@@ -1,0 +1,13 @@
+uploads = []
+
+[[generated]]
+id = "ysaWHLVymkAinbotTq_nk"
+uri = "file://artifacts/mockup-sandbox/public/images/jamies-kitchen-avatar.png"
+type = "image"
+title = "Jamie's Kitchen Avatar"
+
+[[outputs]]
+id = "D5CmW2_Y0DJEm6Yp9adfZ"
+uri = "file://artifacts/mockup-sandbox/public/images/jamies-kitchen.jpg"
+type = "image"
+title = "A friendly male chef working in a food stall, realistic photo"
