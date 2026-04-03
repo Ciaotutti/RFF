@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import { 
   AlertCircle,
   MessageSquare,
@@ -138,6 +138,14 @@ export function InteractionFirst() {
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>(
     Object.fromEntries(CATEGORIES.map(c => [c.id, true]))
   );
+  const sectionRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  const scrollToSection = useCallback((catId: string) => {
+    setExpandedSections(prev => ({ ...prev, [catId]: true }));
+    requestAnimationFrame(() => {
+      sectionRefs.current[catId]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }, []);
 
   const handleStatusChange = (itemId: string, status: ResponseStatus) => {
     setResponses(prev => {
@@ -251,10 +259,11 @@ export function InteractionFirst() {
             {CATEGORIES.map((cat) => {
               const progress = getCategoryProgress(cat);
               return (
-                <div
+                <button
                   key={cat.id}
                   data-testid={`category-tile-${cat.id}`}
-                  className="flex flex-col items-center justify-center p-1.5 rounded-lg border text-center relative"
+                  onClick={() => scrollToSection(cat.id)}
+                  className="flex flex-col items-center justify-center p-1.5 rounded-lg border text-center relative cursor-pointer transition-transform active:scale-95"
                   style={{
                     backgroundColor: progress.status === 'complete' ? 'hsl(var(--accent))' :
                       progress.status === 'failed' ? 'hsl(var(--destructive) / 0.08)' :
@@ -286,7 +295,7 @@ export function InteractionFirst() {
                       {progress.answered}/{progress.total}
                     </span>
                   )}
-                </div>
+                </button>
               );
             })}
           </div>
@@ -302,7 +311,7 @@ export function InteractionFirst() {
               const isExpanded = expandedSections[category.id] ?? true;
 
               return (
-                <div key={category.id} className={catIdx > 0 ? 'mt-5' : ''}>
+                <div key={category.id} ref={el => { sectionRefs.current[category.id] = el; }} className={catIdx > 0 ? 'mt-5' : ''}>
                   <button
                     className="flex items-center gap-2 w-full py-1.5"
                     onClick={() => toggleSection(category.id)}
