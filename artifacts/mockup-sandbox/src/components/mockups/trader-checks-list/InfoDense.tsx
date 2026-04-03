@@ -9,7 +9,6 @@ import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import {
   Search,
-  CheckCircle2,
   Circle,
   AlertCircle,
   AlertTriangle,
@@ -17,7 +16,6 @@ import {
   UserCheck,
   XCircle,
   User,
-  Eye,
   ClipboardList,
   Undo2,
   ChevronRight,
