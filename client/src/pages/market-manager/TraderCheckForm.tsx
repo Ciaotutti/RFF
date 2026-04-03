@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { throwIfFetchFailed } from "@/lib/queryClient";
 import MarketManagerLayout from "@/components/MarketManagerLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -381,6 +381,40 @@ export default function TraderCheckForm() {
   const [showValidationWarning, setShowValidationWarning] = useState(false);
   const [unansweredItems, setUnansweredItems] = useState<CheckItem[]>([]);
 
+  const draftKey = `hs-check-draft-${marketId}-${traderId}-${dateParam}`;
+
+  const saveDraft = useCallback(() => {
+    try {
+      localStorage.setItem(draftKey, JSON.stringify({
+        checkItems,
+        collapsedCategories,
+        visualCheckConfirmed,
+        visualCheckNotes,
+      }));
+    } catch {}
+  }, [draftKey, checkItems, collapsedCategories, visualCheckConfirmed, visualCheckNotes]);
+
+  const clearDraft = useCallback(() => {
+    try {
+      localStorage.removeItem(draftKey);
+    } catch {}
+  }, [draftKey]);
+
+  const loadDraft = useCallback(() => {
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (!raw) return null;
+      return JSON.parse(raw) as {
+        checkItems: CheckItem[];
+        collapsedCategories: Record<string, boolean>;
+        visualCheckConfirmed: boolean;
+        visualCheckNotes: string;
+      };
+    } catch {
+      return null;
+    }
+  }, [draftKey]);
+
   const { data: marketData } = useQuery<{ categoryId?: string }>({
     queryKey: [`/api/markets/${marketId}`],
     queryFn: async () => {
@@ -441,6 +475,12 @@ export default function TraderCheckForm() {
     },
   });
 
+  useEffect(() => {
+    if (loaded && !existingCheck) {
+      saveDraft();
+    }
+  }, [loaded, existingCheck, checkItems, collapsedCategories, visualCheckConfirmed, visualCheckNotes, saveDraft]);
+
   const { data: issues = [], isLoading: loadingIssues } = useQuery<TraderCheckIssue[]>({
     queryKey: [`/api/markets/${marketId}/issues`, traderId],
     queryFn: async () => {
@@ -487,8 +527,15 @@ export default function TraderCheckForm() {
         }
       }
     } else {
-      const apiTemplate = checklistTemplateData.template;
-      resolvedItems = buildInitialCheckItems(apiTemplate && apiTemplate.length > 0 ? apiTemplate : undefined);
+      const draft = loadDraft();
+      if (draft && Array.isArray(draft.checkItems) && draft.checkItems.length > 0) {
+        resolvedItems = draft.checkItems;
+        setVisualCheckConfirmed(draft.visualCheckConfirmed ?? false);
+        setVisualCheckNotes(draft.visualCheckNotes ?? "");
+      } else {
+        const apiTemplate = checklistTemplateData.template;
+        resolvedItems = buildInitialCheckItems(apiTemplate && apiTemplate.length > 0 ? apiTemplate : undefined);
+      }
     }
 
     const initialCollapsed: Record<string, boolean> = {};
@@ -506,11 +553,18 @@ export default function TraderCheckForm() {
     }
 
     if (!existingCheck && trader) {
-      if (trader.gasUsage === false && categoryGroups["Gas"]) {
-        initialCollapsed["Gas"] = true;
-        resolvedItems = resolvedItems.map((item) =>
-          item.category === "Gas" ? { ...item, response: "na" as const } : item
-        );
+      const draft = loadDraft();
+      if (draft && Array.isArray(draft.checkItems) && draft.checkItems.length > 0) {
+        if (draft.collapsedCategories) {
+          Object.assign(initialCollapsed, draft.collapsedCategories);
+        }
+      } else {
+        if (trader.gasUsage === false && categoryGroups["Gas"]) {
+          initialCollapsed["Gas"] = true;
+          resolvedItems = resolvedItems.map((item) =>
+            item.category === "Gas" ? { ...item, response: "na" as const } : item
+          );
+        }
       }
     }
 
@@ -518,7 +572,7 @@ export default function TraderCheckForm() {
     setCollapsedCategories(initialCollapsed);
     setLoaded(true);
     setTemplateLoaded(true);
-  }, [existingCheck, checklistTemplateData, trader]);
+  }, [existingCheck, checklistTemplateData, trader, loadDraft]);
 
   const saveMutation = useMutation({
     mutationFn: async (status: "draft" | "submitted") => {
@@ -551,6 +605,7 @@ export default function TraderCheckForm() {
       queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/trader-checks/${traderId}`] });
       setIsEditing(false);
       if (status === "submitted") {
+        clearDraft();
         toast({ title: isVisualCheck ? "Visual check submitted" : "Check submitted", description: isVisualCheck ? "Visual check has been recorded." : "Trader check has been submitted successfully." });
         navigate(`/market-manager/${marketId}/trader-checks`);
       } else {
