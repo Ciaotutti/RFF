@@ -102,14 +102,24 @@ function isPdfFile(filePath: string): boolean {
 
 import { downloadToBuffer } from "../objectStorage";
 
+function sanitizeToBasename(input: string): string {
+  const basename = path.basename(input);
+  if (!basename || basename === '.' || basename === '..') {
+    throw new Error("Invalid file path detected");
+  }
+  return basename;
+}
+
 async function readFileAsBase64(fileUrl: string): Promise<string> {
   if (fileUrl.startsWith('/objects/')) {
     const { buffer } = await downloadToBuffer(fileUrl);
     return buffer.toString('base64');
   }
-  const absolutePath = fileUrl.startsWith('/uploads')
-    ? path.join(process.cwd(), fileUrl)
-    : fileUrl;
+  if (!fileUrl.startsWith('/uploads')) {
+    throw new Error("Only /objects/ and /uploads/ file paths are allowed");
+  }
+  const safeName = sanitizeToBasename(fileUrl);
+  const absolutePath = path.join(process.cwd(), 'uploads', safeName);
   if (!fs.existsSync(absolutePath)) {
     throw new Error(`File not found: ${absolutePath}`);
   }
@@ -139,9 +149,11 @@ async function convertPdfToImageBase64(fileUrl: string): Promise<string[]> {
     localPath = path.join(tempDir, `src-${Date.now()}.pdf`);
     fs.writeFileSync(localPath, buffer);
   } else {
-    localPath = fileUrl.startsWith('/uploads')
-      ? path.join(process.cwd(), fileUrl)
-      : fileUrl;
+    if (!fileUrl.startsWith('/uploads')) {
+      throw new Error("Only /objects/ and /uploads/ file paths are allowed");
+    }
+    const safeName = sanitizeToBasename(fileUrl);
+    localPath = path.join(process.cwd(), 'uploads', safeName);
     if (!fs.existsSync(localPath)) {
       throw new Error(`File not found: ${localPath}`);
     }
