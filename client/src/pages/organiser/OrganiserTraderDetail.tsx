@@ -570,6 +570,10 @@ export default function OrganiserTraderDetail() {
 
   const handleUploadIssuePhotos = async () => {
     if (!traderId || issuePhotoFiles.length === 0) return;
+    if (issuePhotoFiles.length > 3) {
+      toast({ variant: "destructive", title: "Too many photos", description: "You can upload a maximum of 3 photos per request." });
+      return;
+    }
     setUploadingIssuePhotos(true);
     try {
       const formData = new FormData();
@@ -3787,7 +3791,7 @@ export default function OrganiserTraderDetail() {
                 </div>
               )}
               <div className="space-y-2">
-                <Label className="text-sm font-medium">Photos</Label>
+                <Label className="text-sm font-medium">Photos (max 3)</Label>
                 <input
                   ref={issuePhotoInputRef}
                   type="file"
@@ -3795,6 +3799,11 @@ export default function OrganiserTraderDetail() {
                   multiple
                   onChange={(e) => {
                     const files = Array.from(e.target.files || []);
+                    if (files.length > 3) {
+                      toast({ variant: "destructive", title: "Too many photos", description: "You can upload a maximum of 3 photos per request." });
+                      e.target.value = "";
+                      return;
+                    }
                     setIssuePhotoFiles(files);
                     setIssuePhotoCaptions(files.map(() => ""));
                   }}

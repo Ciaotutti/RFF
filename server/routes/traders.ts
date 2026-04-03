@@ -271,7 +271,7 @@ export function registerTraderRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/traders/:id/issue-photos", requireStaff, validateParams(idParamsSchema), uploadLimiter, upload.array('photos', 10), async (req, res) => {
+  app.post("/api/traders/:id/issue-photos", requireStaff, validateParams(idParamsSchema), uploadLimiter, upload.array('photos', 3), async (req, res) => {
     try {
       const files = req.files as Express.Multer.File[];
       if (!files || files.length === 0) {
