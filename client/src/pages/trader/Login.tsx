@@ -67,131 +67,31 @@ export default function Login() {
   };
 
   return (
-    <div className="h-[100dvh] flex flex-col lg:h-auto lg:min-h-screen lg:grid lg:grid-cols-2 relative overflow-hidden">
+    <div className="min-h-screen grid lg:grid-cols-2 relative overflow-hidden">
       <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1488459716781-31db52582fe9?q=80&w=2000&auto=format&fit=crop')] bg-cover bg-center"></div>
-      <div className="absolute inset-0 bg-[#1a3824]/85 lg:hidden"></div>
 
-      {/* Mobile: single unified column */}
-      <div className="flex flex-col h-full relative z-10 px-5 py-6 lg:hidden">
-        <div className="flex items-center justify-between mb-5">
-          <img
-            src="https://www.realfoodfestival.co.uk/wp-content/uploads/2021/02/logo.svg"
-            alt="Real Food Markets"
-            className="h-8 brightness-0 invert"
-          />
-        </div>
-
-        <h1 className="text-2xl font-serif font-medium text-white leading-tight mb-1">
-          Join London's Best{" "}
-          <span className="text-[#a8cda8] italic">Food & Craft</span> Markets
-        </h1>
-        <p className="text-xs text-white/60 leading-snug mb-5">
-          Connect with vibrant communities at our curated London events.
-        </p>
-
-        <div className="bg-white rounded-xl p-4 shadow-lg mb-4">
-          <p className="text-sm font-semibold text-zinc-800 mb-3" data-testid="text-login-title">Sign In</p>
-          <form onSubmit={handleLogin} className="space-y-2.5">
-            <Input
-              type="email"
-              placeholder="Email address"
-              className="h-10 text-sm bg-zinc-50 border-zinc-200 focus-visible:ring-[#1a3824]"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              data-testid="input-email"
-            />
-            <Input
-              type="password"
-              placeholder="Password"
-              className="h-10 text-sm bg-zinc-50 border-zinc-200 focus-visible:ring-[#1a3824]"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              data-testid="input-password"
-            />
-            <div className="flex items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={() => { setForgotEmail(email); setForgotOpen(true); }}
-                className="text-[11px] text-[#1a3824] hover:underline font-medium"
-                data-testid="link-forgot-password"
-              >
-                Forgot password?
-              </button>
-              <Button
-                type="submit"
-                className="h-10 px-8 text-sm font-semibold bg-[#1a3824] hover:bg-[#254d32] text-white rounded-lg"
-                disabled={isLoading}
-                data-testid="button-login"
-              >
-                {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Sign In"}
-              </Button>
-            </div>
-          </form>
-        </div>
-
-        <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4 border border-white/15 mb-4">
-          <p className="text-xs font-semibold uppercase tracking-widest text-[#a8cda8] mb-3">Register your interest</p>
-          <div className="space-y-2">
-            <Link href="/register">
-              <Button
-                variant="secondary"
-                className="w-full h-12 text-sm font-semibold bg-white text-[#1a3824] hover:bg-[#f0f5f0] rounded-lg shadow-md"
-                data-testid="button-register-food"
-              >
-                Food & Drink →
-              </Button>
-            </Link>
-            <Link href="/register/craft">
-              <Button
-                variant="secondary"
-                className="w-full h-12 text-sm font-semibold bg-white text-[#1a3824] hover:bg-[#f0f5f0] rounded-lg shadow-md"
-                data-testid="button-register-craft"
-              >
-                Craft & Design →
-              </Button>
-            </Link>
-          </div>
-          <p className="text-[10px] text-white/50 mt-2">
-            Street food, artisan produce, handmade goods, jewellery, ceramics & more.
-          </p>
-        </div>
-
-        <div className="mt-auto pt-3 border-t border-white/10">
-          <p className="text-[10px] text-[#a8cda8]/60 font-medium flex items-center gap-1.5">
-            <MapPin className="w-2.5 h-2.5 flex-shrink-0" />
-            Euston · Kings Cross · Canopy Market · Greenwich · Elephant Park · Duke of York Square
-          </p>
-          <p className="text-[10px] text-white/30 mt-1">
-            &copy; {new Date().getFullYear()} Real Food Markets
-          </p>
-        </div>
-      </div>
-
-      {/* Desktop: left panel — hero/branding */}
-      <div className="hidden lg:flex flex-col text-white relative overflow-hidden p-12">
+      <div className="flex flex-col text-white relative overflow-hidden p-8 lg:p-12">
         <div className="absolute inset-0 bg-[#1a3824]/85"></div>
         <div className="absolute inset-0 bg-gradient-to-br from-[#1a3824]/40 via-transparent to-transparent"></div>
         <div className="absolute inset-0 bg-gradient-to-t from-[#0a1a10]/70 via-transparent to-transparent"></div>
-
+        
         <div className="relative z-10 flex flex-col h-full">
           <div>
-            <img
-              src="https://www.realfoodfestival.co.uk/wp-content/uploads/2021/02/logo.svg"
-              alt="Real Food Markets"
-              className="h-14 brightness-0 invert"
+            <img 
+              src="https://www.realfoodfestival.co.uk/wp-content/uploads/2021/02/logo.svg" 
+              alt="Real Food Markets" 
+              className="h-12 lg:h-14 brightness-0 invert" 
             />
           </div>
 
           <div className="flex-grow flex flex-col justify-center max-w-lg">
-            <h1 className="text-5xl font-serif font-medium leading-tight mb-5">
+            <h1 className="text-4xl lg:text-5xl font-serif font-medium leading-tight mb-5">
               Join London's Best <br />
               <span className="text-[#a8cda8] italic">Food & Craft</span> Markets
             </h1>
 
             <p className="text-base text-[#c8d8c8] font-light leading-relaxed mb-10">
-              We connect independent producers and makers with vibrant communities.
+              We connect independent producers and makers with vibrant communities. 
               Submit your details to start trading at our curated events.
             </p>
 
@@ -225,7 +125,7 @@ export default function Login() {
 
           <div className="pt-8 border-t border-white/10">
             <p className="text-sm text-[#a8cda8]/70 font-medium tracking-wide flex items-center gap-2">
-              <MapPin className="w-3.5 h-3.5 flex-shrink-0" />
+              <MapPin className="w-3.5 h-3.5" />
               Euston · Kings Cross · Canopy Market · Greenwich · Elephant Park · Duke of York Square
             </p>
             <div className="text-xs text-white/40 mt-3">
@@ -235,62 +135,62 @@ export default function Login() {
         </div>
       </div>
 
-      {/* Desktop: right panel — login form */}
-      <div className="hidden lg:flex items-center justify-center p-8 relative overflow-hidden">
+      <div className="flex items-center justify-center p-8 relative overflow-hidden">
         <div className="absolute inset-0" style={{backdropFilter: 'grayscale(1) contrast(1.3) brightness(1.15)'}}></div>
         <div className="absolute inset-0 bg-white/70"></div>
         <div className="absolute inset-0 bg-gradient-to-r from-white/40 via-white/60 to-white/75"></div>
+        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#1a3824] via-[#2d7a4a] to-[#a8cda8] lg:hidden"></div>
 
         <div className="relative z-10 w-full max-w-[420px] space-y-8 animate-in fade-in duration-500">
-          <div className="text-left space-y-2">
-            <h2 className="text-3xl font-serif font-bold text-zinc-900" data-testid="text-login-title-desktop">Sign In</h2>
+          <div className="text-center lg:text-left space-y-2">
+            <h2 className="text-3xl font-serif font-bold text-zinc-900" data-testid="text-login-title">Welcome back</h2>
             <p className="text-zinc-500 font-sans text-sm">Sign in to manage your bookings and profile.</p>
           </div>
 
           <div className="bg-white/90 backdrop-blur-sm p-8 rounded-2xl shadow-sm border border-zinc-200/80">
             <form onSubmit={handleLogin} className="space-y-5">
               <div className="space-y-2">
-                <Label htmlFor="email-desktop" className="text-zinc-700 font-medium">Email Address</Label>
-                <Input
-                  id="email-desktop"
-                  type="email"
+                <Label htmlFor="email" className="text-zinc-700 font-medium">Email Address</Label>
+                <Input 
+                  id="email" 
+                  type="email" 
                   placeholder="you@example.com"
                   className="h-12 bg-white/80 border-zinc-200 focus-visible:ring-green-600 focus-visible:border-green-600 transition-colors"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
-                  data-testid="input-email-desktop"
+                  data-testid="input-email"
                 />
               </div>
-
+              
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="password-desktop" className="text-zinc-700 font-medium">Password</Label>
+                  <Label htmlFor="password" className="text-zinc-700 font-medium">Password</Label>
                   <button
                     type="button"
                     onClick={() => { setForgotEmail(email); setForgotOpen(true); }}
                     className="text-xs text-green-700 hover:text-green-800 hover:underline font-medium"
-                    data-testid="link-forgot-password-desktop"
+                    data-testid="link-forgot-password"
                   >
                     Forgot password?
                   </button>
                 </div>
-                <Input
-                  id="password-desktop"
-                  type="password"
+                <Input 
+                  id="password" 
+                  type="password" 
                   className="h-12 bg-white/80 border-zinc-200 focus-visible:ring-green-600 focus-visible:border-green-600 transition-colors"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
-                  data-testid="input-password-desktop"
+                  data-testid="input-password"
                 />
               </div>
 
-              <Button
-                type="submit"
-                className="w-full h-12 text-base font-semibold bg-[#1a3824] hover:bg-[#254d32] text-white shadow-md hover:shadow-lg transition-all"
+              <Button 
+                type="submit" 
+                className="w-full h-12 text-base font-semibold bg-[#1a3824] hover:bg-[#254d32] text-white shadow-md hover:shadow-lg transition-all" 
                 disabled={isLoading}
-                data-testid="button-login-desktop"
+                data-testid="button-login"
               >
                 {isLoading ? (
                   <>
@@ -300,6 +200,10 @@ export default function Login() {
                 ) : "Sign In"}
               </Button>
             </form>
+          </div>
+
+          <div className="text-center text-sm text-zinc-500 lg:hidden pt-2">
+            <p>New trader? <Link href="/register" className="text-green-700 hover:underline font-semibold">Register your interest</Link></p>
           </div>
         </div>
       </div>
