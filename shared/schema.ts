@@ -1817,7 +1817,7 @@ export const equipment = pgTable("equipment", {
 
 export const insertEquipmentSchema = createInsertSchema(equipment, {
   name: z.string().min(1).max(200),
-  status: z.enum(["yes", "missing", "broken"]),
+  status: z.enum(["yes", "missing", "broken"]).default("yes"),
   notes: z.string().max(2000).optional(),
 }).omit({
   id: true,
