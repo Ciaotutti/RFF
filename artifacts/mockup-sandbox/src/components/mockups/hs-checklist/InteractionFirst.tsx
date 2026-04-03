@@ -6,7 +6,9 @@ import {
   XCircle,
   MinusCircle,
   Image as ImageIcon,
-  Camera
+  Camera,
+  ChevronDown,
+  ChevronRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -133,6 +135,9 @@ export function InteractionFirst() {
   const [responses, setResponses] = useState<Record<string, ItemResponse>>(INITIAL_RESPONSES);
   const [categoryNa, setCategoryNa] = useState<Record<string, boolean>>({});
   const [openPhotoMenu, setOpenPhotoMenu] = useState<string | null>(null);
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>(
+    Object.fromEntries(CATEGORIES.map(c => [c.id, true]))
+  );
 
   const handleStatusChange = (itemId: string, status: ResponseStatus) => {
     setResponses(prev => {
@@ -170,6 +175,13 @@ export function InteractionFirst() {
       ...prev,
       [catId]: checked
     }));
+    if (checked) {
+      setExpandedSections(prev => ({ ...prev, [catId]: false }));
+    }
+  };
+
+  const toggleSection = (catId: string) => {
+    setExpandedSections(prev => ({ ...prev, [catId]: !prev[catId] }));
   };
 
   const togglePhotoMenu = (itemId: string) => {
@@ -287,153 +299,167 @@ export function InteractionFirst() {
               const isCatNa = categoryNa[category.id] || false;
               const progress = getCategoryProgress(category);
               const isComplete = progress.answered === progress.total;
+              const isExpanded = expandedSections[category.id] ?? true;
 
               return (
-                <div key={category.id} className={catIdx > 0 ? 'mt-8' : ''}>
-                  <div className="flex items-center gap-3 mb-1">
+                <div key={category.id} className={catIdx > 0 ? 'mt-5' : ''}>
+                  <button
+                    className="flex items-center gap-2 w-full py-1.5"
+                    onClick={() => toggleSection(category.id)}
+                  >
                     <div className="flex items-center gap-2 flex-1 min-w-0">
                       {isCatNa ? (
-                        <MinusCircle className="w-5 h-5 shrink-0" style={{ color: 'hsl(140 5% 60%)' }} />
+                        <MinusCircle className="w-4 h-4 shrink-0" style={{ color: 'hsl(140 5% 60%)' }} />
                       ) : isComplete && progress.failed === 0 ? (
-                        <CheckCircle2 className="w-5 h-5 shrink-0" style={{ color: 'hsl(140 35% 30%)' }} />
+                        <CheckCircle2 className="w-4 h-4 shrink-0" style={{ color: 'hsl(140 35% 30%)' }} />
                       ) : progress.failed > 0 ? (
-                        <AlertCircle className="w-5 h-5 shrink-0" style={{ color: 'hsl(var(--destructive))' }} />
+                        <AlertCircle className="w-4 h-4 shrink-0" style={{ color: 'hsl(var(--destructive))' }} />
                       ) : (
-                        <span className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0" style={{ border: '2px solid hsl(140 10% 75%)', color: 'hsl(var(--muted-foreground))' }}>
+                        <span className="w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold shrink-0" style={{ border: '2px solid hsl(140 10% 75%)', color: 'hsl(var(--muted-foreground))' }}>
                           {progress.answered}
                         </span>
                       )}
-                      <h2 className="text-lg font-black leading-tight truncate" style={{ color: 'hsl(var(--foreground))' }}>{category.title}</h2>
+                      <h2 className="text-sm font-bold leading-tight truncate text-left" style={{ color: isCatNa ? 'hsl(140 5% 55%)' : 'hsl(var(--foreground))' }}>{category.title}</h2>
                     </div>
-                    <span className="text-xs font-semibold shrink-0" style={{ color: 'hsl(140 5% 55%)' }}>{progress.answered}/{progress.total}</span>
-                  </div>
+                    <span className="text-[11px] font-semibold shrink-0" style={{ color: 'hsl(140 5% 55%)' }}>{progress.answered}/{progress.total}</span>
+                    {isExpanded ? (
+                      <ChevronDown className="w-4 h-4 shrink-0" style={{ color: 'hsl(140 5% 55%)' }} />
+                    ) : (
+                      <ChevronRight className="w-4 h-4 shrink-0" style={{ color: 'hsl(140 5% 55%)' }} />
+                    )}
+                  </button>
 
-                  <div className="mb-4 flex items-center gap-3 pl-7">
-                    <Label htmlFor={`na-${category.id}`} className="text-sm font-semibold cursor-pointer" style={{ color: 'hsl(var(--muted-foreground))' }}>N/A</Label>
-                    <Switch
-                      id={`na-${category.id}`}
-                      checked={isCatNa}
-                      onCheckedChange={(c) => handleCategoryNaToggle(category.id, c)}
-                    />
-                  </div>
+                  {isExpanded && (
+                    <>
+                      <div className="mb-3 flex items-center gap-3 pl-6">
+                        <Label htmlFor={`na-${category.id}`} className="text-xs font-semibold cursor-pointer" style={{ color: 'hsl(var(--muted-foreground))' }}>N/A</Label>
+                        <Switch
+                          id={`na-${category.id}`}
+                          checked={isCatNa}
+                          onCheckedChange={(c) => handleCategoryNaToggle(category.id, c)}
+                          className="scale-90"
+                        />
+                      </div>
 
-                  <div className={`space-y-4 ${isCatNa ? 'opacity-40 pointer-events-none' : ''}`}>
-                    {category.items.map((item) => {
-                      const response = responses[item.id] || { status: null, note: '', showNote: false };
-                      const isPhotoMenuOpen = openPhotoMenu === item.id;
+                      <div className={`space-y-2 ${isCatNa ? 'opacity-40 pointer-events-none' : ''}`}>
+                        {category.items.map((item) => {
+                          const response = responses[item.id] || { status: null, note: '', showNote: false };
+                          const isPhotoMenuOpen = openPhotoMenu === item.id;
 
-                      return (
-                        <div key={item.id} className="p-4 rounded-2xl shadow-sm" style={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}>
-                          <div className="mb-3">
-                            <h3 className="text-base font-bold" style={{ color: 'hsl(var(--foreground))' }}>{item.label}</h3>
-                          </div>
-
-                          <div className="flex gap-2 h-12 mb-3">
-                            <button
-                              data-testid={`button-yes-${item.id}`}
-                              onClick={() => handleStatusChange(item.id, 'yes')}
-                              className="flex-1 rounded-2xl font-bold text-sm transition-all duration-200 flex items-center justify-center gap-1.5"
-                              style={response.status === 'yes'
-                                ? { backgroundColor: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))', boxShadow: '0 4px 6px -1px hsl(var(--primary) / 0.2)' }
-                                : { backgroundColor: 'hsl(var(--muted))', color: 'hsl(var(--muted-foreground))' }}
-                            >
-                              <CheckCircle2 className="w-4 h-4" style={{ color: response.status === 'yes' ? 'hsl(var(--primary-foreground))' : 'hsl(140 5% 60%)' }} />
-                              Yes
-                            </button>
-
-                            <button
-                              data-testid={`button-no-${item.id}`}
-                              onClick={() => handleStatusChange(item.id, 'no')}
-                              className="flex-1 rounded-2xl font-bold text-sm transition-all duration-200 flex items-center justify-center gap-1.5"
-                              style={response.status === 'no'
-                                ? { backgroundColor: 'hsl(var(--destructive))', color: 'hsl(var(--destructive-foreground))', boxShadow: '0 4px 6px -1px hsl(var(--destructive) / 0.2)' }
-                                : { backgroundColor: 'hsl(var(--muted))', color: 'hsl(var(--muted-foreground))' }}
-                            >
-                              <XCircle className="w-4 h-4" style={{ color: response.status === 'no' ? 'hsl(var(--destructive-foreground))' : 'hsl(140 5% 60%)' }} />
-                              No
-                            </button>
-
-                            <button
-                              data-testid={`button-na-${item.id}`}
-                              onClick={() => handleStatusChange(item.id, 'na')}
-                              className="flex-1 rounded-2xl font-bold text-sm transition-all duration-200 flex items-center justify-center gap-1.5"
-                              style={response.status === 'na'
-                                ? { backgroundColor: 'hsl(140 10% 25%)', color: 'hsl(var(--primary-foreground))', boxShadow: '0 4px 6px -1px hsl(140 10% 25% / 0.2)' }
-                                : { backgroundColor: 'hsl(var(--muted))', color: 'hsl(var(--muted-foreground))' }}
-                            >
-                              <MinusCircle className="w-4 h-4" style={{ color: response.status === 'na' ? 'hsl(var(--primary-foreground))' : 'hsl(140 5% 60%)' }} />
-                              N/A
-                            </button>
-                          </div>
-
-                          {response.showNote ? (
-                            <div className="space-y-3 animate-in fade-in slide-in-from-top-2 duration-200">
-                              <Textarea
-                                data-testid={`textarea-note-${item.id}`}
-                                placeholder="Add details about the issue..."
-                                className="min-h-[80px] resize-none rounded-xl text-base p-4"
-                                style={{ borderColor: 'hsl(var(--border))', backgroundColor: 'hsl(var(--background))', color: 'hsl(var(--foreground))' }}
-                                value={response.note}
-                                onChange={(e) => updateNote(item.id, e.target.value)}
-                              />
-                              <div className="flex gap-2 relative">
-                                <Button
-                                  data-testid={`button-add-photo-${item.id}`}
-                                  variant="outline"
-                                  size="sm"
-                                  className="h-9 rounded-xl font-semibold"
-                                  style={{ color: 'hsl(140 10% 30%)', borderColor: 'hsl(140 10% 85%)', backgroundColor: 'hsl(var(--card))' }}
-                                  onClick={() => togglePhotoMenu(item.id)}
-                                >
-                                  <ImageIcon className="w-4 h-4 mr-2" />
-                                  Add Photo
-                                </Button>
-                                {isPhotoMenuOpen && (
-                                  <div
-                                    className="absolute left-0 top-11 z-50 rounded-xl shadow-lg border p-1 animate-in fade-in slide-in-from-top-2 duration-150"
-                                    style={{ backgroundColor: 'hsl(var(--popover))', borderColor: 'hsl(140 10% 88%)', minWidth: '200px' }}
-                                  >
-                                    <button
-                                      data-testid={`button-take-photo-${item.id}`}
-                                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors text-left"
-                                      style={{ color: 'hsl(var(--popover-foreground))' }}
-                                      onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'hsl(var(--accent))'}
-                                      onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                                      onClick={() => setOpenPhotoMenu(null)}
-                                    >
-                                      <Camera className="w-4 h-4" style={{ color: 'hsl(140 35% 30%)' }} />
-                                      Take Photo
-                                    </button>
-                                    <button
-                                      data-testid={`button-upload-photo-${item.id}`}
-                                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors text-left"
-                                      style={{ color: 'hsl(var(--popover-foreground))' }}
-                                      onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'hsl(var(--accent))'}
-                                      onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                                      onClick={() => setOpenPhotoMenu(null)}
-                                    >
-                                      <ImageIcon className="w-4 h-4" style={{ color: 'hsl(var(--secondary))' }} />
-                                      Upload from Gallery
-                                    </button>
-                                  </div>
-                                )}
+                          return (
+                            <div key={item.id} className="px-3 py-2.5 rounded-xl shadow-sm" style={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}>
+                              <div className="mb-2">
+                                <h3 className="text-[13px] font-bold leading-snug" style={{ color: 'hsl(var(--foreground))' }}>{item.label}</h3>
                               </div>
+
+                              <div className="flex gap-1.5 h-9 mb-2">
+                                <button
+                                  data-testid={`button-yes-${item.id}`}
+                                  onClick={() => handleStatusChange(item.id, 'yes')}
+                                  className="flex-1 rounded-xl font-bold text-xs transition-all duration-200 flex items-center justify-center gap-1"
+                                  style={response.status === 'yes'
+                                    ? { backgroundColor: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))', boxShadow: '0 2px 4px -1px hsl(var(--primary) / 0.2)' }
+                                    : { backgroundColor: 'hsl(var(--muted))', color: 'hsl(var(--muted-foreground))' }}
+                                >
+                                  <CheckCircle2 className="w-3.5 h-3.5" style={{ color: response.status === 'yes' ? 'hsl(var(--primary-foreground))' : 'hsl(140 5% 60%)' }} />
+                                  Yes
+                                </button>
+
+                                <button
+                                  data-testid={`button-no-${item.id}`}
+                                  onClick={() => handleStatusChange(item.id, 'no')}
+                                  className="flex-1 rounded-xl font-bold text-xs transition-all duration-200 flex items-center justify-center gap-1"
+                                  style={response.status === 'no'
+                                    ? { backgroundColor: 'hsl(var(--destructive))', color: 'hsl(var(--destructive-foreground))', boxShadow: '0 2px 4px -1px hsl(var(--destructive) / 0.2)' }
+                                    : { backgroundColor: 'hsl(var(--muted))', color: 'hsl(var(--muted-foreground))' }}
+                                >
+                                  <XCircle className="w-3.5 h-3.5" style={{ color: response.status === 'no' ? 'hsl(var(--destructive-foreground))' : 'hsl(140 5% 60%)' }} />
+                                  No
+                                </button>
+
+                                <button
+                                  data-testid={`button-na-${item.id}`}
+                                  onClick={() => handleStatusChange(item.id, 'na')}
+                                  className="flex-1 rounded-xl font-bold text-xs transition-all duration-200 flex items-center justify-center gap-1"
+                                  style={response.status === 'na'
+                                    ? { backgroundColor: 'hsl(140 10% 25%)', color: 'hsl(var(--primary-foreground))', boxShadow: '0 2px 4px -1px hsl(140 10% 25% / 0.2)' }
+                                    : { backgroundColor: 'hsl(var(--muted))', color: 'hsl(var(--muted-foreground))' }}
+                                >
+                                  <MinusCircle className="w-3.5 h-3.5" style={{ color: response.status === 'na' ? 'hsl(var(--primary-foreground))' : 'hsl(140 5% 60%)' }} />
+                                  N/A
+                                </button>
+                              </div>
+
+                              {response.showNote ? (
+                                <div className="space-y-2 animate-in fade-in slide-in-from-top-2 duration-200">
+                                  <Textarea
+                                    data-testid={`textarea-note-${item.id}`}
+                                    placeholder="Add details about the issue..."
+                                    className="min-h-[60px] resize-none rounded-lg text-sm p-3"
+                                    style={{ borderColor: 'hsl(var(--border))', backgroundColor: 'hsl(var(--background))', color: 'hsl(var(--foreground))' }}
+                                    value={response.note}
+                                    onChange={(e) => updateNote(item.id, e.target.value)}
+                                  />
+                                  <div className="flex gap-2 relative">
+                                    <Button
+                                      data-testid={`button-add-photo-${item.id}`}
+                                      variant="outline"
+                                      size="sm"
+                                      className="h-7 rounded-lg font-semibold text-xs"
+                                      style={{ color: 'hsl(140 10% 30%)', borderColor: 'hsl(140 10% 85%)', backgroundColor: 'hsl(var(--card))' }}
+                                      onClick={() => togglePhotoMenu(item.id)}
+                                    >
+                                      <ImageIcon className="w-3.5 h-3.5 mr-1.5" />
+                                      Add Photo
+                                    </Button>
+                                    {isPhotoMenuOpen && (
+                                      <div
+                                        className="absolute left-0 top-9 z-50 rounded-lg shadow-lg border p-1 animate-in fade-in slide-in-from-top-2 duration-150"
+                                        style={{ backgroundColor: 'hsl(var(--popover))', borderColor: 'hsl(140 10% 88%)', minWidth: '180px' }}
+                                      >
+                                        <button
+                                          data-testid={`button-take-photo-${item.id}`}
+                                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-medium transition-colors text-left"
+                                          style={{ color: 'hsl(var(--popover-foreground))' }}
+                                          onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'hsl(var(--accent))'}
+                                          onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                                          onClick={() => setOpenPhotoMenu(null)}
+                                        >
+                                          <Camera className="w-3.5 h-3.5" style={{ color: 'hsl(140 35% 30%)' }} />
+                                          Take Photo
+                                        </button>
+                                        <button
+                                          data-testid={`button-upload-photo-${item.id}`}
+                                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-medium transition-colors text-left"
+                                          style={{ color: 'hsl(var(--popover-foreground))' }}
+                                          onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'hsl(var(--accent))'}
+                                          onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                                          onClick={() => setOpenPhotoMenu(null)}
+                                        >
+                                          <ImageIcon className="w-3.5 h-3.5" style={{ color: 'hsl(var(--secondary))' }} />
+                                          Upload from Gallery
+                                        </button>
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              ) : (
+                                <button
+                                  data-testid={`button-toggle-note-${item.id}`}
+                                  onClick={() => toggleNote(item.id)}
+                                  className="font-semibold text-xs flex items-center gap-1.5 py-0.5 px-0.5 transition-colors"
+                                  style={{ color: 'hsl(var(--muted-foreground))' }}
+                                >
+                                  <MessageSquare className="w-3.5 h-3.5" />
+                                  Add note or photo
+                                </button>
+                              )}
                             </div>
-                          ) : (
-                            <button
-                              data-testid={`button-toggle-note-${item.id}`}
-                              onClick={() => toggleNote(item.id)}
-                              className="font-semibold text-sm flex items-center gap-2 py-1 px-1 transition-colors"
-                              style={{ color: 'hsl(var(--muted-foreground))' }}
-                            >
-                              <MessageSquare className="w-4 h-4" />
-                              Add note or photo
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
                 </div>
               );
             })}
