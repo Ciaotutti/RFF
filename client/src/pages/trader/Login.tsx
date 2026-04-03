@@ -103,66 +103,74 @@ export default function Login() {
           </div>
 
           <div className="flex-grow flex items-center justify-center py-8">
-            <div className="w-full max-w-[420px] space-y-6 animate-in fade-in slide-in-from-right-4 duration-300">
-              <div className="space-y-2">
-                <h1 className="text-3xl font-serif font-bold text-white" data-testid="text-login-title">Welcome back</h1>
-                <p className="text-[#c8d8c8] text-sm">Sign in to manage your bookings and profile.</p>
-              </div>
+            <div className="w-full max-w-[420px] animate-in fade-in slide-in-from-right-4 duration-300">
+              <div className="bg-white/90 backdrop-blur-xl rounded-3xl shadow-2xl overflow-hidden">
+                <div className="bg-[#1a3824] px-8 pt-8 pb-6">
+                  <h1 className="text-2xl font-serif font-bold text-white" data-testid="text-login-title">Welcome back</h1>
+                  <p className="text-[#a8cda8] text-sm mt-1">Sign in to manage your bookings and profile.</p>
+                </div>
 
-              <div className="bg-white/10 backdrop-blur-md p-8 rounded-2xl border border-white/20">
-                <form onSubmit={handleLogin} className="space-y-5">
-                  <div className="space-y-2">
-                    <Label htmlFor="email" className="text-white/90 font-medium">Email Address</Label>
-                    <Input 
-                      ref={emailInputRef}
-                      id="email" 
-                      type="email" 
-                      placeholder="you@example.com"
-                      className="h-12 bg-white/10 border-white/20 text-white placeholder:text-white/40 focus-visible:ring-[#a8cda8] focus-visible:border-[#a8cda8] transition-colors"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      required
-                      data-testid="input-email"
-                    />
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <Label htmlFor="password" className="text-white/90 font-medium">Password</Label>
-                      <button
-                        type="button"
-                        onClick={() => { setForgotEmail(email); setForgotOpen(true); }}
-                        className="text-xs text-[#a8cda8] hover:text-[#c8e8c8] hover:underline font-medium"
-                        data-testid="link-forgot-password"
-                      >
-                        Forgot password?
-                      </button>
+                <div className="px-8 py-8">
+                  <form onSubmit={handleLogin} className="space-y-5">
+                    <div className="space-y-2">
+                      <Label htmlFor="email" className="text-zinc-700 font-medium text-sm">Email Address</Label>
+                      <Input 
+                        ref={emailInputRef}
+                        id="email" 
+                        type="email" 
+                        placeholder="you@example.com"
+                        className="h-12 bg-zinc-50 border-zinc-200 text-zinc-900 placeholder:text-zinc-400 focus-visible:ring-[#1a3824] focus-visible:border-[#1a3824] transition-colors rounded-xl"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        required
+                        data-testid="input-email"
+                      />
                     </div>
-                    <Input 
-                      id="password" 
-                      type="password" 
-                      className="h-12 bg-white/10 border-white/20 text-white placeholder:text-white/40 focus-visible:ring-[#a8cda8] focus-visible:border-[#a8cda8] transition-colors"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      required
-                      data-testid="input-password"
-                    />
-                  </div>
+                    
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <Label htmlFor="password" className="text-zinc-700 font-medium text-sm">Password</Label>
+                        <button
+                          type="button"
+                          onClick={() => { setForgotEmail(email); setForgotOpen(true); }}
+                          className="text-xs text-[#1a3824] hover:text-[#254d32] hover:underline font-medium"
+                          data-testid="link-forgot-password"
+                        >
+                          Forgot password?
+                        </button>
+                      </div>
+                      <Input 
+                        id="password" 
+                        type="password" 
+                        className="h-12 bg-zinc-50 border-zinc-200 text-zinc-900 placeholder:text-zinc-400 focus-visible:ring-[#1a3824] focus-visible:border-[#1a3824] transition-colors rounded-xl"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        required
+                        data-testid="input-password"
+                      />
+                    </div>
 
-                  <Button 
-                    type="submit" 
-                    className="w-full h-12 text-base font-semibold bg-white text-[#1a3824] hover:bg-[#f0f5f0] shadow-md hover:shadow-lg transition-all" 
-                    disabled={isLoading}
-                    data-testid="button-login"
-                  >
-                    {isLoading ? (
-                      <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Signing in...
-                      </>
-                    ) : "Sign In"}
-                  </Button>
-                </form>
+                    <Button 
+                      type="submit" 
+                      className="w-full h-12 text-base font-semibold bg-[#1a3824] hover:bg-[#254d32] text-white shadow-md hover:shadow-lg transition-all rounded-xl" 
+                      disabled={isLoading}
+                      data-testid="button-login"
+                    >
+                      {isLoading ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          Signing in...
+                        </>
+                      ) : "Sign In"}
+                    </Button>
+                  </form>
+                </div>
+
+                <div className="px-8 pb-6 text-center">
+                  <p className="text-xs text-zinc-400">
+                    New trader? <Link href="/register" className="text-[#1a3824] hover:underline font-semibold">Register your interest</Link>
+                  </p>
+                </div>
               </div>
             </div>
           </div>
