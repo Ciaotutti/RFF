@@ -70,7 +70,7 @@ export default function Login() {
     <div className="h-[100dvh] flex flex-col lg:h-auto lg:min-h-screen lg:grid lg:grid-cols-2 relative overflow-hidden">
       <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1488459716781-31db52582fe9?q=80&w=2000&auto=format&fit=crop')] bg-cover bg-center"></div>
 
-      <div className="flex flex-col flex-1 text-white relative overflow-hidden px-4 py-3 lg:p-12 order-last lg:order-first">
+      <div className="flex flex-col flex-1 text-white relative overflow-hidden px-4 py-3 lg:p-12 order-first lg:order-first">
         <div className="absolute inset-0 bg-[#1a3824]/85"></div>
         <div className="absolute inset-0 bg-gradient-to-br from-[#1a3824]/40 via-transparent to-transparent"></div>
         <div className="absolute inset-0 bg-gradient-to-t from-[#0a1a10]/70 via-transparent to-transparent"></div>
@@ -135,7 +135,7 @@ export default function Login() {
         </div>
       </div>
 
-      <div className="flex flex-1 lg:flex-none items-center justify-center px-4 py-4 lg:p-8 relative overflow-hidden order-first lg:order-last">
+      <div className="flex flex-1 lg:flex-none items-center justify-center px-4 py-4 lg:p-8 relative overflow-hidden order-last lg:order-last">
         <div className="absolute inset-0" style={{backdropFilter: 'grayscale(1) contrast(1.3) brightness(1.15)'}}></div>
         <div className="absolute inset-0 bg-white/70"></div>
         <div className="absolute inset-0 bg-gradient-to-r from-white/40 via-white/60 to-white/75"></div>
