@@ -17,6 +17,7 @@ import {
   ChevronDown,
   User,
 } from "lucide-react";
+import { IssueHistorySection } from "@/components/IssueHistorySection";
 import { useParams } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import React, { useState } from "react";
@@ -45,6 +46,7 @@ function TraderIssueGroup({
   updateIssueMutation,
   setActionIssueId,
   setActionType,
+  allTraderIssues,
 }: {
   trader: Trader | undefined;
   traderId: string;
@@ -64,6 +66,7 @@ function TraderIssueGroup({
   updateIssueMutation: { isPending: boolean };
   setActionIssueId: (id: string | null) => void;
   setActionType: (type: "resolve" | "escalate" | null) => void;
+  allTraderIssues: TraderCheckIssue[];
 }) {
   const [open, setOpen] = useState(false);
 
@@ -249,6 +252,7 @@ function TraderIssueGroup({
                 </div>
               );
             })}
+            <IssueHistorySection issues={allTraderIssues} />
           </div>
         </CollapsibleContent>
       </Card>
@@ -530,6 +534,13 @@ export function IssuesView({ marketId }: { marketId: string }) {
               grouped.set(issue.traderId, list);
             }
 
+            const allByTrader = new Map<string, TraderCheckIssue[]>();
+            for (const issue of issues) {
+              const list = allByTrader.get(issue.traderId) || [];
+              list.push(issue);
+              allByTrader.set(issue.traderId, list);
+            }
+
             const sortedGroups = Array.from(grouped.entries()).sort(([, a], [, b]) => {
               const aHasActive = a.some(i => i.status === "open" || i.status === "escalated");
               const bHasActive = b.some(i => i.status === "open" || i.status === "escalated");
@@ -566,6 +577,7 @@ export function IssuesView({ marketId }: { marketId: string }) {
                   updateIssueMutation={updateIssueMutation}
                   setActionIssueId={setActionIssueId}
                   setActionType={setActionType}
+                  allTraderIssues={allByTrader.get(traderId) || []}
                 />
               );
             });

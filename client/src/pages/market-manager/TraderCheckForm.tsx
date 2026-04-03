@@ -10,7 +10,8 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible";
-import { Loader2, ArrowLeft, Save, SendHorizonal, AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Clock, History, Eye, Pencil, AlertCircle, MessageSquare, Camera, Image as ImageIcon, MinusCircle, XCircle } from "lucide-react";
+import { Loader2, ArrowLeft, Save, SendHorizonal, AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Clock, Eye, Pencil, AlertCircle, MessageSquare, Camera, Image as ImageIcon, MinusCircle, XCircle } from "lucide-react";
+import { IssueHistorySection } from "@/components/IssueHistorySection";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -128,7 +129,7 @@ function buildInitialCheckItems(template?: { category: string; items: string[] }
   return items;
 }
 
-function PreviousIssuesSection({
+function CurrentIssuesSection({
   issues,
   onResolve,
   onEscalate,
@@ -140,22 +141,32 @@ function PreviousIssuesSection({
   isPending: boolean;
 }) {
   const [actionNotes, setActionNotes] = useState<Record<string, string>>({});
+  const [isOpen, setIsOpen] = useState(false);
   const openIssues = issues.filter((i) => i.status === "open" || i.status === "escalated");
 
   if (openIssues.length === 0) return null;
 
   return (
-    <Card className="border-amber-300 bg-amber-50/50" data-testid="card-previous-issues">
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base flex items-center gap-2">
-          <AlertTriangle className="h-5 w-5 text-amber-600" />
-          Previous Issues ({openIssues.length})
-        </CardTitle>
-        <p className="text-sm text-muted-foreground">
-          Outstanding issues from previous checks that need attention
-        </p>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <Collapsible open={isOpen} onOpenChange={setIsOpen}>
+      <Card className="border-amber-300 bg-amber-50/50" data-testid="card-current-issues">
+        <CollapsibleTrigger asChild>
+          <CardHeader className="pb-3 cursor-pointer hover:bg-amber-100/30 transition-colors">
+            <CardTitle className="text-base flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-amber-600" />
+              Current Issues ({openIssues.length})
+              {isOpen ? (
+                <ChevronDown className="h-4 w-4 ml-auto text-muted-foreground" />
+              ) : (
+                <ChevronRight className="h-4 w-4 ml-auto text-muted-foreground" />
+              )}
+            </CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Outstanding issues from previous checks that need attention
+            </p>
+          </CardHeader>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <CardContent className="space-y-4">
         {openIssues.map((issue) => (
           <div
             key={issue.id}
@@ -244,114 +255,6 @@ function PreviousIssuesSection({
           </div>
         ))}
       </CardContent>
-    </Card>
-  );
-}
-
-function IssueHistorySection({ issues }: { issues: TraderCheckIssue[] }) {
-  const [isOpen, setIsOpen] = useState(false);
-
-  if (issues.length === 0) return null;
-
-  const grouped: Record<string, TraderCheckIssue[]> = {};
-  for (const issue of issues) {
-    const dateKey = issue.flaggedDate;
-    if (!grouped[dateKey]) grouped[dateKey] = [];
-    grouped[dateKey].push(issue);
-  }
-
-  const sortedDates = Object.keys(grouped).sort(
-    (a, b) => new Date(b).getTime() - new Date(a).getTime()
-  );
-
-  return (
-    <Collapsible open={isOpen} onOpenChange={setIsOpen}>
-      <Card data-testid="card-issue-history">
-        <CollapsibleTrigger asChild>
-          <CardHeader className="cursor-pointer hover:bg-muted/50 transition-colors">
-            <CardTitle className="text-base flex items-center gap-2">
-              <History className="h-5 w-5 text-muted-foreground" />
-              Issue History ({issues.length})
-              {isOpen ? (
-                <ChevronDown className="h-4 w-4 ml-auto text-muted-foreground" />
-              ) : (
-                <ChevronRight className="h-4 w-4 ml-auto text-muted-foreground" />
-              )}
-            </CardTitle>
-          </CardHeader>
-        </CollapsibleTrigger>
-        <CollapsibleContent>
-          <CardContent className="space-y-4 pt-0">
-            {sortedDates.map((dateKey) => (
-              <div key={dateKey} data-testid={`issue-history-date-${dateKey}`}>
-                <div className="flex items-center gap-2 mb-2">
-                  <Clock className="h-3.5 w-3.5 text-muted-foreground" />
-                  <span className="text-sm font-semibold text-muted-foreground">
-                    {new Date(dateKey).toLocaleDateString("en-GB", {
-                      weekday: "long",
-                      day: "numeric",
-                      month: "long",
-                      year: "numeric",
-                    })}
-                  </span>
-                </div>
-                <div className="ml-5 space-y-2 border-l-2 border-muted pl-4">
-                  {grouped[dateKey].map((issue) => (
-                    <div
-                      key={issue.id}
-                      className="text-sm space-y-1"
-                      data-testid={`issue-history-item-${issue.id}`}
-                    >
-                      <div className="flex items-center gap-2">
-                        <Badge
-                          variant={
-                            issue.status === "resolved"
-                              ? "secondary"
-                              : issue.status === "escalated"
-                              ? "destructive"
-                              : "secondary"
-                          }
-                          className={
-                            issue.status === "resolved"
-                              ? "bg-emerald-100 text-emerald-700 hover:bg-emerald-100"
-                              : issue.status === "open"
-                              ? "bg-amber-100 text-amber-800 hover:bg-amber-100"
-                              : ""
-                          }
-                          data-testid={`badge-history-status-${issue.id}`}
-                        >
-                          {issue.status}
-                        </Badge>
-                        <span className="font-medium">{issue.label}</span>
-                      </div>
-                      <div className="text-xs text-muted-foreground space-y-0.5">
-                        <p>Category: {issue.category}</p>
-                        {issue.flaggedNotes && <p>Notes: {issue.flaggedNotes}</p>}
-                        {issue.resolvedDate && (
-                          <p>
-                            Resolved:{" "}
-                            {new Date(issue.resolvedDate).toLocaleDateString("en-GB", {
-                              day: "numeric",
-                              month: "short",
-                            })}
-                            {issue.resolvedBy ? ` by ${issue.resolvedBy}` : ""}
-                          </p>
-                        )}
-                        {issue.resolutionNotes && (
-                          <p>Resolution: {issue.resolutionNotes}</p>
-                        )}
-                        {issue.escalationNotes && (
-                          <p className="text-red-600">
-                            Escalation: {issue.escalationNotes}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </CardContent>
         </CollapsibleContent>
       </Card>
     </Collapsible>
@@ -889,7 +792,96 @@ export default function TraderCheckForm() {
           </div>
         )}
 
-        <PreviousIssuesSection
+        {isFormLocked && isCurrentDay && isSubmitted && (
+          <div className="flex justify-center">
+            <Button
+              variant="outline"
+              onClick={() => setIsEditing(true)}
+              data-testid="button-edit-checklist"
+            >
+              <Pencil className="h-4 w-4 mr-2" />
+              Edit Checklist
+            </Button>
+          </div>
+        )}
+
+        {!isVisualCheck && (
+          <div className="rounded-xl border bg-card p-4 space-y-3" data-testid="card-progress-overview">
+            <div className="flex justify-between text-xs font-medium text-muted-foreground">
+              <span>Overall Progress</span>
+              <span>{progressPercent}%</span>
+            </div>
+            <div className="h-2 rounded-full overflow-hidden bg-border">
+              <div
+                className="h-full rounded-full transition-all bg-primary"
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
+
+            <div className="grid grid-cols-4 gap-1.5" data-testid="grid-category-stats">
+              {categories.map((category) => {
+                const progress = getCategoryProgress(category);
+                const shortName = categoryShortNames[category] || category.split(" ")[0];
+                return (
+                  <button
+                    key={category}
+                    data-testid={`category-tile-${category.toLowerCase().replace(/[\s\/]+/g, "-")}`}
+                    onClick={() => scrollToSection(category)}
+                    className="flex flex-col items-center justify-center p-1.5 rounded-lg border text-center relative cursor-pointer transition-transform active:scale-95"
+                    style={{
+                      backgroundColor:
+                        progress.status === "complete"
+                          ? "hsl(var(--accent))"
+                          : progress.status === "failed"
+                          ? "hsl(var(--destructive) / 0.08)"
+                          : progress.status === "in-progress"
+                          ? "hsl(var(--accent))"
+                          : progress.status === "na"
+                          ? "hsl(var(--muted))"
+                          : "hsl(var(--card))",
+                      borderColor:
+                        progress.status === "complete"
+                          ? "hsl(var(--primary) / 0.25)"
+                          : progress.status === "failed"
+                          ? "hsl(var(--destructive) / 0.25)"
+                          : progress.status === "in-progress"
+                          ? "hsl(var(--secondary) / 0.4)"
+                          : "hsl(var(--border))",
+                    }}
+                  >
+                    {progress.failed > 0 && (
+                      <div className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full border-2 border-white bg-destructive" />
+                    )}
+                    <span className="text-[9px] font-medium leading-tight line-clamp-1 mb-0.5 text-muted-foreground">
+                      {shortName}
+                    </span>
+                    {progress.status === "na" ? (
+                      <span className="text-[10px] font-semibold text-muted-foreground">N/A</span>
+                    ) : progress.status === "complete" ? (
+                      <CheckCircle2 className="h-3.5 w-3.5 text-primary" />
+                    ) : (
+                      <span
+                        className="text-[10px] font-bold"
+                        style={{
+                          color:
+                            progress.status === "failed"
+                              ? "hsl(var(--destructive))"
+                              : progress.status === "in-progress"
+                              ? "hsl(var(--secondary))"
+                              : "hsl(var(--muted-foreground))",
+                        }}
+                      >
+                        {progress.answered}/{progress.total}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <CurrentIssuesSection
           issues={issues}
           onResolve={handleResolveIssue}
           onEscalate={handleEscalateIssue}
@@ -948,18 +940,7 @@ export default function TraderCheckForm() {
 
             <IssueHistorySection issues={issues} />
 
-            {isFormLocked && isCurrentDay && isSubmitted ? (
-              <div className="flex justify-center sticky bottom-4 bg-background/95 backdrop-blur-sm p-4 rounded-lg border shadow-lg">
-                <Button
-                  variant="outline"
-                  onClick={() => setIsEditing(true)}
-                  data-testid="button-edit-checklist"
-                >
-                  <Pencil className="h-4 w-4 mr-2" />
-                  Edit Checklist
-                </Button>
-              </div>
-            ) : !isFormLocked ? (
+            {!isFormLocked ? (
               <div className="flex flex-col sm:flex-row gap-3 sticky bottom-4 bg-background/95 backdrop-blur-sm p-4 rounded-lg border shadow-lg">
                 <Button
                   variant="outline"
@@ -993,80 +974,6 @@ export default function TraderCheckForm() {
           </>
         ) : (
           <>
-            <div className="rounded-xl border bg-card p-4 space-y-3" data-testid="card-progress-overview">
-              <div className="flex justify-between text-xs font-medium text-muted-foreground">
-                <span>Overall Progress</span>
-                <span>{progressPercent}%</span>
-              </div>
-              <div className="h-2 rounded-full overflow-hidden bg-border">
-                <div
-                  className="h-full rounded-full transition-all bg-primary"
-                  style={{ width: `${progressPercent}%` }}
-                />
-              </div>
-
-              <div className="grid grid-cols-4 gap-1.5" data-testid="grid-category-stats">
-                {categories.map((category) => {
-                  const progress = getCategoryProgress(category);
-                  const shortName = categoryShortNames[category] || category.split(" ")[0];
-                  return (
-                    <button
-                      key={category}
-                      data-testid={`category-tile-${category.toLowerCase().replace(/[\s\/]+/g, "-")}`}
-                      onClick={() => scrollToSection(category)}
-                      className="flex flex-col items-center justify-center p-1.5 rounded-lg border text-center relative cursor-pointer transition-transform active:scale-95"
-                      style={{
-                        backgroundColor:
-                          progress.status === "complete"
-                            ? "hsl(var(--accent))"
-                            : progress.status === "failed"
-                            ? "hsl(var(--destructive) / 0.08)"
-                            : progress.status === "in-progress"
-                            ? "hsl(var(--accent))"
-                            : progress.status === "na"
-                            ? "hsl(var(--muted))"
-                            : "hsl(var(--card))",
-                        borderColor:
-                          progress.status === "complete"
-                            ? "hsl(var(--primary) / 0.25)"
-                            : progress.status === "failed"
-                            ? "hsl(var(--destructive) / 0.25)"
-                            : progress.status === "in-progress"
-                            ? "hsl(var(--secondary) / 0.4)"
-                            : "hsl(var(--border))",
-                      }}
-                    >
-                      {progress.failed > 0 && (
-                        <div className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full border-2 border-white bg-destructive" />
-                      )}
-                      <span className="text-[9px] font-medium leading-tight line-clamp-1 mb-0.5 text-muted-foreground">
-                        {shortName}
-                      </span>
-                      {progress.status === "na" ? (
-                        <span className="text-[10px] font-semibold text-muted-foreground">N/A</span>
-                      ) : progress.status === "complete" ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 text-primary" />
-                      ) : (
-                        <span
-                          className="text-[10px] font-bold"
-                          style={{
-                            color:
-                              progress.status === "failed"
-                                ? "hsl(var(--destructive))"
-                                : progress.status === "in-progress"
-                                ? "hsl(var(--secondary))"
-                                : "hsl(var(--muted-foreground))",
-                          }}
-                        >
-                          {progress.answered}/{progress.total}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
             {categories.map((category, catIdx) => {
               const items = checkItems.filter((item) => item.category === category);
               const isCategoryNa = collapsedCategories[category] === true;
@@ -1335,18 +1242,7 @@ export default function TraderCheckForm() {
 
             <IssueHistorySection issues={issues} />
 
-            {isFormLocked && isCurrentDay && isSubmitted ? (
-              <div className="flex justify-center sticky bottom-4 bg-background/95 backdrop-blur-sm p-4 rounded-lg border shadow-lg">
-                <Button
-                  variant="outline"
-                  onClick={() => setIsEditing(true)}
-                  data-testid="button-edit-checklist"
-                >
-                  <Pencil className="h-4 w-4 mr-2" />
-                  Edit Checklist
-                </Button>
-              </div>
-            ) : !isFormLocked ? (
+            {!isFormLocked ? (
               <div className="flex flex-col sm:flex-row gap-3 sticky bottom-4 bg-background/95 backdrop-blur-sm p-4 rounded-lg border shadow-lg">
                 <Button
                   variant="outline"
