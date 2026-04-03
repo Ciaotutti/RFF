@@ -867,19 +867,8 @@ export default function TraderCheckForm() {
               return (
                 <Card key={category} data-testid={`card-category-${categorySlug}`}>
                   <CardHeader>
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2 flex-1 min-w-0">
-                        <CardTitle className="text-base">{category}</CardTitle>
-                        {isCategoryCollapsed && (
-                          <Badge
-                            variant="secondary"
-                            className="bg-gray-100 text-gray-500 hover:bg-gray-100 shrink-0"
-                            data-testid={`badge-na-${categorySlug}`}
-                          >
-                            N/A
-                          </Badge>
-                        )}
-                      </div>
+                    <div className="flex items-center flex-wrap gap-3">
+                      <CardTitle className="text-base">{category}</CardTitle>
                       {!isFormLocked && (
                         <div className="flex items-center gap-1 shrink-0" data-testid={`toggle-applies-${categorySlug}`}>
                           <button
@@ -907,6 +896,15 @@ export default function TraderCheckForm() {
                             N/A
                           </button>
                         </div>
+                      )}
+                      {isCategoryCollapsed && (
+                        <Badge
+                          variant="secondary"
+                          className="bg-gray-100 text-gray-500 hover:bg-gray-100 shrink-0"
+                          data-testid={`badge-na-${categorySlug}`}
+                        >
+                          N/A
+                        </Badge>
                       )}
                       {isFormLocked && isCategoryCollapsed && (
                         <span className="text-xs text-gray-400 shrink-0">Section not applicable</span>
