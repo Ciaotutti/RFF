@@ -8,6 +8,47 @@ This is a multi-role web application designed to streamline the management of fo
 
 Preferred communication style: Simple, everyday language.
 
+## Development Rules
+
+### File Size Limits
+- No single file may exceed 400 lines. If a file is approaching this limit, split it by domain/responsibility before it gets there.
+- This applies to all layers: storage, routes, pages, components, and schema.
+
+### Storage Layer Structure
+- Storage must be split into domain-specific files under `server/storage/` (e.g., `server/storage/traders.ts`, `server/storage/markets.ts`).
+- Each file exports its own focused interface and implementation.
+- An `index.ts` file re-exports everything and composes interfaces if needed.
+- Mirror the route file structure — if there's a `routes/traders.ts`, there should be a `storage/traders.ts`.
+
+### Frontend Page Structure
+- Large pages must be broken into smaller components. Extract repeated patterns, form sections, tab contents, and data tables into their own component files.
+- Page components in `client/src/pages/` should primarily handle layout and data fetching. Heavy UI logic should live in extracted components.
+
+### Matching Layers
+- Routes, storage, and services should follow the same domain grouping. If a domain has its own route file, it should have its own storage file and service file (if business logic is needed).
+
+### Things the Agent Must NEVER Do Without Explicit Permission
+- Delete or remove any existing feature or functionality.
+- Change the authentication or login flow.
+- Reduce security in any way (remove validation, weaken rate limiting, relax RLS policies, etc.).
+- Change the database schema in ways that could break existing data (dropping columns, changing types).
+- Make any change that could negatively impact the app or its security.
+
+### Design Consistency
+- All new UI must follow the existing color theme: cream/off-white backgrounds (`40 30% 98%`), deep forest green primary (`140 35% 25%`), harvest gold accents. Reference `client/src/index.css` for the full theme variables.
+- All new UI must match the existing component style — use the existing shadcn/ui components from `client/src/components/ui/` rather than creating custom alternatives.
+- All new UI must be mobile-first and fully responsive. Follow the existing patterns: 44px minimum tap targets, bottom-sheet dialogs on mobile, safe-area insets, no hover-only interactions.
+
+### Code Organization
+- Business logic that spans multiple storage domains belongs in `server/services/`, not inside storage or route files.
+- Route files should be thin — validate input, call storage/services, return response. No complex logic in routes.
+- Shared helpers, types, and constants go in `shared/` or the appropriate `utils/` directory.
+
+### Before Building
+- Always check the existing codebase for similar patterns before creating something new. Follow established conventions.
+- If a new feature needs a new database table, define it in `shared/schema.ts` with insert schema, insert type, and select type.
+- Add RLS policies for any new table that contains tenant-scoped (trader-specific) data.
+
 ## System Architecture
 
 ### PWA Support
