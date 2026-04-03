@@ -140,6 +140,7 @@
     "react": "$react",
     "react-dom": "$react-dom",
     "lodash": ">=4.18.0",
-    "@xmldom/xmldom": ">=0.8.12"
+    "@xmldom/xmldom": ">=0.8.12",
+    "@tootallnate/once": "3.0.1"
   }
 }
