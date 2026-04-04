@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import { useParams } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { jsPDF } from "jspdf";
@@ -66,6 +67,7 @@ export default function DailySummaryPage() {
   const { marketId } = useParams<{ marketId: string }>();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { user } = useAuth();
   
   const [selectedDay, setSelectedDay] = useState<string>("");
   const [selectedDayInitialized, setSelectedDayInitialized] = useState(false);
@@ -215,7 +217,7 @@ export default function DailySummaryPage() {
       highlights: JSON.stringify(highlights),
       issues: JSON.stringify(issues),
       managerNotes: managerNotes || null,
-      submittedBy: "Market Manager",
+      submittedBy: user?.name || "Market Manager",
     };
 
     saveMutation.mutate(summaryPayload);
