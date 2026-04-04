@@ -552,7 +552,7 @@ export default function SiteChecklist() {
 
         const [checklistsRes, summaryRes, templateRes] = await Promise.all([
           fetch(`/api/markets/${marketId}/checklists?date=${selectedDay}`),
-          fetch(`/api/markets/${marketId}/checklist-summary`),
+          fetch(`/api/markets/${marketId}/checklist-summary?date=${selectedDay}`),
           fetch(`/api/site-checks-template`),
         ]);
 

@@ -120,9 +120,10 @@ export default function MarketManagerDashboard() {
     checkInMap.set(ci.traderId, ci);
   }
 
-  const tradersCheckedIn = checkIns.filter(c => c.status === "checked-in").length;
-  const tradersLate = checkIns.filter(c => c.status === "late").length;
-  const tradersNoShow = checkIns.filter(c => c.status === "no-show").length;
+  const uniqueCheckIns = Array.from(checkInMap.values());
+  const tradersCheckedIn = uniqueCheckIns.filter(c => c.status === "checked-in").length;
+  const tradersLate = uniqueCheckIns.filter(c => c.status === "late").length;
+  const tradersNoShow = uniqueCheckIns.filter(c => c.status === "no-show").length;
   const tradersArrived = tradersCheckedIn + tradersLate;
   const tradersAwaiting = totalInvited - tradersArrived - tradersNoShow;
 

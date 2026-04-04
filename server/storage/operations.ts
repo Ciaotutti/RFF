@@ -50,7 +50,17 @@ export async function getCheckInById(id: string): Promise<TraderCheckIn | undefi
 }
 
 export async function createCheckIn(checkIn: InsertTraderCheckIn): Promise<TraderCheckIn> {
-  const [created] = await db().insert(traderCheckIns).values(checkIn).returning();
+  const [created] = await db().insert(traderCheckIns).values(checkIn)
+    .onConflictDoUpdate({
+      target: [traderCheckIns.marketId, traderCheckIns.traderId, traderCheckIns.checkInDate],
+      set: {
+        status: checkIn.status ?? "expected",
+        stallNumber: checkIn.stallNumber,
+        checkedInAt: checkIn.checkedInAt,
+        notes: checkIn.notes,
+      },
+    })
+    .returning();
   return created;
 }
 

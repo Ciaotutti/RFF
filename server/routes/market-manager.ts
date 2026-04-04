@@ -407,7 +407,10 @@ export function registerMarketManagerRoutes(app: Express): void {
         storage.getDiaryEntriesByMarketId(marketId, date),
       ]);
 
-      const tradersAttended = checkIns.filter(c => c.status === 'checked-in').length;
+      const uniqueTraderIds = new Set(
+        checkIns.filter(c => c.status === 'checked-in').map(c => c.traderId)
+      );
+      const tradersAttended = uniqueTraderIds.size;
       const incidentEntries = diaryEntries.filter(e => e.category === "incident");
 
       res.json({
