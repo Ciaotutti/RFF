@@ -305,8 +305,12 @@ export async function createBombCheck(data: InsertBombCheck): Promise<BombCheck>
   return created;
 }
 
-export async function getShiftSignInsByMarketId(marketId: string): Promise<ShiftSignIn[]> {
-  return await db().select().from(shiftSignIns).where(eq(shiftSignIns.marketId, marketId)).orderBy(desc(shiftSignIns.createdAt));
+export async function getShiftSignInsByMarketId(marketId: string, date?: string): Promise<ShiftSignIn[]> {
+  const conditions = [eq(shiftSignIns.marketId, marketId)];
+  if (date) {
+    conditions.push(eq(shiftSignIns.signInDate, date));
+  }
+  return await db().select().from(shiftSignIns).where(and(...conditions)).orderBy(desc(shiftSignIns.createdAt));
 }
 
 export async function createShiftSignIn(data: InsertShiftSignIn): Promise<ShiftSignIn> {

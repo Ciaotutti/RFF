@@ -52,6 +52,7 @@ const shiftSignInBodySchema = z.object({
   role: z.string().min(1).max(100),
   signInTime: z.string().min(1).max(10),
   signedInBy: z.string().min(1).max(200),
+  signInDate: z.string().max(20).optional(),
 });
 
 const shiftSignOutBodySchema = z.object({
@@ -486,7 +487,8 @@ export function registerScorecardRoutes(app: Express): void {
 
   app.get("/api/markets/:marketId/shift-sign-ins", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
     try {
-      const signIns = await storage.getShiftSignInsByMarketId(req.params.marketId);
+      const date = typeof req.query.date === "string" ? req.query.date : undefined;
+      const signIns = await storage.getShiftSignInsByMarketId(req.params.marketId, date);
       res.json(signIns);
     } catch (error) {
       console.error("Error fetching shift sign-ins:", error);
@@ -502,6 +504,7 @@ export function registerScorecardRoutes(app: Express): void {
         role: req.body.role,
         signInTime: req.body.signInTime,
         signedInBy: req.body.signedInBy,
+        ...(req.body.signInDate ? { signInDate: req.body.signInDate } : {}),
       });
       io.to("staff").emit("shift:created", { marketId: req.params.marketId });
       res.status(201).json(signIn);

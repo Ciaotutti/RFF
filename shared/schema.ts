@@ -1564,6 +1564,7 @@ export const shiftSignIns = pgTable("shift_sign_ins", {
   signInTime: text("sign_in_time").notNull(),
   signOutTime: text("sign_out_time"),
   signedInBy: text("signed_in_by").notNull(),
+  signInDate: text("sign_in_date").notNull().default(sql`CURRENT_DATE`),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (table) => [
   index("shift_sign_ins_market_id_idx").on(table.marketId),
@@ -1574,6 +1575,7 @@ export const insertShiftSignInSchema = createInsertSchema(shiftSignIns, {
   role: z.string().min(1).max(100),
   signInTime: z.string().min(1).max(10),
   signedInBy: z.string().max(200),
+  signInDate: z.string().max(20).optional(),
 }).omit({
   id: true,
   signOutTime: true,

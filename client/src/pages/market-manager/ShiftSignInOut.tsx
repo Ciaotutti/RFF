@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useParams } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import MarketManagerLayout from "@/components/MarketManagerLayout";
@@ -24,9 +24,11 @@ import {
   Pencil,
   Check,
   X,
+  Eye,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { ShiftSignIn } from "@shared/schema";
+import { format, parseISO, eachDayOfInterval, isSameDay } from "date-fns";
+import type { ShiftSignIn, Market } from "@shared/schema";
 
 const ROLE_OPTIONS = [
   "Market Manager",
@@ -88,9 +90,60 @@ export default function ShiftSignInOutPage() {
   const [editingNameId, setEditingNameId] = useState<string | null>(null);
   const [editingNameValue, setEditingNameValue] = useState("");
 
+  const [selectedDay, setSelectedDay] = useState<string>("");
+  const [selectedDayInitialized, setSelectedDayInitialized] = useState(false);
+
+  const { data: market } = useQuery<Market>({
+    queryKey: [`/api/markets/${marketId}`],
+    queryFn: async () => {
+      const res = await fetch(`/api/markets/${marketId}`);
+      if (!res.ok) throw new Error("Failed to fetch market");
+      return res.json();
+    },
+  });
+
+  useEffect(() => {
+    if (market?.date && !selectedDayInitialized) {
+      const today = new Date().toISOString().split("T")[0];
+      const startDate = market.date;
+      const endDate = market.endDate || market.date;
+      if (today >= startDate && today <= endDate) {
+        setSelectedDay(today);
+      } else {
+        setSelectedDay(startDate);
+      }
+      setSelectedDayInitialized(true);
+    }
+  }, [market, selectedDayInitialized]);
+
+  const marketDays = useMemo(() => {
+    if (!market?.date) return [];
+    const startDate = parseISO(market.date);
+    const endDate = market.endDate ? parseISO(market.endDate) : startDate;
+    if (isSameDay(startDate, endDate)) return [];
+    return eachDayOfInterval({ start: startDate, end: endDate });
+  }, [market]);
+
+  const isMultiDay = marketDays.length > 1;
+
+  const isCurrentDay = useMemo(() => {
+    if (!selectedDay) return false;
+    const today = new Date().toISOString().split("T")[0];
+    return selectedDay === today;
+  }, [selectedDay]);
+
+  const queryUrl = isMultiDay && selectedDay
+    ? `/api/markets/${marketId}/shift-sign-ins?date=${selectedDay}`
+    : `/api/markets/${marketId}/shift-sign-ins`;
+
   const { data: signIns = [], isLoading } = useQuery<ShiftSignIn[]>({
-    queryKey: [`/api/markets/${marketId}/shift-sign-ins`],
-    enabled: !!marketId,
+    queryKey: [`/api/markets/${marketId}/shift-sign-ins`, selectedDay],
+    queryFn: async () => {
+      const res = await fetch(queryUrl);
+      if (!res.ok) throw new Error("Failed to fetch shift sign-ins");
+      return res.json();
+    },
+    enabled: !!marketId && selectedDayInitialized && (!!selectedDay || !isMultiDay),
   });
 
   const currentlySignedIn = signIns.filter((s) => !s.signOutTime);
@@ -114,6 +167,14 @@ export default function ShiftSignInOutPage() {
     ? `${Math.floor(totalHoursAll / 60)}h ${totalHoursAll % 60}m`
     : "0h";
 
+  const isReadOnly = isMultiDay && !isCurrentDay && !!selectedDay;
+
+  useEffect(() => {
+    if (isReadOnly && showAddForm) {
+      setShowAddForm(false);
+    }
+  }, [isReadOnly]);
+
   const signInMutation = useMutation({
     mutationFn: async (data: { personName: string; role: string; signInTime: string }) => {
       const res = await apiRequest("POST", `/api/markets/${marketId}/shift-sign-ins`, {
@@ -121,6 +182,7 @@ export default function ShiftSignInOutPage() {
         role: data.role,
         signInTime: data.signInTime,
         signedInBy: user?.name || "Unknown",
+        ...(isMultiDay && selectedDay ? { signInDate: selectedDay } : {}),
       });
       return res.json();
     },
@@ -268,6 +330,39 @@ export default function ShiftSignInOutPage() {
           </p>
         </div>
 
+        {isMultiDay && (
+          <div className="flex gap-2 overflow-x-auto pb-1" data-testid="day-selector">
+            {marketDays.map((day, idx) => {
+              const dayStr = format(day, "yyyy-MM-dd");
+              const isSelected = selectedDay === dayStr;
+              return (
+                <button
+                  key={dayStr}
+                  onClick={() => setSelectedDay(dayStr)}
+                  className={`flex-shrink-0 px-4 py-2 rounded-lg text-sm font-medium transition-colors border ${
+                    isSelected
+                      ? "bg-primary text-primary-foreground border-primary"
+                      : "bg-background text-muted-foreground border-border hover:bg-accent"
+                  }`}
+                  data-testid={`button-day-${idx + 1}`}
+                >
+                  <div>Day {idx + 1}</div>
+                  <div className="text-xs opacity-80">{format(day, "EEE d MMM")}</div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {isReadOnly && (
+          <div className="flex items-center gap-3 p-3 rounded-lg bg-amber-50 border border-amber-200" data-testid="banner-readonly">
+            <Eye className="h-5 w-5 text-amber-600 shrink-0" />
+            <p className="text-sm text-amber-700 font-medium">
+              You are viewing {selectedDay < new Date().toISOString().split("T")[0] ? "a past" : "an upcoming"} day — sign-in and sign-out actions are disabled
+            </p>
+          </div>
+        )}
+
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -301,7 +396,7 @@ export default function ShiftSignInOutPage() {
                   <Button
                     variant="destructive"
                     onClick={handleSelfSignOut}
-                    disabled={signOutMutation.isPending}
+                    disabled={signOutMutation.isPending || isReadOnly}
                     data-testid="button-self-sign-out"
                   >
                     {signOutMutation.isPending ? (
@@ -332,7 +427,7 @@ export default function ShiftSignInOutPage() {
                   </div>
                   <Button
                     onClick={handleSelfSignIn}
-                    disabled={signInMutation.isPending}
+                    disabled={signInMutation.isPending || isReadOnly}
                     data-testid="button-self-sign-in"
                   >
                     {signInMutation.isPending ? (
@@ -360,6 +455,7 @@ export default function ShiftSignInOutPage() {
                 setShowAddForm(!showAddForm);
                 setNewPersonSignInTime(getCurrentTime());
               }}
+              disabled={isReadOnly}
               data-testid="button-add-person"
             >
               <UserPlus className="h-4 w-4 mr-2" />
@@ -411,7 +507,7 @@ export default function ShiftSignInOutPage() {
                   <Button
                     size="sm"
                     onClick={handleAddPerson}
-                    disabled={signInMutation.isPending}
+                    disabled={signInMutation.isPending || isReadOnly}
                     data-testid="button-confirm-add"
                   >
                     {signInMutation.isPending ? (
@@ -533,7 +629,7 @@ export default function ShiftSignInOutPage() {
                           variant="outline"
                           className="text-red-600 hover:text-red-700 hover:bg-red-50"
                           onClick={() => handleSignOut(entry.id)}
-                          disabled={signOutMutation.isPending}
+                          disabled={signOutMutation.isPending || isReadOnly}
                           data-testid={`button-sign-out-${entry.id}`}
                         >
                           <LogOut className="h-4 w-4 mr-1" />
