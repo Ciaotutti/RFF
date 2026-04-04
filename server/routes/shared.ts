@@ -111,3 +111,23 @@ export const upload = multer({
     cb(null, true);
   }
 });
+
+const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/jpg'];
+
+export const photoUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 10 * 1024 * 1024,
+  },
+  fileFilter: (_req, file, cb) => {
+    const allowedExtensions = ['.jpg', '.jpeg', '.png'];
+    const ext = path.extname(file.originalname).toLowerCase();
+    if (!allowedExtensions.includes(ext)) {
+      return cb(new Error('Invalid file type. Only JPG and PNG images allowed.'));
+    }
+    if (!IMAGE_MIME_TYPES.includes(file.mimetype)) {
+      return cb(new Error('Invalid file MIME type. Only image files are allowed.'));
+    }
+    cb(null, true);
+  }
+});

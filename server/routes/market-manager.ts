@@ -12,7 +12,9 @@ import {
   type InsertEquipment,
 } from "@shared/schema";
 import { sanitizeObject, validateParams, idParamsSchema, marketIdParamsSchema, marketIdAndTypeParamsSchema, marketIdAndIdParamsSchema, categoryIdParamsSchema, categoryIdAndIdParamsSchema } from "../validation";
-import { paginationSchema } from "./shared";
+import { paginationSchema, photoUpload } from "./shared";
+import { uploadBuffer, deleteObject } from "../objectStorage";
+import { uploadLimiter } from "../rateLimit";
 
 function getTodayDateString(): string {
   return new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
@@ -88,11 +90,25 @@ export function registerMarketManagerRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/markets/:marketId/diary", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
+  app.post("/api/markets/:marketId/diary", requireStaff, validateParams(marketIdParamsSchema), uploadLimiter, photoUpload.single('photo'), async (req, res) => {
     try {
+      let photoUrl: string | null = null;
+      if (req.file) {
+        photoUrl = await uploadBuffer(req.file.buffer, req.file.originalname, req.file.mimetype);
+      }
+      const body = { ...req.body };
+      delete body.photoUrl;
+      if (body.resolved !== undefined) {
+        if (body.resolved === 'true') body.resolved = true;
+        else if (body.resolved === 'false') body.resolved = false;
+        else if (body.resolved === '' || body.resolved === 'null') body.resolved = null;
+      }
+      if (body.severity === '') body.severity = null;
+      if (body.location === '') body.location = null;
       const validatedData = insertSiteDiaryEntrySchema.parse({
-        ...req.body,
-        marketId: req.params.marketId
+        ...body,
+        marketId: req.params.marketId,
+        photoUrl,
       });
       const entry = await storage.createDiaryEntry(validatedData);
       io.to("staff").emit("diary:created", { marketId: req.params.marketId });
@@ -103,9 +119,36 @@ export function registerMarketManagerRoutes(app: Express): void {
     }
   });
 
-  app.put("/api/markets/:marketId/diary/:id", requireStaff, validateParams(marketIdAndIdParamsSchema), async (req, res) => {
+  app.put("/api/markets/:marketId/diary/:id", requireStaff, validateParams(marketIdAndIdParamsSchema), uploadLimiter, photoUpload.single('photo'), async (req, res) => {
     try {
-      const validatedData = sanitizeObject(insertSiteDiaryEntrySchema.partial().parse(req.body));
+      const existing = await storage.getDiaryEntryById(req.params.id, req.params.marketId);
+      if (!existing) {
+        return res.status(404).json({ error: "Diary entry not found" });
+      }
+      let photoUrl: string | null | undefined = undefined;
+      if (req.file) {
+        photoUrl = await uploadBuffer(req.file.buffer, req.file.originalname, req.file.mimetype);
+        if (existing.photoUrl?.startsWith('/objects/')) {
+          await deleteObject(existing.photoUrl).catch(() => {});
+        }
+      } else if (req.body.removePhoto === 'true') {
+        if (existing.photoUrl?.startsWith('/objects/')) {
+          await deleteObject(existing.photoUrl).catch(() => {});
+        }
+        photoUrl = null;
+      }
+      const bodyData = { ...req.body };
+      delete bodyData.removePhoto;
+      delete bodyData.photoUrl;
+      if (bodyData.resolved !== undefined) {
+        if (bodyData.resolved === 'true') bodyData.resolved = true;
+        else if (bodyData.resolved === 'false') bodyData.resolved = false;
+        else if (bodyData.resolved === '' || bodyData.resolved === 'null') bodyData.resolved = null;
+      }
+      if (bodyData.severity === '') bodyData.severity = null;
+      if (bodyData.location === '') bodyData.location = null;
+      const parsed = insertSiteDiaryEntrySchema.partial().parse(bodyData);
+      const validatedData = sanitizeObject({ ...parsed, ...(photoUrl !== undefined ? { photoUrl } : {}) });
       const entry = await storage.updateDiaryEntry(req.params.id, req.params.marketId, validatedData);
       if (!entry) {
         return res.status(404).json({ error: "Diary entry not found" });
@@ -121,6 +164,10 @@ export function registerMarketManagerRoutes(app: Express): void {
 
   app.delete("/api/markets/:marketId/diary/:id", requireStaff, validateParams(marketIdAndIdParamsSchema), async (req, res) => {
     try {
+      const existing = await storage.getDiaryEntryById(req.params.id, req.params.marketId);
+      if (existing?.photoUrl?.startsWith('/objects/')) {
+        await deleteObject(existing.photoUrl).catch(() => {});
+      }
       const deleted = await storage.deleteDiaryEntry(req.params.id, req.params.marketId);
       if (!deleted) {
         return res.status(404).json({ error: "Diary entry not found" });

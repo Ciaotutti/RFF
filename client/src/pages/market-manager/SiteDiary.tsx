@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useParams } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import MarketManagerLayout from "@/components/MarketManagerLayout";
@@ -23,7 +23,9 @@ import {
   Cloud,
   Users,
   Wrench,
-  X
+  X,
+  Camera,
+  ZoomIn,
 } from "lucide-react";
 import {
   Dialog,
@@ -62,6 +64,7 @@ interface DiaryEntryPayload {
   severity?: string | null;
   location?: string | null;
   resolved?: boolean | null;
+  photoUrl?: string | null;
 }
 
 const categoryConfig: Record<DiaryCategory, { icon: typeof Info; color: string; label: string }> = {
@@ -93,6 +96,14 @@ export default function SiteDiary() {
   const [categoryFilter, setCategoryFilter] = useState<DiaryCategory | null>(null);
   const [priorityFilter, setPriorityFilter] = useState<DiaryPriority | null>(null);
   const [editingEntry, setEditingEntry] = useState<SiteDiaryEntry | null>(null);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [editPhotoFile, setEditPhotoFile] = useState<File | null>(null);
+  const [editPhotoPreview, setEditPhotoPreview] = useState<string | null>(null);
+  const [removeExistingPhoto, setRemoveExistingPhoto] = useState(false);
+  const [fullSizePhoto, setFullSizePhoto] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const editPhotoInputRef = useRef<HTMLInputElement>(null);
 
   const [newEntry, setNewEntry] = useState({
     title: "",
@@ -122,8 +133,27 @@ export default function SiteDiary() {
   });
 
   const createMutation = useMutation({
-    mutationFn: async (data: DiaryEntryPayload) => {
-      const res = await apiRequest("POST", `/api/markets/${marketId}/diary`, data);
+    mutationFn: async ({ data, photo }: { data: DiaryEntryPayload; photo: File | null }) => {
+      const formData = new FormData();
+      Object.entries(data).forEach(([key, value]) => {
+        if (value === null) {
+          formData.append(key, '');
+        } else if (value !== undefined) {
+          formData.append(key, String(value));
+        }
+      });
+      if (photo) {
+        formData.append('photo', photo);
+      }
+      const res = await fetch(`/api/markets/${marketId}/diary`, {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: 'Failed to create entry' }));
+        throw new Error(err.error || 'Failed to create entry');
+      }
       return res.json();
     },
     onSuccess: () => {
@@ -131,15 +161,40 @@ export default function SiteDiary() {
       toast({ title: "Entry Added", description: "Your diary entry has been saved" });
       setDialogOpen(false);
       setNewEntry({ title: "", content: "", category: "general", priority: "medium", severity: "low", location: "", resolved: false });
+      if (photoPreview) URL.revokeObjectURL(photoPreview);
+      setPhotoFile(null);
+      setPhotoPreview(null);
     },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to save diary entry", variant: "destructive" });
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
     },
   });
 
   const updateMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: string; data: Partial<DiaryEntryPayload> }) => {
-      const res = await apiRequest("PUT", `/api/markets/${marketId}/diary/${id}`, data);
+    mutationFn: async ({ id, data, photo, removePhoto }: { id: string; data: Partial<DiaryEntryPayload>; photo?: File | null; removePhoto?: boolean }) => {
+      const formData = new FormData();
+      Object.entries(data).forEach(([key, value]) => {
+        if (value === null) {
+          formData.append(key, '');
+        } else if (value !== undefined) {
+          formData.append(key, String(value));
+        }
+      });
+      if (photo) {
+        formData.append('photo', photo);
+      }
+      if (removePhoto) {
+        formData.append('removePhoto', 'true');
+      }
+      const res = await fetch(`/api/markets/${marketId}/diary/${id}`, {
+        method: 'PUT',
+        body: formData,
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: 'Failed to update entry' }));
+        throw new Error(err.error || 'Failed to update entry');
+      }
       return res.json();
     },
     onSuccess: () => {
@@ -147,9 +202,13 @@ export default function SiteDiary() {
       toast({ title: "Entry Updated", description: "Your diary entry has been updated" });
       setEditDialogOpen(false);
       setEditingEntry(null);
+      if (editPhotoPreview) URL.revokeObjectURL(editPhotoPreview);
+      setEditPhotoFile(null);
+      setEditPhotoPreview(null);
+      setRemoveExistingPhoto(false);
     },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to update diary entry", variant: "destructive" });
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
     },
   });
 
@@ -166,6 +225,22 @@ export default function SiteDiary() {
     },
   });
 
+  const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>, mode: 'create' | 'edit') => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    if (mode === 'create') {
+      if (photoPreview) URL.revokeObjectURL(photoPreview);
+      setPhotoFile(file);
+      setPhotoPreview(url);
+    } else {
+      if (editPhotoPreview) URL.revokeObjectURL(editPhotoPreview);
+      setEditPhotoFile(file);
+      setEditPhotoPreview(url);
+      setRemoveExistingPhoto(false);
+    }
+  };
+
   const handleAddEntry = () => {
     if (newEntry.title && newEntry.content) {
       const data: DiaryEntryPayload = {
@@ -180,7 +255,7 @@ export default function SiteDiary() {
         data.location = newEntry.location || null;
         data.resolved = newEntry.resolved;
       }
-      createMutation.mutate(data);
+      createMutation.mutate({ data, photo: newEntry.category === "incident" ? photoFile : null });
     }
   };
 
@@ -195,6 +270,9 @@ export default function SiteDiary() {
       location: entry.location || "",
       resolved: entry.resolved || false,
     });
+    setEditPhotoFile(null);
+    setEditPhotoPreview(null);
+    setRemoveExistingPhoto(false);
     setEditDialogOpen(true);
   };
 
@@ -218,6 +296,8 @@ export default function SiteDiary() {
       updateMutation.mutate({
         id: editingEntry.id,
         data,
+        photo: editForm.category === "incident" ? editPhotoFile : null,
+        removePhoto: editForm.category === "incident" ? removeExistingPhoto : true,
       });
     }
   };
@@ -352,6 +432,42 @@ export default function SiteDiary() {
                         data-testid="input-entry-location"
                       />
                     </div>
+                    <div>
+                      <p className="text-sm text-red-700 mb-2">Photo (optional)</p>
+                      <input
+                        ref={photoInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/jpg"
+                        className="hidden"
+                        onChange={(e) => handlePhotoSelect(e, 'create')}
+                        data-testid="input-entry-photo"
+                      />
+                      {photoPreview ? (
+                        <div className="relative inline-block">
+                          <img src={photoPreview} alt="Preview" className="h-24 w-24 object-cover rounded-lg border" data-testid="img-entry-photo-preview" />
+                          <button
+                            type="button"
+                            className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-0.5"
+                            onClick={() => { setPhotoFile(null); setPhotoPreview(null); if (photoInputRef.current) photoInputRef.current.value = ''; }}
+                            data-testid="button-remove-entry-photo"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="gap-2"
+                          onClick={() => photoInputRef.current?.click()}
+                          data-testid="button-add-entry-photo"
+                        >
+                          <Camera className="h-4 w-4" />
+                          Add Photo
+                        </Button>
+                      )}
+                    </div>
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input
                         type="checkbox"
@@ -449,6 +565,54 @@ export default function SiteDiary() {
                       onChange={(e) => setEditForm({ ...editForm, location: e.target.value })}
                       data-testid="input-edit-location"
                     />
+                  </div>
+                  <div>
+                    <p className="text-sm text-red-700 mb-2">Photo (optional)</p>
+                    <input
+                      ref={editPhotoInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/jpg"
+                      className="hidden"
+                      onChange={(e) => handlePhotoSelect(e, 'edit')}
+                      data-testid="input-edit-photo"
+                    />
+                    {editPhotoPreview ? (
+                      <div className="relative inline-block">
+                        <img src={editPhotoPreview} alt="Preview" className="h-24 w-24 object-cover rounded-lg border" data-testid="img-edit-photo-preview" />
+                        <button
+                          type="button"
+                          className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-0.5"
+                          onClick={() => { setEditPhotoFile(null); setEditPhotoPreview(null); if (editPhotoInputRef.current) editPhotoInputRef.current.value = ''; }}
+                          data-testid="button-remove-edit-photo"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ) : editingEntry?.photoUrl && !removeExistingPhoto ? (
+                      <div className="relative inline-block">
+                        <img src={editingEntry.photoUrl} alt="Current" className="h-24 w-24 object-cover rounded-lg border" data-testid="img-edit-existing-photo" />
+                        <button
+                          type="button"
+                          className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-0.5"
+                          onClick={() => setRemoveExistingPhoto(true)}
+                          data-testid="button-remove-existing-photo"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="gap-2"
+                        onClick={() => editPhotoInputRef.current?.click()}
+                        data-testid="button-add-edit-photo"
+                      >
+                        <Camera className="h-4 w-4" />
+                        {editingEntry?.photoUrl ? "Replace Photo" : "Add Photo"}
+                      </Button>
+                    )}
                   </div>
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
@@ -702,6 +866,21 @@ export default function SiteDiary() {
                               {entry.category === "incident" && entry.location && (
                                 <p className="text-xs text-slate-500 mt-1">Location: {entry.location}</p>
                               )}
+                              {entry.category === "incident" && entry.photoUrl && (
+                                <div className="mt-2">
+                                  <button
+                                    type="button"
+                                    className="relative group rounded-lg overflow-hidden border border-slate-200 inline-block"
+                                    onClick={() => setFullSizePhoto(entry.photoUrl!)}
+                                    data-testid={`img-thumbnail-${entry.id}`}
+                                  >
+                                    <img src={entry.photoUrl} alt="Incident photo" className="h-20 w-20 object-cover" />
+                                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center">
+                                      <ZoomIn className="h-5 w-5 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                                    </div>
+                                  </button>
+                                </div>
+                              )}
                               {entry.author && (
                                 <div className="flex items-center gap-2 mt-3">
                                   <Avatar className="h-6 w-6">
@@ -746,6 +925,22 @@ export default function SiteDiary() {
             </div>
           )}
         </div>
+
+        <Dialog open={!!fullSizePhoto} onOpenChange={() => setFullSizePhoto(null)}>
+          <DialogContent className="sm:max-w-2xl p-2">
+            <DialogHeader>
+              <DialogTitle className="sr-only">Incident Photo</DialogTitle>
+            </DialogHeader>
+            {fullSizePhoto && (
+              <img
+                src={fullSizePhoto}
+                alt="Incident photo full size"
+                className="w-full h-auto rounded-lg"
+                data-testid="img-fullsize-photo"
+              />
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     </MarketManagerLayout>
   );

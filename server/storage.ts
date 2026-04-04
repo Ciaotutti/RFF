@@ -312,6 +312,7 @@ export interface IStorage {
   updateShiftSignInName(id: string, marketId: string, personName: string): Promise<ShiftSignIn | undefined>;
 
   // Site diary entry operations
+  getDiaryEntryById(id: string, marketId: string): Promise<SiteDiaryEntry | undefined>;
   getDiaryEntriesByMarketId(marketId: string, date?: string): Promise<SiteDiaryEntry[]>;
   createDiaryEntry(entry: InsertSiteDiaryEntry): Promise<SiteDiaryEntry>;
   updateDiaryEntry(id: string, marketId: string, entry: Partial<InsertSiteDiaryEntry>): Promise<SiteDiaryEntry | undefined>;
@@ -637,6 +638,7 @@ export class DatabaseStorage implements IStorage {
   updateShiftSignInName = operationsStorage.updateShiftSignInName;
 
   // Site diary entry operations
+  getDiaryEntryById = operationsStorage.getDiaryEntryById;
   getDiaryEntriesByMarketId = operationsStorage.getDiaryEntriesByMarketId;
   createDiaryEntry = operationsStorage.createDiaryEntry;
   updateDiaryEntry = operationsStorage.updateDiaryEntry;

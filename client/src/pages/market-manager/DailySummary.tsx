@@ -961,7 +961,7 @@ export default function DailySummaryPage() {
                   {incidents.map((incident) => (
                     <div key={incident.id} className="p-4 rounded-lg border bg-card">
                       <div className="flex items-start justify-between gap-4">
-                        <div>
+                        <div className="flex-1">
                           <div className="flex items-center gap-2">
                             {incident.severity && (
                               <Badge variant="outline" className={cn(
@@ -976,6 +976,13 @@ export default function DailySummaryPage() {
                           <p className="mt-2 text-sm">{incident.content}</p>
                           {incident.location && (
                             <p className="mt-1 text-xs text-muted-foreground">Location: {incident.location}</p>
+                          )}
+                          {incident.photoUrl && (
+                            <div className="mt-2">
+                              <a href={incident.photoUrl} target="_blank" rel="noopener noreferrer" data-testid={`summary-incident-photo-${incident.id}`}>
+                                <img src={incident.photoUrl} alt="Incident photo" className="h-24 w-auto rounded-lg border object-cover hover:opacity-90 transition-opacity" />
+                              </a>
+                            </div>
                           )}
                         </div>
                         {incident.resolved !== null && (

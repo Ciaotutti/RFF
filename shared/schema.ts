@@ -879,6 +879,7 @@ export const siteDiaryEntries = pgTable("site_diary_entries", {
   location: text("location"),
   resolved: boolean("resolved"),
   resolvedAt: timestamp("resolved_at"),
+  photoUrl: text("photo_url"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (table) => [
   index("site_diary_entries_market_id_idx").on(table.marketId),
@@ -893,6 +894,7 @@ export const insertSiteDiaryEntrySchema = createInsertSchema(siteDiaryEntries, {
   severity: z.string().max(50).optional().nullable(),
   location: z.string().max(500).optional().nullable(),
   resolved: z.boolean().optional().nullable(),
+  photoUrl: z.string().max(2000).optional().nullable(),
 }).omit({
   id: true,
   createdAt: true,

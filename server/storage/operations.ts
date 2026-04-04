@@ -77,6 +77,11 @@ export async function getAllCheckIns(limit?: number, offset?: number): Promise<T
   return await base;
 }
 
+export async function getDiaryEntryById(id: string, marketId: string): Promise<SiteDiaryEntry | undefined> {
+  const [entry] = await db().select().from(siteDiaryEntries).where(and(eq(siteDiaryEntries.id, id), eq(siteDiaryEntries.marketId, marketId)));
+  return entry || undefined;
+}
+
 export async function getDiaryEntriesByMarketId(marketId: string, date?: string): Promise<SiteDiaryEntry[]> {
   const conditions = [eq(siteDiaryEntries.marketId, marketId)];
   if (date) {
