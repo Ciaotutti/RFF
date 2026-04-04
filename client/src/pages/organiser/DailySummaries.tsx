@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
-import type { SiteDiaryEntry, MarketChecklist, Trader, TraderCheckIn, TraderCheck } from "@shared/schema";
+import type { SiteDiaryEntry, MarketChecklist, Trader, TraderCheckIn, TraderCheck, ShiftSignIn, BombCheck } from "@shared/schema";
 
 interface DailySummaryWithMarket {
   id: string;
@@ -56,6 +56,12 @@ interface MarketSummaryData {
   incidents: SiteDiaryEntry[];
   diaryEntries: SiteDiaryEntry[];
   checklists: MarketChecklist[];
+  shiftSignIns: ShiftSignIn[];
+  bombChecks: BombCheck[];
+  existingSummary?: {
+    weatherConditions?: string | null;
+    temperature?: string | null;
+  } | null;
 }
 
 function safeParse(json: string | null): string[] {
@@ -380,9 +386,16 @@ function TraderChecksSection({ marketId }: { marketId: string }) {
     ? traders.find(t => t.id === selectedTraderId)
     : null;
 
-  const checkItems: CheckItemData[] = selectedCheck
-    ? (selectedCheck.checkItems as CheckItemData[]) || []
-    : [];
+  const checkItems: CheckItemData[] = (() => {
+    if (!selectedCheck) return [];
+    const raw = selectedCheck.checkItems;
+    if (!raw) return [];
+    if (typeof raw === "string") {
+      try { return JSON.parse(raw); } catch { return []; }
+    }
+    if (Array.isArray(raw)) return raw as CheckItemData[];
+    return [];
+  })();
 
   const categories = Array.from(new Set(checkItems.map(i => i.category)));
 
@@ -468,7 +481,17 @@ function TraderChecksSection({ marketId }: { marketId: string }) {
                         <p className="text-xs text-muted-foreground">No additional notes recorded.</p>
                       )}
                     </div>
-                  ) : null}
+                  ) : (
+                    <div className="rounded-lg border p-3 bg-emerald-50/50 space-y-2">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                        <p className="text-sm font-medium">Full H&S Check</p>
+                      </div>
+                      {categories.length === 0 && (
+                        <p className="text-xs text-muted-foreground">No checklist items recorded for this check.</p>
+                      )}
+                    </div>
+                  )}
 
                   {categories.map((category) => {
                     const items = checkItems.filter(i => i.category === category);
@@ -734,6 +757,39 @@ async function downloadFullSummaryPDF(summary: DailySummaryWithMarket, fullData?
         checkedInAt: c.checkedInAt,
       }));
 
+  const checkedIn = attendance.length > 0 ? attendance.filter(a => a.status === "checked-in").length : summary.tradersCheckedIn;
+  const noShow = attendance.length > 0 ? attendance.filter(a => a.status === "no-show").length : summary.tradersNoShow;
+  const late = attendance.length > 0 ? attendance.filter(a => a.status === "late").length : 0;
+  const expected = attendance.length || summary.totalTraders;
+  const checkInRate = expected > 0 ? Math.round(((checkedIn + late) / expected) * 100) : 0;
+
+  addSectionHeader("Market Overview");
+  checkPage(35);
+  doc.setFillColor(248, 250, 252);
+  doc.roundedRect(margin, y - 2, contentWidth, 28, 2, 2, "F");
+  const ovBoxWidth = contentWidth / 5;
+  const ovStatsY = y + 6;
+  const ovStats = [
+    { label: "Expected", value: String(expected), color: GREEN },
+    { label: "Checked In", value: String(checkedIn), color: { r: 34, g: 139, b: 34 } },
+    { label: "No-Show", value: String(noShow), color: { r: 220, g: 53, b: 69 } },
+    { label: "Late", value: String(late), color: { r: 180, g: 130, b: 20 } },
+    { label: "Check-in %", value: `${checkInRate}%`, color: GREEN },
+  ];
+  ovStats.forEach((stat, idx) => {
+    const cx = margin + ovBoxWidth * idx + ovBoxWidth / 2;
+    doc.setFontSize(16);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(stat.color.r, stat.color.g, stat.color.b);
+    doc.text(stat.value, cx, ovStatsY, { align: "center" });
+    doc.setFontSize(7);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(GREY.r, GREY.g, GREY.b);
+    doc.text(stat.label, cx, ovStatsY + 8, { align: "center" });
+  });
+  y += 32;
+  addGoldDivider();
+
   addSectionHeader("Trader Attendance");
   if (attendance.length > 0) {
     const colWidths = [contentWidth * 0.4, contentWidth * 0.15, contentWidth * 0.25, contentWidth * 0.2];
@@ -917,6 +973,58 @@ async function downloadFullSummaryPDF(summary: DailySummaryWithMarket, fullData?
       y += 5;
     }
     y += 3;
+    addGoldDivider();
+  }
+
+  const shiftSignIns = fullData?.shiftSignIns || [];
+  if (shiftSignIns.length > 0) {
+    addSectionHeader("Staff & Security Sign In/Out");
+    const sColWidths = [contentWidth * 0.3, contentWidth * 0.25, contentWidth * 0.22, contentWidth * 0.23];
+    const sColX = [margin, margin + sColWidths[0], margin + sColWidths[0] + sColWidths[1], margin + sColWidths[0] + sColWidths[1] + sColWidths[2]];
+
+    checkPage(15);
+    doc.setFillColor(GREEN.r, GREEN.g, GREEN.b);
+    doc.rect(margin, y - 4, contentWidth, 7, "F");
+    doc.setFontSize(7.5);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(WHITE.r, WHITE.g, WHITE.b);
+    doc.text("Name", sColX[0] + 3, y);
+    doc.text("Role", sColX[1] + 3, y);
+    doc.text("Signed In", sColX[2] + 3, y);
+    doc.text("Signed Out", sColX[3] + 3, y);
+    y += 6;
+
+    shiftSignIns.forEach((entry, idx) => {
+      checkPage(8);
+      if (idx % 2 === 0) {
+        doc.setFillColor(248, 250, 248);
+        doc.rect(margin, y - 4, contentWidth, 7, "F");
+      }
+      doc.setFontSize(8);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(CHARCOAL.r, CHARCOAL.g, CHARCOAL.b);
+      doc.text((entry.personName || "").substring(0, 25), sColX[0] + 3, y);
+      doc.text((entry.role || "").substring(0, 20), sColX[1] + 3, y);
+      doc.setTextColor(GREY.r, GREY.g, GREY.b);
+      doc.text(entry.signInTime || "-", sColX[2] + 3, y);
+      doc.text(entry.signOutTime || "-", sColX[3] + 3, y);
+      y += 7;
+    });
+    y += 2;
+    addGoldDivider();
+  }
+
+  const weatherTemp = summary.temperature || fullData?.existingSummary?.temperature || "";
+  const weatherCond = summary.weatherConditions || fullData?.existingSummary?.weatherConditions || "";
+  if (weatherTemp || weatherCond) {
+    addSectionHeader("Weather Conditions");
+    const weatherText = [weatherTemp, weatherCond].filter(Boolean).join(", ");
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(CHARCOAL.r, CHARCOAL.g, CHARCOAL.b);
+    doc.text(weatherText, margin + 4, y);
+    y += lineHeight + 2;
+    addGoldDivider();
   }
 
   addFooter();
@@ -970,31 +1078,31 @@ function SummaryRow({ summary }: { summary: DailySummaryWithMarket }) {
 
   return (
     <div className="py-3" data-testid={`card-summary-${summary.id}`}>
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3">
+        <div className="flex items-center justify-center h-9 w-9 rounded-lg bg-muted/60 shrink-0">
           <Calendar className="h-4 w-4 text-muted-foreground" />
-          <div>
-            <p className="font-medium text-sm">{dateStr}</p>
-            <div className="flex items-center gap-3 text-xs text-muted-foreground mt-0.5">
-              {summary.submittedBy && <span>By {summary.submittedBy}</span>}
-              <span className="flex items-center gap-1">
-                <Users className="h-3 w-3" />
-                {summary.totalTraders} traders
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="font-medium text-sm leading-tight">{dateStr}</p>
+          <div className="flex items-center gap-3 text-xs text-muted-foreground mt-0.5">
+            {summary.submittedBy && <span>By {summary.submittedBy}</span>}
+            <span className="flex items-center gap-1">
+              <Users className="h-3 w-3" />
+              {summary.totalTraders} traders
+            </span>
+            {summary.incidentCount > 0 && (
+              <span className="flex items-center gap-1 text-amber-600">
+                <AlertTriangle className="h-3 w-3" />
+                {summary.incidentCount} incident{summary.incidentCount !== 1 ? "s" : ""}
               </span>
-              {summary.incidentCount > 0 && (
-                <span className="flex items-center gap-1 text-amber-600">
-                  <AlertTriangle className="h-3 w-3" />
-                  {summary.incidentCount} incident{summary.incidentCount !== 1 ? "s" : ""}
-                </span>
-              )}
-            </div>
+            )}
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 shrink-0">
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
-            className="gap-1.5 text-xs"
+            className="gap-1.5 text-xs h-8 px-2.5"
             onClick={handleDownload}
             disabled={isDownloading}
             data-testid={`button-download-${summary.id}`}
@@ -1007,9 +1115,9 @@ function SummaryRow({ summary }: { summary: DailySummaryWithMarket }) {
             PDF
           </Button>
           <Button
-            variant={isExpanded ? "secondary" : "outline"}
+            variant={isExpanded ? "secondary" : "ghost"}
             size="sm"
-            className="gap-1.5 text-xs"
+            className="gap-1.5 text-xs h-8 px-2.5"
             onClick={() => setIsExpanded(!isExpanded)}
             data-testid={`button-view-${summary.id}`}
           >
