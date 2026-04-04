@@ -1,6 +1,7 @@
 import {
   traderCheckIns, siteDiaryEntries, marketPhotos, marketChecklists, dailySummaries,
   markets, bombChecks, shiftSignIns, equipment, gearRequests, staffMembers,
+  traderMarketInvitations,
   type TraderCheckIn, type InsertTraderCheckIn,
   type SiteDiaryEntry, type InsertSiteDiaryEntry,
   type MarketPhoto, type InsertMarketPhoto,
@@ -75,6 +76,66 @@ export async function getAllCheckIns(limit?: number, offset?: number): Promise<T
   if (limit !== undefined) return await base.limit(limit);
   if (offset !== undefined) return await base.offset(offset);
   return await base;
+}
+
+function getDatesBetween(startDate: string, endDate: string): string[] {
+  const dates: string[] = [];
+  const current = new Date(startDate + "T00:00:00Z");
+  const end = new Date(endDate + "T00:00:00Z");
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  while (current <= end) {
+    if (current <= today) {
+      dates.push(current.toISOString().split("T")[0]);
+    }
+    current.setUTCDate(current.getUTCDate() + 1);
+  }
+  return dates;
+}
+
+export async function ensureExpectedCheckInsForTrader(traderId: string): Promise<void> {
+  const invitations = await db()
+    .select()
+    .from(traderMarketInvitations)
+    .where(
+      and(
+        eq(traderMarketInvitations.traderId, traderId),
+        eq(traderMarketInvitations.status, "accepted")
+      )
+    );
+
+  if (invitations.length === 0) return;
+
+  const marketIds = invitations.map(inv => inv.marketId);
+  const traderMarkets = await db()
+    .select()
+    .from(markets)
+    .where(
+      and(
+        inArray(markets.id, marketIds),
+        inArray(markets.status, ["upcoming", "live"])
+      )
+    );
+
+  for (const market of traderMarkets) {
+    const startDate = market.date;
+    const endDate = market.endDate || market.date;
+    const tradingDates = getDatesBetween(startDate, endDate);
+
+    for (const date of tradingDates) {
+      await db()
+        .insert(traderCheckIns)
+        .values({
+          marketId: market.id,
+          traderId,
+          status: "expected",
+          checkInDate: date,
+        })
+        .onConflictDoNothing({
+          target: [traderCheckIns.marketId, traderCheckIns.traderId, traderCheckIns.checkInDate],
+        });
+    }
+  }
 }
 
 export async function getDiaryEntryById(id: string, marketId: string): Promise<SiteDiaryEntry | undefined> {

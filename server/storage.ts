@@ -161,6 +161,7 @@ export interface IStorage {
   getCheckInById(id: string): Promise<TraderCheckIn | undefined>;
   createCheckIn(checkIn: InsertTraderCheckIn): Promise<TraderCheckIn>;
   updateCheckIn(id: string, checkIn: Partial<InsertTraderCheckIn>): Promise<TraderCheckIn | undefined>;
+  ensureExpectedCheckInsForTrader(traderId: string): Promise<void>;
   
   // Organiser notification operations
   getAllOrganiserNotifications(limit?: number, offset?: number): Promise<OrganiserNotification[]>;
@@ -487,6 +488,7 @@ export class DatabaseStorage implements IStorage {
   getCheckInById = operationsStorage.getCheckInById;
   createCheckIn = operationsStorage.createCheckIn;
   updateCheckIn = operationsStorage.updateCheckIn;
+  ensureExpectedCheckInsForTrader = operationsStorage.ensureExpectedCheckInsForTrader;
   getAllCheckIns = operationsStorage.getAllCheckIns;
 
   // Organiser notification operations

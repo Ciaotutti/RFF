@@ -368,6 +368,17 @@ export function registerMarketManagerRoutes(app: Express): void {
         }
       };
 
+      const invitations = await safeQuery(() => storage.getInvitationsByMarketId(marketId), [] as TraderMarketInvitation[], "invitations");
+      const acceptedInvitations = invitations.filter(inv => inv.status === "accepted");
+
+      if (market.status === "upcoming" || market.status === "live") {
+        await Promise.all(
+          acceptedInvitations.map(inv =>
+            safeQuery(() => storage.ensureExpectedCheckInsForTrader(inv.traderId), undefined, `ensure check-ins ${inv.traderId}`)
+          )
+        );
+      }
+
       const [checkIns, diaryEntries, checklists, existingSummary, shiftSignIns, bombChecksList] = await Promise.all([
         safeQuery(() => storage.getCheckInsByMarketId(marketId, effectiveDate), [] as TraderCheckIn[], "check-ins"),
         safeQuery(() => storage.getDiaryEntriesByMarketId(marketId, effectiveDate), [] as SiteDiaryEntry[], "diary entries"),
@@ -397,9 +408,6 @@ export function registerMarketManagerRoutes(app: Express): void {
         );
         marketDays.forEach((d, i) => { d.hasSubmittedSummary = !!daySummaries[i]; });
       }
-
-      const invitations = await safeQuery(() => storage.getInvitationsByMarketId(marketId), [] as TraderMarketInvitation[], "invitations");
-      const acceptedInvitations = invitations.filter(inv => inv.status === "accepted");
 
       const checkInTraderIds = checkIns.map(c => c.traderId);
       const invitedTraderIds = acceptedInvitations.map(inv => inv.traderId);

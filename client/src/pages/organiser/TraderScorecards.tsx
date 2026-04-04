@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
-import type { Trader, ScorecardFeedback, TraderCheckIn, ComplianceDocument } from "@shared/schema";
+import type { Trader } from "@shared/schema";
 
 interface TraderScorecard {
   trader: Trader;
@@ -69,105 +69,18 @@ function MiniStars({ rating }: { rating: number }) {
   );
 }
 
-function isDocumentExpired(expiryDate: string): boolean {
-  const expiry = new Date(expiryDate);
-  return expiry < new Date();
-}
-
 export default function TraderScorecards() {
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<"name" | "score">("score");
 
-  const { data: traders = [], isLoading: tradersLoading } = useQuery<Trader[]>({
-    queryKey: ["/api/traders"],
+  const { data: scorecards = [], isLoading: tradersLoading } = useQuery<TraderScorecard[]>({
+    queryKey: ["/api/scorecard-summaries"],
     queryFn: async () => {
-      const res = await fetch("/api/traders");
-      return res.json();
-    },
-  });
-
-  const { data: allFeedback = [] } = useQuery<ScorecardFeedback[]>({
-    queryKey: ["/api/scorecard-feedback"],
-    queryFn: async () => {
-      const res = await fetch("/api/scorecard-feedback");
-      return res.json();
-    },
-  });
-
-  const { data: allCheckIns = [] } = useQuery<TraderCheckIn[]>({
-    queryKey: ["/api/check-ins/all"],
-    queryFn: async () => {
-      const res = await fetch("/api/check-ins/all");
+      const res = await fetch("/api/scorecard-summaries");
       if (!res.ok) return [];
       return res.json();
     },
   });
-
-  const { data: allDocs = [] } = useQuery<ComplianceDocument[]>({
-    queryKey: ["/api/compliance-documents"],
-    queryFn: async () => {
-      const res = await fetch("/api/compliance-documents");
-      if (!res.ok) return [];
-      return res.json();
-    },
-  });
-
-  const scorecards: TraderScorecard[] = useMemo(() => {
-    return traders
-      .filter(t => t.status === "active")
-      .map(trader => {
-        const traderFeedback = allFeedback.filter(f => f.traderId === trader.id);
-        const traderCheckIns = allCheckIns.filter(c => c.traderId === trader.id);
-        const traderDocs = allDocs.filter(d => d.traderId === trader.id);
-
-        const totalCheckIns = traderCheckIns.length;
-        const onTime = traderCheckIns.filter(c => c.status === "checked-in").length;
-        const late = traderCheckIns.filter(c => c.status === "late").length;
-        const noShow = traderCheckIns.filter(c => c.status === "no-show").length;
-        const attendanceRate = totalCheckIns > 0 ? ((onTime + late * 0.5) / totalCheckIns) * 100 : 0;
-
-        const totalDocs = traderDocs.length;
-        const approvedDocs = traderDocs.filter(d => d.status === "approved").length;
-        const expiredDocs = traderDocs.filter(d => d.expiryDate && isDocumentExpired(d.expiryDate)).length;
-        const complianceRate = totalDocs > 0 ? (approvedDocs / totalDocs) * 100 : 0;
-
-        const feedbackWithAttitude = traderFeedback.filter(f => f.attitudeRating);
-        const feedbackWithPresentation = traderFeedback.filter(f => f.presentationRating);
-        const feedbackWithRules = traderFeedback.filter(f => f.rulesRating);
-        const feedbackWithOverallQuality = traderFeedback.filter(f => f.overallQualityRating);
-        const feedbackWithProduce = traderFeedback.filter(f => f.produceRating);
-        const avgAttitude = feedbackWithAttitude.length > 0 ? feedbackWithAttitude.reduce((s, f) => s + (f.attitudeRating || 0), 0) / feedbackWithAttitude.length : 0;
-        const avgPresentation = feedbackWithPresentation.length > 0 ? feedbackWithPresentation.reduce((s, f) => s + (f.presentationRating || 0), 0) / feedbackWithPresentation.length : 0;
-        const avgRules = feedbackWithRules.length > 0 ? feedbackWithRules.reduce((s, f) => s + (f.rulesRating || 0), 0) / feedbackWithRules.length : 0;
-        const avgOverallQuality = feedbackWithOverallQuality.length > 0 ? feedbackWithOverallQuality.reduce((s, f) => s + (f.overallQualityRating || 0), 0) / feedbackWithOverallQuality.length : 0;
-        const avgProduce = feedbackWithProduce.length > 0 ? feedbackWithProduce.reduce((s, f) => s + (f.produceRating || 0), 0) / feedbackWithProduce.length : 0;
-
-        const scores: number[] = [];
-        if (totalCheckIns > 0) scores.push(attendanceRate / 20);
-        if (totalDocs > 0) scores.push(complianceRate / 20);
-        if (feedbackWithAttitude.length > 0) scores.push(avgAttitude);
-        if (feedbackWithPresentation.length > 0) scores.push(avgPresentation);
-        if (feedbackWithRules.length > 0) scores.push(avgRules);
-        if (feedbackWithOverallQuality.length > 0) scores.push(avgOverallQuality);
-        if (feedbackWithProduce.length > 0) scores.push(avgProduce);
-        const overallScore = scores.length > 0 ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
-
-        return {
-          trader,
-          attendance: { total: totalCheckIns, onTime, late, noShow, rate: Math.round(attendanceRate) },
-          compliance: { total: totalDocs, approved: approvedDocs, expired: expiredDocs, rate: Math.round(complianceRate) },
-          feedback: {
-            count: traderFeedback.length,
-            avgAttitude: Math.round(avgAttitude * 10) / 10,
-            avgPresentation: Math.round(avgPresentation * 10) / 10,
-            avgRules: Math.round(avgRules * 10) / 10,
-            avgOverallQuality: Math.round(avgOverallQuality * 10) / 10,
-            avgProduce: Math.round(avgProduce * 10) / 10,
-          },
-          overallScore: Math.round(overallScore * 10) / 10,
-        };
-      });
-  }, [traders, allFeedback, allCheckIns, allDocs]);
 
   const filteredScorecards = useMemo(() => {
     let filtered = scorecards.filter(s =>

@@ -171,30 +171,23 @@ export function registerScorecardRoutes(app: Express): void {
     try {
       const traderId = req.params.traderId;
 
+      await storage.ensureExpectedCheckInsForTrader(traderId);
       const checkIns = await storage.getCheckInsByTraderId(traderId);
-      const marketGroups = new Map<string, string[]>();
-      for (const c of checkIns) {
-        const groupKey = c.categoryId || c.marketId;
-        if (!marketGroups.has(groupKey)) {
-          marketGroups.set(groupKey, []);
-        }
-        marketGroups.get(groupKey)!.push(c.status);
-      }
-      const totalMarkets = marketGroups.size;
+      const totalDays = checkIns.length;
       let onTime = 0;
       let late = 0;
       let noShow = 0;
-      for (const statuses of marketGroups.values()) {
-        if (statuses.includes("checked-in")) {
+      for (const c of checkIns) {
+        if (c.status === "checked-in") {
           onTime++;
-        } else if (statuses.includes("late")) {
+        } else if (c.status === "late") {
           late++;
-        } else if (statuses.includes("no-show")) {
+        } else if (c.status === "no-show") {
           noShow++;
         }
       }
-      const attendanceRate = totalMarkets > 0 ? ((onTime + late * 0.5) / totalMarkets) * 100 : 0;
-      const punctualityRate = totalMarkets > 0 ? (onTime / totalMarkets) * 100 : 0;
+      const attendanceRate = totalDays > 0 ? ((onTime + late * 0.5) / totalDays) * 100 : 0;
+      const punctualityRate = totalDays > 0 ? (onTime / totalDays) * 100 : 0;
 
       const docs = await storage.getDocumentsByTraderId(traderId);
       const totalDocs = docs.length;
@@ -211,7 +204,7 @@ export function registerScorecardRoutes(app: Express): void {
       const avgProduce = feedbackCount > 0 ? feedback.reduce((sum, f) => sum + (f.produceRating || 0), 0) / feedback.filter(f => f.produceRating).length || 0 : 0;
 
       const scores: number[] = [];
-      if (totalMarkets > 0) scores.push(attendanceRate / 20);
+      if (totalDays > 0) scores.push(attendanceRate / 20);
       if (totalDocs > 0) scores.push(complianceRate / 20);
       if (feedback.filter(f => f.attitudeRating).length > 0) scores.push(avgAttitude);
       if (feedback.filter(f => f.presentationRating).length > 0) scores.push(avgPresentation);
@@ -222,7 +215,7 @@ export function registerScorecardRoutes(app: Express): void {
 
       res.json({
         attendance: {
-          total: totalMarkets,
+          total: totalDays,
           onTime,
           late,
           noShow,
@@ -248,6 +241,75 @@ export function registerScorecardRoutes(app: Express): void {
     } catch (error) {
       console.error("Error computing scorecard summary:", error);
       res.status(500).json({ error: "Failed to compute scorecard summary" });
+    }
+  });
+
+  app.get("/api/scorecard-summaries", requireStaff, async (req, res) => {
+    try {
+      const traders = await storage.getAllTraders();
+      const activeTraders = traders.filter(t => t.status === "active");
+      await Promise.all(activeTraders.map(t => storage.ensureExpectedCheckInsForTrader(t.id)));
+      const allCheckIns = await storage.getAllCheckIns();
+      const allDocs = await storage.getAllComplianceDocuments();
+      const allFeedback = await storage.getAllScorecardFeedback();
+
+      const summaries = activeTraders.map(trader => {
+        const traderCheckIns = allCheckIns.filter(c => c.traderId === trader.id);
+        const totalDays = traderCheckIns.length;
+        const onTime = traderCheckIns.filter(c => c.status === "checked-in").length;
+        const late = traderCheckIns.filter(c => c.status === "late").length;
+        const noShow = traderCheckIns.filter(c => c.status === "no-show").length;
+        const attendanceRate = totalDays > 0 ? ((onTime + late * 0.5) / totalDays) * 100 : 0;
+
+        const traderDocs = allDocs.filter(d => d.traderId === trader.id);
+        const totalDocsCount = traderDocs.length;
+        const approvedDocs = traderDocs.filter(d => d.status === "approved").length;
+        const expiredDocs = traderDocs.filter(d => d.expiryDate && isDocumentExpired(d.expiryDate)).length;
+        const complianceRate = totalDocsCount > 0 ? (approvedDocs / totalDocsCount) * 100 : 0;
+
+        const traderFeedback = allFeedback.filter(f => f.traderId === trader.id);
+        const feedbackWithAttitude = traderFeedback.filter(f => f.attitudeRating);
+        const feedbackWithPresentation = traderFeedback.filter(f => f.presentationRating);
+        const feedbackWithRules = traderFeedback.filter(f => f.rulesRating);
+        const feedbackWithOverallQuality = traderFeedback.filter(f => f.overallQualityRating);
+        const feedbackWithProduce = traderFeedback.filter(f => f.produceRating);
+        const avgAttitude = feedbackWithAttitude.length > 0 ? feedbackWithAttitude.reduce((s, f) => s + (f.attitudeRating || 0), 0) / feedbackWithAttitude.length : 0;
+        const avgPresentation = feedbackWithPresentation.length > 0 ? feedbackWithPresentation.reduce((s, f) => s + (f.presentationRating || 0), 0) / feedbackWithPresentation.length : 0;
+        const avgRules = feedbackWithRules.length > 0 ? feedbackWithRules.reduce((s, f) => s + (f.rulesRating || 0), 0) / feedbackWithRules.length : 0;
+        const avgOverallQuality = feedbackWithOverallQuality.length > 0 ? feedbackWithOverallQuality.reduce((s, f) => s + (f.overallQualityRating || 0), 0) / feedbackWithOverallQuality.length : 0;
+        const avgProduce = feedbackWithProduce.length > 0 ? feedbackWithProduce.reduce((s, f) => s + (f.produceRating || 0), 0) / feedbackWithProduce.length : 0;
+
+        const scores: number[] = [];
+        if (totalDays > 0) scores.push(attendanceRate / 20);
+        if (totalDocsCount > 0) scores.push(complianceRate / 20);
+        if (feedbackWithAttitude.length > 0) scores.push(avgAttitude);
+        if (feedbackWithPresentation.length > 0) scores.push(avgPresentation);
+        if (feedbackWithRules.length > 0) scores.push(avgRules);
+        if (feedbackWithOverallQuality.length > 0) scores.push(avgOverallQuality);
+        if (feedbackWithProduce.length > 0) scores.push(avgProduce);
+        const overallScore = scores.length > 0 ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
+
+        return {
+          traderId: trader.id,
+          trader,
+          attendance: { total: totalDays, onTime, late, noShow, rate: Math.round(attendanceRate) },
+          compliance: { total: totalDocsCount, approved: approvedDocs, expired: expiredDocs, rate: Math.round(complianceRate) },
+          feedback: {
+            count: traderFeedback.length,
+            avgAttitude: Math.round(avgAttitude * 10) / 10,
+            avgPresentation: Math.round(avgPresentation * 10) / 10,
+            avgRules: Math.round(avgRules * 10) / 10,
+            avgOverallQuality: Math.round(avgOverallQuality * 10) / 10,
+            avgProduce: Math.round(avgProduce * 10) / 10,
+          },
+          overallScore: Math.round(overallScore * 10) / 10,
+        };
+      });
+
+      res.json(summaries);
+    } catch (error) {
+      console.error("Error computing scorecard summaries:", error);
+      res.status(500).json({ error: "Failed to compute scorecard summaries" });
     }
   });
 
