@@ -33,7 +33,7 @@ export function decryptToken(encryptedData: string): string | null {
     if (iv.length !== 12) return null;
     const authTag = Buffer.from(authTagHex, "hex");
     if (authTag.length !== 16) return null;
-    const decipher = crypto.createDecipheriv(ALGORITHM, key, iv);
+    const decipher = crypto.createDecipheriv(ALGORITHM, key, iv, { authTagLength: 16 });
     decipher.setAuthTag(authTag);
     let decrypted = decipher.update(encrypted, "hex", "utf8");
     decrypted += decipher.final("utf8");
