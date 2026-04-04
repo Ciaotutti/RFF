@@ -580,14 +580,26 @@ export default function TraderChecks() {
                     >
                       <CardContent className="py-4 px-3 sm:px-6">
                         <div className="flex items-center gap-3">
-                          <div className="flex-shrink-0">
+                          <div
+                            className={`flex-shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium border cursor-pointer ${
+                              isSubmitted && visualCheckTraderIds.has(trader.traderId)
+                                ? "bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100"
+                                : isSubmitted
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
+                                : isDraft
+                                ? "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100"
+                                : "bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100"
+                            }`}
+                            data-testid={`button-checks-${trader.traderId}`}
+                          >
                             {isSubmitted && visualCheckTraderIds.has(trader.traderId) ? (
-                              <Eye className="h-6 w-6 sm:h-8 sm:w-8 text-blue-500" data-testid={`icon-visual-${trader.traderId}`} />
+                              <Eye className="h-4 w-4" data-testid={`icon-visual-${trader.traderId}`} />
                             ) : isSubmitted ? (
-                              <CheckCircle2 className="h-6 w-6 sm:h-8 sm:w-8 text-emerald-500" data-testid={`icon-submitted-${trader.traderId}`} />
+                              <CheckCircle2 className="h-4 w-4" data-testid={`icon-submitted-${trader.traderId}`} />
                             ) : (
-                              <Circle className={`h-6 w-6 sm:h-8 sm:w-8 ${isDraft ? "text-amber-400" : "text-slate-300"}`} data-testid={`icon-pending-${trader.traderId}`} />
+                              <Circle className="h-4 w-4" data-testid={`icon-pending-${trader.traderId}`} />
                             )}
+                            Checks
                           </div>
                           <Avatar className="h-9 w-9 sm:h-10 sm:w-10 flex-shrink-0">
                             <AvatarFallback className="text-sm font-medium">
@@ -595,29 +607,29 @@ export default function TraderChecks() {
                             </AvatarFallback>
                           </Avatar>
                           <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <p className="font-medium truncate" data-testid={`text-business-${trader.traderId}`}>
-                                {trader.business}
-                              </p>
-                              {getAttendanceBadge(attendanceStatus)}
-                            </div>
+                            <p className="font-medium truncate" data-testid={`text-business-${trader.traderId}`}>
+                              {trader.business}
+                            </p>
                             <p className="text-sm text-muted-foreground truncate">
                               {trader.name} · Stall {trader.stall}
                             </p>
                           </div>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-7 px-2 text-xs border-primary/30 text-primary hover:bg-primary/10 flex-shrink-0"
-                            onClick={(e) => {
-                              const fullTrader = traders.find(t => t.id === trader.traderId);
-                              if (fullTrader) openTraderProfile(fullTrader, e);
-                            }}
-                            data-testid={`button-view-profile-${trader.traderId}`}
-                          >
-                            <User className="h-3 w-3 mr-0.5" />
-                            Profile
-                          </Button>
+                          <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-7 px-2 text-xs border-primary/30 text-primary hover:bg-primary/10"
+                              onClick={(e) => {
+                                const fullTrader = traders.find(t => t.id === trader.traderId);
+                                if (fullTrader) openTraderProfile(fullTrader, e);
+                              }}
+                              data-testid={`button-view-profile-${trader.traderId}`}
+                            >
+                              <User className="h-3 w-3 mr-0.5" />
+                              Profile
+                            </Button>
+                            {getAttendanceBadge(attendanceStatus)}
+                          </div>
                         </div>
 
                         <div className="flex items-center gap-1.5 flex-wrap mt-3 ml-[60px] sm:ml-[76px]">
