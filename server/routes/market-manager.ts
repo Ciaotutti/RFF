@@ -6,6 +6,7 @@ import {
   insertTraderCheckInSchema, insertSiteDiaryEntrySchema,
   insertMarketChecklistSchema, insertDailySummarySchema, insertBombCheckSchema,
   insertEquipmentSchema, insertGearRequestSchema,
+  DOCUMENT_TYPES,
   type TraderCheckIn, type SiteDiaryEntry,
   type MarketChecklist, type DailySummary, type ShiftSignIn, type BombCheck,
   type MarketCategory, type Market, type TraderMarketInvitation, type Trader,
@@ -607,6 +608,80 @@ export function registerMarketManagerRoutes(app: Express): void {
     } catch (error) {
       console.error("Error deleting gear request:", error);
       res.status(500).json({ error: "Failed to delete gear request" });
+    }
+  });
+
+  app.get("/api/markets/:marketId/compliance", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
+    try {
+      const marketId = req.params.marketId;
+      const invitations = await storage.getInvitationsByMarketId(marketId);
+      const seenTraderIds = new Set<string>();
+      const acceptedInvitations = invitations.filter(inv => {
+        if (inv.status !== "accepted") return false;
+        if (seenTraderIds.has(inv.traderId)) return false;
+        seenTraderIds.add(inv.traderId);
+        return true;
+      });
+
+      const now = new Date().toISOString().split("T")[0];
+
+      const allTraders = await storage.getAllTraders();
+      const traderMap = new Map(allTraders.map(t => [t.id, t]));
+
+      const allDocs = await storage.getAllComplianceDocuments();
+      const docsByTrader = new Map<string, typeof allDocs>();
+      for (const doc of allDocs) {
+        const existing = docsByTrader.get(doc.traderId) || [];
+        existing.push(doc);
+        docsByTrader.set(doc.traderId, existing);
+      }
+
+      const traderCompliance = acceptedInvitations.map((inv) => {
+          const docs = docsByTrader.get(inv.traderId) || [];
+          const trader = traderMap.get(inv.traderId);
+
+          const docsByType: Record<string, { status: string; expiryDate: string | null }> = {};
+          for (const doc of docs) {
+            docsByType[doc.documentType] = { status: doc.status, expiryDate: doc.expiryDate };
+          }
+
+          const documents = DOCUMENT_TYPES.map(docType => {
+            const doc = docsByType[docType];
+            let status: "approved" | "missing" | "pending" | "rejected" | "expired" = "missing";
+            if (doc) {
+              if (doc.status === "approved") {
+                const isExpired = doc.expiryDate && doc.expiryDate < now;
+                status = isExpired ? "expired" : "approved";
+              } else if (doc.status === "pending") {
+                status = "pending";
+              } else if (doc.status === "rejected") {
+                status = "rejected";
+              }
+            }
+            return { documentType: docType, status };
+          });
+
+          const isCompliant = documents.every(d => d.status === "approved");
+
+          return {
+            traderId: inv.traderId,
+            businessName: trader?.businessName || "Unknown",
+            isCompliant,
+            documents,
+          };
+      });
+
+      const compliantCount = traderCompliance.filter(t => t.isCompliant).length;
+      const totalCount = traderCompliance.length;
+
+      res.json({
+        compliantCount,
+        totalCount,
+        traders: traderCompliance,
+      });
+    } catch (error) {
+      console.error("Error fetching market compliance:", error);
+      res.status(500).json({ error: "Failed to fetch market compliance" });
     }
   });
 }

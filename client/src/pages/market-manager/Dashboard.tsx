@@ -17,11 +17,33 @@ import {
   MessageSquare,
   MapPin,
   FileText,
-  Wrench
+  Wrench,
+  ShieldCheck,
+  ShieldAlert,
+  ExternalLink
 } from "lucide-react";
-import { Link, useParams } from "wouter";
+import { Link, useParams, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import type { Market, TraderCheckIn, TraderMarketInvitation, Trader, MarketChecklist } from "@shared/schema";
+import { DOCUMENT_TYPE_LABELS } from "@shared/schema";
+
+interface TraderComplianceDoc {
+  documentType: string;
+  status: "approved" | "missing" | "pending" | "rejected" | "expired";
+}
+
+interface TraderComplianceData {
+  traderId: string;
+  businessName: string;
+  isCompliant: boolean;
+  documents: TraderComplianceDoc[];
+}
+
+interface ComplianceResponse {
+  compliantCount: number;
+  totalCount: number;
+  traders: TraderComplianceData[];
+}
 
 interface IssueSummary {
   traderId: string;
@@ -44,6 +66,9 @@ export default function MarketManagerDashboard() {
   const marketId = params.marketId || "1";
   const basePath = `/market-manager/${marketId}`;
   const [statsExpanded, setStatsExpanded] = useState(false);
+  const [complianceExpanded, setComplianceExpanded] = useState(false);
+  const [expandedTraders, setExpandedTraders] = useState<Set<string>>(new Set());
+  const [, navigate] = useLocation();
 
   const { data: market } = useQuery<Market>({
     queryKey: ["/api/markets", marketId],
@@ -102,6 +127,24 @@ export default function MarketManagerDashboard() {
     },
     enabled: !!currentDate,
   });
+
+  const { data: complianceData } = useQuery<ComplianceResponse>({
+    queryKey: [`/api/markets/${marketId}/compliance`],
+    queryFn: async () => {
+      const res = await fetch(`/api/markets/${marketId}/compliance`);
+      if (!res.ok) throw new Error("Failed to fetch compliance data");
+      return res.json();
+    },
+  });
+
+  const toggleTraderExpanded = (traderId: string) => {
+    setExpandedTraders(prev => {
+      const next = new Set(prev);
+      if (next.has(traderId)) next.delete(traderId);
+      else next.add(traderId);
+      return next;
+    });
+  };
 
   const openingChecklist = checklists.find(c => c.type === "opening");
   const closingChecklist = checklists.find(c => c.type === "closing");
@@ -272,6 +315,110 @@ export default function MarketManagerDashboard() {
                       />
                     </div>
                   </div>
+                )}
+              </CardContent>
+            </div>
+          </div>
+        </Card>
+
+        <Card data-testid="card-compliance-stats" className="overflow-hidden">
+          <CardHeader className="pb-3 cursor-pointer select-none" onClick={() => setComplianceExpanded(!complianceExpanded)} data-testid="button-toggle-compliance">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                {complianceExpanded ? <ChevronDown className="h-5 w-5 text-muted-foreground" /> : <ChevronRight className="h-5 w-5 text-muted-foreground" />}
+                <CardTitle className="text-lg font-semibold">Compliance Stats</CardTitle>
+              </div>
+              {complianceData && (
+                <span className={`text-sm font-medium px-2.5 py-1 rounded-full ${complianceData.compliantCount === complianceData.totalCount && complianceData.totalCount > 0 ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-400" : "bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-400"}`} data-testid="text-compliance-summary">
+                  {complianceData.compliantCount}/{complianceData.totalCount} Traders Compliant
+                </span>
+              )}
+            </div>
+          </CardHeader>
+          <div
+            className="grid transition-all duration-300 ease-in-out"
+            style={{
+              gridTemplateRows: complianceExpanded ? "1fr" : "0fr",
+            }}
+          >
+            <div className="overflow-hidden">
+              <CardContent className="pt-0 pb-5">
+                {complianceData && complianceData.traders.length > 0 ? (
+                  <div className="space-y-2">
+                    {complianceData.traders.map((trader) => {
+                      const isExpanded = expandedTraders.has(trader.traderId);
+                      const nonCompliantDocs = trader.documents.filter(d => d.status !== "approved");
+                      return (
+                        <div key={trader.traderId} className="border rounded-lg overflow-hidden">
+                          <div
+                            className={`flex items-center justify-between p-3 ${!trader.isCompliant ? "cursor-pointer hover:bg-muted/50" : ""}`}
+                            onClick={() => !trader.isCompliant && toggleTraderExpanded(trader.traderId)}
+                            data-testid={`row-trader-compliance-${trader.traderId}`}
+                          >
+                            <div className="flex items-center gap-2.5">
+                              {!trader.isCompliant && (
+                                isExpanded ? <ChevronDown className="h-4 w-4 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                              )}
+                              {trader.isCompliant ? (
+                                <ShieldCheck className="h-5 w-5 text-emerald-600" />
+                              ) : (
+                                <ShieldAlert className="h-5 w-5 text-amber-500" />
+                              )}
+                              <span className="text-sm font-medium">{trader.businessName}</span>
+                            </div>
+                            <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${trader.isCompliant ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-400" : "bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-400"}`}>
+                              {trader.isCompliant ? "Compliant" : `${nonCompliantDocs.length} issue${nonCompliantDocs.length !== 1 ? "s" : ""}`}
+                            </span>
+                          </div>
+                          {!trader.isCompliant && (
+                            <div
+                              className="grid transition-all duration-200 ease-in-out"
+                              style={{
+                                gridTemplateRows: isExpanded ? "1fr" : "0fr",
+                              }}
+                            >
+                              <div className="overflow-hidden">
+                                <div className="border-t px-3 pb-3 pt-2 space-y-1.5 bg-muted/30">
+                                  {nonCompliantDocs.map((doc) => {
+                                    const label = DOCUMENT_TYPE_LABELS[doc.documentType as keyof typeof DOCUMENT_TYPE_LABELS] || doc.documentType.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+                                    const statusColors: Record<string, string> = {
+                                      missing: "text-amber-600 bg-amber-50 dark:bg-amber-950/30",
+                                      pending: "text-blue-600 bg-blue-50 dark:bg-blue-950/30",
+                                      rejected: "text-red-600 bg-red-50 dark:bg-red-950/30",
+                                      expired: "text-red-600 bg-red-50 dark:bg-red-950/30",
+                                    };
+                                    return (
+                                      <div
+                                        key={doc.documentType}
+                                        className="flex items-center justify-between p-2 rounded-md hover:bg-muted/50 cursor-pointer group"
+                                        onClick={() => navigate(`/organiser/traders/${trader.traderId}?tab=documents`)}
+                                        data-testid={`link-doc-${trader.traderId}-${doc.documentType}`}
+                                      >
+                                        <div className="flex items-center gap-2">
+                                          <FileText className="h-4 w-4 text-muted-foreground" />
+                                          <span className="text-sm">{label}</span>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                          <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${statusColors[doc.status] || ""}`}>
+                                            {doc.status.charAt(0).toUpperCase() + doc.status.slice(1)}
+                                          </span>
+                                          <ExternalLink className="h-3.5 w-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : complianceData && complianceData.traders.length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-4">No traders with accepted invitations for this market</p>
+                ) : (
+                  <p className="text-sm text-muted-foreground text-center py-4">Loading compliance data...</p>
                 )}
               </CardContent>
             </div>
