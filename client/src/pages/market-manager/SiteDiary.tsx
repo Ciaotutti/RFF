@@ -296,7 +296,7 @@ export default function SiteDiary() {
                   placeholder="Describe what happened..."
                   value={newEntry.content}
                   onChange={(e) => setNewEntry({ ...newEntry, content: e.target.value })}
-                  className="min-h-[100px] max-h-[30vh] resize-y"
+                  className="min-h-[100px] max-h-[50vh] resize-y"
                   data-testid="textarea-entry-content"
                 />
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -394,7 +394,7 @@ export default function SiteDiary() {
                 placeholder="Describe what happened..."
                 value={editForm.content}
                 onChange={(e) => setEditForm({ ...editForm, content: e.target.value })}
-                className="min-h-[100px] max-h-[30vh] resize-y"
+                className="min-h-[100px] max-h-[50vh] resize-y"
                 data-testid="textarea-edit-content"
               />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
