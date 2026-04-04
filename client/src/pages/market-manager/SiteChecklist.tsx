@@ -184,10 +184,10 @@ function ChecklistSection({
         <CollapsibleTrigger asChild>
           <div className={`cursor-pointer ${colorScheme.gradient} p-6 transition-all duration-200 hover:opacity-95`} data-testid={`trigger-${title.toLowerCase().replace(/\s+/g, '-')}`}>
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-4 text-white">
-                <SectionIcon className="h-8 w-8 text-white/80" />
-                <div>
-                  <div className="flex items-center gap-3">
+              <div className="flex items-center gap-4 text-white min-w-0 flex-1">
+                <SectionIcon className="h-8 w-8 text-white/80 shrink-0" />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-3 flex-wrap">
                     <h2 className="text-xl font-bold">{title}</h2>
                     <Badge
                       variant={isSubmitted ? "default" : allResponded ? "default" : "secondary"}
@@ -209,12 +209,12 @@ function ChecklistSection({
                       </Badge>
                     )}
                   </div>
-                  <p className={`text-sm mt-1 ${colorScheme.progressSubColor}`}>
+                  <p className={`text-sm mt-1 truncate ${colorScheme.progressSubColor}`}>
                     {isSubmitted ? `Submitted — ${yesCount} confirmed, ${noCount} flagged` : description}
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-4 shrink-0">
                 {isSubmitted && (
                   <div className="hidden sm:flex items-center gap-2 bg-white/20 rounded-full px-3 py-1">
                     <CheckCircle2 className="h-4 w-4 text-white" />
