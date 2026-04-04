@@ -958,7 +958,7 @@ export default function SiteChecklist() {
         </div>
 
         {isMultiDay && (
-          <div className="flex gap-2 overflow-x-auto pb-1" data-testid="day-selector">
+          <div className="grid pb-1" style={{ gridTemplateColumns: `repeat(${marketDays.length}, 1fr)` }} data-testid="day-selector">
             {marketDays.map((day, idx) => {
               const dayStr = format(day, "yyyy-MM-dd");
               const isSelected = selectedDay === dayStr;
@@ -966,7 +966,7 @@ export default function SiteChecklist() {
                 <button
                   key={dayStr}
                   onClick={() => setSelectedDay(dayStr)}
-                  className={`flex-shrink-0 px-4 py-2 rounded-lg text-sm font-medium transition-colors border ${
+                  className={`min-w-0 px-2 py-2 rounded-lg text-sm font-medium transition-colors border ${
                     isSelected
                       ? "bg-primary text-primary-foreground border-primary"
                       : "bg-background text-muted-foreground border-border hover:bg-accent"
