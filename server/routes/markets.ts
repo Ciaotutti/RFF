@@ -401,6 +401,19 @@ export function registerMarketRoutes(app: Express): void {
 
   app.get("/api/markets/:marketId/emergency-info", requiresAuth, validateParams(marketIdParamsSchema), async (req, res) => {
     try {
+      if (isTraderRole(req)) {
+        const traderId = req.session.user!.entityId;
+        const invitations = await storage.getInvitationsByTraderId(traderId!);
+        const hasAccess = invitations.some(inv => inv.marketId === req.params.marketId && inv.status === 'accepted');
+        if (!hasAccess) {
+          const categoryAccess = await storage.getCategoryAccessByTraderId(traderId!);
+          const market = await storage.getMarketById(req.params.marketId);
+          const hasCategoryAccess = market?.categoryId && categoryAccess.some(ca => ca.categoryId === market.categoryId);
+          if (!hasCategoryAccess) {
+            return res.status(403).json({ error: "Access denied" });
+          }
+        }
+      }
       const market = await storage.getMarketById(req.params.marketId);
       if (!market) {
         return res.status(404).json({ error: "Market not found" });
@@ -521,6 +534,19 @@ export function registerMarketRoutes(app: Express): void {
 
   app.get("/api/markets/:marketId/documents", requiresAuth, validateParams(marketIdParamsSchema), async (req, res) => {
     try {
+      if (isTraderRole(req)) {
+        const traderId = req.session.user!.entityId;
+        const invitations = await storage.getInvitationsByTraderId(traderId!);
+        const hasAccess = invitations.some(inv => inv.marketId === req.params.marketId && inv.status === 'accepted');
+        if (!hasAccess) {
+          const categoryAccess = await storage.getCategoryAccessByTraderId(traderId!);
+          const market = await storage.getMarketById(req.params.marketId);
+          const hasCategoryAccess = market?.categoryId && categoryAccess.some(ca => ca.categoryId === market.categoryId);
+          if (!hasCategoryAccess) {
+            return res.status(403).json({ error: "Access denied" });
+          }
+        }
+      }
       const docs = await storage.getMarketDocuments(req.params.marketId);
       res.json(docs);
     } catch (error) {

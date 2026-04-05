@@ -81,8 +81,9 @@ export const insertTraderSchema = createInsertSchema(traders, {
   instagram: z.string().max(200).optional(),
   facebook: z.string().max(200).optional(),
   foodSpecialization: z.string().max(200).optional(),
-  stallSize: z.string().max(50).optional(),
-  powerRequirements: z.string().max(50).optional(),
+  status: z.enum(['pending', 'active', 'incomplete', 'suspended']),
+  stallSize: z.enum(['small', 'medium', 'large', 'extra-large']).optional().nullable(),
+  powerRequirements: z.enum(['0-500w', '500-1000w', '1000-2000w', '2000w+']).optional().nullable(),
   vehicleDimensions: z.string().max(200).optional(),
   experience: z.string().max(5000).optional(),
   tradingDates: z.string().max(200).optional(),
@@ -212,7 +213,7 @@ export const complianceDocuments = pgTable("compliance_documents", {
 
 export const insertComplianceDocumentSchema = createInsertSchema(complianceDocuments, {
   traderId: z.string().max(100),
-  documentType: z.string().max(100),
+  documentType: z.enum(DOCUMENT_TYPES),
   fileName: z.string().max(500),
   fileUrl: z.string().max(2048),
   expiryDate: z.string().max(50).optional(),
@@ -352,10 +353,10 @@ export const insertMarketSchema = createInsertSchema(markets, {
   name: z.string().min(1).max(200),
   description: z.string().max(5000).optional(),
   location: z.string().min(1).max(500),
-  date: z.string().max(50),
-  endDate: z.string().max(50).optional(),
-  startTime: z.string().max(20),
-  endTime: z.string().max(20),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD format"),
+  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD format").optional(),
+  startTime: z.string().regex(/^\d{1,2}:\d{2}$/, "Time must be HH:MM format"),
+  endTime: z.string().regex(/^\d{1,2}:\d{2}$/, "Time must be HH:MM format"),
   capacity: z.string().max(20),
   cancellationReason: z.string().max(2000).optional(),
   wasteFacilities: z.string().max(1000).optional(),
@@ -992,6 +993,7 @@ export const dailySummaries = pgTable("daily_summaries", {
   submittedAt: timestamp("submitted_at").notNull().defaultNow(),
 }, (table) => [
   index("daily_summaries_market_id_idx").on(table.marketId),
+  index("daily_summaries_summary_date_idx").on(table.summaryDate),
 ]);
 
 export const insertDailySummarySchema = createInsertSchema(dailySummaries, {
@@ -1026,6 +1028,7 @@ export const organiserNotifications = pgTable("organiser_notifications", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (table) => [
   index("organiser_notifications_is_read_idx").on(table.isRead),
+  index("organiser_notifications_trader_id_idx").on(table.traderId),
 ]);
 
 export const insertOrganiserNotificationSchema = createInsertSchema(organiserNotifications, {
@@ -1532,9 +1535,18 @@ export const traderChecks = pgTable("trader_checks", {
   uniqueIndex("trader_checks_market_trader_date_idx").on(table.marketId, table.traderId, table.checkDate),
 ]);
 
+export const traderCheckItemSchema = z.object({
+  checkId: z.string(),
+  category: z.string(),
+  label: z.string(),
+  response: z.enum(["yes", "no", "na"]).nullable(),
+  notes: z.string().default(""),
+});
+
 export const insertTraderCheckSchema = createInsertSchema(traderChecks, {
-  status: z.string().max(50),
+  status: z.enum(["draft", "submitted"]),
   checkType: z.enum(["full", "visual"]).default("full"),
+  checkItems: z.array(traderCheckItemSchema),
   visualCheckNotes: z.string().max(5000).optional(),
   submittedBy: z.string().max(200).optional(),
 }).omit({
@@ -1613,6 +1625,7 @@ export const traderCheckIssues = pgTable("trader_check_issues", {
   index("trader_check_issues_market_id_idx").on(table.marketId),
   index("trader_check_issues_trader_id_idx").on(table.traderId),
   index("trader_check_issues_status_idx").on(table.status),
+  index("trader_check_issues_flagged_date_idx").on(table.flaggedDate),
 ]);
 
 export const insertTraderCheckIssueSchema = createInsertSchema(traderCheckIssues, {
@@ -1749,7 +1762,9 @@ export const hsChecklistTemplate = pgTable("hs_checklist_template", {
   template: jsonb("template").notNull().$type<{ category: string; items: string[] }[]>(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
   updatedBy: text("updated_by"),
-});
+}, (table) => [
+  index("hs_checklist_template_category_id_idx").on(table.categoryId),
+]);
 
 export const insertHsChecklistTemplateSchema = createInsertSchema(hsChecklistTemplate, {
   updatedBy: z.string().max(200).optional(),
@@ -1769,7 +1784,9 @@ export const siteChecksTemplate = pgTable("site_checks_template", {
   closingTemplate: jsonb("closing_template").notNull().$type<{ category: string; items: { id: string; label: string; requiresNote?: boolean }[] }[]>(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
   updatedBy: text("updated_by"),
-});
+}, (table) => [
+  index("site_checks_template_category_id_idx").on(table.categoryId),
+]);
 
 export const insertSiteChecksTemplateSchema = createInsertSchema(siteChecksTemplate, {
   updatedBy: z.string().max(200).optional(),

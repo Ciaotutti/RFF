@@ -88,7 +88,7 @@ export function registerDocumentRoutes(app: Express): void {
 
       const uploadDocSchema = z.object({
         traderId: z.string().min(1).max(100),
-        documentType: z.enum(DOCUMENT_TYPES as unknown as [string, ...string[]]),
+        documentType: z.enum(DOCUMENT_TYPES),
         expiryDate: z.string().max(50).optional(),
       });
       const parseResult = uploadDocSchema.safeParse(req.body);

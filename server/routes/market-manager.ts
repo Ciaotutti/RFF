@@ -12,7 +12,7 @@ import {
   type MarketCategory, type Market, type TraderMarketInvitation, type Trader,
   type InsertEquipment,
 } from "@shared/schema";
-import { sanitizeObject, validateParams, validateQuery, idParamsSchema, marketIdParamsSchema, marketIdAndTypeParamsSchema, marketIdAndIdParamsSchema, categoryIdParamsSchema, categoryIdAndIdParamsSchema, zodUUID } from "../validation";
+import { sanitizeObject, validateParams, validateBody, validateQuery, idParamsSchema, marketIdParamsSchema, marketIdAndTypeParamsSchema, marketIdAndIdParamsSchema, categoryIdParamsSchema, categoryIdAndIdParamsSchema, zodUUID } from "../validation";
 import { paginationSchema, photoUpload } from "./shared";
 import { uploadBuffer, deleteObject } from "../objectStorage";
 import { uploadLimiter } from "../rateLimit";
@@ -43,7 +43,9 @@ export function registerMarketManagerRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/markets/:marketId/check-ins", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
+  const checkInBodySchema = insertTraderCheckInSchema.omit({ marketId: true }).partial({ checkInDate: true });
+
+  app.post("/api/markets/:marketId/check-ins", requireStaff, validateParams(marketIdParamsSchema), validateBody(checkInBodySchema), async (req, res) => {
     try {
       const marketId = req.params.marketId;
       const body = { ...req.body, marketId };
@@ -66,7 +68,7 @@ export function registerMarketManagerRoutes(app: Express): void {
     }
   });
 
-  app.patch("/api/check-ins/:id", requireStaff, validateParams(idParamsSchema), async (req, res) => {
+  app.patch("/api/check-ins/:id", requireStaff, validateParams(idParamsSchema), validateBody(insertTraderCheckInSchema.partial()), async (req, res) => {
     try {
       const existing = await storage.getCheckInById(req.params.id);
       if (!existing) {
@@ -101,7 +103,18 @@ export function registerMarketManagerRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/markets/:marketId/diary", requireStaff, validateParams(marketIdParamsSchema), uploadLimiter, photoUpload.single('photo'), async (req, res) => {
+  const diaryBodySchema = z.object({
+    title: z.string().max(500).optional(),
+    category: z.string().max(100).optional(),
+    priority: z.string().max(50).optional(),
+    content: z.string().min(1).max(10000),
+    author: z.string().max(200).optional(),
+    severity: z.string().max(50).optional().nullable(),
+    location: z.string().max(500).optional().nullable(),
+    resolved: z.union([z.boolean(), z.string()]).optional().nullable(),
+  }).passthrough();
+
+  app.post("/api/markets/:marketId/diary", requireStaff, validateParams(marketIdParamsSchema), uploadLimiter, photoUpload.single('photo'), validateBody(diaryBodySchema), async (req, res) => {
     try {
       let photoUrl: string | null = null;
       if (req.file) {
@@ -116,11 +129,11 @@ export function registerMarketManagerRoutes(app: Express): void {
       }
       if (body.severity === '') body.severity = null;
       if (body.location === '') body.location = null;
-      const validatedData = insertSiteDiaryEntrySchema.parse({
+      const validatedData = sanitizeObject(insertSiteDiaryEntrySchema.parse({
         ...body,
         marketId: req.params.marketId,
         photoUrl,
-      });
+      }));
       const entry = await storage.createDiaryEntry(validatedData);
       io.to("staff").emit("diary:created", { marketId: req.params.marketId });
       res.status(201).json(entry);
@@ -341,12 +354,14 @@ export function registerMarketManagerRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/markets/:marketId/bomb-checks", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
+  const bombCheckBodySchema = insertBombCheckSchema.omit({ marketId: true });
+
+  app.post("/api/markets/:marketId/bomb-checks", requireStaff, validateParams(marketIdParamsSchema), validateBody(bombCheckBodySchema), async (req, res) => {
     try {
-      const validatedData = insertBombCheckSchema.parse({
+      const validatedData = sanitizeObject(insertBombCheckSchema.parse({
         ...req.body,
         marketId: req.params.marketId,
-      });
+      }));
       const check = await storage.createBombCheck(validatedData);
       io.to("staff").emit("bomb-check:created", { marketId: req.params.marketId });
       res.status(201).json(check);

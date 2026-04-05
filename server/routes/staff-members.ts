@@ -11,11 +11,16 @@ import { sendStaffInviteEmail, sendTraderInviteEmail } from "../resend";
 import { createAuth0User, getAuth0UserByEmail, extractAuth0ErrorMessage, deleteAuth0User, updateAuth0UserPassword } from "../auth0Management";
 import { logActivity } from "./shared";
 
+function stripSensitiveStaffFields(staff: any) {
+  const { auth0UserId, inviteToken, encryptedInviteToken, ...safe } = staff;
+  return safe;
+}
+
 export function registerStaffMemberRoutes(app: Express): void {
   app.get("/api/staff-members", requireOrganiser, async (_req, res) => {
     try {
       const staffList = await storage.getAllStaffMembers();
-      res.json(staffList);
+      res.json(staffList.map(stripSensitiveStaffFields));
     } catch (error) {
       console.error("Error fetching staff members:", error);
       res.status(500).json({ error: "Failed to fetch staff members" });
@@ -28,7 +33,7 @@ export function registerStaffMemberRoutes(app: Express): void {
       if (!staff) {
         return res.status(404).json({ error: "Staff member not found" });
       }
-      res.json(staff);
+      res.json(stripSensitiveStaffFields(staff));
     } catch (error) {
       console.error("Error fetching staff member:", error);
       res.status(500).json({ error: "Failed to fetch staff member" });
@@ -70,7 +75,7 @@ export function registerStaffMemberRoutes(app: Express): void {
         console.error("Failed to send invite email (staff still created):", emailError);
       }
 
-      res.status(201).json(staff);
+      res.status(201).json(stripSensitiveStaffFields(staff));
     } catch (error: any) {
       console.error("Error creating staff member:", error);
       if (error.name === "ZodError") {
@@ -160,7 +165,7 @@ export function registerStaffMemberRoutes(app: Express): void {
         return res.status(404).json({ error: "Staff member not found" });
       }
       io.to("staff").emit("staff-member:updated", { staffId: staff.id });
-      res.json(staff);
+      res.json(stripSensitiveStaffFields(staff));
     } catch (error: any) {
       console.error("Error updating staff member:", error);
       if (error.name === "ZodError") {
@@ -216,7 +221,7 @@ export function registerStaffMemberRoutes(app: Express): void {
         return res.status(404).json({ error: "Staff member not found" });
       }
       const updated = await storage.updateStaffMember(req.params.id, profileData);
-      res.json(updated);
+      res.json(stripSensitiveStaffFields(updated));
     } catch (error: any) {
       console.error("Error updating staff profile:", error);
       if (error.name === "ZodError") {
@@ -307,7 +312,7 @@ export function registerStaffMemberRoutes(app: Express): void {
         inviteToken: null,
         encryptedInviteToken: null,
       });
-      res.json(updated);
+      res.json(stripSensitiveStaffFields(updated));
     } catch (error: any) {
       console.error("Error completing staff profile:", error);
       if (error.name === "ZodError") {

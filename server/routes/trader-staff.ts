@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { storage } from "../storage";
 import { requiresAuth, enforceTraderScope } from "../auth";
 import { insertTraderStaffSchema, insertStaffInductionSchema } from "@shared/schema";
-import { sanitizeObject, validateParams, idParamsSchema, traderIdParamsSchema, staffIdParamsSchema, traderIdAndCategoryIdParamsSchema } from "../validation";
+import { sanitizeObject, validateParams, validateBody, idParamsSchema, traderIdParamsSchema, staffIdParamsSchema, traderIdAndCategoryIdParamsSchema } from "../validation";
 import { isTraderRole, denyAccess } from "./shared";
 
 export function registerTraderStaffRoutes(app: Express): void {
@@ -30,7 +30,9 @@ export function registerTraderStaffRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/traders/:traderId/staff", requiresAuth, validateParams(traderIdParamsSchema), enforceTraderScope(), async (req, res) => {
+  const traderStaffBodySchema = insertTraderStaffSchema.omit({ traderId: true });
+
+  app.post("/api/traders/:traderId/staff", requiresAuth, validateParams(traderIdParamsSchema), enforceTraderScope(), validateBody(traderStaffBodySchema), async (req, res) => {
     try {
       const data = sanitizeObject(insertTraderStaffSchema.parse({
         ...req.body,
