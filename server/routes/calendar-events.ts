@@ -4,8 +4,13 @@ import { io } from "../index";
 import { requiresAuth, requireStaff } from "../auth";
 import { insertCalendarEventSchema, type CalendarEvent } from "@shared/schema";
 import { z } from "zod";
-import { sanitizeObject, validateParams, idParamsSchema } from "../validation";
+import { sanitizeObject, validateParams, validateQuery, idParamsSchema } from "../validation";
 import { isTraderRole } from "./shared";
+
+const calendarQuerySchema = z.object({
+  rangeStart: z.string().max(20).optional(),
+  rangeEnd: z.string().max(20).optional(),
+});
 
 interface ExpandedCalendarEvent extends CalendarEvent {
   occurrenceDate?: string;
@@ -78,9 +83,10 @@ function expandRecurringEvents(events: CalendarEvent[], rangeStart?: string, ran
 }
 
 export function registerCalendarEventRoutes(app: Express): void {
-  app.get("/api/calendar-events", requiresAuth, async (req, res) => {
+  app.get("/api/calendar-events", requiresAuth, validateQuery(calendarQuerySchema), async (req, res) => {
     try {
-      const { rangeStart, rangeEnd } = req.query as { rangeStart?: string; rangeEnd?: string };
+      const rangeStart = typeof req.query.rangeStart === "string" ? req.query.rangeStart : undefined;
+      const rangeEnd = typeof req.query.rangeEnd === "string" ? req.query.rangeEnd : undefined;
       let events;
 
       if (isTraderRole(req)) {

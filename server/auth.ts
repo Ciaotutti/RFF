@@ -9,6 +9,8 @@ import { authLimiter } from "./rateLimit";
 import { pool } from "./db";
 import { sendPasswordResetEmail } from "./resend";
 import { getAuth0UserByEmail, updateAuth0UserPassword, extractAuth0ErrorMessage } from "./auth0Management";
+import { logSecurityEventFromRequest } from "./security-audit";
+import { sanitizeLogValue } from "./utils/sanitizeLog";
 
 declare module "express-session" {
   interface SessionData {
@@ -57,9 +59,9 @@ export const sessionStore = new PgSession({
 
 const SESSION_SECRET = process.env.SESSION_SECRET;
 if (!SESSION_SECRET) {
-  console.warn("[auth] WARNING: SESSION_SECRET is not set. Falling back to AUTH0_CLIENT_SECRET for session signing. Set a dedicated SESSION_SECRET to decouple session management from Auth0 credentials.");
+  throw new Error("SESSION_SECRET environment variable is required. Add a strong random secret to Replit Secrets before starting the application.");
 }
-export const sessionSecret = SESSION_SECRET || AUTH0_CLIENT_SECRET;
+export const sessionSecret = SESSION_SECRET;
 
 export const sessionMiddleware = session({
   store: sessionStore,
@@ -179,9 +181,9 @@ export function setupAuth(app: Express) {
 
       if (!tokenResponse.ok) {
         const error = await tokenResponse.json();
-        console.error("Auth0 login failed:", error);
         const errorCode = error.error;
         const errorDesc: string = error.error_description || "";
+        logSecurityEventFromRequest(req, "login_failed", `reason=${sanitizeLogValue(errorCode)}`);
         if (errorCode === "invalid_grant") {
           if (/blocked/i.test(errorDesc)) {
             return res.status(401).json({ error: "Your account has been blocked. Please contact support." });
@@ -226,6 +228,7 @@ export function setupAuth(app: Express) {
         role = "trader";
         entityId = trader.id;
       } else {
+        logSecurityEventFromRequest(req, "login_no_account", `auth0_sub=${sanitizeLogValue(auth0UserId)}`);
         return res.status(403).json({ error: "No account found. Please contact your organiser for an invitation." });
       }
 
@@ -244,9 +247,11 @@ export function setupAuth(app: Express) {
       else if (role === "market_manager") redirectTo = "/market-manager";
       else if (role === "trader") redirectTo = "/dashboard";
 
+      logSecurityEventFromRequest(req, "login_success", `role=${sanitizeLogValue(role)}`);
+
       req.session.save(async (err) => {
         if (err) {
-          console.error("Session save error:", err);
+          console.error("Session save error:", String(err));
           return res.status(500).json({ error: "Failed to save session" });
         }
         let authToken: string | undefined;
@@ -358,6 +363,8 @@ export function setupAuth(app: Express) {
 
       await updateAuth0UserPassword(auth0UserId, password);
       await storage.markPasswordResetTokenUsed(token);
+
+      logSecurityEventFromRequest(req, "password_reset");
 
       res.json({ success: true, message: "Your password has been reset successfully. You can now sign in." });
     } catch (error: any) {

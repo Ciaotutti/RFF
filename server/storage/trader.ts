@@ -12,6 +12,15 @@ import {
 import { getDb } from "../db";
 import { eq, or, ilike, sql, inArray, and, not, exists, desc } from "drizzle-orm";
 import { hashToken } from "../utils/tokenHash";
+import { decryptWifiPassword } from "../utils/wifiEncryption";
+
+function decryptMarketWifi(market: Market): Market {
+  if (market.wifiPassword) {
+    const decrypted = decryptWifiPassword(market.wifiPassword);
+    return { ...market, wifiPassword: decrypted };
+  }
+  return market;
+}
 
 function db() { return getDb(); }
 
@@ -207,11 +216,11 @@ export async function getMarketsForTrader(traderId: string): Promise<Market[]> {
     .innerJoin(markets, eq(markets.categoryId, marketCategories.id))
     .where(eq(traderCategoryAccess.traderId, traderId))
     .orderBy(markets.id, markets.date);
-  return results;
+  return results.map(decryptMarketWifi);
 }
 
 export async function getAcceptedMarketsForTrader(traderId: string): Promise<Market[]> {
-  return await db().select({
+  const result = await db().select({
     id: markets.id,
     organiserId: markets.organiserId,
     categoryId: markets.categoryId,
@@ -241,6 +250,7 @@ export async function getAcceptedMarketsForTrader(traderId: string): Promise<Mar
       eq(traderMarketInvitations.status, 'accepted')
     ))
     .orderBy(markets.date);
+  return result.map(decryptMarketWifi);
 }
 
 export async function getRelevantMarketsForTrader(traderId: string): Promise<{ market: Market; invitationStatus: string }[]> {
@@ -253,7 +263,7 @@ export async function getRelevantMarketsForTrader(traderId: string): Promise<{ m
     .where(eq(traderMarketInvitations.traderId, traderId))
     .orderBy(markets.date);
   return results.map(r => ({
-    market: r.market,
+    market: decryptMarketWifi(r.market),
     invitationStatus: r.invitationStatus || 'pending',
   }));
 }
@@ -283,7 +293,7 @@ export async function getAvailableMarketsForTrader(traderId: string): Promise<Ma
       ))
     ))
     .orderBy(markets.date);
-  return results.map(r => r.market);
+  return results.map(r => decryptMarketWifi(r.market));
 }
 
 export async function getStaffByTraderId(traderId: string): Promise<TraderStaffType[]> {

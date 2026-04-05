@@ -9,6 +9,7 @@ import { sanitizeString, sanitizeObject, validateParams, idParamsSchema, traderI
 import { uploadBuffer, deleteObject } from "../objectStorage";
 import { parseDocument, isDocumentExpiringSoon, isDocumentExpired } from "../services/documentParser";
 import { isTraderRole, denyAccess, logActivity, documentConfirmSchema, upload } from "./shared";
+import { logSecurityEventFromRequest } from "../security-audit";
 
 export function registerDocumentRoutes(app: Express): void {
   app.get("/api/documents/types", requiresAuth, async (_req, res) => {
@@ -299,6 +300,7 @@ export function registerDocumentRoutes(app: Express): void {
       if (!success) {
         return res.status(404).json({ error: "Document not found" });
       }
+      logSecurityEventFromRequest(req, "document_deleted", `Compliance document ${req.params.id} deleted`, "compliance_document", req.params.id);
       res.status(204).send();
     } catch (error) {
       console.error("Error deleting document:", error);

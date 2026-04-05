@@ -9,6 +9,7 @@ import { sanitizeString, sanitizeObject, validateParams, idParamsSchema, traderI
 import { hashToken } from "../utils/tokenHash";
 import { sendTraderInviteEmail, sendApplicationReceivedEmail } from "../resend";
 import { logActivity } from "./shared";
+import { logSecurityEventFromRequest } from "../security-audit";
 
 export function registerApplicationRoutes(app: Express): void {
   app.get("/api/trader-applications", requireOrganiser, async (req, res) => {
@@ -241,6 +242,7 @@ export function registerApplicationRoutes(app: Express): void {
       if (!application) {
         return res.status(404).json({ error: "Application not found" });
       }
+      logSecurityEventFromRequest(req, "role_status_change", `Application ${req.params.id} status changed to ${status}`, "trader_application", req.params.id);
       io.to("staff").emit("application:updated", { applicationId: req.params.id });
 
       if (automatedMessage && (status === 'rejected' || status === 'saved')) {

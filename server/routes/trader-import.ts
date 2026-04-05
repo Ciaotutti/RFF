@@ -445,7 +445,7 @@ export function registerTraderImportRoutes(app: Express): void {
 
           sent.push(trader.businessName);
         } catch (err) {
-          console.error(`Error sending invite to trader ${traderId}:`, err);
+          console.error(`Error sending invite to trader ${String(traderId).replace(/[\r\n]/g, " ").slice(0, 100)}:`, err);
           failed.push(traderId);
         }
       }

@@ -1858,5 +1858,30 @@ export const insertGearRequestSchema = createInsertSchema(gearRequests, {
 export type InsertGearRequest = z.infer<typeof insertGearRequestSchema>;
 export type GearRequest = typeof gearRequests.$inferSelect;
 
+// Security audit log table
+export const securityAuditLogs = pgTable("security_audit_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  eventType: text("event_type").notNull(),
+  userId: text("user_id"),
+  userRole: text("user_role"),
+  ipAddress: text("ip_address"),
+  details: text("details"),
+  resourceType: text("resource_type"),
+  resourceId: text("resource_id"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => [
+  index("security_audit_logs_event_type_idx").on(table.eventType),
+  index("security_audit_logs_created_at_idx").on(table.createdAt),
+  index("security_audit_logs_user_id_idx").on(table.userId),
+]);
+
+export const insertSecurityAuditLogSchema = createInsertSchema(securityAuditLogs).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertSecurityAuditLog = z.infer<typeof insertSecurityAuditLogSchema>;
+export type SecurityAuditLog = typeof securityAuditLogs.$inferSelect;
+
 // Re-export chat models for AI integration
 export * from "./models/chat";

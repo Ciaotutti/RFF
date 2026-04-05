@@ -9,6 +9,19 @@ import {
 import { getDb } from "../db";
 import { eq, and, sql, desc } from "drizzle-orm";
 import { cache, CACHE_KEYS, CACHE_TTL } from "../cache";
+import { encryptWifiPassword, decryptWifiPassword } from "../utils/wifiEncryption";
+
+function decryptMarketWifi(market: Market): Market {
+  if (market.wifiPassword) {
+    const decrypted = decryptWifiPassword(market.wifiPassword);
+    return { ...market, wifiPassword: decrypted };
+  }
+  return market;
+}
+
+function decryptMarketWifiList(marketsList: Market[]): Market[] {
+  return marketsList.map(decryptMarketWifi);
+}
 
 function db() { return getDb(); }
 
@@ -49,37 +62,49 @@ export async function deleteMarketCategory(id: string): Promise<boolean> {
 
 export async function getAllMarkets(limit?: number, offset?: number): Promise<Market[]> {
   const base = db().select().from(markets).orderBy(markets.date);
-  if (limit !== undefined && offset !== undefined) return await base.limit(limit).offset(offset);
-  if (limit !== undefined) return await base.limit(limit);
-  if (offset !== undefined) return await base.offset(offset);
-  return await base;
+  let result: Market[];
+  if (limit !== undefined && offset !== undefined) result = await base.limit(limit).offset(offset);
+  else if (limit !== undefined) result = await base.limit(limit);
+  else if (offset !== undefined) result = await base.offset(offset);
+  else result = await base;
+  return decryptMarketWifiList(result);
 }
 
 export async function getMarketById(id: string): Promise<Market | undefined> {
   const [market] = await db().select().from(markets).where(eq(markets.id, id));
-  return market || undefined;
+  return market ? decryptMarketWifi(market) : undefined;
 }
 
 export async function getMarketsByOrganiserId(organiserId: string): Promise<Market[]> {
-  return await db().select().from(markets).where(eq(markets.organiserId, organiserId)).orderBy(markets.date);
+  const result = await db().select().from(markets).where(eq(markets.organiserId, organiserId)).orderBy(markets.date);
+  return decryptMarketWifiList(result);
 }
 
 export async function getMarketsByCategoryId(categoryId: string): Promise<Market[]> {
-  return await db().select().from(markets).where(eq(markets.categoryId, categoryId)).orderBy(markets.date);
+  const result = await db().select().from(markets).where(eq(markets.categoryId, categoryId)).orderBy(markets.date);
+  return decryptMarketWifiList(result);
 }
 
 export async function createMarket(market: InsertMarket): Promise<Market> {
-  const [newMarket] = await db().insert(markets).values(market).returning();
-  return newMarket;
+  const data = { ...market };
+  if (data.wifiPassword) {
+    data.wifiPassword = encryptWifiPassword(data.wifiPassword);
+  }
+  const [newMarket] = await db().insert(markets).values(data).returning();
+  return decryptMarketWifi(newMarket);
 }
 
 export async function updateMarket(id: string, market: Partial<InsertMarket>): Promise<Market | undefined> {
+  const data = { ...market };
+  if (data.wifiPassword) {
+    data.wifiPassword = encryptWifiPassword(data.wifiPassword);
+  }
   const [updated] = await db()
     .update(markets)
-    .set({ ...market, updatedAt: new Date() })
+    .set({ ...data, updatedAt: new Date() })
     .where(eq(markets.id, id))
     .returning();
-  return updated || undefined;
+  return updated ? decryptMarketWifi(updated) : undefined;
 }
 
 export async function deleteMarket(id: string): Promise<boolean> {

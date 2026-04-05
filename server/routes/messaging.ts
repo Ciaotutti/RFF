@@ -568,7 +568,7 @@ export function registerMessagingRoutes(app: Express): void {
 
           results.push({ traderId, success: true, bookingCount: bookings.length });
         } catch (err) {
-          console.error(`Error processing booking summary for trader ${traderId}:`, err);
+          console.error(`Error processing booking summary for trader ${String(traderId).replace(/[\r\n]/g, " ").slice(0, 100)}:`, err);
           results.push({ traderId, success: false, error: "Failed to process" });
         }
       }

@@ -14,6 +14,15 @@ function sanitizeFilename(name: string): string {
   return basename;
 }
 
+function resolveAndValidatePath(baseDir: string, filename: string): string {
+  const resolved = path.resolve(baseDir, filename);
+  const normalizedBase = path.resolve(baseDir);
+  if (!resolved.startsWith(normalizedBase + path.sep) && resolved !== normalizedBase) {
+    throw new Error("Path traversal detected");
+  }
+  return resolved;
+}
+
 export async function migrateUploadsToObjectStorage(db: NodePgDatabase<typeof schema>) {
   const uploadsDir = path.join(process.cwd(), "uploads");
   const uploadsExist = fs.existsSync(uploadsDir);
@@ -29,7 +38,7 @@ export async function migrateUploadsToObjectStorage(db: NodePgDatabase<typeof sc
       for (const doc of compDocs) {
         try {
           const filename = sanitizeFilename(doc.fileUrl);
-          const filePath = path.join(uploadsDir, filename);
+          const filePath = resolveAndValidatePath(uploadsDir, filename);
           if (!fs.existsSync(filePath)) {
             console.warn(`[migration] File not found for compliance doc ${doc.id}: ${filePath}`);
             continue;
@@ -48,7 +57,7 @@ export async function migrateUploadsToObjectStorage(db: NodePgDatabase<typeof sc
       for (const doc of mktDocsCheck) {
         try {
           const filename = sanitizeFilename(doc.fileUrl);
-          const filePath = path.join(uploadsDir, filename);
+          const filePath = resolveAndValidatePath(uploadsDir, filename);
           if (!fs.existsSync(filePath)) {
             console.warn(`[migration] File not found for market doc ${doc.id}: ${filePath}`);
             continue;
@@ -72,7 +81,7 @@ export async function migrateUploadsToObjectStorage(db: NodePgDatabase<typeof sc
 
           if (cat.marketManualUrl?.startsWith("/uploads/")) {
             const filename = sanitizeFilename(cat.marketManualUrl);
-            const filePath = path.join(uploadsDir, filename);
+            const filePath = resolveAndValidatePath(uploadsDir, filename);
             if (fs.existsSync(filePath)) {
               const buffer = fs.readFileSync(filePath);
               newManualUrl = await uploadBuffer(buffer, filename, getContentType(filename));
@@ -81,7 +90,7 @@ export async function migrateUploadsToObjectStorage(db: NodePgDatabase<typeof sc
           }
           if (cat.codeOfConductUrl?.startsWith("/uploads/")) {
             const filename = sanitizeFilename(cat.codeOfConductUrl);
-            const filePath = path.join(uploadsDir, filename);
+            const filePath = resolveAndValidatePath(uploadsDir, filename);
             if (fs.existsSync(filePath)) {
               const buffer = fs.readFileSync(filePath);
               newConductUrl = await uploadBuffer(buffer, filename, getContentType(filename));

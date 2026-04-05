@@ -17,6 +17,8 @@ import {
 } from "../validation";
 import { uploadBuffer, deleteObject } from "../objectStorage";
 import { isTraderRole, withAutoStatus, logActivity, upload, paginationSchema } from "./shared";
+import { logSecurityEventFromRequest } from "../security-audit";
+import { sanitizeLogValue } from "../utils/sanitizeLog";
 
 export function registerMarketRoutes(app: Express): void {
   app.get("/api/market-categories", requiresAuth, async (_req, res) => {
@@ -157,6 +159,7 @@ export function registerMarketRoutes(app: Express): void {
       const updateData = clearDataMap[documentType];
 
       const updated = await storage.updateMarketCategory(req.params.id, updateData);
+      logSecurityEventFromRequest(req, "document_deleted", `Category document ${documentType} deleted from category ${req.params.id}`, "market_category_document", req.params.id);
       res.json(updated);
     } catch (error) {
       console.error("Error deleting market category document:", error);
@@ -489,7 +492,7 @@ export function registerMarketRoutes(app: Express): void {
               io.to(`trader_${traderId}`).emit("conversation:updated", { threadId: thread.id, traderId });
               io.to(`trader_${traderId}`).emit("notifications:updated", { type: "trader", traderId });
             } catch (traderErr) {
-              console.error(`Failed to send cancellation notification to trader ${traderId}:`, traderErr);
+              console.error(`Failed to send cancellation notification to trader ${sanitizeLogValue(traderId)}:`, traderErr);
             }
           }
         }
@@ -560,6 +563,7 @@ export function registerMarketRoutes(app: Express): void {
       if (!success) {
         return res.status(404).json({ error: "Document not found" });
       }
+      logSecurityEventFromRequest(req, "document_deleted", `Market document ${req.params.docId} deleted from market ${req.params.marketId}`, "market_document", req.params.docId);
       res.status(204).send();
     } catch (error) {
       console.error("Error deleting market document:", error);

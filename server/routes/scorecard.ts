@@ -5,9 +5,17 @@ import { requireStaff, requireOrganiser } from "../auth";
 import { insertScorecardFeedbackSchema, insertScorecardNoteSchema } from "@shared/schema";
 import { z } from "zod";
 import {
-  sanitizeObject, validateParams, validateBody,
+  sanitizeObject, validateParams, validateBody, validateQuery,
   idParamsSchema, traderIdParamsSchema, marketIdParamsSchema, UUID_REGEX
 } from "../validation";
+
+const dateQuerySchema = z.object({
+  date: z.string().max(20).optional(),
+});
+
+const traderIdQuerySchema = z.object({
+  traderId: z.string().max(100).optional(),
+});
 import { isDocumentExpired } from "../services/documentParser";
 import { paginationSchema } from "./shared";
 
@@ -314,10 +322,10 @@ export function registerScorecardRoutes(app: Express): void {
     }
   });
 
-  app.get("/api/markets/:marketId/trader-checks", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
+  app.get("/api/markets/:marketId/trader-checks", requireStaff, validateParams(marketIdParamsSchema), validateQuery(dateQuerySchema), async (req, res) => {
     try {
       const checks = await storage.getTraderChecksByMarketId(req.params.marketId);
-      const dateFilter = req.query.date ? z.string().max(20).parse(req.query.date) : undefined;
+      const dateFilter = typeof req.query.date === "string" ? req.query.date : undefined;
       const filtered = dateFilter ? checks.filter(c => c.checkDate === dateFilter) : checks;
       res.json(filtered);
     } catch (error) {
@@ -326,10 +334,10 @@ export function registerScorecardRoutes(app: Express): void {
     }
   });
 
-  app.get("/api/markets/:marketId/trader-checks/:traderId", requireStaff, validateParams(marketIdAndTraderIdParamsSchema), async (req, res) => {
+  app.get("/api/markets/:marketId/trader-checks/:traderId", requireStaff, validateParams(marketIdAndTraderIdParamsSchema), validateQuery(dateQuerySchema), async (req, res) => {
     try {
       const today = new Date().toISOString().split("T")[0];
-      const dateParam = req.query.date ? z.string().max(20).parse(req.query.date) : today;
+      const dateParam = typeof req.query.date === "string" ? req.query.date : today;
       const check = await storage.getTraderCheck(req.params.marketId, req.params.traderId, dateParam);
       res.json(check || null);
     } catch (error) {
@@ -338,9 +346,9 @@ export function registerScorecardRoutes(app: Express): void {
     }
   });
 
-  app.get("/api/markets/:marketId/trader-checks/:traderId/has-full-check", requireStaff, validateParams(marketIdAndTraderIdParamsSchema), async (req, res) => {
+  app.get("/api/markets/:marketId/trader-checks/:traderId/has-full-check", requireStaff, validateParams(marketIdAndTraderIdParamsSchema), validateQuery(dateQuerySchema), async (req, res) => {
     try {
-      const dateParam = req.query.date ? z.string().max(20).parse(req.query.date) : new Date().toISOString().split("T")[0];
+      const dateParam = typeof req.query.date === "string" ? req.query.date : new Date().toISOString().split("T")[0];
       const hasFullCheck = await storage.hasSubmittedFullCheck(req.params.marketId, req.params.traderId, dateParam);
       res.json({ hasFullCheck });
     } catch (error) {
@@ -415,9 +423,9 @@ export function registerScorecardRoutes(app: Express): void {
     }
   });
 
-  app.get("/api/markets/:marketId/issues", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
+  app.get("/api/markets/:marketId/issues", requireStaff, validateParams(marketIdParamsSchema), validateQuery(traderIdQuerySchema), async (req, res) => {
     try {
-      const traderId = req.query.traderId ? z.string().max(100).parse(req.query.traderId) : undefined;
+      const traderId = typeof req.query.traderId === "string" ? req.query.traderId : undefined;
       if (traderId) {
         const issues = await storage.getIssuesByMarketAndTrader(req.params.marketId, traderId);
         return res.json(issues);
@@ -485,7 +493,7 @@ export function registerScorecardRoutes(app: Express): void {
     }
   });
 
-  app.get("/api/markets/:marketId/shift-sign-ins", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
+  app.get("/api/markets/:marketId/shift-sign-ins", requireStaff, validateParams(marketIdParamsSchema), validateQuery(dateQuerySchema), async (req, res) => {
     try {
       const date = typeof req.query.date === "string" ? req.query.date : undefined;
       const signIns = await storage.getShiftSignInsByMarketId(req.params.marketId, date);

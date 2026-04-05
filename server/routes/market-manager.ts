@@ -12,17 +12,27 @@ import {
   type MarketCategory, type Market, type TraderMarketInvitation, type Trader,
   type InsertEquipment,
 } from "@shared/schema";
-import { sanitizeObject, validateParams, idParamsSchema, marketIdParamsSchema, marketIdAndTypeParamsSchema, marketIdAndIdParamsSchema, categoryIdParamsSchema, categoryIdAndIdParamsSchema } from "../validation";
+import { sanitizeObject, validateParams, validateQuery, idParamsSchema, marketIdParamsSchema, marketIdAndTypeParamsSchema, marketIdAndIdParamsSchema, categoryIdParamsSchema, categoryIdAndIdParamsSchema, zodUUID } from "../validation";
 import { paginationSchema, photoUpload } from "./shared";
 import { uploadBuffer, deleteObject } from "../objectStorage";
 import { uploadLimiter } from "../rateLimit";
+import { z } from "zod";
+import { sanitizeLogValue } from "../utils/sanitizeLog";
+
+const dateQuerySchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be in YYYY-MM-DD format").optional(),
+});
+
+const categoryIdQuerySchema = z.object({
+  categoryId: zodUUID.optional(),
+});
 
 function getTodayDateString(): string {
   return new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
 }
 
 export function registerMarketManagerRoutes(app: Express): void {
-  app.get("/api/markets/:marketId/check-ins", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
+  app.get("/api/markets/:marketId/check-ins", requireStaff, validateParams(marketIdParamsSchema), validateQuery(dateQuerySchema), async (req, res) => {
     try {
       const date = req.query.date as string | undefined;
       const checkIns = await storage.getCheckInsByMarketId(req.params.marketId, date);
@@ -181,7 +191,7 @@ export function registerMarketManagerRoutes(app: Express): void {
     }
   });
 
-  app.get("/api/checklists", requireStaff, async (req, res) => {
+  app.get("/api/checklists", requireStaff, validateQuery(categoryIdQuerySchema), async (req, res) => {
     try {
       const categoryId = req.query.categoryId as string | undefined;
       const checklists = await storage.getAllChecklistsWithMarketInfo(categoryId || undefined);
@@ -192,7 +202,7 @@ export function registerMarketManagerRoutes(app: Express): void {
     }
   });
 
-  app.get("/api/markets/:marketId/checklists", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
+  app.get("/api/markets/:marketId/checklists", requireStaff, validateParams(marketIdParamsSchema), validateQuery(dateQuerySchema), async (req, res) => {
     try {
       const date = req.query.date as string | undefined;
       const checklists = await storage.getChecklistsByMarketId(req.params.marketId, date);
@@ -203,7 +213,7 @@ export function registerMarketManagerRoutes(app: Express): void {
     }
   });
 
-  app.get("/api/markets/:marketId/checklists/:type", requireStaff, validateParams(marketIdAndTypeParamsSchema), async (req, res) => {
+  app.get("/api/markets/:marketId/checklists/:type", requireStaff, validateParams(marketIdAndTypeParamsSchema), validateQuery(dateQuerySchema), async (req, res) => {
     try {
       const date = req.query.date as string | undefined;
       const checklist = await storage.getChecklistByMarketAndType(req.params.marketId, req.params.type, date);
@@ -277,7 +287,7 @@ export function registerMarketManagerRoutes(app: Express): void {
     }
   });
 
-  app.get("/api/markets/:marketId/daily-summary", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
+  app.get("/api/markets/:marketId/daily-summary", requireStaff, validateParams(marketIdParamsSchema), validateQuery(dateQuerySchema), async (req, res) => {
     try {
       const date = req.query.date as string | undefined;
       const summary = await storage.getDailySummaryByMarketId(req.params.marketId, date);
@@ -320,7 +330,7 @@ export function registerMarketManagerRoutes(app: Express): void {
     }
   });
 
-  app.get("/api/markets/:marketId/bomb-checks", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
+  app.get("/api/markets/:marketId/bomb-checks", requireStaff, validateParams(marketIdParamsSchema), validateQuery(dateQuerySchema), async (req, res) => {
     try {
       const checkDate = req.query.date as string | undefined;
       const checks = await storage.getBombChecksByMarketId(req.params.marketId, checkDate);
@@ -348,7 +358,7 @@ export function registerMarketManagerRoutes(app: Express): void {
     }
   });
 
-  app.get("/api/markets/:marketId/summary-data", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
+  app.get("/api/markets/:marketId/summary-data", requireStaff, validateParams(marketIdParamsSchema), validateQuery(dateQuerySchema), async (req, res) => {
     try {
       const marketId = req.params.marketId;
       const date = req.query.date as string | undefined;
@@ -363,7 +373,7 @@ export function registerMarketManagerRoutes(app: Express): void {
         try {
           return await fn();
         } catch (err) {
-          console.error(`Summary data: ${label} query failed, using fallback:`, err);
+          console.error(`Summary data: ${String(label).replace(/[\r\n]/g, " ").slice(0, 100)} query failed, using fallback:`, err);
           return fallback;
         }
       };
@@ -453,7 +463,7 @@ export function registerMarketManagerRoutes(app: Express): void {
     }
   });
 
-  app.get("/api/markets/:marketId/checklist-summary", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
+  app.get("/api/markets/:marketId/checklist-summary", requireStaff, validateParams(marketIdParamsSchema), validateQuery(dateQuerySchema), async (req, res) => {
     try {
       const marketId = req.params.marketId;
       const date = req.query.date as string | undefined;

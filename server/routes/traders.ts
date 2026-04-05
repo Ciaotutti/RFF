@@ -4,9 +4,14 @@ import { requiresAuth, requireOrganiser, requireStaff, enforceTraderScope } from
 import { expensiveOpLimiter, uploadLimiter } from "../rateLimit";
 import { insertTraderSchema, insertTraderNoteSchema } from "@shared/schema";
 import { z } from "zod";
-import { sanitizeString, sanitizeObject, validateParams, idParamsSchema, traderIdParamsSchema } from "../validation";
+import { sanitizeString, sanitizeObject, validateParams, validateQuery, idParamsSchema, traderIdParamsSchema } from "../validation";
 import { isTraderRole, denyAccess, hasExpiredDocuments, paginationSchema, upload } from "./shared";
 import { uploadBuffer, deleteObject } from "../objectStorage";
+import { logSecurityEventFromRequest } from "../security-audit";
+
+const issueLogQuerySchema = z.object({
+  type: z.string().max(100).regex(/^[a-zA-Z0-9_,]+$/, "Invalid type filter").optional(),
+});
 
 export function registerTraderRoutes(app: Express): void {
   app.get("/api/traders", requireStaff, async (req, res) => {
@@ -26,7 +31,8 @@ export function registerTraderRoutes(app: Express): void {
       if (!trader) {
         return res.status(404).json({ error: "Trader not found" });
       }
-      res.json(trader);
+      const { inviteToken, auth0UserId, ...safeTrader } = trader;
+      res.json(safeTrader);
     } catch (error) {
       console.error("Error fetching trader:", error);
       res.status(500).json({ error: "Failed to fetch trader" });
@@ -43,7 +49,8 @@ export function registerTraderRoutes(app: Express): void {
       }
 
       const trader = await storage.createTrader({ ...validatedData, email: validatedData.email.toLowerCase() });
-      res.status(201).json(trader);
+      const { inviteToken, auth0UserId, ...safeTrader } = trader;
+      res.status(201).json(safeTrader);
     } catch (error: any) {
       console.error("Error creating trader:", error);
       if (error.name === "ZodError") return res.status(400).json({ error: "Invalid data", details: error.errors });
@@ -65,7 +72,11 @@ export function registerTraderRoutes(app: Express): void {
       if (!trader) {
         return res.status(404).json({ error: "Trader not found" });
       }
-      res.json(trader);
+      if (validatedData.status) {
+        logSecurityEventFromRequest(req, "role_status_change", `Trader ${req.params.id} status changed to ${validatedData.status}`, "trader", req.params.id);
+      }
+      const { inviteToken, auth0UserId, ...safeTrader } = trader;
+      res.json(safeTrader);
     } catch (error: any) {
       console.error("Error updating trader:", error);
       if (error.name === "ZodError") return res.status(400).json({ error: "Invalid data", details: error.errors });
@@ -94,7 +105,11 @@ export function registerTraderRoutes(app: Express): void {
       }
       const query = sanitizeString(rawQuery);
       const traders = await storage.searchTraders(query);
-      res.json(traders);
+      const safeTraders = traders.map((t) => {
+        const { inviteToken, auth0UserId, ...rest } = t as Record<string, unknown>;
+        return rest;
+      });
+      res.json(safeTraders);
     } catch (error) {
       console.error("Error searching traders:", error);
       res.status(500).json({ error: "Failed to search traders" });
@@ -213,8 +228,10 @@ export function registerTraderRoutes(app: Express): void {
         }
       }
 
+      const sanitizedTraders = traders.map(({ inviteToken, auth0UserId, ...rest }) => rest);
+
       res.json({
-        traders,
+        traders: sanitizedTraders,
         documentsByTrader: Object.fromEntries(
           Array.from(documentsByTrader.entries()).map(([k, v]) => [k, Object.fromEntries(v)])
         ),
@@ -353,7 +370,7 @@ export function registerTraderRoutes(app: Express): void {
     }
   });
 
-  app.get("/api/traders/:id/issue-log", requireStaff, validateParams(idParamsSchema), async (req, res) => {
+  app.get("/api/traders/:id/issue-log", requireStaff, validateParams(idParamsSchema), validateQuery(issueLogQuerySchema), async (req, res) => {
     try {
       const typeFilter = req.query.type as string | undefined;
 

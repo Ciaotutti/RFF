@@ -110,6 +110,15 @@ function sanitizeToBasename(input: string): string {
   return basename;
 }
 
+function resolveAndValidatePath(baseDir: string, filename: string): string {
+  const resolved = path.resolve(baseDir, filename);
+  const normalizedBase = path.resolve(baseDir);
+  if (!resolved.startsWith(normalizedBase + path.sep) && resolved !== normalizedBase) {
+    throw new Error("Path traversal detected");
+  }
+  return resolved;
+}
+
 async function readFileAsBase64(fileUrl: string): Promise<string> {
   if (fileUrl.startsWith('/objects/')) {
     const { buffer } = await downloadToBuffer(fileUrl);
@@ -119,7 +128,8 @@ async function readFileAsBase64(fileUrl: string): Promise<string> {
     throw new Error("Only /objects/ and /uploads/ file paths are allowed");
   }
   const safeName = sanitizeToBasename(fileUrl);
-  const absolutePath = path.join(process.cwd(), 'uploads', safeName);
+  const uploadsDir = path.join(process.cwd(), 'uploads');
+  const absolutePath = resolveAndValidatePath(uploadsDir, safeName);
   if (!fs.existsSync(absolutePath)) {
     throw new Error(`File not found: ${absolutePath}`);
   }
@@ -153,7 +163,8 @@ async function convertPdfToImageBase64(fileUrl: string): Promise<string[]> {
       throw new Error("Only /objects/ and /uploads/ file paths are allowed");
     }
     const safeName = sanitizeToBasename(fileUrl);
-    localPath = path.join(process.cwd(), 'uploads', safeName);
+    const uploadsBaseDir = path.join(process.cwd(), 'uploads');
+    localPath = resolveAndValidatePath(uploadsBaseDir, safeName);
     if (!fs.existsSync(localPath)) {
       throw new Error(`File not found: ${localPath}`);
     }

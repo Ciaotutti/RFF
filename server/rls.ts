@@ -32,14 +32,12 @@ export function rlsMiddleware(req: Request, res: Response, next: NextFunction) {
     const role = user.role;
     const entityId = user.entityId;
 
-    const escapedRole = role.replace(/'/g, "''");
-    const escapedId = entityId.replace(/'/g, "''");
-
     client
       .query("BEGIN")
       .then(() =>
         client.query(
-          `SELECT set_config('app.current_user_role', '${escapedRole}', true), set_config('app.current_user_id', '${escapedId}', true)`
+          `SELECT set_config('app.current_user_role', $1, true), set_config('app.current_user_id', $2, true)`,
+          [role, entityId]
         )
       )
       .then(() => {

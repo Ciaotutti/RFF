@@ -3,6 +3,11 @@ import { storage } from "../storage";
 import { io } from "../index";
 import { requireOrganiser, requireStaff } from "../auth";
 import { z } from "zod";
+import { validateQuery } from "../validation";
+
+const categoryIdQuerySchema = z.object({
+  categoryId: z.string().max(100).optional(),
+});
 
 const checklistItemSchema = z.object({
   category: z.string().min(1).max(200),
@@ -15,7 +20,7 @@ const updateTemplateBodySchema = z.object({
 });
 
 export function registerHsChecklistRoutes(app: Express): void {
-  app.get("/api/hs-checklist-template", requireStaff, async (req, res) => {
+  app.get("/api/hs-checklist-template", requireStaff, validateQuery(categoryIdQuerySchema), async (req, res) => {
     try {
       const categoryId = typeof req.query.categoryId === "string" ? req.query.categoryId : undefined;
       const row = await storage.getHsChecklistTemplate(categoryId);
@@ -29,7 +34,7 @@ export function registerHsChecklistRoutes(app: Express): void {
     }
   });
 
-  app.put("/api/hs-checklist-template", requireOrganiser, async (req, res) => {
+  app.put("/api/hs-checklist-template", requireOrganiser, validateQuery(categoryIdQuerySchema), async (req, res) => {
     try {
       const parsed = updateTemplateBodySchema.safeParse(req.body);
       if (!parsed.success) {

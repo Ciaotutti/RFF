@@ -1,5 +1,6 @@
 import rateLimit from "express-rate-limit";
 import type { Request, Response } from "express";
+import { sanitizeLogValue } from "./utils/sanitizeLog";
 
 function logRateLimit(message: string) {
   const formattedTime = new Date().toLocaleTimeString("en-US", {
@@ -20,11 +21,11 @@ function getClientIp(req: Request): string {
 }
 
 function logViolation(req: Request, limiterName: string) {
-  const ip = getClientIp(req);
-  const userId = req.session?.user?.entityId || "anonymous";
-  const role = req.session?.user?.role || "unauthenticated";
+  const ip = sanitizeLogValue(getClientIp(req));
+  const userId = sanitizeLogValue(req.session?.user?.entityId || "anonymous");
+  const role = sanitizeLogValue(req.session?.user?.role || "unauthenticated");
   logRateLimit(
-    `Rate limit exceeded [${limiterName}]: IP=${ip} user=${userId} role=${role} ${req.method} ${req.path}`
+    `Rate limit exceeded [${limiterName}]: IP=${ip} user=${userId} role=${role} ${req.method} ${sanitizeLogValue(req.path)}`
   );
 }
 

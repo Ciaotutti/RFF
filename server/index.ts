@@ -7,6 +7,8 @@ import { serveStatic } from "./static";
 import { setupAuth, requiresAuth, sessionMiddleware } from "./auth";
 import { generalLimiter } from "./rateLimit";
 import { rlsMiddleware, getRlsDb } from "./rls";
+import { securityAuditMiddleware, ensureSecurityAuditTable } from "./security-audit";
+import { sanitizeLogValue } from "./utils/sanitizeLog";
 import { registerRlsProvider } from "./db";
 import { createServer } from "http";
 import { Server as SocketIOServer } from "socket.io";
@@ -14,6 +16,7 @@ import crypto from "crypto";
 import { storage } from "./storage";
 import { runTokenHashMigration } from "./migrations/hashTokens";
 import { migrateUploadsToObjectStorage } from "./migrations/migrateUploads";
+import { migrateWifiPasswordsToEncrypted } from "./migrations/encryptWifiPasswords";
 import { backfillCheckInDates } from "./migrations/backfillCheckInDates";
 import { backfillChecklistDates } from "./migrations/backfillChecklistDates";
 import { db as defaultDb } from "./db";
@@ -172,8 +175,9 @@ app.use(
 
 app.use(express.urlencoded({ extended: false, limit: "1mb" }));
 
-setupAuth(app);
+app.use("/api", securityAuditMiddleware);
 
+setupAuth(app);
 app.use("/api", rlsMiddleware);
 app.use("/api", generalLimiter);
 
@@ -265,7 +269,7 @@ app.use((req, res, next) => {
   res.on("finish", () => {
     const duration = Date.now() - start;
     if (path.startsWith("/api")) {
-      let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
+      let logLine = `${req.method} ${sanitizeLogValue(path)} ${res.statusCode} in ${duration}ms`;
       if (!isProduction && capturedJsonResponse) {
         logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
       }
@@ -340,9 +344,22 @@ import { startDocumentExpiryScheduler } from "./services/documentExpiryScheduler
       }
 
       try {
+        await ensureSecurityAuditTable();
+        log("[startup] Security audit table ensured");
+      } catch (err) {
+        console.error("[startup] CRITICAL: Security audit table setup failed — audit logging will be unavailable:", err);
+      }
+
+      try {
         await runTokenHashMigration(defaultDb);
       } catch (err) {
         console.error("[migration] Token hash migration failed:", err);
+      }
+
+      try {
+        await migrateWifiPasswordsToEncrypted();
+      } catch (err) {
+        console.error("[migration] WiFi password encryption migration failed:", err);
       }
 
       try {

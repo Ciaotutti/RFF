@@ -2,6 +2,11 @@ import type { Express } from "express";
 import { storage } from "../storage";
 import { requireOrganiser, requireStaff } from "../auth";
 import { z } from "zod";
+import { validateQuery } from "../validation";
+
+const categoryIdQuerySchema = z.object({
+  categoryId: z.string().max(100).optional(),
+});
 
 const templateItemSchema = z.object({
   id: z.string().min(1).max(200),
@@ -21,7 +26,7 @@ const updateBodySchema = z.object({
 });
 
 export function registerSiteChecksTemplateRoutes(app: Express): void {
-  app.get("/api/site-checks-template", requireStaff, async (req, res) => {
+  app.get("/api/site-checks-template", requireStaff, validateQuery(categoryIdQuerySchema), async (req, res) => {
     try {
       const categoryId = typeof req.query.categoryId === "string" ? req.query.categoryId : undefined;
       const row = await storage.getSiteChecksTemplate(categoryId);
@@ -35,7 +40,7 @@ export function registerSiteChecksTemplateRoutes(app: Express): void {
     }
   });
 
-  app.put("/api/site-checks-template", requireOrganiser, async (req, res) => {
+  app.put("/api/site-checks-template", requireOrganiser, validateQuery(categoryIdQuerySchema), async (req, res) => {
     try {
       const parsed = updateBodySchema.safeParse(req.body);
       if (!parsed.success) {
