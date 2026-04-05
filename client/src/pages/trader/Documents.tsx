@@ -1,4 +1,5 @@
 import Layout from "@/components/Layout";
+import { safeUrl } from "@/lib/safeUrl";
 import { throwIfFetchFailed } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -187,7 +188,7 @@ function DocItem({ documentType, document, onUpload, onDelete, onReview, isDelet
             <Button 
               variant="ghost" 
               size="icon"
-              onClick={() => window.open(document.fileUrl, '_blank')}
+              onClick={() => { const u = safeUrl(document.fileUrl); if (u) window.open(u, '_blank', 'noopener,noreferrer'); }}
               title="View document"
               data-testid={`view-document-${documentType}`}
             >
@@ -197,8 +198,10 @@ function DocItem({ documentType, document, onUpload, onDelete, onReview, isDelet
               variant="ghost" 
               size="icon"
               onClick={() => {
+                const u = safeUrl(document.fileUrl);
+                if (!u) return;
                 const link = window.document.createElement('a');
-                link.href = document.fileUrl;
+                link.href = u;
                 link.download = document.fileName;
                 link.click();
               }}

@@ -1,4 +1,5 @@
 import OrganiserLayout from "@/components/OrganiserLayout";
+import { safeUrl } from "@/lib/safeUrl";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -194,7 +195,7 @@ export default function OrganiserApprovals() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => window.open(doc.fileUrl!, '_blank')}
+                        onClick={() => { const u = safeUrl(doc.fileUrl); if (u) window.open(u, '_blank', 'noopener,noreferrer'); }}
                         data-testid={`button-view-file-${doc.id}`}
                       >
                         <Eye className="h-4 w-4 mr-1" />

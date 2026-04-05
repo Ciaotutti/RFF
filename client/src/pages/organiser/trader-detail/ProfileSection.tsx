@@ -1,3 +1,4 @@
+import { safeUrl } from "@/lib/safeUrl";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -232,7 +233,7 @@ export default function ProfileSection() {
                 <Globe className="h-4 w-4 text-muted-foreground shrink-0" />
                 <div>
                   <p className="text-xs text-muted-foreground">Website</p>
-                  <a href={trader.websiteUrl.startsWith('http') ? trader.websiteUrl : `https://${trader.websiteUrl}`} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-primary hover:underline">{trader.websiteUrl}</a>
+                  <a href={safeUrl(trader.websiteUrl.startsWith('http') ? trader.websiteUrl : `https://${trader.websiteUrl}`) || '#'} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-primary hover:underline">{trader.websiteUrl}</a>
                 </div>
               </div>
             )}
@@ -250,7 +251,7 @@ export default function ProfileSection() {
                 <Facebook className="h-4 w-4 text-muted-foreground shrink-0" />
                 <div>
                   <p className="text-xs text-muted-foreground">Facebook</p>
-                  <a href={trader.facebook.startsWith('http') ? trader.facebook : `https://facebook.com/${trader.facebook}`} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-primary hover:underline">{trader.facebook}</a>
+                  <a href={safeUrl(trader.facebook.startsWith('http') ? trader.facebook : `https://facebook.com/${trader.facebook}`) || '#'} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-primary hover:underline">{trader.facebook}</a>
                 </div>
               </div>
             )}

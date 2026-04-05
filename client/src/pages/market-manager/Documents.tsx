@@ -1,4 +1,5 @@
 import MarketManagerLayout from "@/components/MarketManagerLayout";
+import { safeUrl } from "@/lib/safeUrl";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { FileText, Download, ExternalLink, Loader2, AlertCircle } from "lucide-react";
@@ -123,7 +124,7 @@ export default function MMDocuments() {
                         asChild
                         data-testid={`button-view-${doc.label.toLowerCase().replace(/\s+/g, "-")}`}
                       >
-                        <a href={doc.fileUrl} target="_blank" rel="noopener noreferrer">
+                        <a href={safeUrl(doc.fileUrl) || '#'} target="_blank" rel="noopener noreferrer">
                           <ExternalLink className="h-4 w-4 mr-1.5" />
                           View
                         </a>
@@ -134,7 +135,7 @@ export default function MMDocuments() {
                         asChild
                         data-testid={`button-download-${doc.label.toLowerCase().replace(/\s+/g, "-")}`}
                       >
-                        <a href={doc.fileUrl} download={doc.fileName}>
+                        <a href={safeUrl(doc.fileUrl) || '#'} download={doc.fileName}>
                           <Download className="h-4 w-4 mr-1.5" />
                           Download
                         </a>

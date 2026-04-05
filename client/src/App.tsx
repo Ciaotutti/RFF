@@ -106,13 +106,24 @@ function MarketManagerStaffProfile({ marketId }: { marketId: string }) {
   return <StaffMyProfile staffId={user.entityId} layout={MarketManagerLayout} />;
 }
 
-function ProtectedRoute({ component: Component, ...rest }: { component: React.ComponentType<any>; path: string }) {
-  const { isAuthenticated, isLoading } = useAuth();
+type UserRole = "organiser" | "market_manager" | "trader";
+
+const ROLE_DASHBOARDS: Record<UserRole, string> = {
+  organiser: "/organiser/dashboard",
+  market_manager: "/market-manager",
+  trader: "/dashboard",
+};
+
+function ProtectedRoute({ component: Component, allowedRoles, ...rest }: { component: React.ComponentType<any>; path: string; allowedRoles?: UserRole[] }) {
+  const { isAuthenticated, isLoading, role } = useAuth();
   if (isLoading) {
     return <LoadingFallback />;
   }
   if (!isAuthenticated) {
     return <Redirect to="/login" />;
+  }
+  if (allowedRoles && (!role || !allowedRoles.includes(role))) {
+    return <Redirect to={role ? ROLE_DASHBOARDS[role] : "/login"} />;
   }
   return <Component {...rest} />;
 }
@@ -132,60 +143,60 @@ function Router() {
       <Route path="/reset-password/:token">{(params) => <ResetPassword token={(params as any).token} />}</Route>
       
       {/* Trader Routes (protected) */}
-      <Route path="/dashboard">{() => <ProtectedRoute path="/dashboard" component={Dashboard} />}</Route>
-      <Route path="/market/:id">{(params) => <ProtectedRoute path="/market/:id" component={MarketDetails} {...params} />}</Route>
-      <Route path="/market/:marketId/stall-map">{(params) => <ProtectedRoute path="/market/:marketId/stall-map" component={TraderStallMap} {...params} />}</Route>
-      <Route path="/documents">{() => <ProtectedRoute path="/documents" component={Documents} />}</Route>
-      <Route path="/schedule">{() => <ProtectedRoute path="/schedule" component={Schedule} />}</Route>
-      <Route path="/staff-inductions">{() => <ProtectedRoute path="/staff-inductions" component={StaffInductions} />}</Route>
-      <Route path="/profile">{() => <ProtectedRoute path="/profile" component={Profile} />}</Route>
-      <Route path="/messages">{() => <ProtectedRoute path="/messages" component={Messages} />}</Route>
-      <Route path="/booking">{() => <ProtectedRoute path="/booking" component={Booking} />}</Route>
-      <Route path="/notifications">{() => <ProtectedRoute path="/notifications" component={Notifications} />}</Route>
+      <Route path="/dashboard">{() => <ProtectedRoute path="/dashboard" component={Dashboard} allowedRoles={["trader"]} />}</Route>
+      <Route path="/market/:id">{(params) => <ProtectedRoute path="/market/:id" component={MarketDetails} allowedRoles={["trader"]} {...params} />}</Route>
+      <Route path="/market/:marketId/stall-map">{(params) => <ProtectedRoute path="/market/:marketId/stall-map" component={TraderStallMap} allowedRoles={["trader"]} {...params} />}</Route>
+      <Route path="/documents">{() => <ProtectedRoute path="/documents" component={Documents} allowedRoles={["trader"]} />}</Route>
+      <Route path="/schedule">{() => <ProtectedRoute path="/schedule" component={Schedule} allowedRoles={["trader"]} />}</Route>
+      <Route path="/staff-inductions">{() => <ProtectedRoute path="/staff-inductions" component={StaffInductions} allowedRoles={["trader"]} />}</Route>
+      <Route path="/profile">{() => <ProtectedRoute path="/profile" component={Profile} allowedRoles={["trader"]} />}</Route>
+      <Route path="/messages">{() => <ProtectedRoute path="/messages" component={Messages} allowedRoles={["trader"]} />}</Route>
+      <Route path="/booking">{() => <ProtectedRoute path="/booking" component={Booking} allowedRoles={["trader"]} />}</Route>
+      <Route path="/notifications">{() => <ProtectedRoute path="/notifications" component={Notifications} allowedRoles={["trader"]} />}</Route>
 
       {/* Organiser Routes (protected) */}
-      <Route path="/organiser">{() => <ProtectedRoute path="/organiser" component={OrganiserDashboard} />}</Route>
-      <Route path="/organiser/dashboard">{() => <ProtectedRoute path="/organiser/dashboard" component={OrganiserDashboard} />}</Route>
-      <Route path="/organiser/traders">{() => <ProtectedRoute path="/organiser/traders" component={OrganiserTraders} />}</Route>
-      <Route path="/organiser/traders/import">{() => <ProtectedRoute path="/organiser/traders/import" component={TraderImport} />}</Route>
-      <Route path="/organiser/traders/:id">{(params) => <ProtectedRoute path="/organiser/traders/:id" component={OrganiserTraderDetail} {...params} />}</Route>
-      <Route path="/organiser/markets">{() => <ProtectedRoute path="/organiser/markets" component={Markets} />}</Route>
-      <Route path="/organiser/events">{() => <ProtectedRoute path="/organiser/events" component={OrganiserEvents} />}</Route>
-      <Route path="/organiser/market/:id">{(params) => <ProtectedRoute path="/organiser/market/:id" component={ManageMarket} {...params} />}</Route>
-      <Route path="/organiser/approvals">{() => <ProtectedRoute path="/organiser/approvals" component={OrganiserApprovals} />}</Route>
-      <Route path="/organiser/stall-map">{() => <ProtectedRoute path="/organiser/stall-map" component={StallMapSelection} />}</Route>
-      <Route path="/organiser/stall-map/:categoryId">{(params) => <ProtectedRoute path="/organiser/stall-map/:categoryId" component={StallMap} {...params} />}</Route>
-      <Route path="/organiser/waitlist">{() => <ProtectedRoute path="/organiser/waitlist" component={Waitlist} />}</Route>
-      <Route path="/organiser/messaging">{() => <ProtectedRoute path="/organiser/messaging" component={BulkMessaging} />}</Route>
-      <Route path="/organiser/interest-requests">{() => <ProtectedRoute path="/organiser/interest-requests" component={OrganiserInterestRequests} />}</Route>
-      <Route path="/organiser/staffing">{() => <ProtectedRoute path="/organiser/staffing" component={Staffing} />}</Route>
-      <Route path="/organiser/daily-summaries">{() => <ProtectedRoute path="/organiser/daily-summaries" component={DailySummaries} />}</Route>
-      <Route path="/organiser/checklist-history">{() => <ProtectedRoute path="/organiser/checklist-history" component={ChecklistHistory} />}</Route>
-      <Route path="/organiser/checklists">{() => <ProtectedRoute path="/organiser/checklists" component={Checklists} />}</Route>
-      <Route path="/organiser/scorecards">{() => <ProtectedRoute path="/organiser/scorecards" component={TraderScorecards} />}</Route>
-      <Route path="/organiser/scorecards/:id">{(params) => <ProtectedRoute path="/organiser/scorecards/:id" component={TraderScorecardDetail} {...params} />}</Route>
-      <Route path="/organiser/my-profile">{() => <ProtectedRoute path="/organiser/my-profile" component={OrganiserStaffProfile} />}</Route>
+      <Route path="/organiser">{() => <ProtectedRoute path="/organiser" component={OrganiserDashboard} allowedRoles={["organiser"]} />}</Route>
+      <Route path="/organiser/dashboard">{() => <ProtectedRoute path="/organiser/dashboard" component={OrganiserDashboard} allowedRoles={["organiser"]} />}</Route>
+      <Route path="/organiser/traders">{() => <ProtectedRoute path="/organiser/traders" component={OrganiserTraders} allowedRoles={["organiser"]} />}</Route>
+      <Route path="/organiser/traders/import">{() => <ProtectedRoute path="/organiser/traders/import" component={TraderImport} allowedRoles={["organiser"]} />}</Route>
+      <Route path="/organiser/traders/:id">{(params) => <ProtectedRoute path="/organiser/traders/:id" component={OrganiserTraderDetail} allowedRoles={["organiser"]} {...params} />}</Route>
+      <Route path="/organiser/markets">{() => <ProtectedRoute path="/organiser/markets" component={Markets} allowedRoles={["organiser"]} />}</Route>
+      <Route path="/organiser/events">{() => <ProtectedRoute path="/organiser/events" component={OrganiserEvents} allowedRoles={["organiser"]} />}</Route>
+      <Route path="/organiser/market/:id">{(params) => <ProtectedRoute path="/organiser/market/:id" component={ManageMarket} allowedRoles={["organiser"]} {...params} />}</Route>
+      <Route path="/organiser/approvals">{() => <ProtectedRoute path="/organiser/approvals" component={OrganiserApprovals} allowedRoles={["organiser"]} />}</Route>
+      <Route path="/organiser/stall-map">{() => <ProtectedRoute path="/organiser/stall-map" component={StallMapSelection} allowedRoles={["organiser"]} />}</Route>
+      <Route path="/organiser/stall-map/:categoryId">{(params) => <ProtectedRoute path="/organiser/stall-map/:categoryId" component={StallMap} allowedRoles={["organiser"]} {...params} />}</Route>
+      <Route path="/organiser/waitlist">{() => <ProtectedRoute path="/organiser/waitlist" component={Waitlist} allowedRoles={["organiser"]} />}</Route>
+      <Route path="/organiser/messaging">{() => <ProtectedRoute path="/organiser/messaging" component={BulkMessaging} allowedRoles={["organiser"]} />}</Route>
+      <Route path="/organiser/interest-requests">{() => <ProtectedRoute path="/organiser/interest-requests" component={OrganiserInterestRequests} allowedRoles={["organiser"]} />}</Route>
+      <Route path="/organiser/staffing">{() => <ProtectedRoute path="/organiser/staffing" component={Staffing} allowedRoles={["organiser"]} />}</Route>
+      <Route path="/organiser/daily-summaries">{() => <ProtectedRoute path="/organiser/daily-summaries" component={DailySummaries} allowedRoles={["organiser"]} />}</Route>
+      <Route path="/organiser/checklist-history">{() => <ProtectedRoute path="/organiser/checklist-history" component={ChecklistHistory} allowedRoles={["organiser"]} />}</Route>
+      <Route path="/organiser/checklists">{() => <ProtectedRoute path="/organiser/checklists" component={Checklists} allowedRoles={["organiser"]} />}</Route>
+      <Route path="/organiser/scorecards">{() => <ProtectedRoute path="/organiser/scorecards" component={TraderScorecards} allowedRoles={["organiser"]} />}</Route>
+      <Route path="/organiser/scorecards/:id">{(params) => <ProtectedRoute path="/organiser/scorecards/:id" component={TraderScorecardDetail} allowedRoles={["organiser"]} {...params} />}</Route>
+      <Route path="/organiser/my-profile">{() => <ProtectedRoute path="/organiser/my-profile" component={OrganiserStaffProfile} allowedRoles={["organiser"]} />}</Route>
 
-      {/* Market Manager Routes (protected) */}
-      <Route path="/market-manager">{() => <ProtectedRoute path="/market-manager" component={MarketSelect} />}</Route>
-      <Route path="/market-manager/:marketId">{(params) => <ProtectedRoute path="/market-manager/:marketId" component={MarketManagerDashboard} {...params} />}</Route>
-      <Route path="/market-manager/:marketId/checklist">{(params) => <ProtectedRoute path="/market-manager/:marketId/checklist" component={SiteChecklist} {...params} />}</Route>
+      {/* Market Manager Routes (protected — organisers can portal-switch) */}
+      <Route path="/market-manager">{() => <ProtectedRoute path="/market-manager" component={MarketSelect} allowedRoles={["market_manager", "organiser"]} />}</Route>
+      <Route path="/market-manager/:marketId">{(params) => <ProtectedRoute path="/market-manager/:marketId" component={MarketManagerDashboard} allowedRoles={["market_manager", "organiser"]} {...params} />}</Route>
+      <Route path="/market-manager/:marketId/checklist">{(params) => <ProtectedRoute path="/market-manager/:marketId/checklist" component={SiteChecklist} allowedRoles={["market_manager", "organiser"]} {...params} />}</Route>
       <Route path="/market-manager/:marketId/opening">{(params) => <Redirect to={`/market-manager/${(params as any).marketId}/checklist`} />}</Route>
       <Route path="/market-manager/:marketId/closing">{(params) => <Redirect to={`/market-manager/${(params as any).marketId}/checklist`} />}</Route>
       <Route path="/market-manager/:marketId/traders">{(params) => <Redirect to={`/market-manager/${(params as any).marketId}/trader-checks`} />}</Route>
-      <Route path="/market-manager/:marketId/diary">{(params) => <ProtectedRoute path="/market-manager/:marketId/diary" component={SiteDiary} {...params} />}</Route>
+      <Route path="/market-manager/:marketId/diary">{(params) => <ProtectedRoute path="/market-manager/:marketId/diary" component={SiteDiary} allowedRoles={["market_manager", "organiser"]} {...params} />}</Route>
       <Route path="/market-manager/:marketId/stall-map">{(params) => <Redirect to={`/market-manager/${(params as any).marketId}`} />}</Route>
-      <Route path="/market-manager/:marketId/comms">{(params) => <ProtectedRoute path="/market-manager/:marketId/comms" component={QuickComms} {...params} />}</Route>
-      <Route path="/market-manager/:marketId/shift">{(params) => <ProtectedRoute path="/market-manager/:marketId/shift" component={ShiftSignInOut} {...params} />}</Route>
-      <Route path="/market-manager/:marketId/summary">{(params) => <ProtectedRoute path="/market-manager/:marketId/summary" component={DailySummary} {...params} />}</Route>
-      <Route path="/market-manager/:marketId/emergency">{(params) => <ProtectedRoute path="/market-manager/:marketId/emergency" component={EmergencyProcedures} {...params} />}</Route>
-      <Route path="/market-manager/:marketId/trader-checks">{(params) => <ProtectedRoute path="/market-manager/:marketId/trader-checks" component={TraderChecks} {...params} />}</Route>
-      <Route path="/market-manager/:marketId/trader-checks/:traderId">{(params) => <ProtectedRoute path="/market-manager/:marketId/trader-checks/:traderId" component={TraderCheckForm} {...params} />}</Route>
-      <Route path="/market-manager/:marketId/trader-profile/:traderId">{(params) => <ProtectedRoute path="/market-manager/:marketId/trader-profile/:traderId" component={MMTraderProfile} {...params} />}</Route>
-      <Route path="/market-manager/:marketId/documents">{(params) => <ProtectedRoute path="/market-manager/:marketId/documents" component={MMDocuments} {...params} />}</Route>
-      <Route path="/market-manager/:marketId/equipment">{(params) => <ProtectedRoute path="/market-manager/:marketId/equipment" component={MMEquipment} {...params} />}</Route>
-      <Route path="/market-manager/:marketId/issues">{(params) => <ProtectedRoute path="/market-manager/:marketId/issues" component={IssuesDashboard} {...params} />}</Route>
-      <Route path="/market-manager/:marketId/my-profile">{(params: { marketId: string }) => <ProtectedRoute path="/market-manager/:marketId/my-profile" component={() => <MarketManagerStaffProfile marketId={params.marketId} />} />}</Route>
+      <Route path="/market-manager/:marketId/comms">{(params) => <ProtectedRoute path="/market-manager/:marketId/comms" component={QuickComms} allowedRoles={["market_manager", "organiser"]} {...params} />}</Route>
+      <Route path="/market-manager/:marketId/shift">{(params) => <ProtectedRoute path="/market-manager/:marketId/shift" component={ShiftSignInOut} allowedRoles={["market_manager", "organiser"]} {...params} />}</Route>
+      <Route path="/market-manager/:marketId/summary">{(params) => <ProtectedRoute path="/market-manager/:marketId/summary" component={DailySummary} allowedRoles={["market_manager", "organiser"]} {...params} />}</Route>
+      <Route path="/market-manager/:marketId/emergency">{(params) => <ProtectedRoute path="/market-manager/:marketId/emergency" component={EmergencyProcedures} allowedRoles={["market_manager", "organiser"]} {...params} />}</Route>
+      <Route path="/market-manager/:marketId/trader-checks">{(params) => <ProtectedRoute path="/market-manager/:marketId/trader-checks" component={TraderChecks} allowedRoles={["market_manager", "organiser"]} {...params} />}</Route>
+      <Route path="/market-manager/:marketId/trader-checks/:traderId">{(params) => <ProtectedRoute path="/market-manager/:marketId/trader-checks/:traderId" component={TraderCheckForm} allowedRoles={["market_manager", "organiser"]} {...params} />}</Route>
+      <Route path="/market-manager/:marketId/trader-profile/:traderId">{(params) => <ProtectedRoute path="/market-manager/:marketId/trader-profile/:traderId" component={MMTraderProfile} allowedRoles={["market_manager", "organiser"]} {...params} />}</Route>
+      <Route path="/market-manager/:marketId/documents">{(params) => <ProtectedRoute path="/market-manager/:marketId/documents" component={MMDocuments} allowedRoles={["market_manager", "organiser"]} {...params} />}</Route>
+      <Route path="/market-manager/:marketId/equipment">{(params) => <ProtectedRoute path="/market-manager/:marketId/equipment" component={MMEquipment} allowedRoles={["market_manager", "organiser"]} {...params} />}</Route>
+      <Route path="/market-manager/:marketId/issues">{(params) => <ProtectedRoute path="/market-manager/:marketId/issues" component={IssuesDashboard} allowedRoles={["market_manager", "organiser"]} {...params} />}</Route>
+      <Route path="/market-manager/:marketId/my-profile">{(params: { marketId: string }) => <ProtectedRoute path="/market-manager/:marketId/my-profile" component={() => <MarketManagerStaffProfile marketId={params.marketId} />} allowedRoles={["market_manager", "organiser"]} />}</Route>
 
       <Route component={NotFound} />
     </Switch>

@@ -1,3 +1,4 @@
+import { safeUrl } from "@/lib/safeUrl";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -605,7 +606,7 @@ function FloorplanDialog(props: EventDialogsProps) {
                 </div>
               </div>
               <div className="flex gap-2">
-                <a href={category.floorplanUrl} target="_blank" rel="noopener noreferrer" className="flex-1">
+                <a href={safeUrl(category.floorplanUrl) || '#'} target="_blank" rel="noopener noreferrer" className="flex-1">
                   <Button variant="outline" className="w-full" data-testid="button-view-floorplan">
                     <Download className="mr-2 h-4 w-4" /> Download
                   </Button>

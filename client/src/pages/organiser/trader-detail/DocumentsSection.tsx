@@ -1,3 +1,4 @@
+import { safeUrl } from "@/lib/safeUrl";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -115,7 +116,7 @@ export default function DocumentsSection() {
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
                     {doc?.fileUrl && (
-                      <a href={doc.fileUrl} target="_blank" rel="noopener noreferrer">
+                      <a href={safeUrl(doc.fileUrl) || '#'} target="_blank" rel="noopener noreferrer">
                         <Button variant="ghost" size="icon" className="h-8 w-8" data-testid={`button-view-doc-${docType}`}>
                           <ExternalLink className="h-4 w-4" />
                         </Button>

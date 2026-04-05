@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import { safeUrl } from "@/lib/safeUrl";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { useParams } from "wouter";
@@ -979,8 +980,8 @@ export default function DailySummaryPage() {
                           )}
                           {incident.photoUrl && (
                             <div className="mt-2">
-                              <a href={incident.photoUrl} target="_blank" rel="noopener noreferrer" data-testid={`summary-incident-photo-${incident.id}`}>
-                                <img src={incident.photoUrl} alt="Incident photo" className="h-24 w-auto rounded-lg border object-cover hover:opacity-90 transition-opacity" />
+                              <a href={safeUrl(incident.photoUrl) || '#'} target="_blank" rel="noopener noreferrer" data-testid={`summary-incident-photo-${incident.id}`}>
+                                <img src={safeUrl(incident.photoUrl) || ''} alt="Incident photo" className="h-24 w-auto rounded-lg border object-cover hover:opacity-90 transition-opacity" />
                               </a>
                             </div>
                           )}

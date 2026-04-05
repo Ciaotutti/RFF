@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { safeUrl } from "@/lib/safeUrl";
 import MarketManagerLayout from "@/components/MarketManagerLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -464,7 +465,7 @@ export default function MMTraderProfile() {
                   <div className="flex flex-wrap gap-3">
                     {trader.websiteUrl && (
                       <a
-                        href={trader.websiteUrl.startsWith('http') ? trader.websiteUrl : `https://${trader.websiteUrl}`}
+                        href={safeUrl(trader.websiteUrl.startsWith('http') ? trader.websiteUrl : `https://${trader.websiteUrl}`) || '#'}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
@@ -488,7 +489,7 @@ export default function MMTraderProfile() {
                     )}
                     {trader.facebook && (
                       <a
-                        href={trader.facebook.startsWith('http') ? trader.facebook : `https://facebook.com/${trader.facebook}`}
+                        href={safeUrl(trader.facebook.startsWith('http') ? trader.facebook : `https://facebook.com/${trader.facebook}`) || '#'}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
@@ -732,7 +733,7 @@ export default function MMTraderProfile() {
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                onClick={() => window.open(doc.fileUrl, '_blank')}
+                                onClick={() => { const u = safeUrl(doc.fileUrl); if (u) window.open(u, '_blank', 'noopener,noreferrer'); }}
                                 data-testid={`view-mm-document-${docType}`}
                               >
                                 <Eye className="h-4 w-4 mr-1" />
@@ -742,8 +743,10 @@ export default function MMTraderProfile() {
                                 size="sm"
                                 variant="ghost"
                                 onClick={() => {
+                                  const u = safeUrl(doc.fileUrl);
+                                  if (!u) return;
                                   const link = document.createElement('a');
-                                  link.href = doc.fileUrl;
+                                  link.href = u;
                                   link.download = doc.fileName;
                                   link.click();
                                 }}

@@ -1,4 +1,5 @@
 import Layout from "@/components/Layout";
+import { safeUrl } from "@/lib/safeUrl";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -21,7 +22,9 @@ import {
   LayoutGrid,
   AlertTriangle,
   Download,
-  Zap
+  Zap,
+  Eye,
+  EyeOff
 } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import type { Market } from "@shared/schema";
@@ -62,6 +65,7 @@ export default function MarketDetails() {
   const [marketDocs, setMarketDocs] = useState<MarketDocument[]>([]);
   const [stallNumber, setStallNumber] = useState<string | null>(null);
   const [stallAmenities, setStallAmenities] = useState<string[]>([]);
+  const [showWifiPassword, setShowWifiPassword] = useState(false);
   
   const marketId = params?.id;
 
@@ -252,7 +256,14 @@ export default function MarketDetails() {
                 {market.wifiPassword && (
                   <div>
                     <p className="text-sm font-medium">Password</p>
-                    <p className="text-sm text-muted-foreground font-mono bg-muted/50 rounded px-2 py-1 mt-1 inline-block" data-testid="text-wifi-password">{market.wifiPassword}</p>
+                    <div className="flex items-center gap-2 mt-1">
+                      <p className="text-sm text-muted-foreground font-mono bg-muted/50 rounded px-2 py-1 inline-block" data-testid="text-wifi-password">
+                        {showWifiPassword ? market.wifiPassword : '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022'}
+                      </p>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setShowWifiPassword(v => !v)} data-testid="button-toggle-wifi-password">
+                        {showWifiPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </Button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -306,7 +317,7 @@ export default function MarketDetails() {
               <div className="grid gap-3 sm:grid-cols-2">
                 {market.categoryDetails?.marketManualUrl && (
                   <a
-                    href={market.categoryDetails.marketManualUrl}
+                    href={safeUrl(market.categoryDetails.marketManualUrl) || '#'}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center gap-3 p-4 rounded-lg border bg-muted/30 hover:bg-muted/60 transition-colors group"
@@ -326,7 +337,7 @@ export default function MarketDetails() {
                 )}
                 {market.categoryDetails?.codeOfConductUrl && (
                   <a
-                    href={market.categoryDetails.codeOfConductUrl}
+                    href={safeUrl(market.categoryDetails.codeOfConductUrl) || '#'}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center gap-3 p-4 rounded-lg border bg-muted/30 hover:bg-muted/60 transition-colors group"
@@ -347,7 +358,7 @@ export default function MarketDetails() {
                 {marketDocs.map(doc => (
                   <a
                     key={doc.id}
-                    href={doc.fileUrl}
+                    href={safeUrl(doc.fileUrl) || '#'}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center gap-3 p-4 rounded-lg border bg-muted/30 hover:bg-muted/60 transition-colors group"

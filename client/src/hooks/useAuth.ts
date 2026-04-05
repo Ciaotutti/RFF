@@ -55,7 +55,7 @@ export function useAuth(): AuthState {
   const logout = async () => {
     await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
     clearAuthToken();
-    queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
+    queryClient.clear();
     window.location.href = "/login";
   };
 

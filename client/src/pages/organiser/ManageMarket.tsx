@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react";
+import { safeUrl } from "@/lib/safeUrl";
 import { useRoute } from "wouter";
 import OrganiserLayout from "@/components/OrganiserLayout";
 import { Button } from "@/components/ui/button";
@@ -709,7 +710,7 @@ export default function ManageMarket() {
                           </div>
                         </div>
                         <div className="flex items-center gap-2">
-                          <a href={doc.fileUrl} target="_blank" rel="noopener noreferrer">
+                          <a href={safeUrl(doc.fileUrl) || '#'} target="_blank" rel="noopener noreferrer">
                             <Button variant="ghost" size="sm" data-testid={`button-download-doc-${doc.id}`}>
                               <Download className="h-4 w-4" />
                             </Button>

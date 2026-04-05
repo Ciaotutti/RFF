@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { safeUrl } from "@/lib/safeUrl";
 import { throwIfFetchFailed } from "@/lib/queryClient";
 import {
   Dialog,
@@ -344,7 +345,7 @@ export default function DocumentReviewDialog({
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => window.open(document.fileUrl, "_blank")}
+                  onClick={() => { const u = safeUrl(document.fileUrl); if (u) window.open(u, "_blank", "noopener,noreferrer"); }}
                   data-testid="view-document-btn"
                 >
                   View Document

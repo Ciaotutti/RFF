@@ -1,3 +1,4 @@
+import { safeUrl } from "@/lib/safeUrl";
 import {
   Dialog,
   DialogContent,
@@ -114,17 +115,17 @@ export default function OrganiserDocumentDetailsDialog({
               </Badge>
             </div>
             <div className="flex-1 border rounded-lg overflow-hidden bg-muted/30 min-h-[400px]">
-              {isImage && (
+              {isImage && safeUrl(document.fileUrl) && (
                 <img
-                  src={document.fileUrl}
+                  src={safeUrl(document.fileUrl)}
                   alt={document.fileName}
                   className="w-full h-full object-contain"
                   data-testid="organiser-document-preview-image"
                 />
               )}
-              {isPdf && (
+              {isPdf && safeUrl(document.fileUrl) && (
                 <iframe
-                  src={document.fileUrl}
+                  src={safeUrl(document.fileUrl)}
                   title={document.fileName}
                   className="w-full h-full min-h-[400px]"
                   data-testid="organiser-document-preview-pdf"
@@ -137,7 +138,7 @@ export default function OrganiserDocumentDetailsDialog({
                     <p>Preview not available</p>
                     <Button
                       variant="link"
-                      onClick={() => window.open(document.fileUrl, "_blank")}
+                      onClick={() => { const u = safeUrl(document.fileUrl); if (u) window.open(u, "_blank", "noopener,noreferrer"); }}
                       className="mt-2"
                     >
                       Open in new tab

@@ -1,20 +1,15 @@
 let token: string | null = null;
 
 export function getAuthToken(): string | null {
-  if (!token) {
-    token = sessionStorage.getItem('auth_token');
-  }
   return token;
 }
 
 export function setAuthToken(t: string) {
   token = t;
-  sessionStorage.setItem('auth_token', t);
 }
 
 export function clearAuthToken() {
   token = null;
-  sessionStorage.removeItem('auth_token');
 }
 
 const originalFetch = window.fetch.bind(window);
