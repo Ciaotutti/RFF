@@ -47,7 +47,7 @@ export const io = new SocketIOServer(httpServer, {
         allowedOrigins.push("http://localhost:5000");
         allowedOrigins.push("http://0.0.0.0:5000");
       }
-      if (allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
+      if (allowedOrigins.length > 0 && allowedOrigins.includes(origin)) {
         callback(null, true);
       } else {
         callback(new Error("Not allowed by CORS"));
@@ -143,7 +143,7 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 
   const isReplit = !!process.env.REPL_ID;
   const frameAncestorsPart = isReplit
-    ? ''
+    ? '; frame-ancestors *.replit.dev *.repl.co \'self\''
     : '; frame-ancestors \'self\'';
 
   res.setHeader('Content-Security-Policy',
@@ -271,7 +271,21 @@ app.use((req, res, next) => {
     if (path.startsWith("/api")) {
       let logLine = `${req.method} ${sanitizeLogValue(path)} ${res.statusCode} in ${duration}ms`;
       if (!isProduction && capturedJsonResponse) {
-        logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
+        const sensitiveKeys = new Set(['authToken', 'password', 'token', 'email', 'phone', 'resetToken', 'sessionId']);
+        function redactDeep(obj: any): any {
+          if (obj === null || obj === undefined || typeof obj !== 'object') return obj;
+          if (Array.isArray(obj)) return obj.map(redactDeep);
+          const result: Record<string, any> = {};
+          for (const [key, value] of Object.entries(obj)) {
+            if (sensitiveKeys.has(key)) {
+              result[key] = '[REDACTED]';
+            } else {
+              result[key] = redactDeep(value);
+            }
+          }
+          return result;
+        }
+        logLine += ` :: ${JSON.stringify(redactDeep(capturedJsonResponse))}`;
       }
 
       log(logLine);
@@ -291,7 +305,9 @@ import { startDocumentExpiryScheduler } from "./services/documentExpiryScheduler
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
-    const message = err.message || "Internal Server Error";
+    const message = isProduction
+      ? "An unexpected error occurred"
+      : (err.message || "Internal Server Error");
 
     res.status(status).json({ message });
     console.error("Unhandled error:", err);

@@ -11,6 +11,7 @@ import { sendPasswordResetEmail } from "./resend";
 import { getAuth0UserByEmail, updateAuth0UserPassword, extractAuth0ErrorMessage } from "./auth0Management";
 import { logSecurityEventFromRequest } from "./security-audit";
 import { sanitizeLogValue } from "./utils/sanitizeLog";
+import { hashToken } from "./utils/tokenHash";
 
 declare module "express-session" {
   interface SessionData {
@@ -79,6 +80,7 @@ export const sessionMiddleware = session({
 
 async function createAuthToken(sessionId: string, userAgent: string): Promise<string> {
   const token = crypto.randomBytes(32).toString('hex');
+  const hashedToken = hashToken(token);
   const expiresAt = new Date(Date.now() + 12 * 60 * 60 * 1000);
   const client = await pool.connect();
   try {
@@ -92,7 +94,7 @@ async function createAuthToken(sessionId: string, userAgent: string): Promise<st
     `);
     await client.query(
       `INSERT INTO "auth_tokens" ("token", "session_id", "user_agent", "expires_at") VALUES ($1, $2, $3, $4)`,
-      [token, sessionId, userAgent, expiresAt]
+      [hashedToken, sessionId, userAgent, expiresAt]
     );
   } finally {
     client.release();
@@ -101,11 +103,12 @@ async function createAuthToken(sessionId: string, userAgent: string): Promise<st
 }
 
 async function lookupAuthToken(token: string, userAgent: string): Promise<string | null> {
+  const hashedToken = hashToken(token);
   const client = await pool.connect();
   try {
     const result = await client.query(
       `SELECT "session_id", "user_agent" FROM "auth_tokens" WHERE "token" = $1 AND "expires_at" > NOW()`,
-      [token]
+      [hashedToken]
     );
     if (result.rows.length === 0) return null;
     if (result.rows[0].user_agent !== userAgent) return null;
@@ -118,7 +121,7 @@ async function lookupAuthToken(token: string, userAgent: string): Promise<string
 async function revokeAuthToken(token: string): Promise<void> {
   const client = await pool.connect();
   try {
-    await client.query(`DELETE FROM "auth_tokens" WHERE "token" = $1`, [token]);
+    await client.query(`DELETE FROM "auth_tokens" WHERE "token" = $1`, [hashToken(token)]);
   } finally {
     client.release();
   }
@@ -380,7 +383,7 @@ export function setupAuth(app: Express) {
     }
   });
 
-  app.get("/api/auth/reset-password/:token", async (req: Request, res: Response) => {
+  app.get("/api/auth/reset-password/:token", authLimiter, async (req: Request, res: Response) => {
     try {
       const { token } = req.params;
 

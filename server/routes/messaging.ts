@@ -176,6 +176,16 @@ export function registerMessagingRoutes(app: Express): void {
 
   app.get("/api/markets/:marketId/broadcasts", requiresAuth, validateParams(marketIdParamsSchema), async (req, res) => {
     try {
+      if (isTraderRole(req)) {
+        const traderId = req.session.user!.entityId;
+        const acceptedMarkets = await storage.getAcceptedMarketsForTrader(traderId);
+        const availableMarkets = await storage.getAvailableMarketsForTrader(traderId);
+        const hasAccess = acceptedMarkets.some(m => m.id === req.params.marketId)
+          || availableMarkets.some(m => m.id === req.params.marketId);
+        if (!hasAccess) {
+          return denyAccess(res);
+        }
+      }
       const broadcasts = await storage.getBroadcastsByMarketId(req.params.marketId);
       res.json(broadcasts);
     } catch (error) {

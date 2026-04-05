@@ -154,7 +154,7 @@ export function zodErrorHandler(err: any, _req: Request, res: Response, next: Ne
   }
 
   if (err.message?.includes("Invalid file type")) {
-    return res.status(400).json({ error: err.message });
+    return res.status(400).json({ error: "Invalid file type" });
   }
 
   next(err);

@@ -46,10 +46,6 @@ export const generalLimiter = rateLimit({
   legacyHeaders: false,
   keyGenerator: (req: Request) => getClientIp(req),
   handler: rateLimitHandler("general"),
-  skip: (req: Request) => {
-    const role = req.session?.user?.role;
-    return role === "organiser";
-  },
 });
 
 export const authLimiter = rateLimit({
