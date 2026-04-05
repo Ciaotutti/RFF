@@ -116,12 +116,6 @@ export const marketIdAndIdParamsSchema = z.object({ marketId: zodUUID, id: zodUU
 export const categoryIdAndIdParamsSchema = z.object({ categoryId: zodUUID, id: zodUUID });
 export const tokenParamsSchema = z.object({ token: z.string().regex(/^[a-f0-9]{64}$/i, "Invalid token format") });
 
-export const SAFE_FILENAME_REGEX = /^[a-zA-Z0-9._-]+$/;
-
-export function validateFilename(filename: string): boolean {
-  return SAFE_FILENAME_REGEX.test(filename) && !filename.includes("..");
-}
-
 export const ALLOWED_MIME_TYPES = [
   "application/pdf",
   "image/jpeg",
@@ -131,6 +125,10 @@ export const ALLOWED_MIME_TYPES = [
 ];
 
 export function zodErrorHandler(err: any, _req: Request, res: Response, next: NextFunction) {
+  if (err.name === "UploadValidationError") {
+    return res.status(400).json({ error: err.message || "Upload validation failed" });
+  }
+
   if (err.name === "ZodError" || err?.issues) {
     return res.status(400).json({
       error: "Validation failed",

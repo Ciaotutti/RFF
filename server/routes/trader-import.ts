@@ -56,6 +56,11 @@ function inferPrimaryTag(category: string): PrimaryTag | null {
   return null;
 }
 
+const IMPORT_MIME_TYPES = [
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+];
+
 const importUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 20 * 1024 * 1024 },
@@ -63,6 +68,9 @@ const importUpload = multer({
     const name = file.originalname.toLowerCase();
     if (!name.endsWith(".docx") && !name.endsWith(".xlsx")) {
       return cb(new Error("Only .docx and .xlsx files are supported for trader import."));
+    }
+    if (!IMPORT_MIME_TYPES.includes(file.mimetype)) {
+      return cb(new Error("Invalid file MIME type. Only .docx and .xlsx MIME types are allowed."));
     }
     cb(null, true);
   },

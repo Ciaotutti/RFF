@@ -6,7 +6,7 @@ import { uploadLimiter, expensiveOpLimiter } from "../rateLimit";
 import { insertComplianceDocumentSchema, DOCUMENT_TYPES, DocumentType } from "@shared/schema";
 import { z } from "zod";
 import { sanitizeString, sanitizeObject, validateParams, idParamsSchema, traderIdParamsSchema } from "../validation";
-import { uploadBuffer, deleteObject } from "../objectStorage";
+import { uploadBuffer, deleteObject, UploadValidationError } from "../objectStorage";
 import { parseDocument, isDocumentExpiringSoon, isDocumentExpired } from "../services/documentParser";
 import { isTraderRole, denyAccess, logActivity, documentConfirmSchema, upload } from "./shared";
 import { logSecurityEventFromRequest } from "../security-audit";
@@ -204,6 +204,9 @@ export function registerDocumentRoutes(app: Express): void {
 
       res.status(201).json(document);
     } catch (error) {
+      if (error instanceof UploadValidationError) {
+        return res.status(400).json({ error: error.message });
+      }
       console.error("Error uploading document:", error);
       res.status(500).json({ error: "Failed to upload document" });
     }

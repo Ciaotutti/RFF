@@ -14,7 +14,7 @@ import {
 } from "@shared/schema";
 import { sanitizeObject, validateParams, validateBody, validateQuery, idParamsSchema, marketIdParamsSchema, marketIdAndTypeParamsSchema, marketIdAndIdParamsSchema, categoryIdParamsSchema, categoryIdAndIdParamsSchema, zodUUID } from "../validation";
 import { paginationSchema, photoUpload } from "./shared";
-import { uploadBuffer, deleteObject } from "../objectStorage";
+import { uploadBuffer, deleteObject, UploadValidationError } from "../objectStorage";
 import { uploadLimiter } from "../rateLimit";
 import { z } from "zod";
 import { sanitizeLogValue } from "../utils/sanitizeLog";
@@ -138,6 +138,9 @@ export function registerMarketManagerRoutes(app: Express): void {
       io.to("staff").emit("diary:created", { marketId: req.params.marketId });
       res.status(201).json(entry);
     } catch (error) {
+      if (error instanceof UploadValidationError) {
+        return res.status(400).json({ error: error.message });
+      }
       console.error("Error creating diary entry:", error);
       res.status(400).json({ error: "Invalid diary entry data" });
     }
@@ -180,6 +183,9 @@ export function registerMarketManagerRoutes(app: Express): void {
       io.to("staff").emit("diary:updated", { marketId: req.params.marketId });
       res.json(entry);
     } catch (error: any) {
+      if (error instanceof UploadValidationError) {
+        return res.status(400).json({ error: error.message });
+      }
       console.error("Error updating diary entry:", error);
       if (error.name === "ZodError") return res.status(400).json({ error: "Invalid data", details: error.errors });
       res.status(500).json({ error: "Failed to update diary entry" });

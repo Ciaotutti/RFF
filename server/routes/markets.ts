@@ -15,7 +15,7 @@ import {
   traderIdAndCategoryIdParamsSchema, marketIdAndDocIdParamsSchema,
   idAndDocumentTypeParamsSchema
 } from "../validation";
-import { uploadBuffer, deleteObject } from "../objectStorage";
+import { uploadBuffer, deleteObject, UploadValidationError } from "../objectStorage";
 import { isTraderRole, withAutoStatus, logActivity, upload, paginationSchema } from "./shared";
 import { logSecurityEventFromRequest } from "../security-audit";
 import { sanitizeLogValue } from "../utils/sanitizeLog";
@@ -124,6 +124,9 @@ export function registerMarketRoutes(app: Express): void {
       const updated = await storage.updateMarketCategory(req.params.id, updateData);
       res.json(updated);
     } catch (error) {
+      if (error instanceof UploadValidationError) {
+        return res.status(400).json({ error: error.message });
+      }
       console.error("Error uploading market category document:", error);
       res.status(500).json({ error: "Failed to upload document" });
     }
@@ -191,6 +194,9 @@ export function registerMarketRoutes(app: Express): void {
       });
       res.json(updated);
     } catch (error) {
+      if (error instanceof UploadValidationError) {
+        return res.status(400).json({ error: error.message });
+      }
       console.error("Error uploading floorplan:", error);
       res.status(500).json({ error: "Failed to upload floorplan" });
     }
@@ -573,6 +579,9 @@ export function registerMarketRoutes(app: Express): void {
       });
       res.status(201).json(doc);
     } catch (error) {
+      if (error instanceof UploadValidationError) {
+        return res.status(400).json({ error: error.message });
+      }
       console.error("Error uploading market document:", error);
       res.status(500).json({ error: "Failed to upload market document" });
     }

@@ -112,7 +112,7 @@ export const upload = multer({
   }
 });
 
-const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/jpg'];
+const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png'];
 
 export const photoUpload = multer({
   storage: multer.memoryStorage(),

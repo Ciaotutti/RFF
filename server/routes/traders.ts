@@ -6,7 +6,7 @@ import { insertTraderSchema, insertTraderNoteSchema } from "@shared/schema";
 import { z } from "zod";
 import { sanitizeString, sanitizeObject, validateParams, validateQuery, idParamsSchema, traderIdParamsSchema } from "../validation";
 import { isTraderRole, denyAccess, hasExpiredDocuments, paginationSchema, upload } from "./shared";
-import { uploadBuffer, deleteObject } from "../objectStorage";
+import { uploadBuffer, deleteObject, UploadValidationError } from "../objectStorage";
 import { logSecurityEventFromRequest } from "../security-audit";
 
 const issueLogQuerySchema = z.object({
@@ -343,6 +343,9 @@ export function registerTraderRoutes(app: Express): void {
 
       res.status(201).json(uploadedPhotos);
     } catch (error) {
+      if (error instanceof UploadValidationError) {
+        return res.status(400).json({ error: error.message });
+      }
       console.error("Error uploading issue photos:", error);
       res.status(500).json({ error: "Failed to upload photos" });
     }

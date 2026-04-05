@@ -1,6 +1,24 @@
 import { randomUUID } from "crypto";
 import path from "path";
+import { fileTypeFromBuffer } from "file-type";
 import { objectStorageClient } from "./replit_integrations/object_storage";
+
+export class UploadValidationError extends Error {
+  public statusCode = 400;
+  constructor(message: string) {
+    super(message);
+    this.name = "UploadValidationError";
+  }
+}
+
+const ALLOWED_UPLOAD_MIME_TYPES = [
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+];
 
 function getPrivateObjectDir(): string {
   const dir = process.env.PRIVATE_OBJECT_DIR || "";
@@ -22,6 +40,23 @@ export async function uploadBuffer(
   originalName: string,
   contentType: string,
 ): Promise<string> {
+  const detected = await fileTypeFromBuffer(buffer);
+  if (!detected) {
+    throw new UploadValidationError("Unable to verify file content type from file signature");
+  }
+  const MIME_EQUIVALENCES: Record<string, string[]> = {
+    "application/x-cfb": ["application/msword"],
+  };
+  const detectedMime = detected.mime;
+  const equivalentMimes = MIME_EQUIVALENCES[detectedMime] || [];
+  const effectiveDetectedMimes = [detectedMime, ...equivalentMimes];
+  if (!effectiveDetectedMimes.some(m => ALLOWED_UPLOAD_MIME_TYPES.includes(m))) {
+    throw new UploadValidationError(`File content type '${detectedMime}' is not allowed`);
+  }
+  if (detectedMime !== contentType && !equivalentMimes.includes(contentType)) {
+    throw new UploadValidationError(`File content does not match claimed MIME type. Detected: ${detectedMime}, claimed: ${contentType}`);
+  }
+
   const ext = path.extname(originalName).toLowerCase();
   const objectId = `${randomUUID()}${ext}`;
   const privateDir = getPrivateObjectDir();
@@ -60,10 +95,12 @@ export async function streamToResponse(objectPath: string, res: import("express"
   const file = await getFile(objectPath);
   const [metadata] = await file.getMetadata();
 
+  const fileName = objectPath.split("/").pop() || "download";
   res.set({
     "Content-Type": (metadata.contentType as string) || "application/octet-stream",
     "Content-Length": String(metadata.size),
     "Cache-Control": "private, max-age=3600",
+    "Content-Disposition": `attachment; filename="${fileName}"`,
   });
 
   const stream = file.createReadStream();
