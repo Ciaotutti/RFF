@@ -70,6 +70,7 @@ export interface IStorage {
   getTraderByAuth0UserId(auth0UserId: string): Promise<Trader | undefined>;
   getTraderByInviteToken(token: string): Promise<Trader | undefined>;
   createTrader(trader: InsertTrader): Promise<Trader>;
+  bulkCreateTraders(traderList: InsertTrader[]): Promise<Trader[]>;
   updateTrader(id: string, trader: Partial<InsertTrader> & { inviteToken?: string | null }): Promise<Trader | undefined>;
   deleteTrader(id: string): Promise<boolean>;
   searchTraders(query: string): Promise<Trader[]>;
@@ -162,6 +163,7 @@ export interface IStorage {
   createCheckIn(checkIn: InsertTraderCheckIn): Promise<TraderCheckIn>;
   updateCheckIn(id: string, checkIn: Partial<InsertTraderCheckIn>): Promise<TraderCheckIn | undefined>;
   ensureExpectedCheckInsForTrader(traderId: string): Promise<void>;
+  ensureExpectedCheckInsForTraders(traderIds: string[]): Promise<void>;
   
   // Organiser notification operations
   getAllOrganiserNotifications(limit?: number, offset?: number): Promise<OrganiserNotification[]>;
@@ -251,6 +253,7 @@ export interface IStorage {
   createConversationMessage(message: InsertConversationMessage): Promise<ConversationMessage>;
   updateThreadLastMessage(threadId: string): Promise<void>;
   incrementThreadUnread(threadId: string, side: 'trader' | 'organiser'): Promise<void>;
+  batchCreateCancellationNotifications(traderIds: string[], subject: string, messageContent: string, marketName: string): Promise<{ traderId: string; threadId: string }[]>;
   markThreadRead(threadId: string, side: 'trader' | 'organiser'): Promise<void>;
   getTraderTotalUnreadThreads(traderId: string): Promise<number>;
   getOrganiserTotalUnreadThreads(): Promise<number>;
@@ -267,6 +270,7 @@ export interface IStorage {
 
   // Cross-table email uniqueness check
   isEmailInUse(email: string): Promise<{ inUse: boolean; usedBy?: string }>;
+  checkEmailsInUse(emails: string[]): Promise<Set<string>>;
 
   // Market document operations
   getMarketDocuments(marketId: string): Promise<MarketDocument[]>;
@@ -283,6 +287,7 @@ export interface IStorage {
 
   // All check-ins (for scorecard overview)
   getAllCheckIns(limit?: number, offset?: number): Promise<TraderCheckIn[]>;
+  getCheckInAggregatesByTraderIds(traderIds: string[]): Promise<Record<string, { total: number; onTime: number; late: number; noShow: number }>>;
 
   // Scorecard feedback operations
   getScorecardFeedbackByTraderId(traderId: string): Promise<ScorecardFeedback[]>;
@@ -290,6 +295,11 @@ export interface IStorage {
   createScorecardFeedback(feedback: InsertScorecardFeedback): Promise<ScorecardFeedback>;
   getAllScorecardFeedback(limit?: number, offset?: number): Promise<ScorecardFeedback[]>;
   getScorecardSummaries(): Promise<import("./storage/scorecard").ScorecardSummaryRow[]>;
+  getFeedbackAggregatesByTraderIds(traderIds: string[]): Promise<Record<string, {
+    count: number; avgAttitude: number; avgPresentation: number; avgRules: number; avgOverallQuality: number; avgProduce: number;
+    attitudeCount: number; presentationCount: number; rulesCount: number; overallQualityCount: number; produceCount: number;
+  }>>;
+  getScorecardSummaryData(): Promise<{ trader: import("@shared/schema").Trader; data: import("./storage/scorecard").ScorecardSummaryRow }[]>;
 
   // Scorecard notes operations
   getScorecardNotesByTraderId(traderId: string): Promise<ScorecardNote[]>;
@@ -397,6 +407,7 @@ export class DatabaseStorage implements IStorage {
   getTraderByAuth0UserId = traderStorage.getTraderByAuth0UserId;
   getTraderByInviteToken = traderStorage.getTraderByInviteToken;
   createTrader = traderStorage.createTrader;
+  bulkCreateTraders = traderStorage.bulkCreateTraders;
   updateTrader = traderStorage.updateTrader;
   deleteTrader = traderStorage.deleteTrader;
   searchTraders = traderStorage.searchTraders;
@@ -491,7 +502,9 @@ export class DatabaseStorage implements IStorage {
   createCheckIn = operationsStorage.createCheckIn;
   updateCheckIn = operationsStorage.updateCheckIn;
   ensureExpectedCheckInsForTrader = operationsStorage.ensureExpectedCheckInsForTrader;
+  ensureExpectedCheckInsForTraders = operationsStorage.ensureExpectedCheckInsForTraders;
   getAllCheckIns = operationsStorage.getAllCheckIns;
+  getCheckInAggregatesByTraderIds = operationsStorage.getCheckInAggregatesByTraderIds;
 
   // Organiser notification operations
   getAllOrganiserNotifications = notificationStorage.getAllOrganiserNotifications;
@@ -581,6 +594,7 @@ export class DatabaseStorage implements IStorage {
   createConversationMessage = messagingStorage.createConversationMessage;
   updateThreadLastMessage = messagingStorage.updateThreadLastMessage;
   incrementThreadUnread = messagingStorage.incrementThreadUnread;
+  batchCreateCancellationNotifications = messagingStorage.batchCreateCancellationNotifications;
   markThreadRead = messagingStorage.markThreadRead;
   getTraderTotalUnreadThreads = messagingStorage.getTraderTotalUnreadThreads;
   getOrganiserTotalUnreadThreads = messagingStorage.getOrganiserTotalUnreadThreads;
@@ -597,6 +611,7 @@ export class DatabaseStorage implements IStorage {
 
   // Cross-table email uniqueness check
   isEmailInUse = systemStorage.isEmailInUse;
+  checkEmailsInUse = systemStorage.checkEmailsInUse;
 
   // Market document operations
   getMarketDocuments = marketStorage.getMarketDocuments;
@@ -617,6 +632,8 @@ export class DatabaseStorage implements IStorage {
   createScorecardFeedback = scorecardStorage.createScorecardFeedback;
   getAllScorecardFeedback = scorecardStorage.getAllScorecardFeedback;
   getScorecardSummaries = scorecardStorage.getScorecardSummaries;
+  getFeedbackAggregatesByTraderIds = scorecardStorage.getFeedbackAggregatesByTraderIds;
+  getScorecardSummaryData = scorecardStorage.getScorecardSummaryData;
 
   // Scorecard notes operations
   getScorecardNotesByTraderId = scorecardStorage.getScorecardNotesByTraderId;

@@ -93,6 +93,22 @@ export async function createTrader(trader: InsertTrader): Promise<Trader> {
   return newTrader;
 }
 
+export async function bulkCreateTraders(traderList: InsertTrader[]): Promise<Trader[]> {
+  if (traderList.length === 0) return [];
+  const { db: rawDb } = await import("../db");
+  return await rawDb.transaction(async (tx) => {
+    const values = traderList.map(t => ({ ...t, email: t.email.toLowerCase() }));
+    const BATCH_SIZE = 100;
+    const results: Trader[] = [];
+    for (let i = 0; i < values.length; i += BATCH_SIZE) {
+      const batch = values.slice(i, i + BATCH_SIZE);
+      const created = await tx.insert(traders).values(batch).returning();
+      results.push(...created);
+    }
+    return results;
+  });
+}
+
 export async function updateTrader(id: string, trader: Partial<InsertTrader> & { inviteToken?: string | null }): Promise<Trader | undefined> {
   const [updated] = await db()
     .update(traders)

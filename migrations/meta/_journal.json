@@ -57,6 +57,20 @@
       "when": 1775267367443,
       "tag": "0007_superb_cerebro",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1775407817182,
+      "tag": "0008_famous_marvel_boy",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1775408211739,
+      "tag": "0009_chief_mentor",
+      "breakpoints": true
     }
   ]
 }

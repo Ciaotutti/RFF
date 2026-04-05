@@ -310,25 +310,27 @@ export function registerMarketRoutes(app: Express): void {
   app.get("/api/markets/trader/:traderId/accepted", requiresAuth, validateParams(traderIdParamsSchema), enforceTraderScope(), async (req, res) => {
     try {
       const acceptedMarkets = await storage.getAcceptedMarketsForTrader(req.params.traderId);
-      const enrichedMarkets = await Promise.all(
-        acceptedMarkets.map(async (market) => {
-          let categoryDetails = null;
-          if (market.categoryId) {
-            const category = await storage.getMarketCategoryById(market.categoryId);
-            if (category) {
-              categoryDetails = {
-                marketManualUrl: category.marketManualUrl,
-                marketManualFileName: category.marketManualFileName,
-                codeOfConductUrl: category.codeOfConductUrl,
-                codeOfConductFileName: category.codeOfConductFileName,
-                floorplanUrl: category.floorplanUrl,
-                floorplanFileName: category.floorplanFileName,
-              };
-            }
+      const categoryIds = [...new Set(acceptedMarkets.map(m => m.categoryId).filter(Boolean))] as string[];
+      const categories = categoryIds.length > 0 ? await storage.getAllMarketCategories() : [];
+      const categoryMap = new Map(categories.map(c => [c.id, c]));
+
+      const enrichedMarkets = acceptedMarkets.map((market) => {
+        let categoryDetails = null;
+        if (market.categoryId) {
+          const category = categoryMap.get(market.categoryId);
+          if (category) {
+            categoryDetails = {
+              marketManualUrl: category.marketManualUrl,
+              marketManualFileName: category.marketManualFileName,
+              codeOfConductUrl: category.codeOfConductUrl,
+              codeOfConductFileName: category.codeOfConductFileName,
+              floorplanUrl: category.floorplanUrl,
+              floorplanFileName: category.floorplanFileName,
+            };
           }
-          return { ...withAutoStatus(market), categoryDetails };
-        })
-      );
+        }
+        return { ...withAutoStatus(market), categoryDetails };
+      });
       res.json(enrichedMarkets);
     } catch (error) {
       console.error("Error fetching accepted markets:", error);
@@ -339,25 +341,27 @@ export function registerMarketRoutes(app: Express): void {
   app.get("/api/markets/trader/:traderId/relevant", requiresAuth, validateParams(traderIdParamsSchema), enforceTraderScope(), async (req, res) => {
     try {
       const relevantMarkets = await storage.getRelevantMarketsForTrader(req.params.traderId);
-      const enrichedMarkets = await Promise.all(
-        relevantMarkets.map(async ({ market, invitationStatus }) => {
-          let categoryDetails = null;
-          if (market.categoryId) {
-            const category = await storage.getMarketCategoryById(market.categoryId);
-            if (category) {
-              categoryDetails = {
-                marketManualUrl: category.marketManualUrl,
-                marketManualFileName: category.marketManualFileName,
-                codeOfConductUrl: category.codeOfConductUrl,
-                codeOfConductFileName: category.codeOfConductFileName,
-                floorplanUrl: category.floorplanUrl,
-                floorplanFileName: category.floorplanFileName,
-              };
-            }
+      const categoryIds = [...new Set(relevantMarkets.map(r => r.market.categoryId).filter(Boolean))] as string[];
+      const categories = categoryIds.length > 0 ? await storage.getAllMarketCategories() : [];
+      const categoryMap = new Map(categories.map(c => [c.id, c]));
+
+      const enrichedMarkets = relevantMarkets.map(({ market, invitationStatus }) => {
+        let categoryDetails = null;
+        if (market.categoryId) {
+          const category = categoryMap.get(market.categoryId);
+          if (category) {
+            categoryDetails = {
+              marketManualUrl: category.marketManualUrl,
+              marketManualFileName: category.marketManualFileName,
+              codeOfConductUrl: category.codeOfConductUrl,
+              codeOfConductFileName: category.codeOfConductFileName,
+              floorplanUrl: category.floorplanUrl,
+              floorplanFileName: category.floorplanFileName,
+            };
           }
-          return { ...withAutoStatus(market), categoryDetails, invitationStatus };
-        })
-      );
+        }
+        return { ...withAutoStatus(market), categoryDetails, invitationStatus };
+      });
       res.json(enrichedMarkets);
     } catch (error) {
       console.error("Error fetching relevant markets:", error);
@@ -493,32 +497,19 @@ export function registerMarketRoutes(app: Express): void {
         if (acceptedTraderIds.length > 0) {
           const subject = `Event Cancelled: ${market.name}`;
 
-          for (const traderId of acceptedTraderIds) {
-            try {
-              const thread = await storage.createConversationThread({ traderId, subject });
-              await storage.createConversationMessage({
-                threadId: thread.id,
-                senderType: 'organiser',
-                senderName: null,
-                content: messageContent,
-              });
-              await storage.updateThreadLastMessage(thread.id);
-              await storage.incrementThreadUnread(thread.id, 'trader');
-
-              await storage.createTraderNotification({
-                traderId,
-                type: "cancellation_alert",
-                title: "Event Cancelled",
-                content: `${market.name} has been cancelled`,
-                relatedId: thread.id,
-                isRead: false,
-              });
-
-              io.to(`trader_${traderId}`).emit("conversation:updated", { threadId: thread.id, traderId });
-              io.to(`trader_${traderId}`).emit("notifications:updated", { type: "trader", traderId });
-            } catch (traderErr) {
-              console.error(`Failed to send cancellation notification to trader ${sanitizeLogValue(traderId)}:`, traderErr);
+          try {
+            const results = await storage.batchCreateCancellationNotifications(
+              acceptedTraderIds,
+              subject,
+              messageContent,
+              market.name
+            );
+            for (const result of results) {
+              io.to(`trader_${result.traderId}`).emit("conversation:updated", { threadId: result.threadId, traderId: result.traderId });
+              io.to(`trader_${result.traderId}`).emit("notifications:updated", { type: "trader", traderId: result.traderId });
             }
+          } catch (cancelErr) {
+            console.error("Failed to send cancellation notifications:", cancelErr);
           }
         }
       }

@@ -8,8 +8,7 @@ import {
   type Trader,
 } from "@shared/schema";
 import { getDb } from "../db";
-import { eq, and, lt, desc, sql, count } from "drizzle-orm";
-import { ensureExpectedCheckInsForTrader } from "./operations";
+import { eq, and, lt, desc, sql } from "drizzle-orm";
 
 function db() { return getDb(); }
 
@@ -24,6 +23,180 @@ export async function getScorecardFeedbackByMarketId(marketId: string): Promise<
 export async function createScorecardFeedback(feedback: InsertScorecardFeedback): Promise<ScorecardFeedback> {
   const [created] = await db().insert(scorecardFeedback).values(feedback).returning();
   return created;
+}
+
+export type ScorecardSummaryRow = {
+  traderId: string;
+  attTotal: number;
+  attOnTime: number;
+  attLate: number;
+  attNoShow: number;
+  compTotal: number;
+  compApproved: number;
+  compExpired: number;
+  fbCount: number;
+  fbAvgAttitude: number;
+  fbAvgPresentation: number;
+  fbAvgRules: number;
+  fbAvgOverallQuality: number;
+  fbAvgProduce: number;
+  fbAttitudeCount: number;
+  fbPresentationCount: number;
+  fbRulesCount: number;
+  fbOverallQualityCount: number;
+  fbProduceCount: number;
+};
+
+export async function getScorecardSummaryData(): Promise<{ trader: Trader; data: ScorecardSummaryRow }[]> {
+  const now = new Date().toISOString().split('T')[0];
+  const { pool } = await import("../db");
+  const result = await pool.query(`
+    WITH active AS (
+      SELECT id FROM traders WHERE status = 'active'
+    ),
+    att AS (
+      SELECT
+        trader_id,
+        count(*)::int AS total,
+        count(*) FILTER (WHERE status = 'checked-in')::int AS on_time,
+        count(*) FILTER (WHERE status = 'late')::int AS late,
+        count(*) FILTER (WHERE status = 'no-show')::int AS no_show
+      FROM trader_check_ins
+      WHERE trader_id IN (SELECT id FROM active)
+      GROUP BY trader_id
+    ),
+    comp AS (
+      SELECT
+        trader_id,
+        count(*)::int AS total,
+        count(*) FILTER (WHERE status = 'approved')::int AS approved,
+        count(*) FILTER (WHERE expiry_date IS NOT NULL AND expiry_date < $1)::int AS expired
+      FROM compliance_documents
+      WHERE trader_id IN (SELECT id FROM active)
+      GROUP BY trader_id
+    ),
+    fb AS (
+      SELECT
+        trader_id,
+        count(*)::int AS cnt,
+        coalesce(avg(attitude_rating) FILTER (WHERE attitude_rating IS NOT NULL), 0)::float AS avg_attitude,
+        coalesce(avg(presentation_rating) FILTER (WHERE presentation_rating IS NOT NULL), 0)::float AS avg_presentation,
+        coalesce(avg(rules_rating) FILTER (WHERE rules_rating IS NOT NULL), 0)::float AS avg_rules,
+        coalesce(avg(overall_quality_rating) FILTER (WHERE overall_quality_rating IS NOT NULL), 0)::float AS avg_overall_quality,
+        coalesce(avg(produce_rating) FILTER (WHERE produce_rating IS NOT NULL), 0)::float AS avg_produce,
+        count(attitude_rating)::int AS attitude_count,
+        count(presentation_rating)::int AS presentation_count,
+        count(rules_rating)::int AS rules_count,
+        count(overall_quality_rating)::int AS overall_quality_count,
+        count(produce_rating)::int AS produce_count
+      FROM scorecard_feedback
+      WHERE trader_id IN (SELECT id FROM active)
+      GROUP BY trader_id
+    )
+    SELECT
+      a.id AS trader_id,
+      coalesce(att.total, 0) AS att_total,
+      coalesce(att.on_time, 0) AS att_on_time,
+      coalesce(att.late, 0) AS att_late,
+      coalesce(att.no_show, 0) AS att_no_show,
+      coalesce(comp.total, 0) AS comp_total,
+      coalesce(comp.approved, 0) AS comp_approved,
+      coalesce(comp.expired, 0) AS comp_expired,
+      coalesce(fb.cnt, 0) AS fb_count,
+      coalesce(fb.avg_attitude, 0) AS fb_avg_attitude,
+      coalesce(fb.avg_presentation, 0) AS fb_avg_presentation,
+      coalesce(fb.avg_rules, 0) AS fb_avg_rules,
+      coalesce(fb.avg_overall_quality, 0) AS fb_avg_overall_quality,
+      coalesce(fb.avg_produce, 0) AS fb_avg_produce,
+      coalesce(fb.attitude_count, 0) AS fb_attitude_count,
+      coalesce(fb.presentation_count, 0) AS fb_presentation_count,
+      coalesce(fb.rules_count, 0) AS fb_rules_count,
+      coalesce(fb.overall_quality_count, 0) AS fb_overall_quality_count,
+      coalesce(fb.produce_count, 0) AS fb_produce_count
+    FROM active a
+    LEFT JOIN att ON att.trader_id = a.id
+    LEFT JOIN comp ON comp.trader_id = a.id
+    LEFT JOIN fb ON fb.trader_id = a.id
+  `, [now]);
+
+  const traderIds = result.rows.map((r: Record<string, string>) => r.trader_id);
+  if (traderIds.length === 0) return [];
+
+  const { inArray } = await import("drizzle-orm");
+  const traderRecords = await db().select().from(traders).where(inArray(traders.id, traderIds));
+  const traderMap = new Map(traderRecords.map(t => [t.id, t]));
+
+  return result.rows
+    .filter((r: Record<string, string>) => traderMap.has(r.trader_id))
+    .map((r: Record<string, string>) => ({
+      trader: traderMap.get(r.trader_id)!,
+      data: {
+        traderId: r.trader_id,
+        attTotal: Number(r.att_total),
+        attOnTime: Number(r.att_on_time),
+        attLate: Number(r.att_late),
+        attNoShow: Number(r.att_no_show),
+        compTotal: Number(r.comp_total),
+        compApproved: Number(r.comp_approved),
+        compExpired: Number(r.comp_expired),
+        fbCount: Number(r.fb_count),
+        fbAvgAttitude: Number(r.fb_avg_attitude),
+        fbAvgPresentation: Number(r.fb_avg_presentation),
+        fbAvgRules: Number(r.fb_avg_rules),
+        fbAvgOverallQuality: Number(r.fb_avg_overall_quality),
+        fbAvgProduce: Number(r.fb_avg_produce),
+        fbAttitudeCount: Number(r.fb_attitude_count),
+        fbPresentationCount: Number(r.fb_presentation_count),
+        fbRulesCount: Number(r.fb_rules_count),
+        fbOverallQualityCount: Number(r.fb_overall_quality_count),
+        fbProduceCount: Number(r.fb_produce_count),
+      },
+    }));
+}
+
+export async function getFeedbackAggregatesByTraderIds(traderIds: string[]): Promise<Record<string, {
+  count: number; avgAttitude: number; avgPresentation: number; avgRules: number; avgOverallQuality: number; avgProduce: number;
+  attitudeCount: number; presentationCount: number; rulesCount: number; overallQualityCount: number; produceCount: number;
+}>> {
+  if (traderIds.length === 0) return {};
+  const { inArray } = await import("drizzle-orm");
+  const rows = await db().select({
+    traderId: scorecardFeedback.traderId,
+    count: sql<number>`count(*)::int`,
+    avgAttitude: sql<number>`coalesce(avg(${scorecardFeedback.attitudeRating}) FILTER (WHERE ${scorecardFeedback.attitudeRating} IS NOT NULL), 0)::float`,
+    avgPresentation: sql<number>`coalesce(avg(${scorecardFeedback.presentationRating}) FILTER (WHERE ${scorecardFeedback.presentationRating} IS NOT NULL), 0)::float`,
+    avgRules: sql<number>`coalesce(avg(${scorecardFeedback.rulesRating}) FILTER (WHERE ${scorecardFeedback.rulesRating} IS NOT NULL), 0)::float`,
+    avgOverallQuality: sql<number>`coalesce(avg(${scorecardFeedback.overallQualityRating}) FILTER (WHERE ${scorecardFeedback.overallQualityRating} IS NOT NULL), 0)::float`,
+    avgProduce: sql<number>`coalesce(avg(${scorecardFeedback.produceRating}) FILTER (WHERE ${scorecardFeedback.produceRating} IS NOT NULL), 0)::float`,
+    attitudeCount: sql<number>`count(${scorecardFeedback.attitudeRating})::int`,
+    presentationCount: sql<number>`count(${scorecardFeedback.presentationRating})::int`,
+    rulesCount: sql<number>`count(${scorecardFeedback.rulesRating})::int`,
+    overallQualityCount: sql<number>`count(${scorecardFeedback.overallQualityRating})::int`,
+    produceCount: sql<number>`count(${scorecardFeedback.produceRating})::int`,
+  }).from(scorecardFeedback)
+    .where(inArray(scorecardFeedback.traderId, traderIds))
+    .groupBy(scorecardFeedback.traderId);
+
+  const map: Record<string, {
+    count: number; avgAttitude: number; avgPresentation: number; avgRules: number; avgOverallQuality: number; avgProduce: number;
+    attitudeCount: number; presentationCount: number; rulesCount: number; overallQualityCount: number; produceCount: number;
+  }> = {};
+  for (const row of rows) {
+    map[row.traderId] = {
+      count: row.count,
+      avgAttitude: row.avgAttitude,
+      avgPresentation: row.avgPresentation,
+      avgRules: row.avgRules,
+      avgOverallQuality: row.avgOverallQuality,
+      avgProduce: row.avgProduce,
+      attitudeCount: row.attitudeCount,
+      presentationCount: row.presentationCount,
+      rulesCount: row.rulesCount,
+      overallQualityCount: row.overallQualityCount,
+      produceCount: row.produceCount,
+    };
+  }
+  return map;
 }
 
 export async function getAllScorecardFeedback(limit?: number, offset?: number): Promise<ScorecardFeedback[]> {
@@ -159,126 +332,141 @@ export interface ScorecardSummaryRow {
 }
 
 export async function getScorecardSummaries(): Promise<ScorecardSummaryRow[]> {
-  const activeTraders = await db().select().from(traders).where(eq(traders.status, 'active'));
-  if (activeTraders.length === 0) return [];
+  const now = new Date().toISOString().split('T')[0];
+  const { pool } = await import("../db");
+  const result = await pool.query(`
+    WITH active AS (
+      SELECT id FROM traders WHERE status = 'active'
+    ),
+    att AS (
+      SELECT
+        trader_id,
+        count(*)::int AS total,
+        count(*) FILTER (WHERE status = 'checked-in')::int AS on_time,
+        count(*) FILTER (WHERE status = 'late')::int AS late,
+        count(*) FILTER (WHERE status = 'no-show')::int AS no_show
+      FROM trader_check_ins
+      WHERE trader_id IN (SELECT id FROM active)
+      GROUP BY trader_id
+    ),
+    comp AS (
+      SELECT
+        trader_id,
+        count(*)::int AS total,
+        count(*) FILTER (WHERE status = 'approved')::int AS approved,
+        count(*) FILTER (WHERE expiry_date IS NOT NULL AND expiry_date < $1)::int AS expired
+      FROM compliance_documents
+      WHERE trader_id IN (SELECT id FROM active)
+      GROUP BY trader_id
+    ),
+    fb AS (
+      SELECT
+        trader_id,
+        count(*)::int AS cnt,
+        coalesce(avg(attitude_rating) FILTER (WHERE attitude_rating IS NOT NULL), 0)::float AS avg_attitude,
+        coalesce(avg(presentation_rating) FILTER (WHERE presentation_rating IS NOT NULL), 0)::float AS avg_presentation,
+        coalesce(avg(rules_rating) FILTER (WHERE rules_rating IS NOT NULL), 0)::float AS avg_rules,
+        coalesce(avg(overall_quality_rating) FILTER (WHERE overall_quality_rating IS NOT NULL), 0)::float AS avg_overall_quality,
+        coalesce(avg(produce_rating) FILTER (WHERE produce_rating IS NOT NULL), 0)::float AS avg_produce,
+        count(attitude_rating)::int AS has_attitude,
+        count(presentation_rating)::int AS has_presentation,
+        count(rules_rating)::int AS has_rules,
+        count(overall_quality_rating)::int AS has_overall_quality,
+        count(produce_rating)::int AS has_produce
+      FROM scorecard_feedback
+      WHERE trader_id IN (SELECT id FROM active)
+      GROUP BY trader_id
+    )
+    SELECT
+      a.id AS trader_id,
+      coalesce(att.total, 0) AS att_total,
+      coalesce(att.on_time, 0) AS att_on_time,
+      coalesce(att.late, 0) AS att_late,
+      coalesce(att.no_show, 0) AS att_no_show,
+      coalesce(comp.total, 0) AS comp_total,
+      coalesce(comp.approved, 0) AS comp_approved,
+      coalesce(comp.expired, 0) AS comp_expired,
+      coalesce(fb.cnt, 0) AS fb_count,
+      coalesce(fb.avg_attitude, 0) AS fb_avg_attitude,
+      coalesce(fb.avg_presentation, 0) AS fb_avg_presentation,
+      coalesce(fb.avg_rules, 0) AS fb_avg_rules,
+      coalesce(fb.avg_overall_quality, 0) AS fb_avg_overall_quality,
+      coalesce(fb.avg_produce, 0) AS fb_avg_produce,
+      coalesce(fb.has_attitude, 0) AS fb_has_attitude,
+      coalesce(fb.has_presentation, 0) AS fb_has_presentation,
+      coalesce(fb.has_rules, 0) AS fb_has_rules,
+      coalesce(fb.has_overall_quality, 0) AS fb_has_overall_quality,
+      coalesce(fb.has_produce, 0) AS fb_has_produce
+    FROM active a
+    LEFT JOIN att ON att.trader_id = a.id
+    LEFT JOIN comp ON comp.trader_id = a.id
+    LEFT JOIN fb ON fb.trader_id = a.id
+  `, [now]);
 
-  const traderIds = activeTraders.map(t => t.id);
+  const traderIds = result.rows.map((r: Record<string, string>) => r.trader_id);
+  if (traderIds.length === 0) return [];
 
-  const ENSURE_BATCH_SIZE = 20;
-  for (let i = 0; i < traderIds.length; i += ENSURE_BATCH_SIZE) {
-    const batch = traderIds.slice(i, i + ENSURE_BATCH_SIZE);
-    await Promise.all(batch.map(id => ensureExpectedCheckInsForTrader(id)));
-  }
+  const { inArray } = await import("drizzle-orm");
+  const traderRecords = await db().select().from(traders).where(inArray(traders.id, traderIds));
+  const traderMap = new Map(traderRecords.map(t => [t.id, t]));
 
-  const attendanceRows = await db()
-    .select({
-      traderId: traderCheckIns.traderId,
-      total: sql<number>`count(*)::int`,
-      onTime: sql<number>`count(*) filter (where ${traderCheckIns.status} = 'checked-in')::int`,
-      late: sql<number>`count(*) filter (where ${traderCheckIns.status} = 'late')::int`,
-      noShow: sql<number>`count(*) filter (where ${traderCheckIns.status} = 'no-show')::int`,
-    })
-    .from(traderCheckIns)
-    .where(sql`${traderCheckIns.traderId} = ANY(${traderIds})`)
-    .groupBy(traderCheckIns.traderId);
+  return result.rows
+    .filter((r: Record<string, string>) => traderMap.has(r.trader_id))
+    .map((r: Record<string, string>) => {
+      const totalDays = Number(r.att_total);
+      const onTime = Number(r.att_on_time);
+      const late = Number(r.att_late);
+      const noShow = Number(r.att_no_show);
+      const attendanceRate = totalDays > 0 ? ((onTime + late * 0.5) / totalDays) * 100 : 0;
 
-  const complianceRows = await db()
-    .select({
-      traderId: complianceDocuments.traderId,
-      total: sql<number>`count(*)::int`,
-      approved: sql<number>`count(*) filter (where ${complianceDocuments.status} = 'approved')::int`,
-      expired: sql<number>`count(*) filter (where ${complianceDocuments.expiryDate} is not null and ${complianceDocuments.expiryDate}::date < current_date)::int`,
-    })
-    .from(complianceDocuments)
-    .where(sql`${complianceDocuments.traderId} = ANY(${traderIds})`)
-    .groupBy(complianceDocuments.traderId);
+      const totalDocsCount = Number(r.comp_total);
+      const approvedDocs = Number(r.comp_approved);
+      const expiredDocs = Number(r.comp_expired);
+      const complianceRate = totalDocsCount > 0 ? (approvedDocs / totalDocsCount) * 100 : 0;
 
-  const feedbackRows = await db()
-    .select({
-      traderId: scorecardFeedback.traderId,
-      count: sql<number>`count(*)::int`,
-      avgAttitude: sql<number>`coalesce(avg(${scorecardFeedback.attitudeRating}) filter (where ${scorecardFeedback.attitudeRating} is not null), 0)::float`,
-      avgPresentation: sql<number>`coalesce(avg(${scorecardFeedback.presentationRating}) filter (where ${scorecardFeedback.presentationRating} is not null), 0)::float`,
-      avgRules: sql<number>`coalesce(avg(${scorecardFeedback.rulesRating}) filter (where ${scorecardFeedback.rulesRating} is not null), 0)::float`,
-      avgOverallQuality: sql<number>`coalesce(avg(${scorecardFeedback.overallQualityRating}) filter (where ${scorecardFeedback.overallQualityRating} is not null), 0)::float`,
-      avgProduce: sql<number>`coalesce(avg(${scorecardFeedback.produceRating}) filter (where ${scorecardFeedback.produceRating} is not null), 0)::float`,
-      hasAttitude: sql<number>`count(*) filter (where ${scorecardFeedback.attitudeRating} is not null)::int`,
-      hasPresentation: sql<number>`count(*) filter (where ${scorecardFeedback.presentationRating} is not null)::int`,
-      hasRules: sql<number>`count(*) filter (where ${scorecardFeedback.rulesRating} is not null)::int`,
-      hasOverallQuality: sql<number>`count(*) filter (where ${scorecardFeedback.overallQualityRating} is not null)::int`,
-      hasProduce: sql<number>`count(*) filter (where ${scorecardFeedback.produceRating} is not null)::int`,
-    })
-    .from(scorecardFeedback)
-    .where(sql`${scorecardFeedback.traderId} = ANY(${traderIds})`)
-    .groupBy(scorecardFeedback.traderId);
+      const feedbackCount = Number(r.fb_count);
+      const avgAttitude = Number(r.fb_avg_attitude);
+      const avgPresentation = Number(r.fb_avg_presentation);
+      const avgRules = Number(r.fb_avg_rules);
+      const avgOverallQuality = Number(r.fb_avg_overall_quality);
+      const avgProduce = Number(r.fb_avg_produce);
 
-  const attendanceMap = new Map(attendanceRows.map(r => [r.traderId, r]));
-  const complianceMap = new Map(complianceRows.map(r => [r.traderId, r]));
-  const feedbackMap = new Map(feedbackRows.map(r => [r.traderId, r]));
+      const scores: number[] = [];
+      if (totalDays > 0) scores.push(attendanceRate / 20);
+      if (totalDocsCount > 0) scores.push(complianceRate / 20);
+      if (Number(r.fb_has_attitude) > 0) scores.push(avgAttitude);
+      if (Number(r.fb_has_presentation) > 0) scores.push(avgPresentation);
+      if (Number(r.fb_has_rules) > 0) scores.push(avgRules);
+      if (Number(r.fb_has_overall_quality) > 0) scores.push(avgOverallQuality);
+      if (Number(r.fb_has_produce) > 0) scores.push(avgProduce);
+      const overallScore = scores.length > 0 ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
 
-  return activeTraders.map(trader => {
-    const att = attendanceMap.get(trader.id);
-    const comp = complianceMap.get(trader.id);
-    const fb = feedbackMap.get(trader.id);
-
-    const totalDays = att?.total ?? 0;
-    const onTime = att?.onTime ?? 0;
-    const late = att?.late ?? 0;
-    const noShow = att?.noShow ?? 0;
-    const attendanceRate = totalDays > 0 ? ((onTime + late * 0.5) / totalDays) * 100 : 0;
-
-    const totalDocsCount = comp?.total ?? 0;
-    const approvedDocs = comp?.approved ?? 0;
-    const expiredDocs = comp?.expired ?? 0;
-    const complianceRate = totalDocsCount > 0 ? (approvedDocs / totalDocsCount) * 100 : 0;
-
-    const feedbackCount = fb?.count ?? 0;
-    const avgAttitude = fb?.avgAttitude ?? 0;
-    const avgPresentation = fb?.avgPresentation ?? 0;
-    const avgRules = fb?.avgRules ?? 0;
-    const avgOverallQuality = fb?.avgOverallQuality ?? 0;
-    const avgProduce = fb?.avgProduce ?? 0;
-
-    const scores: number[] = [];
-    if (totalDays > 0) scores.push(attendanceRate / 20);
-    if (totalDocsCount > 0) scores.push(complianceRate / 20);
-    if (fb && fb.hasAttitude > 0) scores.push(avgAttitude);
-    if (fb && fb.hasPresentation > 0) scores.push(avgPresentation);
-    if (fb && fb.hasRules > 0) scores.push(avgRules);
-    if (fb && fb.hasOverallQuality > 0) scores.push(avgOverallQuality);
-    if (fb && fb.hasProduce > 0) scores.push(avgProduce);
-    const overallScore = scores.length > 0 ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
-
-    return {
-      traderId: trader.id,
-      trader,
-      attendance: { total: totalDays, onTime, late, noShow, rate: Math.round(attendanceRate) },
-      compliance: { total: totalDocsCount, approved: approvedDocs, expired: expiredDocs, rate: Math.round(complianceRate) },
-      feedback: {
-        count: feedbackCount,
-        avgAttitude: Math.round(avgAttitude * 10) / 10,
-        avgPresentation: Math.round(avgPresentation * 10) / 10,
-        avgRules: Math.round(avgRules * 10) / 10,
-        avgOverallQuality: Math.round(avgOverallQuality * 10) / 10,
-        avgProduce: Math.round(avgProduce * 10) / 10,
-      },
-      overallScore: Math.round(overallScore * 10) / 10,
-    };
-  });
+      return {
+        traderId: r.trader_id,
+        trader: traderMap.get(r.trader_id)!,
+        attendance: { total: totalDays, onTime, late, noShow, rate: Math.round(attendanceRate) },
+        compliance: { total: totalDocsCount, approved: approvedDocs, expired: expiredDocs, rate: Math.round(complianceRate) },
+        feedback: {
+          count: feedbackCount,
+          avgAttitude: Math.round(avgAttitude * 10) / 10,
+          avgPresentation: Math.round(avgPresentation * 10) / 10,
+          avgRules: Math.round(avgRules * 10) / 10,
+          avgOverallQuality: Math.round(avgOverallQuality * 10) / 10,
+          avgProduce: Math.round(avgProduce * 10) / 10,
+        },
+        overallScore: Math.round(overallScore * 10) / 10,
+      };
+    });
 }
 
 export async function getOpenIssueCountsByMarket(marketId: string): Promise<{ traderId: string; open: number; escalated: number; resolved: number }[]> {
-  const issues = await db().select().from(traderCheckIssues)
-    .where(eq(traderCheckIssues.marketId, marketId));
-  const counts = new Map<string, { traderId: string; open: number; escalated: number; resolved: number }>();
-  for (const issue of issues) {
-    if (!counts.has(issue.traderId)) {
-      counts.set(issue.traderId, { traderId: issue.traderId, open: 0, escalated: 0, resolved: 0 });
-    }
-    const entry = counts.get(issue.traderId)!;
-    if (issue.status === "open") entry.open++;
-    else if (issue.status === "escalated") entry.escalated++;
-    else if (issue.status === "resolved") entry.resolved++;
-  }
-  return Array.from(counts.values());
+  const rows = await db().select({
+    traderId: traderCheckIssues.traderId,
+    open: sql<number>`count(*) FILTER (WHERE ${traderCheckIssues.status} = 'open')::int`,
+    escalated: sql<number>`count(*) FILTER (WHERE ${traderCheckIssues.status} = 'escalated')::int`,
+    resolved: sql<number>`count(*) FILTER (WHERE ${traderCheckIssues.status} = 'resolved')::int`,
+  }).from(traderCheckIssues)
+    .where(eq(traderCheckIssues.marketId, marketId))
+    .groupBy(traderCheckIssues.traderId);
+  return rows;
 }

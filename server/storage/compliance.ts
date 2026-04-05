@@ -74,25 +74,21 @@ export async function getAllComplianceDocuments(limit?: number, offset?: number)
 
 export async function getComplianceMap(): Promise<Record<string, { hasExpired: boolean; expiredCount: number; approvedCount: number; totalCount: number }>> {
   const now = new Date().toISOString().split('T')[0];
-  const docs = await db().select({
+  const rows = await db().select({
     traderId: complianceDocuments.traderId,
-    status: complianceDocuments.status,
-    expiryDate: complianceDocuments.expiryDate,
-  }).from(complianceDocuments);
+    totalCount: sql<number>`count(*)::int`,
+    approvedCount: sql<number>`count(*) FILTER (WHERE ${complianceDocuments.status} = 'approved')::int`,
+    expiredCount: sql<number>`count(*) FILTER (WHERE ${complianceDocuments.expiryDate} IS NOT NULL AND ${complianceDocuments.expiryDate} < ${now})::int`,
+  }).from(complianceDocuments).groupBy(complianceDocuments.traderId);
 
   const map: Record<string, { hasExpired: boolean; expiredCount: number; approvedCount: number; totalCount: number }> = {};
-  for (const doc of docs) {
-    if (!map[doc.traderId]) {
-      map[doc.traderId] = { hasExpired: false, expiredCount: 0, approvedCount: 0, totalCount: 0 };
-    }
-    const entry = map[doc.traderId];
-    entry.totalCount++;
-    if (doc.status === 'approved') entry.approvedCount++;
-    const isExpired = doc.expiryDate && new Date(doc.expiryDate).toISOString().split('T')[0] < now;
-    if (isExpired) {
-      entry.expiredCount++;
-      entry.hasExpired = true;
-    }
+  for (const row of rows) {
+    map[row.traderId] = {
+      hasExpired: row.expiredCount > 0,
+      expiredCount: row.expiredCount,
+      approvedCount: row.approvedCount,
+      totalCount: row.totalCount,
+    };
   }
   return map;
 }

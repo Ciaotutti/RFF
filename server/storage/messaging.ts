@@ -273,6 +273,60 @@ export async function getOrganiserTotalUnreadThreads(): Promise<number> {
   return Number(result[0]?.count || 0);
 }
 
+export async function batchCreateCancellationNotifications(
+  traderIds: string[],
+  subject: string,
+  messageContent: string,
+  marketName: string
+): Promise<{ traderId: string; threadId: string }[]> {
+  if (traderIds.length === 0) return [];
+  const { db: rawDb } = await import("../db");
+  const { traderNotifications } = await import("@shared/schema");
+
+  return await rawDb.transaction(async (tx) => {
+    const threadValues = traderIds.map(traderId => ({
+      traderId,
+      subject,
+    }));
+
+    const createdThreads = await tx.insert(conversationThreads).values(threadValues).returning();
+
+    const messageValues = createdThreads.map(thread => ({
+      threadId: thread.id,
+      senderType: 'organiser' as const,
+      senderName: null,
+      content: messageContent,
+    }));
+
+    await tx.insert(conversationMessages).values(messageValues);
+
+    const threadIds = createdThreads.map(t => t.id);
+    const { inArray } = await import("drizzle-orm");
+    await tx.update(conversationThreads)
+      .set({
+        lastMessageAt: new Date(),
+        traderUnreadCount: sql`${conversationThreads.traderUnreadCount} + 1`,
+      })
+      .where(inArray(conversationThreads.id, threadIds));
+
+    const notificationValues = createdThreads.map(thread => ({
+      traderId: thread.traderId,
+      type: "cancellation_alert",
+      title: "Event Cancelled",
+      content: `${marketName} has been cancelled`,
+      relatedId: thread.id,
+      isRead: false,
+    }));
+
+    await tx.insert(traderNotifications).values(notificationValues);
+
+    return createdThreads.map(thread => ({
+      traderId: thread.traderId,
+      threadId: thread.id,
+    }));
+  });
+}
+
 export async function getBroadcastsByMarketId(marketId: string): Promise<MarketBroadcast[]> {
   return await db().select().from(marketBroadcasts)
     .where(eq(marketBroadcasts.marketId, marketId))

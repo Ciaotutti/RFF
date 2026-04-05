@@ -366,6 +366,7 @@ export function registerTraderImportRoutes(app: Express): void {
       const errors: string[] = [];
       const validationErrors: string[] = [];
 
+      const validRows: { row: z.infer<typeof bulkImportRowSchema>; email: string }[] = [];
       for (const rawRow of rawRows) {
         const rowResult = bulkImportRowSchema.safeParse(rawRow);
         if (!rowResult.success) {
@@ -373,38 +374,57 @@ export function registerTraderImportRoutes(app: Express): void {
           validationErrors.push(name);
           continue;
         }
-        const row = rowResult.data;
-        try {
-          const email = row.email.toLowerCase().trim();
-          const emailCheck = await storage.isEmailInUse(email);
-          if (emailCheck.inUse) {
+        validRows.push({ row: rowResult.data, email: rowResult.data.email.toLowerCase().trim() });
+      }
+
+      if (validRows.length > 0) {
+        const allEmails = validRows.map(v => v.email);
+        const usedEmails = await storage.checkEmailsInUse(allEmails);
+
+        const tradersToCreate: { data: Parameters<typeof storage.createTrader>[0]; name: string }[] = [];
+        for (const { row, email } of validRows) {
+          if (usedEmails.has(email)) {
             skippedDuplicates.push(row.businessName || email);
             continue;
           }
+          usedEmails.add(email);
 
           const categoryText = sanitizeString(row.category || "General");
           const inferredTag = inferPrimaryTag(categoryText);
 
-          const trader = await storage.createTrader({
-            businessName: sanitizeString(row.businessName),
-            contactName: sanitizeString(row.contactName || row.businessName),
-            email,
-            phone: sanitizeString(row.phone || ""),
-            category: categoryText,
-            primaryTag: inferredTag || undefined,
-            status: "active",
-            inviteStatus: "accepted",
-            markets: [],
-            contactNames: row.contactName ? [sanitizeString(row.contactName)] : [],
-            emails: (row.extraEmails || []).map(e => e.trim()).filter(Boolean),
-            phones: (row.extraPhones || []).map(p => p.trim()).filter(Boolean),
-            dietaryOptions: [],
-            qualityStandards: [],
+          tradersToCreate.push({
+            data: {
+              businessName: sanitizeString(row.businessName),
+              contactName: sanitizeString(row.contactName || row.businessName),
+              email,
+              phone: sanitizeString(row.phone || ""),
+              category: categoryText,
+              primaryTag: inferredTag || undefined,
+              status: "active",
+              inviteStatus: "accepted",
+              markets: [],
+              contactNames: row.contactName ? [sanitizeString(row.contactName)] : [],
+              emails: (row.extraEmails || []).map(e => e.trim()).filter(Boolean),
+              phones: (row.extraPhones || []).map(p => p.trim()).filter(Boolean),
+              dietaryOptions: [],
+              qualityStandards: [],
+            },
+            name: row.businessName || email,
           });
-          created.push({ id: trader.id, name: row.businessName || email });
-        } catch (rowErr) {
-          console.error("Error creating trader row:", rowErr);
-          errors.push(row.businessName || row.email);
+        }
+
+        if (tradersToCreate.length > 0) {
+          try {
+            const createdTraders = await storage.bulkCreateTraders(tradersToCreate.map(t => t.data));
+            for (let i = 0; i < createdTraders.length; i++) {
+              created.push({ id: createdTraders[i].id, name: tradersToCreate[i].name });
+            }
+          } catch (bulkErr) {
+            console.error("Error bulk creating traders:", bulkErr);
+            for (const t of tradersToCreate) {
+              errors.push(t.name);
+            }
+          }
         }
       }
 

@@ -68,6 +68,7 @@ export const traders = pgTable("traders", {
   index("traders_invite_token_idx").on(table.inviteToken),
   index("traders_status_idx").on(table.status),
   index("traders_email_idx").on(table.email),
+  index("traders_business_name_trgm_idx").using("gin", sql`${table.businessName} gin_trgm_ops`),
 ]);
 
 export const insertTraderSchema = createInsertSchema(traders, {
@@ -209,6 +210,9 @@ export const complianceDocuments = pgTable("compliance_documents", {
 }, (table) => [
   index("compliance_documents_trader_id_idx").on(table.traderId),
   index("compliance_documents_document_type_idx").on(table.documentType),
+  index("compliance_documents_status_idx").on(table.status),
+  index("compliance_documents_expiry_date_idx").on(table.expiryDate),
+  index("compliance_documents_trader_type_idx").on(table.traderId, table.documentType),
 ]);
 
 export const insertComplianceDocumentSchema = createInsertSchema(complianceDocuments, {
@@ -459,6 +463,7 @@ export const traderMarketInvitations = pgTable("trader_market_invitations", {
   index("invitations_trader_id_idx").on(table.traderId),
   index("invitations_market_id_idx").on(table.marketId),
   index("invitations_status_idx").on(table.status),
+  index("invitations_trader_status_idx").on(table.traderId, table.status),
 ]);
 
 export const insertTraderMarketInvitationSchema = createInsertSchema(traderMarketInvitations, {
@@ -1333,6 +1338,7 @@ export const conversationMessages = pgTable("conversation_messages", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (table) => [
   index("conversation_messages_thread_id_idx").on(table.threadId),
+  index("conversation_messages_thread_created_idx").on(table.threadId, table.createdAt),
 ]);
 
 export const insertConversationMessageSchema = createInsertSchema(conversationMessages, {
@@ -1461,6 +1467,7 @@ export const scorecardFeedback = pgTable("scorecard_feedback", {
 }, (table) => [
   index("scorecard_feedback_trader_id_idx").on(table.traderId),
   index("scorecard_feedback_market_id_idx").on(table.marketId),
+  index("scorecard_feedback_trader_market_idx").on(table.traderId, table.marketId),
 ]);
 
 export const insertScorecardFeedbackSchema = createInsertSchema(scorecardFeedback, {

@@ -70,6 +70,98 @@ export async function updateCheckIn(id: string, checkIn: Partial<InsertTraderChe
   return updated || undefined;
 }
 
+export async function ensureExpectedCheckInsForTraders(traderIds: string[]): Promise<void> {
+  if (traderIds.length === 0) return;
+
+  const invitations = await db()
+    .select()
+    .from(traderMarketInvitations)
+    .where(
+      and(
+        inArray(traderMarketInvitations.traderId, traderIds),
+        eq(traderMarketInvitations.status, "accepted")
+      )
+    );
+
+  if (invitations.length === 0) return;
+
+  const marketIds = [...new Set(invitations.map(inv => inv.marketId))];
+  const traderMarketsList = await db()
+    .select()
+    .from(markets)
+    .where(
+      and(
+        inArray(markets.id, marketIds),
+        inArray(markets.status, ["upcoming", "live"])
+      )
+    );
+
+  const invitationMap = new Map<string, Set<string>>();
+  for (const inv of invitations) {
+    if (!invitationMap.has(inv.traderId)) {
+      invitationMap.set(inv.traderId, new Set());
+    }
+    invitationMap.get(inv.traderId)!.add(inv.marketId);
+  }
+
+  const marketMap = new Map(traderMarketsList.map(m => [m.id, m]));
+
+  const allValues: { marketId: string; traderId: string; status: string; checkInDate: string }[] = [];
+  for (const traderId of traderIds) {
+    const traderMarketIds = invitationMap.get(traderId);
+    if (!traderMarketIds) continue;
+
+    for (const mId of traderMarketIds) {
+      const market = marketMap.get(mId);
+      if (!market) continue;
+      const startDate = market.date;
+      const endDate = market.endDate || market.date;
+      const tradingDates = getDatesBetween(startDate, endDate);
+
+      for (const date of tradingDates) {
+        allValues.push({
+          marketId: market.id,
+          traderId,
+          status: "expected",
+          checkInDate: date,
+        });
+      }
+    }
+  }
+
+  if (allValues.length > 0) {
+    const BATCH_SIZE = 500;
+    for (let i = 0; i < allValues.length; i += BATCH_SIZE) {
+      const batch = allValues.slice(i, i + BATCH_SIZE);
+      await db()
+        .insert(traderCheckIns)
+        .values(batch)
+        .onConflictDoNothing({
+          target: [traderCheckIns.marketId, traderCheckIns.traderId, traderCheckIns.checkInDate],
+        });
+    }
+  }
+}
+
+export async function getCheckInAggregatesByTraderIds(traderIds: string[]): Promise<Record<string, { total: number; onTime: number; late: number; noShow: number }>> {
+  if (traderIds.length === 0) return {};
+  const rows = await db().select({
+    traderId: traderCheckIns.traderId,
+    total: sql<number>`count(*)::int`,
+    onTime: sql<number>`count(*) FILTER (WHERE ${traderCheckIns.status} = 'checked-in')::int`,
+    late: sql<number>`count(*) FILTER (WHERE ${traderCheckIns.status} = 'late')::int`,
+    noShow: sql<number>`count(*) FILTER (WHERE ${traderCheckIns.status} = 'no-show')::int`,
+  }).from(traderCheckIns)
+    .where(inArray(traderCheckIns.traderId, traderIds))
+    .groupBy(traderCheckIns.traderId);
+
+  const map: Record<string, { total: number; onTime: number; late: number; noShow: number }> = {};
+  for (const row of rows) {
+    map[row.traderId] = { total: row.total, onTime: row.onTime, late: row.late, noShow: row.noShow };
+  }
+  return map;
+}
+
 export async function getAllCheckIns(limit?: number, offset?: number): Promise<TraderCheckIn[]> {
   const base = db().select().from(traderCheckIns);
   if (limit !== undefined && offset !== undefined) return await base.limit(limit).offset(offset);
@@ -117,20 +209,29 @@ export async function ensureExpectedCheckInsForTrader(traderId: string): Promise
       )
     );
 
+  const allValues: { marketId: string; traderId: string; status: string; checkInDate: string }[] = [];
   for (const market of traderMarkets) {
     const startDate = market.date;
     const endDate = market.endDate || market.date;
     const tradingDates = getDatesBetween(startDate, endDate);
 
     for (const date of tradingDates) {
+      allValues.push({
+        marketId: market.id,
+        traderId,
+        status: "expected",
+        checkInDate: date,
+      });
+    }
+  }
+
+  if (allValues.length > 0) {
+    const BATCH_SIZE = 500;
+    for (let i = 0; i < allValues.length; i += BATCH_SIZE) {
+      const batch = allValues.slice(i, i + BATCH_SIZE);
       await db()
         .insert(traderCheckIns)
-        .values({
-          marketId: market.id,
-          traderId,
-          status: "expected",
-          checkInDate: date,
-        })
+        .values(batch)
         .onConflictDoNothing({
           target: [traderCheckIns.marketId, traderCheckIns.traderId, traderCheckIns.checkInDate],
         });

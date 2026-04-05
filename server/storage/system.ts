@@ -90,6 +90,24 @@ export async function isEmailInUse(email: string): Promise<{ inUse: boolean; use
   return { inUse: false };
 }
 
+export async function checkEmailsInUse(emails: string[]): Promise<Set<string>> {
+  if (emails.length === 0) return new Set();
+  const { inArray } = await import("drizzle-orm");
+  const normalized = emails.map(e => e.toLowerCase());
+
+  const [staffRows, traderRows, appRows] = await Promise.all([
+    db().select({ email: staffMembers.email }).from(staffMembers).where(inArray(staffMembers.email, normalized)),
+    db().select({ email: traders.email }).from(traders).where(inArray(traders.email, normalized)),
+    db().select({ email: traderApplications.email }).from(traderApplications).where(inArray(traderApplications.email, normalized)),
+  ]);
+
+  const usedEmails = new Set<string>();
+  for (const row of staffRows) usedEmails.add(row.email.toLowerCase());
+  for (const row of traderRows) usedEmails.add(row.email.toLowerCase());
+  for (const row of appRows) usedEmails.add(row.email.toLowerCase());
+  return usedEmails;
+}
+
 export async function createActivityLog(log: InsertActivityLog): Promise<ActivityLog> {
   const [created] = await db().insert(activityLogs).values(log).returning();
   cache.invalidate(CACHE_KEYS.ACTIVITY_LOG_COUNT);
