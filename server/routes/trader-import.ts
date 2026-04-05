@@ -239,6 +239,10 @@ function extractRowsFromText(lines: string[]): ExtractResult {
   return { rows: result, extraColumns: Array.from(extraColumnSet) };
 }
 
+function yieldToEventLoop(): Promise<void> {
+  return new Promise(resolve => setImmediate(resolve));
+}
+
 export function registerTraderImportRoutes(app: Express): void {
   app.post("/api/traders/import/parse", requireOrganiser, importUpload.single("file"), async (req, res) => {
     try {
@@ -259,6 +263,7 @@ export function registerTraderImportRoutes(app: Express): void {
         }
 
         const tableRows: string[][] = [];
+        let rowCount = 0;
         worksheet.eachRow((row) => {
           const cells: string[] = [];
           row.eachCell({ includeEmpty: true }, (cell) => {
@@ -275,16 +280,25 @@ export function registerTraderImportRoutes(app: Express): void {
             cells.push(val);
           });
           tableRows.push(cells);
+          rowCount++;
         });
+
+        if (rowCount > 50) {
+          await yieldToEventLoop();
+        }
 
         const { rows: parsedRows, extraColumns } = extractRowsFromTable(tableRows);
 
         return res.json({ traders: parsedRows, extraColumns, warnings: [] });
       }
 
+      await yieldToEventLoop();
+
       const mammoth = await import("mammoth");
       const result = await mammoth.default.convertToHtml({ buffer: req.file.buffer });
       const html = result.value;
+
+      await yieldToEventLoop();
 
       const { JSDOM } = await import("jsdom") as any;
       let dom: any;
@@ -293,6 +307,8 @@ export function registerTraderImportRoutes(app: Express): void {
       } catch (_e) {
         return res.status(500).json({ error: "Failed to parse document HTML" });
       }
+
+      await yieldToEventLoop();
 
       const document = dom.window.document;
       const parsedRows: ParsedTraderRow[] = [];
@@ -309,6 +325,7 @@ export function registerTraderImportRoutes(app: Express): void {
         const { rows: extracted, extraColumns } = extractRowsFromTable(tableRows);
         parsedRows.push(...extracted);
         extraColumns.forEach(c => allExtraColumns.add(c));
+        await yieldToEventLoop();
       }
 
       if (parsedRows.length === 0) {

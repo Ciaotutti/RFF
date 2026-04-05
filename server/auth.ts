@@ -3,7 +3,10 @@ import connectPgSimple from "connect-pg-simple";
 import type { Express, Request, Response, NextFunction } from "express";
 import { z } from "zod";
 import crypto from "crypto";
+import { promisify } from "util";
 import cookieSignature from "cookie-signature";
+
+const randomBytesAsync = promisify(crypto.randomBytes);
 import { storage } from "./storage";
 import { authLimiter } from "./rateLimit";
 import { pool } from "./db";
@@ -51,7 +54,16 @@ async function ensureSessionTable() {
   }
 }
 
-ensureSessionTable().catch(err => console.error("Failed to ensure session table:", err));
+let sessionTableReady: Promise<void> | null = null;
+
+export function getSessionTableReady(): Promise<void> {
+  if (!sessionTableReady) {
+    sessionTableReady = ensureSessionTable();
+  }
+  return sessionTableReady;
+}
+
+getSessionTableReady().catch(err => console.error("Failed to ensure session table:", err));
 
 export const sessionStore = new PgSession({
   pool,
@@ -79,7 +91,7 @@ export const sessionMiddleware = session({
 });
 
 async function createAuthToken(sessionId: string, userAgent: string): Promise<string> {
-  const token = crypto.randomBytes(32).toString('hex');
+  const token = (await randomBytesAsync(32)).toString('hex');
   const hashedToken = hashToken(token);
   const expiresAt = new Date(Date.now() + 12 * 60 * 60 * 1000);
   const client = await pool.connect();
@@ -137,7 +149,11 @@ async function pruneExpiredAuthTokens(): Promise<void> {
   }
 }
 
-setInterval(() => pruneExpiredAuthTokens(), 60 * 60 * 1000);
+const tokenPruneInterval = setInterval(() => pruneExpiredAuthTokens(), 60 * 60 * 1000);
+
+export function stopTokenPruneInterval(): void {
+  clearInterval(tokenPruneInterval);
+}
 
 export function setupAuth(app: Express) {
   app.set("trust proxy", 1);
@@ -309,7 +325,7 @@ export function setupAuth(app: Express) {
       const staffMember = await storage.getStaffMemberByEmail(email);
 
       if (trader?.auth0UserId || staffMember?.auth0UserId) {
-        const resetToken = crypto.randomBytes(32).toString("hex");
+        const resetToken = (await randomBytesAsync(32)).toString("hex");
         const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
 
         await storage.createPasswordResetToken(email, resetToken, expiresAt);

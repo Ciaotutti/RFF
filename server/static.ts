@@ -1,5 +1,6 @@
 import express, { type Express } from "express";
 import fs from "fs";
+import fsPromises from "fs/promises";
 import path from "path";
 
 export function serveStatic(app: Express) {
@@ -21,15 +22,19 @@ export function serveStatic(app: Express) {
 
   app.use(express.static(distPath));
 
-  app.use("*", (_req, res) => {
-    const indexPath = path.resolve(distPath, "index.html");
-    let html = fs.readFileSync(indexPath, "utf-8");
+  app.use("*", async (_req, res, next) => {
+    try {
+      const indexPath = path.resolve(distPath, "index.html");
+      let html = await fsPromises.readFile(indexPath, "utf-8");
 
-    const nonce = res.locals.cspNonce;
-    if (nonce) {
-      html = html.replace(/<script /g, `<script nonce="${nonce}" `);
+      const nonce = res.locals.cspNonce;
+      if (nonce) {
+        html = html.replace(/<script /g, `<script nonce="${nonce}" `);
+      }
+
+      res.status(200).set({ "Content-Type": "text/html" }).end(html);
+    } catch (err) {
+      next(err);
     }
-
-    res.status(200).set({ "Content-Type": "text/html" }).end(html);
   });
 }

@@ -487,99 +487,112 @@ export function registerMessagingRoutes(app: Express): void {
       const bookingSenderName = bookingSenderStaffMember?.name || null;
       const results: { traderId: string; success: boolean; error?: string; bookingCount?: number }[] = [];
 
-      for (const traderId of traderIds) {
-        try {
-          const trader = await storage.getTraderById(traderId);
-          if (!trader) {
-            results.push({ traderId, success: false, error: "Trader not found" });
-            continue;
+      const BATCH_SIZE = 15;
+      const formatDate = (dateStr: string) => {
+        const d = new Date(dateStr + 'T00:00:00');
+        return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
+      };
+
+      const processTrader = async (traderId: string) => {
+        const trader = await storage.getTraderById(traderId);
+        if (!trader) {
+          return { traderId, success: false as const, error: "Trader not found" };
+        }
+
+        const interestRequests = await storage.getInterestRequestsByTraderId(traderId);
+        const acceptedRequests = interestRequests.filter(r => r.status === 'accepted');
+
+        const invitations = await storage.getInvitationsByTraderId(traderId);
+        const acceptedInvitations = invitations.filter(inv => inv.status === 'accepted' || inv.status === 'pending');
+
+        const bookedMarketIdsSet = new Set<string>();
+        acceptedRequests.forEach(r => bookedMarketIdsSet.add(r.marketId));
+        acceptedInvitations.forEach(inv => bookedMarketIdsSet.add(inv.marketId));
+        const bookedMarketIds = Array.from(bookedMarketIdsSet);
+
+        const bookings: { market: typeof allMarkets[0]; stallNumber?: string | null }[] = [];
+        for (const marketId of bookedMarketIds) {
+          const market = allMarkets.find(m => m.id === marketId);
+          if (!market) continue;
+
+          if (market.date >= startDate && market.date <= endDate) {
+            const inv = acceptedInvitations.find(i => i.marketId === marketId);
+            const req = acceptedRequests.find(r => r.marketId === marketId);
+            bookings.push({
+              market,
+              stallNumber: inv?.stallNumber || req?.assignedStallNumber || null,
+            });
           }
+        }
 
-          const interestRequests = await storage.getInterestRequestsByTraderId(traderId);
-          const acceptedRequests = interestRequests.filter(r => r.status === 'accepted');
+        bookings.sort((a, b) => a.market.date.localeCompare(b.market.date));
 
-          const invitations = await storage.getInvitationsByTraderId(traderId);
-          const acceptedInvitations = invitations.filter(inv => inv.status === 'accepted' || inv.status === 'pending');
+        if (bookings.length === 0) {
+          return { traderId, success: true as const, bookingCount: 0 };
+        }
 
-          const bookedMarketIdsSet = new Set<string>();
-          acceptedRequests.forEach(r => bookedMarketIdsSet.add(r.marketId));
-          acceptedInvitations.forEach(inv => bookedMarketIdsSet.add(inv.marketId));
-          const bookedMarketIds = Array.from(bookedMarketIdsSet);
+        let summaryLines: string[] = [];
+        summaryLines.push(`Booking Summary for ${trader.businessName}`);
+        summaryLines.push(`Period: ${formatDate(startDate)} - ${formatDate(endDate)}`);
+        summaryLines.push(`Total Bookings: ${bookings.length}`);
+        summaryLines.push('');
+        summaryLines.push('---');
 
-          const bookings: { market: typeof allMarkets[0]; stallNumber?: string | null }[] = [];
-          for (const marketId of bookedMarketIds) {
-            const market = allMarkets.find(m => m.id === marketId);
-            if (!market) continue;
-
-            if (market.date >= startDate && market.date <= endDate) {
-              const inv = acceptedInvitations.find(i => i.marketId === marketId);
-              const req = acceptedRequests.find(r => r.marketId === marketId);
-              bookings.push({
-                market,
-                stallNumber: inv?.stallNumber || req?.assignedStallNumber || null,
-              });
-            }
-          }
-
-          bookings.sort((a, b) => a.market.date.localeCompare(b.market.date));
-
-          if (bookings.length === 0) {
-            results.push({ traderId, success: true, bookingCount: 0 });
-            continue;
-          }
-
-          const formatDate = (dateStr: string) => {
-            const d = new Date(dateStr + 'T00:00:00');
-            return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
-          };
-
-          let summaryLines: string[] = [];
-          summaryLines.push(`Booking Summary for ${trader.businessName}`);
-          summaryLines.push(`Period: ${formatDate(startDate)} - ${formatDate(endDate)}`);
-          summaryLines.push(`Total Bookings: ${bookings.length}`);
+        bookings.forEach((b, index) => {
           summaryLines.push('');
-          summaryLines.push('---');
+          summaryLines.push(`${index + 1}. ${b.market.name}`);
+          summaryLines.push(`   Date: ${formatDate(b.market.date)}${b.market.endDate ? ' - ' + formatDate(b.market.endDate) : ''}`);
+          summaryLines.push(`   Location: ${b.market.location}`);
+          summaryLines.push(`   Time: ${b.market.startTime} - ${b.market.endTime}`);
+          if (b.stallNumber) {
+            summaryLines.push(`   Stall: ${b.stallNumber}`);
+          }
+        });
 
-          bookings.forEach((b, index) => {
-            summaryLines.push('');
-            summaryLines.push(`${index + 1}. ${b.market.name}`);
-            summaryLines.push(`   Date: ${formatDate(b.market.date)}${b.market.endDate ? ' - ' + formatDate(b.market.endDate) : ''}`);
-            summaryLines.push(`   Location: ${b.market.location}`);
-            summaryLines.push(`   Time: ${b.market.startTime} - ${b.market.endTime}`);
-            if (b.stallNumber) {
-              summaryLines.push(`   Stall: ${b.stallNumber}`);
+        const messageContent = summaryLines.join('\n');
+        const subject = `Booking Summary: ${formatDate(startDate)} - ${formatDate(endDate)}`;
+
+        const thread = await storage.createConversationThread({ traderId, subject });
+        await storage.createConversationMessage({
+          threadId: thread.id,
+          senderType: 'organiser',
+          senderName: bookingSenderName,
+          content: messageContent,
+        });
+        await storage.updateThreadLastMessage(thread.id);
+        await storage.incrementThreadUnread(thread.id, 'trader');
+
+        await storage.createTraderNotification({
+          traderId,
+          type: 'message',
+          title: 'Booking Summary',
+          content: `Your booking summary for ${formatDate(startDate)} - ${formatDate(endDate)} is ready.`,
+          relatedId: thread.id,
+          isRead: false,
+        });
+
+        io.to(`trader_${traderId}`).emit('notifications:updated', { type: 'trader', traderId });
+        io.to(`trader_${traderId}`).to('staff').emit('conversation:updated', { threadId: thread.id, traderId });
+
+        return { traderId, success: true as const, bookingCount: bookings.length };
+      };
+
+      for (let i = 0; i < traderIds.length; i += BATCH_SIZE) {
+        const batch = traderIds.slice(i, i + BATCH_SIZE);
+        const batchResults = await Promise.allSettled(
+          batch.map(async (traderId) => {
+            try {
+              return await processTrader(traderId);
+            } catch (err) {
+              console.error(`Error processing booking summary for trader ${String(traderId).replace(/[\r\n]/g, " ").slice(0, 100)}:`, err);
+              return { traderId, success: false as const, error: "Failed to process" };
             }
-          });
-
-          const messageContent = summaryLines.join('\n');
-          const subject = `Booking Summary: ${formatDate(startDate)} - ${formatDate(endDate)}`;
-
-          const thread = await storage.createConversationThread({ traderId, subject });
-          await storage.createConversationMessage({
-            threadId: thread.id,
-            senderType: 'organiser',
-            senderName: bookingSenderName,
-            content: messageContent,
-          });
-          await storage.updateThreadLastMessage(thread.id);
-          await storage.incrementThreadUnread(thread.id, 'trader');
-
-          await storage.createTraderNotification({
-            traderId,
-            type: 'message',
-            title: 'Booking Summary',
-            content: `Your booking summary for ${formatDate(startDate)} - ${formatDate(endDate)} is ready.`,
-            relatedId: thread.id,
-            isRead: false,
-          });
-
-          io.to(`trader_${traderId}`).emit('notifications:updated', { type: 'trader', traderId });
-          io.to(`trader_${traderId}`).to('staff').emit('conversation:updated', { threadId: thread.id, traderId });
-
-          results.push({ traderId, success: true, bookingCount: bookings.length });
-        } catch (err) {
-          console.error(`Error processing booking summary for trader ${String(traderId).replace(/[\r\n]/g, " ").slice(0, 100)}:`, err);
-          results.push({ traderId, success: false, error: "Failed to process" });
+          })
+        );
+        for (const result of batchResults) {
+          if (result.status === 'fulfilled') {
+            results.push(result.value);
+          }
         }
       }
 

@@ -65,7 +65,9 @@ export function registerAuthRoutes(app: Express): void {
       }
 
       const crypto = await import("crypto");
-      const rawInviteToken = crypto.randomBytes(32).toString("hex");
+      const { promisify } = await import("util");
+      const randomBytesAsync = promisify(crypto.randomBytes);
+      const rawInviteToken = (await randomBytesAsync(32)).toString("hex");
       const inviteToken = hashToken(rawInviteToken);
 
       const newStaff = await storage.createStaffMember({

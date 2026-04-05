@@ -1,6 +1,6 @@
 import OpenAI from "openai";
 import { DocumentType } from "@shared/schema";
-import * as fs from "fs";
+import * as fs from "fs/promises";
 import * as path from "path";
 import { fromPath } from "pdf2pic";
 
@@ -130,17 +130,20 @@ async function readFileAsBase64(fileUrl: string): Promise<string> {
   const safeName = sanitizeToBasename(fileUrl);
   const uploadsDir = path.join(process.cwd(), 'uploads');
   const absolutePath = resolveAndValidatePath(uploadsDir, safeName);
-  if (!fs.existsSync(absolutePath)) {
+  try {
+    await fs.access(absolutePath);
+  } catch {
     throw new Error(`File not found: ${absolutePath}`);
   }
-  return fs.readFileSync(absolutePath).toString('base64');
+  const buffer = await fs.readFile(absolutePath);
+  return buffer.toString('base64');
 }
 
-function cleanupTempFiles(filePaths: string[]): void {
+async function cleanupTempFiles(filePaths: string[]): Promise<void> {
   for (const filePath of filePaths) {
     try {
-      if (filePath && fs.existsSync(filePath)) {
-        fs.unlinkSync(filePath);
+      if (filePath) {
+        await fs.unlink(filePath);
       }
     } catch {
     }
@@ -149,15 +152,13 @@ function cleanupTempFiles(filePaths: string[]): void {
 
 async function convertPdfToImageBase64(fileUrl: string): Promise<string[]> {
   const tempDir = path.join(process.cwd(), 'tmp', 'pdf-convert');
-  if (!fs.existsSync(tempDir)) {
-    fs.mkdirSync(tempDir, { recursive: true });
-  }
+  await fs.mkdir(tempDir, { recursive: true });
 
   let localPath: string;
   if (fileUrl.startsWith('/objects/')) {
     const { buffer } = await downloadToBuffer(fileUrl);
     localPath = path.join(tempDir, `src-${Date.now()}.pdf`);
-    fs.writeFileSync(localPath, buffer);
+    await fs.writeFile(localPath, buffer);
   } else {
     if (!fileUrl.startsWith('/uploads')) {
       throw new Error("Only /objects/ and /uploads/ file paths are allowed");
@@ -165,7 +166,9 @@ async function convertPdfToImageBase64(fileUrl: string): Promise<string[]> {
     const safeName = sanitizeToBasename(fileUrl);
     const uploadsBaseDir = path.join(process.cwd(), 'uploads');
     localPath = resolveAndValidatePath(uploadsBaseDir, safeName);
-    if (!fs.existsSync(localPath)) {
+    try {
+      await fs.access(localPath);
+    } catch {
       throw new Error(`File not found: ${localPath}`);
     }
   }
@@ -193,14 +196,14 @@ async function convertPdfToImageBase64(fileUrl: string): Promise<string[]> {
     }
     
     createdFiles.push(result.path);
-    const imageBuffer = fs.readFileSync(result.path);
+    const imageBuffer = await fs.readFile(result.path);
     base64Images.push(imageBuffer.toString('base64'));
 
     try {
       const result2 = await convert(2);
       if (result2.path) {
         createdFiles.push(result2.path);
-        const imageBuffer2 = fs.readFileSync(result2.path);
+        const imageBuffer2 = await fs.readFile(result2.path);
         base64Images.push(imageBuffer2.toString('base64'));
       }
     } catch {
@@ -219,7 +222,7 @@ async function convertPdfToImageBase64(fileUrl: string): Promise<string[]> {
     if (fileUrl.startsWith('/objects/')) {
       createdFiles.push(localPath);
     }
-    cleanupTempFiles(createdFiles);
+    await cleanupTempFiles(createdFiles);
   }
 }
 
@@ -329,6 +332,40 @@ If multiple pages are provided, analyze all of them to extract the most complete
     };
   } catch {
     throw new Error("Failed to parse AI response as JSON");
+  }
+}
+
+const TEMP_DIR = path.join(process.cwd(), 'tmp', 'pdf-convert');
+const TEMP_MAX_AGE_MS = 60 * 60 * 1000;
+let tempCleanupInterval: NodeJS.Timeout | null = null;
+
+export async function cleanupOrphanedTempFiles(): Promise<void> {
+  try {
+    const entries = await fs.readdir(TEMP_DIR).catch(() => [] as string[]);
+    const now = Date.now();
+    for (const entry of entries) {
+      try {
+        const filePath = path.join(TEMP_DIR, entry);
+        const stat = await fs.stat(filePath);
+        if (now - stat.mtimeMs > TEMP_MAX_AGE_MS) {
+          await fs.unlink(filePath);
+        }
+      } catch {
+      }
+    }
+  } catch {
+  }
+}
+
+export function startTempCleanupScheduler(): void {
+  cleanupOrphanedTempFiles();
+  tempCleanupInterval = setInterval(() => cleanupOrphanedTempFiles(), TEMP_MAX_AGE_MS);
+}
+
+export function stopTempCleanupScheduler(): void {
+  if (tempCleanupInterval) {
+    clearInterval(tempCleanupInterval);
+    tempCleanupInterval = null;
   }
 }
 

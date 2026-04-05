@@ -13,32 +13,48 @@ const viteLogger = createLogger();
 const MOCKUP_PORT = 24601;
 let mockupProcess: ChildProcess | null = null;
 
-function startMockupServer() {
-  const mockupDir = path.resolve(import.meta.dirname, "..", "artifacts", "mockup-sandbox");
-  if (!fs.existsSync(path.join(mockupDir, "package.json"))) return;
+function startMockupServer(): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const mockupDir = path.resolve(import.meta.dirname, "..", "artifacts", "mockup-sandbox");
+    if (!fs.existsSync(path.join(mockupDir, "package.json"))) {
+      resolve();
+      return;
+    }
 
-  if (mockupProcess) {
-    try { mockupProcess.kill(); } catch {}
-    mockupProcess = null;
-  }
+    if (mockupProcess) {
+      try { mockupProcess.kill(); } catch {}
+      mockupProcess = null;
+    }
 
-  mockupProcess = spawn("npx", ["vite", "--config", "vite.config.ts", "--host", "0.0.0.0"], {
-    cwd: mockupDir,
-    env: { ...process.env, PORT: String(MOCKUP_PORT), BASE_PATH: "/__mockup/" },
-    stdio: "ignore",
-    detached: false,
+    mockupProcess = spawn("npx", ["vite", "--config", "vite.config.ts", "--host", "0.0.0.0"], {
+      cwd: mockupDir,
+      env: { ...process.env, PORT: String(MOCKUP_PORT), BASE_PATH: "/__mockup/" },
+      stdio: "ignore",
+      detached: false,
+    });
+
+    mockupProcess.on("error", (err) => {
+      console.error(`[mockup-sandbox] Failed to start:`, err);
+      mockupProcess = null;
+      reject(err);
+    });
+
+    mockupProcess.on("exit", (code) => {
+      console.log(`[mockup-sandbox] Process exited with code ${code}`);
+      mockupProcess = null;
+    });
+
+    console.log(`[mockup-sandbox] Started on port ${MOCKUP_PORT}`);
+    resolve();
   });
-
-  mockupProcess.on("exit", (code) => {
-    console.log(`[mockup-sandbox] Process exited with code ${code}`);
-    mockupProcess = null;
-  });
-
-  console.log(`[mockup-sandbox] Started on port ${MOCKUP_PORT}`);
 }
 
 export async function setupVite(server: Server, app: Express) {
-  startMockupServer();
+  try {
+    await startMockupServer();
+  } catch (err) {
+    console.error("[mockup-sandbox] Failed to start mockup server:", err);
+  }
 
   app.use("/__mockup", (req, res) => {
     const proxyReq = http.request(

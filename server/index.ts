@@ -4,7 +4,7 @@ validateEnv();
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
-import { setupAuth, requiresAuth, sessionMiddleware } from "./auth";
+import { setupAuth, requiresAuth, sessionMiddleware, getSessionTableReady, stopTokenPruneInterval } from "./auth";
 import { generalLimiter } from "./rateLimit";
 import { rlsMiddleware, getRlsDb } from "./rls";
 import { securityAuditMiddleware, ensureSecurityAuditTable } from "./security-audit";
@@ -12,7 +12,10 @@ import { sanitizeLogValue } from "./utils/sanitizeLog";
 import { registerRlsProvider } from "./db";
 import { createServer } from "http";
 import { Server as SocketIOServer } from "socket.io";
-import crypto from "crypto";
+import { randomBytes } from "crypto";
+import { promisify } from "util";
+
+const randomBytesAsync = promisify(randomBytes);
 import { storage } from "./storage";
 import { runTokenHashMigration } from "./migrations/hashTokens";
 import { migrateUploadsToObjectStorage } from "./migrations/migrateUploads";
@@ -127,8 +130,8 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   next();
 });
 
-app.use((req: Request, res: Response, next: NextFunction) => {
-  const nonce = crypto.randomBytes(16).toString('base64');
+app.use(async (req: Request, res: Response, next: NextFunction) => {
+  const nonce = (await randomBytesAsync(16)).toString('base64');
   res.locals.cspNonce = nonce;
 
   const scriptSrc = isProduction
@@ -295,9 +298,13 @@ app.use((req, res, next) => {
   next();
 });
 
-import { startDocumentExpiryScheduler } from "./services/documentExpiryScheduler";
+import { startDocumentExpiryScheduler, stopDocumentExpiryScheduler } from "./services/documentExpiryScheduler";
+import { startTempCleanupScheduler, stopTempCleanupScheduler } from "./services/documentParser";
 
 (async () => {
+  await getSessionTableReady();
+  log("[startup] Session table ensured");
+
   await registerRoutes(httpServer, app);
 
   const { zodErrorHandler } = await import("./validation");
@@ -415,7 +422,28 @@ import { startDocumentExpiryScheduler } from "./services/documentExpiryScheduler
       startupComplete = true;
       log("[startup] All startup tasks complete, server fully ready");
 
-      setTimeout(() => startDocumentExpiryScheduler(), 5000);
+      setTimeout(() => {
+        startDocumentExpiryScheduler();
+        startTempCleanupScheduler();
+      }, 5000);
     },
   );
+
+  const shutdown = () => {
+    log("[shutdown] Graceful shutdown initiated...");
+    stopTokenPruneInterval();
+    stopDocumentExpiryScheduler();
+    stopTempCleanupScheduler();
+    httpServer.close(() => {
+      log("[shutdown] HTTP server closed");
+      process.exit(0);
+    });
+    setTimeout(() => {
+      console.error("[shutdown] Forced exit after timeout");
+      process.exit(1);
+    }, 10_000);
+  };
+
+  process.on("SIGTERM", shutdown);
+  process.on("SIGINT", shutdown);
 })();

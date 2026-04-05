@@ -289,6 +289,7 @@ export interface IStorage {
   getScorecardFeedbackByMarketId(marketId: string): Promise<ScorecardFeedback[]>;
   createScorecardFeedback(feedback: InsertScorecardFeedback): Promise<ScorecardFeedback>;
   getAllScorecardFeedback(limit?: number, offset?: number): Promise<ScorecardFeedback[]>;
+  getScorecardSummaries(): Promise<import("./storage/scorecard").ScorecardSummaryRow[]>;
 
   // Scorecard notes operations
   getScorecardNotesByTraderId(traderId: string): Promise<ScorecardNote[]>;
@@ -615,6 +616,7 @@ export class DatabaseStorage implements IStorage {
   getScorecardFeedbackByMarketId = scorecardStorage.getScorecardFeedbackByMarketId;
   createScorecardFeedback = scorecardStorage.createScorecardFeedback;
   getAllScorecardFeedback = scorecardStorage.getAllScorecardFeedback;
+  getScorecardSummaries = scorecardStorage.getScorecardSummaries;
 
   // Scorecard notes operations
   getScorecardNotesByTraderId = scorecardStorage.getScorecardNotesByTraderId;

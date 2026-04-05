@@ -53,8 +53,12 @@ export async function createOrganiserNotification(notification: InsertOrganiserN
   const shouldPush = notification.type === 'message' || created.title === 'New Trader Registration';
   if (shouldPush) {
     import('../services/pushNotifications').then(({ sendPushToAllStaff }) => {
-      sendPushToAllStaff(created.title, created.content).catch(() => {});
-    }).catch(() => {});
+      sendPushToAllStaff(created.title, created.content).catch((err) => {
+        console.error('[push] Failed to send push to all staff:', err);
+      });
+    }).catch((err) => {
+      console.error('[push] Failed to import pushNotifications module:', err);
+    });
   }
   return created;
 }
@@ -105,8 +109,12 @@ export async function getTraderNotificationCount(traderId: string): Promise<numb
 export async function createTraderNotification(notification: InsertTraderNotification): Promise<TraderNotification> {
   const [created] = await db().insert(traderNotifications).values(notification).returning();
   import('../services/pushNotifications').then(({ sendPushToTrader }) => {
-    sendPushToTrader(notification.traderId, created.title, created.content).catch(() => {});
-  }).catch(() => {});
+    sendPushToTrader(notification.traderId, created.title, created.content).catch((err) => {
+      console.error(`[push] Failed to send push to trader ${notification.traderId}:`, err);
+    });
+  }).catch((err) => {
+    console.error('[push] Failed to import pushNotifications module:', err);
+  });
   return created;
 }
 

@@ -1,12 +1,15 @@
 import {
   scorecardFeedback, scorecardNotes, traderChecks, traderCheckIssues,
+  traders, traderCheckIns, complianceDocuments,
   type ScorecardFeedback, type InsertScorecardFeedback,
   type ScorecardNote, type InsertScorecardNote,
   type TraderCheck, type InsertTraderCheck,
   type TraderCheckIssue, type InsertTraderCheckIssue,
+  type Trader,
 } from "@shared/schema";
 import { getDb } from "../db";
-import { eq, and, lt, desc } from "drizzle-orm";
+import { eq, and, lt, desc, sql, count } from "drizzle-orm";
+import { ensureExpectedCheckInsForTrader } from "./operations";
 
 function db() { return getDb(); }
 
@@ -137,6 +140,131 @@ export async function updateIssueStatus(id: string, status: string, resolvedBy?:
     .where(eq(traderCheckIssues.id, id))
     .returning();
   return result || undefined;
+}
+
+export interface ScorecardSummaryRow {
+  traderId: string;
+  trader: Trader;
+  attendance: { total: number; onTime: number; late: number; noShow: number; rate: number };
+  compliance: { total: number; approved: number; expired: number; rate: number };
+  feedback: {
+    count: number;
+    avgAttitude: number;
+    avgPresentation: number;
+    avgRules: number;
+    avgOverallQuality: number;
+    avgProduce: number;
+  };
+  overallScore: number;
+}
+
+export async function getScorecardSummaries(): Promise<ScorecardSummaryRow[]> {
+  const activeTraders = await db().select().from(traders).where(eq(traders.status, 'active'));
+  if (activeTraders.length === 0) return [];
+
+  const traderIds = activeTraders.map(t => t.id);
+
+  const ENSURE_BATCH_SIZE = 20;
+  for (let i = 0; i < traderIds.length; i += ENSURE_BATCH_SIZE) {
+    const batch = traderIds.slice(i, i + ENSURE_BATCH_SIZE);
+    await Promise.all(batch.map(id => ensureExpectedCheckInsForTrader(id)));
+  }
+
+  const attendanceRows = await db()
+    .select({
+      traderId: traderCheckIns.traderId,
+      total: sql<number>`count(*)::int`,
+      onTime: sql<number>`count(*) filter (where ${traderCheckIns.status} = 'checked-in')::int`,
+      late: sql<number>`count(*) filter (where ${traderCheckIns.status} = 'late')::int`,
+      noShow: sql<number>`count(*) filter (where ${traderCheckIns.status} = 'no-show')::int`,
+    })
+    .from(traderCheckIns)
+    .where(sql`${traderCheckIns.traderId} = ANY(${traderIds})`)
+    .groupBy(traderCheckIns.traderId);
+
+  const complianceRows = await db()
+    .select({
+      traderId: complianceDocuments.traderId,
+      total: sql<number>`count(*)::int`,
+      approved: sql<number>`count(*) filter (where ${complianceDocuments.status} = 'approved')::int`,
+      expired: sql<number>`count(*) filter (where ${complianceDocuments.expiryDate} is not null and ${complianceDocuments.expiryDate}::date < current_date)::int`,
+    })
+    .from(complianceDocuments)
+    .where(sql`${complianceDocuments.traderId} = ANY(${traderIds})`)
+    .groupBy(complianceDocuments.traderId);
+
+  const feedbackRows = await db()
+    .select({
+      traderId: scorecardFeedback.traderId,
+      count: sql<number>`count(*)::int`,
+      avgAttitude: sql<number>`coalesce(avg(${scorecardFeedback.attitudeRating}) filter (where ${scorecardFeedback.attitudeRating} is not null), 0)::float`,
+      avgPresentation: sql<number>`coalesce(avg(${scorecardFeedback.presentationRating}) filter (where ${scorecardFeedback.presentationRating} is not null), 0)::float`,
+      avgRules: sql<number>`coalesce(avg(${scorecardFeedback.rulesRating}) filter (where ${scorecardFeedback.rulesRating} is not null), 0)::float`,
+      avgOverallQuality: sql<number>`coalesce(avg(${scorecardFeedback.overallQualityRating}) filter (where ${scorecardFeedback.overallQualityRating} is not null), 0)::float`,
+      avgProduce: sql<number>`coalesce(avg(${scorecardFeedback.produceRating}) filter (where ${scorecardFeedback.produceRating} is not null), 0)::float`,
+      hasAttitude: sql<number>`count(*) filter (where ${scorecardFeedback.attitudeRating} is not null)::int`,
+      hasPresentation: sql<number>`count(*) filter (where ${scorecardFeedback.presentationRating} is not null)::int`,
+      hasRules: sql<number>`count(*) filter (where ${scorecardFeedback.rulesRating} is not null)::int`,
+      hasOverallQuality: sql<number>`count(*) filter (where ${scorecardFeedback.overallQualityRating} is not null)::int`,
+      hasProduce: sql<number>`count(*) filter (where ${scorecardFeedback.produceRating} is not null)::int`,
+    })
+    .from(scorecardFeedback)
+    .where(sql`${scorecardFeedback.traderId} = ANY(${traderIds})`)
+    .groupBy(scorecardFeedback.traderId);
+
+  const attendanceMap = new Map(attendanceRows.map(r => [r.traderId, r]));
+  const complianceMap = new Map(complianceRows.map(r => [r.traderId, r]));
+  const feedbackMap = new Map(feedbackRows.map(r => [r.traderId, r]));
+
+  return activeTraders.map(trader => {
+    const att = attendanceMap.get(trader.id);
+    const comp = complianceMap.get(trader.id);
+    const fb = feedbackMap.get(trader.id);
+
+    const totalDays = att?.total ?? 0;
+    const onTime = att?.onTime ?? 0;
+    const late = att?.late ?? 0;
+    const noShow = att?.noShow ?? 0;
+    const attendanceRate = totalDays > 0 ? ((onTime + late * 0.5) / totalDays) * 100 : 0;
+
+    const totalDocsCount = comp?.total ?? 0;
+    const approvedDocs = comp?.approved ?? 0;
+    const expiredDocs = comp?.expired ?? 0;
+    const complianceRate = totalDocsCount > 0 ? (approvedDocs / totalDocsCount) * 100 : 0;
+
+    const feedbackCount = fb?.count ?? 0;
+    const avgAttitude = fb?.avgAttitude ?? 0;
+    const avgPresentation = fb?.avgPresentation ?? 0;
+    const avgRules = fb?.avgRules ?? 0;
+    const avgOverallQuality = fb?.avgOverallQuality ?? 0;
+    const avgProduce = fb?.avgProduce ?? 0;
+
+    const scores: number[] = [];
+    if (totalDays > 0) scores.push(attendanceRate / 20);
+    if (totalDocsCount > 0) scores.push(complianceRate / 20);
+    if (fb && fb.hasAttitude > 0) scores.push(avgAttitude);
+    if (fb && fb.hasPresentation > 0) scores.push(avgPresentation);
+    if (fb && fb.hasRules > 0) scores.push(avgRules);
+    if (fb && fb.hasOverallQuality > 0) scores.push(avgOverallQuality);
+    if (fb && fb.hasProduce > 0) scores.push(avgProduce);
+    const overallScore = scores.length > 0 ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
+
+    return {
+      traderId: trader.id,
+      trader,
+      attendance: { total: totalDays, onTime, late, noShow, rate: Math.round(attendanceRate) },
+      compliance: { total: totalDocsCount, approved: approvedDocs, expired: expiredDocs, rate: Math.round(complianceRate) },
+      feedback: {
+        count: feedbackCount,
+        avgAttitude: Math.round(avgAttitude * 10) / 10,
+        avgPresentation: Math.round(avgPresentation * 10) / 10,
+        avgRules: Math.round(avgRules * 10) / 10,
+        avgOverallQuality: Math.round(avgOverallQuality * 10) / 10,
+        avgProduce: Math.round(avgProduce * 10) / 10,
+      },
+      overallScore: Math.round(overallScore * 10) / 10,
+    };
+  });
 }
 
 export async function getOpenIssueCountsByMarket(marketId: string): Promise<{ traderId: string; open: number; escalated: number; resolved: number }[]> {
