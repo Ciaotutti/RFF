@@ -91,10 +91,16 @@ export function registerMarketRoutes(app: Express): void {
         return res.status(400).json({ error: "No file uploaded" });
       }
 
-      const { documentType } = req.body;
-      if (!documentType || !['market_manual', 'code_of_conduct', 'floorplan'].includes(documentType)) {
+      const categoryDocSchema = z.object({
+        documentType: z.enum(['market_manual', 'code_of_conduct', 'floorplan'], {
+          errorMap: () => ({ message: "documentType must be 'market_manual', 'code_of_conduct', or 'floorplan'" }),
+        }),
+      });
+      const docParseResult = categoryDocSchema.safeParse(req.body);
+      if (!docParseResult.success) {
         return res.status(400).json({ error: "documentType must be 'market_manual', 'code_of_conduct', or 'floorplan'" });
       }
+      const { documentType } = docParseResult.data;
 
       const category = await storage.getMarketCategoryById(req.params.id);
       if (!category) {

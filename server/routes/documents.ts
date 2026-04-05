@@ -5,7 +5,7 @@ import { requiresAuth, requireStaff, enforceTraderScope } from "../auth";
 import { uploadLimiter, expensiveOpLimiter } from "../rateLimit";
 import { insertComplianceDocumentSchema, DOCUMENT_TYPES, DocumentType } from "@shared/schema";
 import { z } from "zod";
-import { sanitizeString, sanitizeObject, validateParams, idParamsSchema, traderIdParamsSchema } from "../validation";
+import { sanitizeString, sanitizeObject, validateParams, idParamsSchema, traderIdParamsSchema, zodUUID } from "../validation";
 import { uploadBuffer, deleteObject, UploadValidationError } from "../objectStorage";
 import { parseDocument, isDocumentExpiringSoon, isDocumentExpired } from "../services/documentParser";
 import { isTraderRole, denyAccess, logActivity, documentConfirmSchema, upload } from "./shared";
@@ -87,7 +87,7 @@ export function registerDocumentRoutes(app: Express): void {
       }
 
       const uploadDocSchema = z.object({
-        traderId: z.string().min(1).max(100),
+        traderId: zodUUID,
         documentType: z.enum(DOCUMENT_TYPES),
         expiryDate: z.string().max(50).optional(),
       });

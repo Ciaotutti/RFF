@@ -7,7 +7,7 @@ import { insertMessageTemplateSchema } from "@shared/schema";
 import { z } from "zod";
 import {
   sanitizeString, sanitizeObject, validateParams,
-  idParamsSchema, traderIdParamsSchema, marketIdParamsSchema, threadIdParamsSchema
+  idParamsSchema, traderIdParamsSchema, marketIdParamsSchema, threadIdParamsSchema, zodUUID
 } from "../validation";
 import { isTraderRole, denyAccess, logActivity, paginationSchema } from "./shared";
 import { sendTraderMessageEmail } from "../resend";
@@ -202,7 +202,7 @@ export function registerMessagingRoutes(app: Express): void {
         recipientGroup: z.string().max(100).optional(),
         channel: z.enum(['all', 'sms', 'push', 'whatsapp']).optional(),
         urgency: z.enum(['normal', 'urgent', 'emergency']).optional(),
-        traderIds: z.array(z.string()).optional(),
+        traderIds: z.array(zodUUID).optional(),
       });
       const { message: rawMessage, recipientGroup, channel, urgency, traderIds } = broadcastSchema.parse(req.body);
       const message = sanitizeString(rawMessage);
@@ -284,7 +284,7 @@ export function registerMessagingRoutes(app: Express): void {
   app.post("/api/conversations", requiresAuth, async (req, res) => {
     try {
       const conversationSchema = z.object({
-        traderId: z.string().min(1).max(100),
+        traderId: zodUUID,
         subject: z.string().min(1).max(500),
         message: z.string().min(1).max(10000),
       });
@@ -473,7 +473,7 @@ export function registerMessagingRoutes(app: Express): void {
   app.post("/api/booking-summary/send", requireStaff, expensiveOpLimiter, async (req, res) => {
     try {
       const bookingSummarySchema = z.object({
-        traderIds: z.array(z.string().max(100)).min(1, "traderIds array is required").max(1000),
+        traderIds: z.array(zodUUID).min(1, "traderIds array is required").max(1000),
         startDate: z.string().max(20),
         endDate: z.string().max(20),
       });

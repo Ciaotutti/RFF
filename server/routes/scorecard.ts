@@ -37,11 +37,11 @@ const signInIdParamsSchema = z.object({
 
 const traderCheckBodySchema = z.object({
   checkItems: z.array(z.object({
-    checkId: z.string(),
-    category: z.string(),
-    label: z.string(),
+    checkId: z.string().max(100),
+    category: z.string().max(200),
+    label: z.string().max(500),
     response: z.enum(["yes", "no", "na"]).nullable(),
-    notes: z.string().default(""),
+    notes: z.string().max(5000).default(""),
   })),
   checkType: z.enum(["full", "visual"]).default("full"),
   visualCheckNotes: z.string().max(5000).optional(),

@@ -3,7 +3,8 @@ import { storage } from "../storage";
 import { io } from "../index";
 import { requiresAuth, requireStaff, enforceTraderScope } from "../auth";
 import { insertOrganiserNotificationSchema } from "@shared/schema";
-import { sanitizeObject, validateParams, idParamsSchema, traderIdParamsSchema } from "../validation";
+import { sanitizeObject, sanitizeString, validateParams, idParamsSchema, traderIdParamsSchema, zodUUID } from "../validation";
+import { z } from "zod";
 import { isTraderRole, denyAccess, paginationSchema } from "./shared";
 
 export function registerNotificationRoutes(app: Express): void {
@@ -17,10 +18,20 @@ export function registerNotificationRoutes(app: Express): void {
 
   app.post("/api/push/subscribe", requiresAuth, async (req, res) => {
     try {
-      const { subscription } = req.body;
-      if (!subscription?.endpoint || !subscription?.keys?.p256dh || !subscription?.keys?.auth) {
-        return res.status(400).json({ error: "Invalid subscription data" });
+      const subscribeSchema = z.object({
+        subscription: z.object({
+          endpoint: z.string().url("Invalid endpoint URL").max(2048, "Endpoint URL too long"),
+          keys: z.object({
+            p256dh: z.string().min(1).max(256, "p256dh key too long"),
+            auth: z.string().min(1).max(256, "auth key too long"),
+          }),
+        }),
+      });
+      const parseResult = subscribeSchema.safeParse(req.body);
+      if (!parseResult.success) {
+        return res.status(400).json({ error: "Invalid subscription data", details: parseResult.error.issues.map(i => ({ field: i.path.join('.'), message: i.message })) });
       }
+      const { subscription } = parseResult.data;
 
       const user = req.session.user;
       if (!user?.role || !user?.entityId) {
@@ -28,9 +39,9 @@ export function registerNotificationRoutes(app: Express): void {
       }
 
       const data: any = {
-        endpoint: subscription.endpoint,
-        p256dh: subscription.keys.p256dh,
-        auth: subscription.keys.auth,
+        endpoint: sanitizeString(subscription.endpoint),
+        p256dh: sanitizeString(subscription.keys.p256dh),
+        auth: sanitizeString(subscription.keys.auth),
       };
 
       if (user.role === 'trader') {
@@ -51,10 +62,14 @@ export function registerNotificationRoutes(app: Express): void {
 
   app.delete("/api/push/unsubscribe", requiresAuth, async (req, res) => {
     try {
-      const { endpoint } = req.body;
-      if (!endpoint) {
-        return res.status(400).json({ error: "Endpoint required" });
+      const unsubscribeSchema = z.object({
+        endpoint: z.string().url("Invalid endpoint URL").max(2048, "Endpoint URL too long"),
+      });
+      const parseResult = unsubscribeSchema.safeParse(req.body);
+      if (!parseResult.success) {
+        return res.status(400).json({ error: "Endpoint required", details: parseResult.error.issues.map(i => ({ field: i.path.join('.'), message: i.message })) });
       }
+      const { endpoint } = parseResult.data;
       const user = req.session.user;
       if (!user?.entityId || !user?.role) {
         return res.status(400).json({ error: "Unable to determine user" });

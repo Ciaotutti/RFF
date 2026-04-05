@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { storage } from "../storage";
 import { requireOrganiser } from "../auth";
 import { z } from "zod";
-import { sanitizeString } from "../validation";
+import { sanitizeString, zodEmail, zodPhone, zodUUID } from "../validation";
 import { hashToken } from "../utils/tokenHash";
 import { sendTraderInviteEmail } from "../resend";
 import { logActivity } from "./shared";
@@ -326,27 +326,37 @@ export function registerTraderImportRoutes(app: Express): void {
     }
   });
 
+  const bulkImportRowSchema = z.object({
+    businessName: z.string().min(1).max(500),
+    contactName: z.string().max(500).default(""),
+    email: zodEmail,
+    phone: zodPhone.or(z.literal("")).default(""),
+    category: z.string().max(200).default("General"),
+    extraEmails: z.array(zodEmail).default([]),
+    extraPhones: z.array(zodPhone.or(z.literal(""))).default([]),
+  });
+
   const bulkImportSchema = z.object({
-    traders: z.array(z.object({
-      businessName: z.string().min(1),
-      contactName: z.string().default(""),
-      email: z.string().email(),
-      phone: z.string().default(""),
-      category: z.string().default("General"),
-      extraEmails: z.array(z.string()).default([]),
-      extraPhones: z.array(z.string()).default([]),
-    })).min(1).max(500),
+    traders: z.array(z.any()).min(1).max(500),
   });
 
   app.post("/api/traders/import/bulk", requireOrganiser, async (req, res) => {
     try {
-      const { traders: rows } = bulkImportSchema.parse(req.body);
+      const { traders: rawRows } = bulkImportSchema.parse(req.body);
 
       const created: { id: string; name: string }[] = [];
       const skippedDuplicates: string[] = [];
       const errors: string[] = [];
+      const validationErrors: string[] = [];
 
-      for (const row of rows) {
+      for (const rawRow of rawRows) {
+        const rowResult = bulkImportRowSchema.safeParse(rawRow);
+        if (!rowResult.success) {
+          const name = typeof rawRow?.businessName === 'string' ? rawRow.businessName : (typeof rawRow?.email === 'string' ? rawRow.email : 'Unknown');
+          validationErrors.push(name);
+          continue;
+        }
+        const row = rowResult.data;
         try {
           const email = row.email.toLowerCase().trim();
           const emailCheck = await storage.isEmailInUse(email);
@@ -399,10 +409,12 @@ export function registerTraderImportRoutes(app: Express): void {
         created: created.length,
         skipped: skippedDuplicates.length,
         errors: errors.length,
+        validationErrors: validationErrors.length,
         createdTraders: created,
         createdNames: created.map(c => c.name),
         skippedNames: skippedDuplicates,
         errorNames: errors,
+        validationErrorNames: validationErrors,
       });
     } catch (error: any) {
       console.error("Error bulk importing traders:", error);
@@ -414,7 +426,7 @@ export function registerTraderImportRoutes(app: Express): void {
   });
 
   const bulkInviteSchema = z.object({
-    traderIds: z.array(z.string().min(1)).min(1).max(500),
+    traderIds: z.array(zodUUID).min(1).max(500),
   });
 
   app.post("/api/traders/import/bulk-invite", requireOrganiser, async (req, res) => {
