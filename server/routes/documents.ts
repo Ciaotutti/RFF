@@ -6,9 +6,9 @@ import { uploadLimiter, expensiveOpLimiter } from "../rateLimit";
 import { insertComplianceDocumentSchema, DOCUMENT_TYPES, DocumentType } from "@shared/schema";
 import { z } from "zod";
 import { sanitizeString, sanitizeObject, validateParams, idParamsSchema, traderIdParamsSchema, zodUUID } from "../validation";
-import { uploadBuffer, deleteObject, UploadValidationError } from "../objectStorage";
+import { uploadFromDisk, deleteObject, UploadValidationError } from "../objectStorage";
 import { parseDocument, isDocumentExpiringSoon, isDocumentExpired } from "../services/documentParser";
-import { isTraderRole, denyAccess, logActivity, documentConfirmSchema, upload } from "./shared";
+import { isTraderRole, denyAccess, logActivity, documentConfirmSchema, upload, uploadSemaphoreMiddleware } from "./shared";
 import { logSecurityEventFromRequest } from "../security-audit";
 
 export function registerDocumentRoutes(app: Express): void {
@@ -80,7 +80,7 @@ export function registerDocumentRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/documents/upload", requiresAuth, uploadLimiter, upload.single('file'), async (req, res) => {
+  app.post("/api/documents/upload", requiresAuth, uploadLimiter, uploadSemaphoreMiddleware, upload.single('file'), async (req, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ error: "No file uploaded" });
@@ -111,7 +111,7 @@ export function registerDocumentRoutes(app: Express): void {
       const isExpired = expiryDate ? new Date(expiryDate) <= new Date() : false;
       const docStatus = isOrganiserUpload && !isExpired ? 'approved' : 'pending';
 
-      const fileUrl = await uploadBuffer(req.file.buffer, req.file.originalname, req.file.mimetype);
+      const fileUrl = await uploadFromDisk(req.file.path!, req.file.originalname, req.file.mimetype);
       const fileName = req.file.originalname;
 
       const existing = await storage.getDocumentByTraderAndType(traderId, documentType);

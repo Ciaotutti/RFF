@@ -23,6 +23,55 @@ export async function getUncachableResendClient() {
   };
 }
 
+class ResendRetryableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ResendRetryableError';
+  }
+}
+
+async function withEmailRetry<T>(
+  operation: () => Promise<T>,
+  operationName: string,
+  maxAttempts = 3
+): Promise<T> {
+  let lastError: any;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const result = await operation();
+      const res = result as any;
+      if (res && res.error) {
+        const errorMsg = res.error?.message || String(res.error);
+        const isRetryable = /429|rate.limit|too.many|5\d{2}|timeout|temporarily/i.test(errorMsg);
+        if (isRetryable && attempt < maxAttempts) {
+          const delay = Math.min(1000 * Math.pow(2, attempt - 1) + Math.random() * 500, 10000);
+          console.warn(
+            `[resend] ${operationName} returned error (attempt ${attempt}/${maxAttempts}), retrying in ${Math.round(delay)}ms: ${errorMsg}`
+          );
+          await new Promise(resolve => setTimeout(resolve, delay));
+          continue;
+        }
+      }
+      return result;
+    } catch (error: any) {
+      lastError = error;
+      const message = error?.message || '';
+      const isRetryable = /429|rate.limit|too.many|5\d{2}|timeout|ECONNRESET|ETIMEDOUT/i.test(message);
+
+      if (isRetryable && attempt < maxAttempts) {
+        const delay = Math.min(1000 * Math.pow(2, attempt - 1) + Math.random() * 500, 10000);
+        console.warn(
+          `[resend] ${operationName} failed (attempt ${attempt}/${maxAttempts}), retrying in ${Math.round(delay)}ms: ${message}`
+        );
+        await new Promise(resolve => setTimeout(resolve, delay));
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw lastError;
+}
+
 export async function sendStaffInviteEmail(params: {
   to: string;
   staffName: string;
@@ -36,7 +85,7 @@ export async function sendStaffInviteEmail(params: {
   const inviteUrl = `${baseUrl}/staff-invite/${params.inviteToken}`;
   const roleLabel = params.role === 'organiser' ? 'Organiser' : 'Market Manager';
 
-  const { data, error } = await client.emails.send({
+  const { data, error } = await withEmailRetry(() => client.emails.send({
     from: fromEmail || 'onboarding@resend.dev',
     to: params.to,
     subject: `Real Food Festival — You've been invited to join as a ${roleLabel}`,
@@ -102,7 +151,7 @@ export async function sendStaffInviteEmail(params: {
       </body>
       </html>
     `,
-  });
+  }), 'sendStaffInviteEmail');
 
   if (error) {
     console.error('Failed to send invite email:', error);
@@ -125,7 +174,7 @@ export async function sendTraderInviteEmail(params: {
 
   const inviteUrl = `${baseUrl}/trader-invite/${params.inviteToken}`;
 
-  const { data, error } = await client.emails.send({
+  const { data, error } = await withEmailRetry(() => client.emails.send({
     from: fromEmail || 'onboarding@resend.dev',
     to: params.to,
     subject: `Real Food Festival — Your application has been approved!`,
@@ -194,7 +243,7 @@ export async function sendTraderInviteEmail(params: {
       </body>
       </html>
     `,
-  });
+  }), 'sendTraderInviteEmail');
 
   if (error) {
     console.error('Failed to send trader invite email:', error);
@@ -211,7 +260,7 @@ export async function sendApplicationReceivedEmail(params: {
 }) {
   const { client, fromEmail } = await getUncachableResendClient();
 
-  const { data, error } = await client.emails.send({
+  const { data, error } = await withEmailRetry(() => client.emails.send({
     from: fromEmail || 'onboarding@resend.dev',
     to: params.to,
     subject: `Real Food Festival — We've received your application`,
@@ -265,7 +314,7 @@ export async function sendApplicationReceivedEmail(params: {
       </body>
       </html>
     `,
-  });
+  }), 'sendApplicationReceivedEmail');
 
   if (error) {
     console.error('Failed to send application received email:', error);
@@ -287,7 +336,7 @@ export async function sendPasswordResetEmail(params: {
 
   const resetUrl = `${baseUrl}/reset-password/${params.resetToken}`;
 
-  const { data, error } = await client.emails.send({
+  const { data, error } = await withEmailRetry(() => client.emails.send({
     from: fromEmail || 'onboarding@resend.dev',
     to: params.to,
     subject: `Real Food Festival — Reset Your Password`,
@@ -356,7 +405,7 @@ export async function sendPasswordResetEmail(params: {
       </body>
       </html>
     `,
-  });
+  }), 'sendPasswordResetEmail');
 
   if (error) {
     console.error('Failed to send password reset email:', error);
@@ -381,7 +430,7 @@ export async function sendTraderMessageEmail(params: {
     ? params.messagePreview.substring(0, 200) + '...'
     : params.messagePreview;
 
-  const { data, error } = await client.emails.send({
+  const { data, error } = await withEmailRetry(() => client.emails.send({
     from: fromEmail || 'onboarding@resend.dev',
     to: params.to,
     subject: `Real Food Festival — New message: ${params.subject}`,
@@ -450,7 +499,7 @@ export async function sendTraderMessageEmail(params: {
       </body>
       </html>
     `,
-  });
+  }), 'sendTraderMessageEmail');
 
   if (error) {
     console.error('Failed to send trader message email:', error);

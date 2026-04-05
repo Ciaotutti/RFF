@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import path from "path";
+import fs from "fs";
 import { fileTypeFromBuffer } from "file-type";
 import { objectStorageClient } from "./replit_integrations/object_storage";
 
@@ -79,6 +80,19 @@ export async function uploadBuffer(
   }
 
   return storedPath;
+}
+
+export async function uploadFromDisk(
+  filePath: string,
+  originalName: string,
+  contentType: string,
+): Promise<string> {
+  const buffer = fs.readFileSync(filePath);
+  try {
+    return await uploadBuffer(buffer, originalName, contentType);
+  } finally {
+    fs.unlink(filePath, () => {});
+  }
 }
 
 export async function downloadToBuffer(objectPath: string): Promise<{ buffer: Buffer; contentType: string }> {

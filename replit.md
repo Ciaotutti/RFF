@@ -67,6 +67,17 @@ Preferred communication style: Simple, everyday language.
 - **API Routes**: `GET /api/push/vapid-key`, `POST /api/push/subscribe`, `DELETE /api/push/unsubscribe` (ownership-scoped)
 - **CSP**: `connect-src` updated to allow push service endpoints (Mozilla, Google FCM, Windows)
 
+### Scalability (200 concurrent users)
+- **Database Pool**: 50 max connections with utilization monitoring (warns at 80%)
+- **File Uploads**: Disk-based staging via `/tmp` with concurrent upload semaphore (max 5 simultaneous)
+- **OpenAI Document Parsing**: In-process queue with max 5 concurrent AI calls, exponential backoff retry
+- **Socket.IO**: Per-user connection limit (max 3), tuned ping timeout/interval (20s/25s)
+- **Auth0 Management API**: All calls wrapped with exponential backoff retry (3 attempts)
+- **Resend Email**: All sends wrapped with retry logic covering both thrown errors and returned errors
+- **Cache**: LRU eviction with 500-entry max size, hit/miss metrics
+- **Database Indexes**: Composite indexes on `siteDiaryEntries(marketId, createdAt)`, `traderCheckIns(checkInDate)`, `gearRequests(marketId, createdAt)`
+- **Health Endpoint**: `/health` reports pool stats, cache stats, WebSocket connections, uptime, and memory usage
+
 ### Frontend
 - **Framework**: React 18 with TypeScript
 - **Routing**: Wouter with React.lazy code splitting for all page components

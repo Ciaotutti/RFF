@@ -5,8 +5,8 @@ import { expensiveOpLimiter, uploadLimiter } from "../rateLimit";
 import { insertTraderSchema, insertTraderNoteSchema } from "@shared/schema";
 import { z } from "zod";
 import { sanitizeString, sanitizeObject, validateParams, validateQuery, idParamsSchema, traderIdParamsSchema } from "../validation";
-import { isTraderRole, denyAccess, hasExpiredDocuments, paginationSchema, upload } from "./shared";
-import { uploadBuffer, deleteObject, UploadValidationError } from "../objectStorage";
+import { isTraderRole, denyAccess, hasExpiredDocuments, paginationSchema, upload, uploadSemaphoreMiddleware } from "./shared";
+import { uploadFromDisk, deleteObject, UploadValidationError } from "../objectStorage";
 import { logSecurityEventFromRequest } from "../security-audit";
 
 const issueLogQuerySchema = z.object({
@@ -288,7 +288,7 @@ export function registerTraderRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/traders/:id/issue-photos", requireStaff, validateParams(idParamsSchema), uploadLimiter, upload.array('photos', 3), async (req, res) => {
+  app.post("/api/traders/:id/issue-photos", requireStaff, validateParams(idParamsSchema), uploadLimiter, uploadSemaphoreMiddleware, upload.array('photos', 3), async (req, res) => {
     try {
       const files = req.files as Express.Multer.File[];
       if (!files || files.length === 0) {
@@ -328,7 +328,7 @@ export function registerTraderRoutes(app: Express): void {
       const uploadedPhotos = [];
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
-        const fileUrl = await uploadBuffer(file.buffer, file.originalname, file.mimetype);
+        const fileUrl = await uploadFromDisk(file.path!, file.originalname, file.mimetype);
         const photo = await storage.createIssuePhoto({
           traderId: req.params.id,
           traderNoteId: meta.traderNoteId || null,

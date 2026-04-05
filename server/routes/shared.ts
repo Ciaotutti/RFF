@@ -5,6 +5,8 @@ import { parseISO, isToday, isBefore, startOfDay } from "date-fns";
 import { isDocumentExpired } from "../services/documentParser";
 import multer from "multer";
 import path from "path";
+import os from "os";
+import fs from "fs";
 import { ALLOWED_MIME_TYPES } from "../validation";
 import type { InsertActivityLog } from "@shared/schema";
 
@@ -94,8 +96,50 @@ export async function logActivity(data: Omit<InsertActivityLog, 'actorType'> & {
   }
 }
 
+const uploadTmpDir = path.join(os.tmpdir(), 'rff-uploads');
+if (!fs.existsSync(uploadTmpDir)) {
+  fs.mkdirSync(uploadTmpDir, { recursive: true });
+}
+
+const diskStorageConfig = multer.diskStorage({
+  destination: (_req, _file, cb) => {
+    cb(null, uploadTmpDir);
+  },
+  filename: (_req, file, cb) => {
+    const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
+    const ext = path.extname(file.originalname).toLowerCase();
+    cb(null, `upload-${uniqueSuffix}${ext}`);
+  },
+});
+
+const MAX_CONCURRENT_UPLOADS = 5;
+let activeUploads = 0;
+
+export function uploadSemaphoreMiddleware(req: Request, res: Response, next: Function) {
+  if (activeUploads >= MAX_CONCURRENT_UPLOADS) {
+    return res.status(503).json({ error: "Server is busy processing other uploads. Please try again in a moment." });
+  }
+  activeUploads++;
+  let decremented = false;
+  const decrement = () => {
+    if (!decremented) {
+      decremented = true;
+      activeUploads = Math.max(0, activeUploads - 1);
+    }
+  };
+  res.on('finish', decrement);
+  res.on('close', decrement);
+  next();
+}
+
+export function cleanupTempUpload(filePath: string | undefined) {
+  if (filePath) {
+    fs.unlink(filePath, () => {});
+  }
+}
+
 export const upload = multer({
-  storage: multer.memoryStorage(),
+  storage: diskStorageConfig,
   limits: {
     fileSize: 10 * 1024 * 1024,
   },
@@ -115,7 +159,7 @@ export const upload = multer({
 const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png'];
 
 export const photoUpload = multer({
-  storage: multer.memoryStorage(),
+  storage: diskStorageConfig,
   limits: {
     fileSize: 10 * 1024 * 1024,
   },

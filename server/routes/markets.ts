@@ -15,8 +15,8 @@ import {
   traderIdAndCategoryIdParamsSchema, marketIdAndDocIdParamsSchema,
   idAndDocumentTypeParamsSchema
 } from "../validation";
-import { uploadBuffer, deleteObject, UploadValidationError } from "../objectStorage";
-import { isTraderRole, withAutoStatus, logActivity, upload, paginationSchema } from "./shared";
+import { uploadFromDisk, deleteObject, UploadValidationError } from "../objectStorage";
+import { isTraderRole, withAutoStatus, logActivity, upload, paginationSchema, uploadSemaphoreMiddleware } from "./shared";
 import { logSecurityEventFromRequest } from "../security-audit";
 import { sanitizeLogValue } from "../utils/sanitizeLog";
 
@@ -85,7 +85,7 @@ export function registerMarketRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/market-categories/:id/upload-document", requireStaff, validateParams(idParamsSchema), uploadLimiter, upload.single('file'), async (req, res) => {
+  app.post("/api/market-categories/:id/upload-document", requireStaff, validateParams(idParamsSchema), uploadLimiter, uploadSemaphoreMiddleware, upload.single('file'), async (req, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ error: "No file uploaded" });
@@ -107,7 +107,7 @@ export function registerMarketRoutes(app: Express): void {
         return res.status(404).json({ error: "Market category not found" });
       }
 
-      const fileUrl = await uploadBuffer(req.file.buffer, req.file.originalname, req.file.mimetype);
+      const fileUrl = await uploadFromDisk(req.file.path!, req.file.originalname, req.file.mimetype);
       const fileName = req.file.originalname;
 
       const oldUrlMap: Record<string, string | null> = {
@@ -176,7 +176,7 @@ export function registerMarketRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/market-categories/:id/upload-floorplan", requireStaff, validateParams(idParamsSchema), uploadLimiter, upload.single('file'), async (req, res) => {
+  app.post("/api/market-categories/:id/upload-floorplan", requireStaff, validateParams(idParamsSchema), uploadLimiter, uploadSemaphoreMiddleware, upload.single('file'), async (req, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ error: "No file uploaded" });
@@ -187,7 +187,7 @@ export function registerMarketRoutes(app: Express): void {
         return res.status(404).json({ error: "Market category not found" });
       }
 
-      const fileUrl = await uploadBuffer(req.file.buffer, req.file.originalname, req.file.mimetype);
+      const fileUrl = await uploadFromDisk(req.file.path!, req.file.originalname, req.file.mimetype);
       const fileName = req.file.originalname;
 
       if (category.floorplanUrl && category.floorplanUrl.startsWith('/objects/')) {
@@ -558,7 +558,7 @@ export function registerMarketRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/markets/:marketId/documents", requireStaff, validateParams(marketIdParamsSchema), uploadLimiter, upload.single('file'), async (req, res) => {
+  app.post("/api/markets/:marketId/documents", requireStaff, validateParams(marketIdParamsSchema), uploadLimiter, uploadSemaphoreMiddleware, upload.single('file'), async (req, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ error: "No file uploaded" });
@@ -567,7 +567,7 @@ export function registerMarketRoutes(app: Express): void {
       if (!documentType) {
         return res.status(400).json({ error: "Document type is required" });
       }
-      const fileUrl = await uploadBuffer(req.file.buffer, req.file.originalname, req.file.mimetype);
+      const fileUrl = await uploadFromDisk(req.file.path!, req.file.originalname, req.file.mimetype);
       const doc = await storage.createMarketDocument({
         marketId: req.params.marketId,
         documentType,

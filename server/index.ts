@@ -9,7 +9,8 @@ import { generalLimiter } from "./rateLimit";
 import { rlsMiddleware, getRlsDb } from "./rls";
 import { securityAuditMiddleware, ensureSecurityAuditTable } from "./security-audit";
 import { sanitizeLogValue } from "./utils/sanitizeLog";
-import { registerRlsProvider } from "./db";
+import { registerRlsProvider, getPoolStats } from "./db";
+import { cache } from "./cache";
 import { createServer } from "http";
 import { Server as SocketIOServer } from "socket.io";
 import { randomBytes } from "crypto";
@@ -30,6 +31,9 @@ const app = express();
 app.disable('x-powered-by');
 
 const httpServer = createServer(app);
+
+const MAX_CONNECTIONS_PER_USER = 3;
+const userConnectionCounts = new Map<string, number>();
 
 export const io = new SocketIOServer(httpServer, {
   cors: {
@@ -58,7 +62,9 @@ export const io = new SocketIOServer(httpServer, {
     },
     methods: ["GET", "POST"],
     credentials: true,
-  }
+  },
+  pingTimeout: 20000,
+  pingInterval: 25000,
 });
 
 io.use((socket, next) => {
@@ -78,6 +84,15 @@ io.on("connection", (socket) => {
   const user = socket.data.user;
   const role = user.role;
   const entityId = user.entityId;
+  const userKey = `${role}:${entityId}`;
+
+  const currentCount = userConnectionCounts.get(userKey) || 0;
+  if (currentCount >= MAX_CONNECTIONS_PER_USER) {
+    log(`Connection limit reached for ${userKey} (${currentCount}/${MAX_CONNECTIONS_PER_USER}), rejecting`, "socket.io");
+    socket.disconnect(true);
+    return;
+  }
+  userConnectionCounts.set(userKey, currentCount + 1);
 
   if (role === 'trader') {
     socket.join(`trader_${entityId}`);
@@ -85,9 +100,15 @@ io.on("connection", (socket) => {
     socket.join('staff');
   }
 
-  log(`Client connected: ${socket.id} (${role}, ${entityId})`, "socket.io");
+  log(`Client connected: ${socket.id} (${role}, ${entityId}) [${currentCount + 1}/${MAX_CONNECTIONS_PER_USER}]`, "socket.io");
   
   socket.on("disconnect", () => {
+    const count = userConnectionCounts.get(userKey) || 1;
+    if (count <= 1) {
+      userConnectionCounts.delete(userKey);
+    } else {
+      userConnectionCounts.set(userKey, count - 1);
+    }
     log(`Client disconnected: ${socket.id}`, "socket.io");
   });
 });
@@ -108,7 +129,14 @@ setTimeout(() => {
 }, STARTUP_TIMEOUT_MS);
 
 app.get("/health", (_req, res) => {
-  res.status(200).json({ status: "ok" });
+  res.status(200).json({
+    status: "ok",
+    pool: getPoolStats(),
+    cache: cache.getStats(),
+    connections: io.engine?.clientsCount ?? 0,
+    uptime: Math.floor(process.uptime()),
+    memoryMB: Math.round(process.memoryUsage().heapUsed / 1024 / 1024),
+  });
 });
 
 const isProduction = process.env.NODE_ENV === "production";

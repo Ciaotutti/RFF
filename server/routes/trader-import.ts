@@ -61,8 +61,23 @@ const IMPORT_MIME_TYPES = [
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 ];
 
+import path from "path";
+import os from "os";
+import fs from "fs";
+
+const importTmpDir = path.join(os.tmpdir(), 'rff-imports');
+if (!fs.existsSync(importTmpDir)) {
+  fs.mkdirSync(importTmpDir, { recursive: true });
+}
+
 const importUpload = multer({
-  storage: multer.memoryStorage(),
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, importTmpDir),
+    filename: (_req, file, cb) => {
+      const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
+      cb(null, `import-${uniqueSuffix}${path.extname(file.originalname).toLowerCase()}`);
+    },
+  }),
   limits: { fileSize: 20 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     const name = file.originalname.toLowerCase();
@@ -252,10 +267,13 @@ export function registerTraderImportRoutes(app: Express): void {
 
       const fileName = req.file.originalname.toLowerCase();
 
+      const filePath = req.file.path!;
+      const cleanupFile = () => { fs.unlink(filePath, () => {}); };
+
       if (fileName.endsWith(".xlsx")) {
         const ExcelJS = await import("exceljs");
         const workbook = new ExcelJS.default.Workbook();
-        await workbook.xlsx.load(req.file.buffer);
+        await workbook.xlsx.readFile(filePath);
 
         const worksheet = workbook.worksheets[0];
         if (!worksheet) {
@@ -289,13 +307,16 @@ export function registerTraderImportRoutes(app: Express): void {
 
         const { rows: parsedRows, extraColumns } = extractRowsFromTable(tableRows);
 
+        cleanupFile();
         return res.json({ traders: parsedRows, extraColumns, warnings: [] });
       }
 
       await yieldToEventLoop();
 
       const mammoth = await import("mammoth");
-      const result = await mammoth.default.convertToHtml({ buffer: req.file.buffer });
+      const fileBuffer = fs.readFileSync(filePath);
+      cleanupFile();
+      const result = await mammoth.default.convertToHtml({ buffer: fileBuffer });
       const html = result.value;
 
       await yieldToEventLoop();

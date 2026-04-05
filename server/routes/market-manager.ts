@@ -13,8 +13,8 @@ import {
   type InsertEquipment,
 } from "@shared/schema";
 import { sanitizeObject, validateParams, validateBody, validateQuery, idParamsSchema, marketIdParamsSchema, marketIdAndTypeParamsSchema, marketIdAndIdParamsSchema, categoryIdParamsSchema, categoryIdAndIdParamsSchema, zodUUID } from "../validation";
-import { paginationSchema, photoUpload } from "./shared";
-import { uploadBuffer, deleteObject, UploadValidationError } from "../objectStorage";
+import { paginationSchema, photoUpload, uploadSemaphoreMiddleware } from "./shared";
+import { uploadFromDisk, deleteObject, UploadValidationError } from "../objectStorage";
 import { uploadLimiter } from "../rateLimit";
 import { z } from "zod";
 import { sanitizeLogValue } from "../utils/sanitizeLog";
@@ -114,11 +114,11 @@ export function registerMarketManagerRoutes(app: Express): void {
     resolved: z.union([z.boolean(), z.string()]).optional().nullable(),
   }).passthrough();
 
-  app.post("/api/markets/:marketId/diary", requireStaff, validateParams(marketIdParamsSchema), uploadLimiter, photoUpload.single('photo'), validateBody(diaryBodySchema), async (req, res) => {
+  app.post("/api/markets/:marketId/diary", requireStaff, validateParams(marketIdParamsSchema), uploadLimiter, uploadSemaphoreMiddleware, photoUpload.single('photo'), validateBody(diaryBodySchema), async (req, res) => {
     try {
       let photoUrl: string | null = null;
       if (req.file) {
-        photoUrl = await uploadBuffer(req.file.buffer, req.file.originalname, req.file.mimetype);
+        photoUrl = await uploadFromDisk(req.file.path!, req.file.originalname, req.file.mimetype);
       }
       const body = { ...req.body };
       delete body.photoUrl;
@@ -146,7 +146,7 @@ export function registerMarketManagerRoutes(app: Express): void {
     }
   });
 
-  app.put("/api/markets/:marketId/diary/:id", requireStaff, validateParams(marketIdAndIdParamsSchema), uploadLimiter, photoUpload.single('photo'), async (req, res) => {
+  app.put("/api/markets/:marketId/diary/:id", requireStaff, validateParams(marketIdAndIdParamsSchema), uploadLimiter, uploadSemaphoreMiddleware, photoUpload.single('photo'), async (req, res) => {
     try {
       const existing = await storage.getDiaryEntryById(req.params.id, req.params.marketId);
       if (!existing) {
@@ -154,7 +154,7 @@ export function registerMarketManagerRoutes(app: Express): void {
       }
       let photoUrl: string | null | undefined = undefined;
       if (req.file) {
-        photoUrl = await uploadBuffer(req.file.buffer, req.file.originalname, req.file.mimetype);
+        photoUrl = await uploadFromDisk(req.file.path!, req.file.originalname, req.file.mimetype);
         if (existing.photoUrl?.startsWith('/objects/')) {
           await deleteObject(existing.photoUrl).catch(() => {});
         }

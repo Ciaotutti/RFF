@@ -259,7 +259,69 @@ async function getImageContent(fileUrl: string): Promise<{ type: "image_url"; im
   }
 }
 
-export async function parseDocument(
+const MAX_CONCURRENT_AI_CALLS = 5;
+let activeAiCalls = 0;
+const aiQueue: Array<{
+  resolve: (value: ExtractedDocumentData) => void;
+  reject: (error: Error) => void;
+  documentType: DocumentType;
+  fileUrl: string;
+}> = [];
+
+const recentParseResults = new Map<string, { result: ExtractedDocumentData; timestamp: number }>();
+const DEDUP_TTL_MS = 5 * 60 * 1000;
+
+function getDedupeKey(documentType: DocumentType, fileUrl: string): string {
+  return `${documentType}:${fileUrl}`;
+}
+
+function pruneDedupeCache(): void {
+  const now = Date.now();
+  for (const [key, entry] of recentParseResults) {
+    if (now - entry.timestamp > DEDUP_TTL_MS) {
+      recentParseResults.delete(key);
+    }
+  }
+}
+
+function processAiQueue() {
+  while (aiQueue.length > 0 && activeAiCalls < MAX_CONCURRENT_AI_CALLS) {
+    const job = aiQueue.shift()!;
+    activeAiCalls++;
+    executeParseDocument(job.documentType, job.fileUrl)
+      .then(job.resolve)
+      .catch(job.reject)
+      .finally(() => {
+        activeAiCalls--;
+        processAiQueue();
+      });
+  }
+}
+
+async function withRetry<T>(
+  fn: () => Promise<T>,
+  maxAttempts = 3
+): Promise<T> {
+  let lastError: any;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await fn();
+    } catch (error: any) {
+      lastError = error;
+      const statusCode = error?.status || error?.statusCode || error?.response?.status;
+      if ((statusCode === 429 || statusCode === 500 || statusCode === 502 || statusCode === 503) && attempt < maxAttempts) {
+        const delay = Math.min(2000 * Math.pow(2, attempt - 1) + Math.random() * 1000, 30000);
+        console.warn(`[documentParser] OpenAI call failed (attempt ${attempt}/${maxAttempts}, status ${statusCode}), retrying in ${Math.round(delay)}ms`);
+        await new Promise(resolve => setTimeout(resolve, delay));
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw lastError;
+}
+
+async function executeParseDocument(
   documentType: DocumentType,
   fileUrl: string
 ): Promise<ExtractedDocumentData> {
@@ -290,7 +352,7 @@ Respond with a JSON object with these possible fields (include only the ones you
     ...imageContents,
   ];
   
-  const response = await openai.chat.completions.create({
+  const response = await withRetry(() => openai.chat.completions.create({
     model: "gpt-4o",
     messages: [
       {
@@ -308,7 +370,7 @@ If multiple pages are provided, analyze all of them to extract the most complete
     ],
     max_tokens: 1000,
     response_format: { type: "json_object" },
-  });
+  }));
 
   const content = response.choices[0]?.message?.content;
   if (!content) {
@@ -367,6 +429,40 @@ export function stopTempCleanupScheduler(): void {
     clearInterval(tempCleanupInterval);
     tempCleanupInterval = null;
   }
+}
+
+export async function parseDocument(
+  documentType: DocumentType,
+  fileUrl: string
+): Promise<ExtractedDocumentData> {
+  const dedupeKey = getDedupeKey(documentType, fileUrl);
+
+  const cached = recentParseResults.get(dedupeKey);
+  if (cached && Date.now() - cached.timestamp < DEDUP_TTL_MS) {
+    console.log(`[documentParser] Dedup hit for ${documentType}:${fileUrl}`);
+    return cached.result;
+  }
+
+  pruneDedupeCache();
+
+  let result: ExtractedDocumentData;
+  if (activeAiCalls < MAX_CONCURRENT_AI_CALLS) {
+    activeAiCalls++;
+    try {
+      result = await executeParseDocument(documentType, fileUrl);
+    } finally {
+      activeAiCalls--;
+      processAiQueue();
+    }
+  } else {
+    result = await new Promise<ExtractedDocumentData>((resolve, reject) => {
+      aiQueue.push({ resolve, reject, documentType, fileUrl });
+      console.log(`[documentParser] Queued AI parse job (queue size: ${aiQueue.length}, active: ${activeAiCalls}/${MAX_CONCURRENT_AI_CALLS})`);
+    });
+  }
+
+  recentParseResults.set(dedupeKey, { result, timestamp: Date.now() });
+  return result;
 }
 
 export function isDocumentExpiringSoon(expiryDateStr: string, daysThreshold = 30): boolean {
