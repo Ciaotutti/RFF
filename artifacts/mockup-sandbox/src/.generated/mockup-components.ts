@@ -15,6 +15,6 @@ export const modules: ModuleMap = {
   "./components/mockups/trader-checks-list/RefinedChecklistForward.tsx": () => import("../components/mockups/trader-checks-list/RefinedChecklistForward.tsx"),
   "./components/mockups/trader-checks-list/RefinedInlineCta.tsx": () => import("../components/mockups/trader-checks-list/RefinedInlineCta.tsx"),
   "./components/mockups/trader-checks-list/StatusGlance.tsx": () => import("../components/mockups/trader-checks-list/StatusGlance.tsx"),
-  "./components/mockups/trader-scorecards/Current.tsx": () => import("../components/mockups/trader-scorecards/Current.tsx"),
-  "./components/mockups/trader-profile/Current.tsx": () => import("../components/mockups/trader-profile/Current.tsx")
+  "./components/mockups/trader-profile/Current.tsx": () => import("../components/mockups/trader-profile/Current.tsx"),
+  "./components/mockups/trader-scorecards/Current.tsx": () => import("../components/mockups/trader-scorecards/Current.tsx")
 };
