@@ -383,7 +383,7 @@ export interface IStorage {
   getEquipmentByMarketId(marketId: string): Promise<Equipment[]>;
   createEquipment(data: InsertEquipment): Promise<Equipment>;
   updateEquipment(id: string, data: Partial<InsertEquipment>): Promise<Equipment | undefined>;
-  deleteEquipment(id: string): Promise<boolean>;
+  deleteEquipment(id: string): Promise<Equipment | null>;
   bulkCreateEquipment(items: InsertEquipment[]): Promise<Equipment[]>;
 
   getGearRequestsByMarketId(marketId: string): Promise<(GearRequest & { requesterName?: string })[]>;

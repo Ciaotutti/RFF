@@ -59,7 +59,7 @@ export function registerMarketManagerRoutes(app: Express): void {
       }
       const validatedData = sanitizeObject(insertTraderCheckInSchema.parse(body));
       const checkIn = await storage.createCheckIn(validatedData);
-      io.to("staff").emit("checkin:created", { marketId: checkIn.marketId });
+      io.to(`market_${checkIn.marketId}`).to("staff").emit("checkin:created", { marketId: checkIn.marketId });
       res.status(201).json(checkIn);
     } catch (error: any) {
       console.error("Error creating check-in:", error);
@@ -84,7 +84,7 @@ export function registerMarketManagerRoutes(app: Express): void {
       if (!checkIn) {
         return res.status(404).json({ error: "Check-in not found" });
       }
-      io.to("staff").emit("checkin:updated", { marketId: checkIn.marketId });
+      io.to(`market_${checkIn.marketId}`).to("staff").emit("checkin:updated", { marketId: checkIn.marketId });
       res.json(checkIn);
     } catch (error: any) {
       console.error("Error updating check-in:", error);
@@ -135,7 +135,7 @@ export function registerMarketManagerRoutes(app: Express): void {
         photoUrl,
       }));
       const entry = await storage.createDiaryEntry(validatedData);
-      io.to("staff").emit("diary:created", { marketId: req.params.marketId });
+      io.to(`market_${req.params.marketId}`).to("staff").emit("diary:created", { marketId: req.params.marketId });
       res.status(201).json(entry);
     } catch (error) {
       if (error instanceof UploadValidationError) {
@@ -180,7 +180,7 @@ export function registerMarketManagerRoutes(app: Express): void {
       if (!entry) {
         return res.status(404).json({ error: "Diary entry not found" });
       }
-      io.to("staff").emit("diary:updated", { marketId: req.params.marketId });
+      io.to(`market_${req.params.marketId}`).to("staff").emit("diary:updated", { marketId: req.params.marketId });
       res.json(entry);
     } catch (error: any) {
       if (error instanceof UploadValidationError) {
@@ -202,7 +202,7 @@ export function registerMarketManagerRoutes(app: Express): void {
       if (!deleted) {
         return res.status(404).json({ error: "Diary entry not found" });
       }
-      io.to("staff").emit("diary:deleted", { marketId: req.params.marketId });
+      io.to(`market_${req.params.marketId}`).to("staff").emit("diary:deleted", { marketId: req.params.marketId });
       res.json({ success: true });
     } catch (error) {
       console.error("Error deleting diary entry:", error);
@@ -255,7 +255,7 @@ export function registerMarketManagerRoutes(app: Express): void {
       }
       const validatedData = insertMarketChecklistSchema.parse(body);
       const checklist = await storage.createChecklist(validatedData);
-      io.to("staff").emit("checklist:created", { marketId: req.params.marketId });
+      io.to(`market_${req.params.marketId}`).to("staff").emit("checklist:created", { marketId: req.params.marketId });
       res.status(201).json(checklist);
     } catch (error: unknown) {
       console.error("Error creating checklist:", error);
@@ -285,7 +285,7 @@ export function registerMarketManagerRoutes(app: Express): void {
       if (!checklist) {
         return res.status(404).json({ error: "Checklist not found" });
       }
-      io.to("staff").emit("checklist:updated", { marketId: checklist.marketId });
+      io.to(`market_${checklist.marketId}`).to("staff").emit("checklist:updated", { marketId: checklist.marketId });
       res.json(checklist);
     } catch (error: unknown) {
       console.error("Error updating checklist:", error);
@@ -324,7 +324,7 @@ export function registerMarketManagerRoutes(app: Express): void {
         marketId: req.params.marketId
       });
       const summary = await storage.createDailySummary(validatedData);
-      io.to("staff").emit("daily-summary:created", { marketId: req.params.marketId });
+      io.to(`market_${req.params.marketId}`).to("staff").emit("daily-summary:created", { marketId: req.params.marketId });
       res.status(201).json(summary);
     } catch (error: any) {
       console.error("Error creating daily summary:", error);
@@ -340,7 +340,7 @@ export function registerMarketManagerRoutes(app: Express): void {
       if (!summary) {
         return res.status(404).json({ error: "Daily summary not found" });
       }
-      io.to("staff").emit("daily-summary:updated", { marketId: summary.marketId });
+      io.to(`market_${summary.marketId}`).to("staff").emit("daily-summary:updated", { marketId: summary.marketId });
       res.json(summary);
     } catch (error: any) {
       console.error("Error updating daily summary:", error);
@@ -369,7 +369,7 @@ export function registerMarketManagerRoutes(app: Express): void {
         marketId: req.params.marketId,
       }));
       const check = await storage.createBombCheck(validatedData);
-      io.to("staff").emit("bomb-check:created", { marketId: req.params.marketId });
+      io.to(`market_${req.params.marketId}`).to("staff").emit("bomb-check:created", { marketId: req.params.marketId });
       res.status(201).json(check);
     } catch (error: any) {
       console.error("Error creating bomb check:", error);
@@ -567,7 +567,7 @@ export function registerMarketManagerRoutes(app: Express): void {
       if (!item) {
         return res.status(404).json({ error: "Equipment not found" });
       }
-      io.to("staff").emit("equipment:updated", { equipmentId: req.params.id });
+      io.to("staff").emit("equipment:updated", { equipmentId: req.params.id, categoryId: item.marketId });
       res.json(item);
     } catch (error: any) {
       console.error("Error updating equipment:", error);
@@ -578,11 +578,11 @@ export function registerMarketManagerRoutes(app: Express): void {
 
   app.delete("/api/equipment/:id", requireStaff, validateParams(idParamsSchema), async (req, res) => {
     try {
-      const deleted = await storage.deleteEquipment(req.params.id);
-      if (!deleted) {
+      const deletedItem = await storage.deleteEquipment(req.params.id);
+      if (!deletedItem) {
         return res.status(404).json({ error: "Equipment not found" });
       }
-      io.to("staff").emit("equipment:deleted", { equipmentId: req.params.id });
+      io.to("staff").emit("equipment:deleted", { equipmentId: req.params.id, categoryId: deletedItem.marketId });
       res.json({ success: true });
     } catch (error) {
       console.error("Error deleting equipment:", error);

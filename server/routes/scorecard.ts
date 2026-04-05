@@ -324,7 +324,7 @@ export function registerScorecardRoutes(app: Express): void {
         submittedBy: submittedBy || undefined,
       };
       const result = await storage.upsertTraderCheck(data);
-      io.to("staff").emit("trader-check:updated", { marketId: req.params.marketId, traderId: req.params.traderId });
+      io.to(`market_${req.params.marketId}`).to("staff").emit("trader-check:updated", { marketId: req.params.marketId, traderId: req.params.traderId });
 
       if (status === "submitted" && checkType === "full") {
         const existingIssues = await storage.getIssuesByMarketAndTrader(req.params.marketId, req.params.traderId);
@@ -405,7 +405,7 @@ export function registerScorecardRoutes(app: Express): void {
       if (!result) {
         return res.status(404).json({ error: "Issue not found" });
       }
-      io.to("staff").emit("issue:updated", { marketId: req.params.marketId, issueId: req.params.issueId });
+      io.to(`market_${req.params.marketId}`).to("staff").emit("issue:updated", { marketId: req.params.marketId, issueId: req.params.issueId });
 
       if (status === "escalated" && existingIssue.status !== "escalated") {
         try {
@@ -456,7 +456,7 @@ export function registerScorecardRoutes(app: Express): void {
         signedInBy: req.body.signedInBy,
         ...(req.body.signInDate ? { signInDate: req.body.signInDate } : {}),
       });
-      io.to("staff").emit("shift:created", { marketId: req.params.marketId });
+      io.to(`market_${req.params.marketId}`).to("staff").emit("shift:created", { marketId: req.params.marketId });
       res.status(201).json(signIn);
     } catch (error) {
       console.error("Error creating shift sign-in:", error);
@@ -470,7 +470,7 @@ export function registerScorecardRoutes(app: Express): void {
       if (!result) {
         return res.status(404).json({ error: "Shift sign-in not found" });
       }
-      io.to("staff").emit("shift:updated", { marketId: req.params.marketId });
+      io.to(`market_${req.params.marketId}`).to("staff").emit("shift:updated", { marketId: req.params.marketId });
       res.json(result);
     } catch (error) {
       console.error("Error signing out:", error);
@@ -484,7 +484,7 @@ export function registerScorecardRoutes(app: Express): void {
       if (!result) {
         return res.status(404).json({ error: "Shift sign-in not found" });
       }
-      io.to("staff").emit("shift:updated", { marketId: req.params.marketId });
+      io.to(`market_${req.params.marketId}`).to("staff").emit("shift:updated", { marketId: req.params.marketId });
       res.json(result);
     } catch (error) {
       console.error("Error updating shift sign-in name:", error);

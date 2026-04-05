@@ -149,8 +149,7 @@ export function registerDocumentRoutes(app: Express): void {
           });
         }
 
-        io.to(`trader_${traderId}`).to('staff').emit('document:updated', { traderId, documentId: existing.id });
-        io.to('staff').emit('notifications:updated', { type: 'organiser' });
+        io.to(`trader_${traderId}`).to('staff').emit('document:updated', { traderId, documentId: existing.id, alsoInvalidate: ['notifications:organiser'] });
 
         return res.json(updated);
       }
@@ -199,8 +198,7 @@ export function registerDocumentRoutes(app: Express): void {
         });
       }
 
-      io.to(`trader_${traderId}`).to('staff').emit('document:created', { traderId, documentId: document.id });
-      io.to('staff').emit('notifications:updated', { type: 'organiser' });
+      io.to(`trader_${traderId}`).to('staff').emit('document:created', { traderId, documentId: document.id, alsoInvalidate: ['notifications:organiser'] });
 
       res.status(201).json(document);
     } catch (error) {
@@ -355,8 +353,7 @@ export function registerDocumentRoutes(app: Express): void {
         isRead: false
       });
       
-      io.to(`trader_${document.traderId}`).to('staff').emit('document:reviewed', { traderId: document.traderId, documentId: document.id, status });
-      io.to(`trader_${document.traderId}`).emit('notifications:updated', { type: 'trader', traderId: document.traderId });
+      io.to(`trader_${document.traderId}`).to('staff').emit('document:reviewed', { traderId: document.traderId, documentId: document.id, status, alsoInvalidate: ['notifications:trader'] });
       
       const traderForLog = await storage.getTraderById(document.traderId);
       await logActivity({
@@ -440,8 +437,7 @@ export function registerDocumentRoutes(app: Express): void {
         ...alertResetFields,
       } as any);
 
-      io.to(`trader_${document.traderId}`).to('staff').emit('document:updated', { traderId: document.traderId, documentId: req.params.id });
-      io.to('staff').emit('notifications:updated', { type: 'organiser' });
+      io.to(`trader_${document.traderId}`).to('staff').emit('document:updated', { traderId: document.traderId, documentId: req.params.id, alsoInvalidate: ['notifications:organiser'] });
 
       res.json(updatedDoc);
     } catch (error) {

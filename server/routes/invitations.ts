@@ -89,7 +89,6 @@ export function registerInvitationRoutes(app: Express): void {
         });
         
         io.to(`trader_${invitation.traderId}`).emit('conversation:updated', { threadId: thread.id, traderId: invitation.traderId });
-        io.to(`trader_${invitation.traderId}`).emit('notifications:updated', { type: 'trader', traderId: invitation.traderId });
       }
       
       const trader = await storage.getTraderById(invitation.traderId);
@@ -103,7 +102,7 @@ export function registerInvitationRoutes(app: Express): void {
       });
       
       io.to("staff").emit("invitation:created", { marketId: invitation.marketId, traderId: invitation.traderId });
-      io.to(`trader_${invitation.traderId}`).emit("invitation:created", { marketId: invitation.marketId, traderId: invitation.traderId });
+      io.to(`trader_${invitation.traderId}`).emit("invitation:created", { marketId: invitation.marketId, traderId: invitation.traderId, alsoInvalidate: ['notifications:trader'] });
       res.status(201).json(invitation);
     } catch (error) {
       console.error("Error creating invitation:", error);
@@ -391,9 +390,8 @@ export function registerInvitationRoutes(app: Express): void {
           isRead: false
         });
         
+        io.to(`trader_${request.traderId}`).to('staff').emit('interest-request:updated', { traderId: request.traderId, requestId: request.id, status: 'accepted', alsoInvalidate: ['notifications:trader', 'conversation'] });
         io.to(`trader_${request.traderId}`).emit('conversation:updated', { threadId: thread.id, traderId: request.traderId });
-        io.to(`trader_${request.traderId}`).to('staff').emit('interest-request:updated', { traderId: request.traderId, requestId: request.id, status: 'accepted' });
-        io.to(`trader_${request.traderId}`).emit('notifications:updated', { type: 'trader', traderId: request.traderId });
       }
       
       const [trader, marketForLog] = await Promise.all([
@@ -454,9 +452,8 @@ export function registerInvitationRoutes(app: Express): void {
           isRead: false
         });
         
+        io.to(`trader_${request.traderId}`).to('staff').emit('interest-request:updated', { traderId: request.traderId, requestId: request.id, status: 'rejected', alsoInvalidate: ['notifications:trader', 'conversation'] });
         io.to(`trader_${request.traderId}`).emit('conversation:updated', { threadId: thread.id, traderId: request.traderId });
-        io.to(`trader_${request.traderId}`).to('staff').emit('interest-request:updated', { traderId: request.traderId, requestId: request.id, status: 'rejected' });
-        io.to(`trader_${request.traderId}`).emit('notifications:updated', { type: 'trader', traderId: request.traderId });
       }
       
       const [trader, marketForLog] = await Promise.all([

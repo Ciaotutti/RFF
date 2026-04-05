@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import type { Market } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
+import { useLiveSync } from "@/hooks/useLiveSync";
 import AppLayout from "@/components/AppLayout";
 import type { AppLayoutConfig } from "@/components/AppLayout";
 
@@ -32,6 +33,7 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
   const params = useParams<{ marketId: string }>();
   const marketId = params.marketId || "1";
   const { user } = useAuth();
+  useLiveSync({ isOrganiser: true, marketId });
   usePushNotifications();
 
   const { data: market, isLoading: marketLoading } = useQuery<Market>({

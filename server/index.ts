@@ -100,6 +100,24 @@ io.on("connection", (socket) => {
     socket.join('staff');
   }
 
+  socket.on("join:market", (marketId: string) => {
+    if (role !== 'trader' && typeof marketId === 'string' && marketId.length > 0 && marketId.length <= 100) {
+      const currentMarketRooms = Array.from(socket.rooms).filter(r => r.startsWith('market_'));
+      for (const room of currentMarketRooms) {
+        socket.leave(room);
+      }
+      socket.join(`market_${marketId}`);
+      log(`Socket ${socket.id} joined market_${marketId}`, "socket.io");
+    }
+  });
+
+  socket.on("leave:market", (marketId: string) => {
+    if (typeof marketId === 'string') {
+      socket.leave(`market_${marketId}`);
+      log(`Socket ${socket.id} left market_${marketId}`, "socket.io");
+    }
+  });
+
   log(`Client connected: ${socket.id} (${role}, ${entityId}) [${currentCount + 1}/${MAX_CONNECTIONS_PER_USER}]`, "socket.io");
   
   socket.on("disconnect", () => {

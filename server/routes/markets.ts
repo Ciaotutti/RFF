@@ -822,11 +822,12 @@ export function registerMarketRoutes(app: Express): void {
 
   app.delete("/api/stalls/:id", requireStaff, validateParams(idParamsSchema), async (req, res) => {
     try {
+      const existingStall = await storage.getStallById(req.params.id);
       const success = await storage.deleteStall(req.params.id);
       if (!success) {
         return res.status(404).json({ error: "Stall not found" });
       }
-      io.to("staff").emit("stall:deleted", { stallId: req.params.id });
+      io.to("staff").emit("stall:deleted", { stallId: req.params.id, categoryId: existingStall?.categoryId });
       res.status(204).send();
     } catch (error) {
       console.error("Error deleting stall:", error);

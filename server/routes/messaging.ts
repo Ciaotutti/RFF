@@ -317,8 +317,7 @@ export function registerMessagingRoutes(app: Express): void {
           traderId,
           traderName: trader?.businessName || 'Unknown Trader',
         });
-        io.to('staff').emit('notifications:updated', { type: 'organiser' });
-        io.to('staff').emit('conversation:updated', { threadId: thread.id, traderId });
+        io.to('staff').emit('conversation:updated', { threadId: thread.id, traderId, alsoInvalidate: ['notifications:organiser'] });
       } else {
         await storage.incrementThreadUnread(thread.id, 'trader');
         await storage.createTraderNotification({
@@ -329,8 +328,7 @@ export function registerMessagingRoutes(app: Express): void {
           relatedId: thread.id,
           isRead: false,
         });
-        io.to(`trader_${traderId}`).emit('notifications:updated', { type: 'trader', traderId });
-        io.to(`trader_${traderId}`).emit('conversation:updated', { threadId: thread.id, traderId });
+        io.to(`trader_${traderId}`).emit('conversation:updated', { threadId: thread.id, traderId, alsoInvalidate: ['notifications:trader'] });
 
         const traderForEmail = await storage.getTraderById(traderId);
         if (traderForEmail?.email) {
@@ -394,7 +392,6 @@ export function registerMessagingRoutes(app: Express): void {
           traderId: thread.traderId,
           traderName: trader?.businessName || 'Unknown Trader',
         });
-        io.to('staff').emit('notifications:updated', { type: 'organiser' });
       } else {
         await storage.incrementThreadUnread(thread.id, 'trader');
         await storage.createTraderNotification({
@@ -405,7 +402,6 @@ export function registerMessagingRoutes(app: Express): void {
           relatedId: thread.id,
           isRead: false,
         });
-        io.to(`trader_${thread.traderId}`).emit('notifications:updated', { type: 'trader', traderId: thread.traderId });
 
         const traderForEmail = await storage.getTraderById(thread.traderId);
         if (traderForEmail?.email) {
@@ -425,7 +421,8 @@ export function registerMessagingRoutes(app: Express): void {
         }
       }
 
-      io.to(`trader_${thread.traderId}`).to('staff').emit('conversation:updated', { threadId: thread.id, traderId: thread.traderId });
+      const notifType = senderType === 'trader' ? 'notifications:organiser' : 'notifications:trader';
+      io.to(`trader_${thread.traderId}`).to('staff').emit('conversation:updated', { threadId: thread.id, traderId: thread.traderId, alsoInvalidate: [notifType] });
       res.status(201).json(msg);
     } catch (error) {
       console.error("Error sending message:", error);
@@ -571,8 +568,7 @@ export function registerMessagingRoutes(app: Express): void {
           isRead: false,
         });
 
-        io.to(`trader_${traderId}`).emit('notifications:updated', { type: 'trader', traderId });
-        io.to(`trader_${traderId}`).to('staff').emit('conversation:updated', { threadId: thread.id, traderId });
+        io.to(`trader_${traderId}`).to('staff').emit('conversation:updated', { threadId: thread.id, traderId, alsoInvalidate: ['notifications:trader'] });
 
         return { traderId, success: true as const, bookingCount: bookings.length };
       };

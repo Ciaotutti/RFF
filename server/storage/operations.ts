@@ -449,9 +449,9 @@ export async function updateEquipment(id: string, data: Partial<InsertEquipment>
   return updated || undefined;
 }
 
-export async function deleteEquipment(id: string): Promise<boolean> {
+export async function deleteEquipment(id: string): Promise<EquipmentType | null> {
   const [deleted] = await db().delete(equipment).where(eq(equipment.id, id)).returning();
-  return !!deleted;
+  return deleted || null;
 }
 
 export async function bulkCreateEquipment(items: InsertEquipment[]): Promise<EquipmentType[]> {
