@@ -193,6 +193,7 @@ export interface IStorage {
   getDocumentStats(): Promise<{ pending: number; expired: number; approved: number }>;
   reviewDocument(id: string, status: string, reviewNotes?: string): Promise<ComplianceDocument | undefined>;
   getAllComplianceDocuments(limit?: number, offset?: number): Promise<ComplianceDocument[]>;
+  getExpiringDocuments(withinDays: number): Promise<ComplianceDocument[]>;
   getComplianceMap(): Promise<Record<string, { hasExpired: boolean; expiredCount: number; approvedCount: number; totalCount: number }>>;
   
   // Trader interest request operations
@@ -517,6 +518,7 @@ export class DatabaseStorage implements IStorage {
   updateDocument = complianceStorage.updateDocument;
   deleteDocument = complianceStorage.deleteDocument;
   getAllComplianceDocuments = complianceStorage.getAllComplianceDocuments;
+  getExpiringDocuments = complianceStorage.getExpiringDocuments;
   getComplianceMap = complianceStorage.getComplianceMap;
   getAllPendingDocuments = complianceStorage.getAllPendingDocuments;
   getAllExpiredDocuments = complianceStorage.getAllExpiredDocuments;

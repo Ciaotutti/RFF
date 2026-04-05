@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { storage } from "../storage";
 import { io } from "../index";
 import { requireStaff, requireOrganiser } from "../auth";
+import { expensiveOpLimiter } from "../rateLimit";
 import { insertScorecardFeedbackSchema, insertScorecardNoteSchema } from "@shared/schema";
 import { z } from "zod";
 import {
@@ -253,7 +254,7 @@ export function registerScorecardRoutes(app: Express): void {
     }
   });
 
-  app.get("/api/scorecard-summaries", requireStaff, async (req, res) => {
+  app.get("/api/scorecard-summaries", requireStaff, expensiveOpLimiter, async (req, res) => {
     try {
       const traders = await storage.getAllTraders();
       const activeTraders = traders.filter(t => t.status === "active");

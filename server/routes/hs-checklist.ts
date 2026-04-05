@@ -3,10 +3,10 @@ import { storage } from "../storage";
 import { io } from "../index";
 import { requireOrganiser, requireStaff } from "../auth";
 import { z } from "zod";
-import { validateQuery } from "../validation";
+import { validateQuery, UUID_REGEX } from "../validation";
 
 const categoryIdQuerySchema = z.object({
-  categoryId: z.string().max(100).optional(),
+  categoryId: z.string().regex(UUID_REGEX, "Invalid UUID format").optional(),
 });
 
 const checklistItemSchema = z.object({

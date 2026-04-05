@@ -213,6 +213,10 @@ export function registerDocumentRoutes(app: Express): void {
     try {
       const validatedData = sanitizeObject(insertComplianceDocumentSchema.parse(req.body));
       
+      if (validatedData.fileUrl && !validatedData.fileUrl.startsWith('/objects/')) {
+        return res.status(400).json({ error: "Invalid fileUrl: must reference an internal /objects/ path" });
+      }
+      
       if (isTraderRole(req) && validatedData.traderId !== req.session.user!.entityId) return denyAccess(res);
       
       const trader = await storage.getTraderById(validatedData.traderId);
@@ -272,6 +276,7 @@ export function registerDocumentRoutes(app: Express): void {
       const validatedData = sanitizeObject(insertComplianceDocumentSchema.partial().parse(req.body));
       if (isTraderRole(req)) {
         delete (validatedData as any).traderId;
+        delete (validatedData as any).status;
       }
       const document = await storage.updateDocument(req.params.id, validatedData);
       if (!document) {
@@ -444,11 +449,7 @@ export function registerDocumentRoutes(app: Express): void {
 
   app.get("/api/documents/expiring", requireStaff, async (_req, res) => {
     try {
-      const allDocuments = await storage.getAllComplianceDocuments();
-      const expiringDocuments = allDocuments.filter((doc) => {
-        if (!doc.expiryDate) return false;
-        return isDocumentExpiringSoon(doc.expiryDate, 30);
-      });
+      const expiringDocuments = await storage.getExpiringDocuments(30);
 
       const byTrader = new Map<string, typeof expiringDocuments>();
       for (const doc of expiringDocuments) {
@@ -484,11 +485,7 @@ export function registerDocumentRoutes(app: Express): void {
 
   app.post("/api/documents/send-expiry-alerts", requireStaff, expensiveOpLimiter, async (_req, res) => {
     try {
-      const allDocuments = await storage.getAllComplianceDocuments();
-      const expiringDocuments = allDocuments.filter((doc) => {
-        if (!doc.expiryDate) return false;
-        return isDocumentExpiringSoon(doc.expiryDate, 30);
-      });
+      const expiringDocuments = await storage.getExpiringDocuments(30);
 
       const notifications: Array<{ traderId: string; type: string; documentType: string; expiryDate: string }> = [];
 

@@ -4,7 +4,7 @@ import {
   type Trader,
 } from "@shared/schema";
 import { getDb } from "../db";
-import { eq, and, sql, desc } from "drizzle-orm";
+import { eq, and, sql, desc, isNotNull, lte, gte } from "drizzle-orm";
 import { cache, CACHE_KEYS, CACHE_TTL } from "../cache";
 
 function db() { return getDb(); }
@@ -48,6 +48,20 @@ export async function deleteDocument(id: string): Promise<boolean> {
   const result = await db().delete(complianceDocuments).where(eq(complianceDocuments.id, id)).returning();
   cache.invalidate(CACHE_KEYS.DOCUMENT_STATS);
   return result.length > 0;
+}
+
+export async function getExpiringDocuments(withinDays: number): Promise<ComplianceDocument[]> {
+  const now = new Date().toISOString().split('T')[0];
+  const future = new Date(Date.now() + withinDays * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+  return await db().select().from(complianceDocuments)
+    .where(
+      and(
+        isNotNull(complianceDocuments.expiryDate),
+        sql`${complianceDocuments.expiryDate} >= ${now}`,
+        sql`${complianceDocuments.expiryDate} <= ${future}`
+      )
+    )
+    .orderBy(complianceDocuments.expiryDate);
 }
 
 export async function getAllComplianceDocuments(limit?: number, offset?: number): Promise<ComplianceDocument[]> {
