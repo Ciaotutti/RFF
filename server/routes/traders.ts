@@ -31,7 +31,7 @@ export function registerTraderRoutes(app: Express): void {
       if (!trader) {
         return res.status(404).json({ error: "Trader not found" });
       }
-      const { inviteToken, auth0UserId, ...safeTrader } = trader;
+      const { inviteToken, encryptedInviteToken, auth0UserId, ...safeTrader } = trader;
       res.json(safeTrader);
     } catch (error) {
       console.error("Error fetching trader:", error);
@@ -49,7 +49,7 @@ export function registerTraderRoutes(app: Express): void {
       }
 
       const trader = await storage.createTrader({ ...validatedData, email: validatedData.email.toLowerCase() });
-      const { inviteToken, auth0UserId, ...safeTrader } = trader;
+      const { inviteToken, encryptedInviteToken, auth0UserId, ...safeTrader } = trader;
       res.status(201).json(safeTrader);
     } catch (error: any) {
       console.error("Error creating trader:", error);
@@ -75,7 +75,7 @@ export function registerTraderRoutes(app: Express): void {
       if (validatedData.status) {
         logSecurityEventFromRequest(req, "role_status_change", `Trader ${req.params.id} status changed to ${validatedData.status}`, "trader", req.params.id);
       }
-      const { inviteToken, auth0UserId, ...safeTrader } = trader;
+      const { inviteToken, encryptedInviteToken, auth0UserId, ...safeTrader } = trader;
       res.json(safeTrader);
     } catch (error: any) {
       console.error("Error updating trader:", error);
@@ -106,7 +106,7 @@ export function registerTraderRoutes(app: Express): void {
       const query = sanitizeString(rawQuery);
       const traders = await storage.searchTraders(query);
       const safeTraders = traders.map((t) => {
-        const { inviteToken, auth0UserId, ...rest } = t as Record<string, unknown>;
+        const { inviteToken, encryptedInviteToken, auth0UserId, ...rest } = t as Record<string, unknown>;
         return rest;
       });
       res.json(safeTraders);
@@ -228,7 +228,7 @@ export function registerTraderRoutes(app: Express): void {
         }
       }
 
-      const sanitizedTraders = traders.map(({ inviteToken, auth0UserId, ...rest }) => rest);
+      const sanitizedTraders = traders.map(({ inviteToken, encryptedInviteToken, auth0UserId, ...rest }) => rest);
 
       res.json({
         traders: sanitizedTraders,

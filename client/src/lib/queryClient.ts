@@ -40,6 +40,8 @@ export async function throwIfFetchFailed(res: Response, fallback: string): Promi
   }
 }
 
+export { clearCsrfToken } from "./csrfFetch";
+
 export async function apiRequest(
   method: string,
   url: string,

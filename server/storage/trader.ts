@@ -109,7 +109,7 @@ export async function bulkCreateTraders(traderList: InsertTrader[]): Promise<Tra
   });
 }
 
-export async function updateTrader(id: string, trader: Partial<InsertTrader> & { inviteToken?: string | null }): Promise<Trader | undefined> {
+export async function updateTrader(id: string, trader: Partial<InsertTrader> & { inviteToken?: string | null; encryptedInviteToken?: string | null }): Promise<Trader | undefined> {
   const [updated] = await db()
     .update(traders)
     .set({ ...trader, updatedAt: new Date() })

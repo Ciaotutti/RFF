@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { setAuthToken, clearAuthToken } from "@/lib/authToken";
+import { clearCsrfToken } from "@/lib/queryClient";
 
 interface AuthUser {
   sub: string;
@@ -55,6 +56,7 @@ export function useAuth(): AuthState {
   const logout = async () => {
     await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
     clearAuthToken();
+    clearCsrfToken();
     queryClient.clear();
     window.location.href = "/login";
   };

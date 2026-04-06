@@ -1,3 +1,4 @@
+import "./lib/csrfFetch";
 import "./lib/authToken";
 import { createRoot } from "react-dom/client";
 import App from "./App";

@@ -2,11 +2,11 @@ import type { Express } from "express";
 import { storage } from "../storage";
 import { io } from "../index";
 import { requiresAuth, requireOrganiser, requireStaff } from "../auth";
-import { expensiveOpLimiter } from "../rateLimit";
+import { expensiveOpLimiter, applicationLimiter } from "../rateLimit";
 import { insertTraderApplicationSchema } from "@shared/schema";
 import { z } from "zod";
 import { sanitizeString, sanitizeObject, validateParams, idParamsSchema, traderIdParamsSchema } from "../validation";
-import { hashToken } from "../utils/tokenHash";
+import { hashToken, encryptToken, decryptToken } from "../utils/tokenHash";
 import { sendTraderInviteEmail, sendApplicationReceivedEmail } from "../resend";
 import { logActivity } from "./shared";
 import { logSecurityEventFromRequest } from "../security-audit";
@@ -114,13 +114,13 @@ export function registerApplicationRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/trader-applications", async (req, res) => {
+  app.post("/api/trader-applications", applicationLimiter, async (req, res) => {
     try {
       const validatedData = sanitizeObject(insertTraderApplicationSchema.parse(req.body));
 
       const emailCheck = await storage.isEmailInUse(validatedData.email);
       if (emailCheck.inUse) {
-        return res.status(409).json({ error: "This email address is already in use. If you already have an account, please sign in instead." });
+        return res.status(201).json({ message: "Application received successfully" });
       }
 
       const application = await storage.createTraderApplication(validatedData);
@@ -147,7 +147,7 @@ export function registerApplicationRoutes(app: Express): void {
         console.error("Failed to send application confirmation email:", emailError);
       }
 
-      res.status(201).json(application);
+      res.status(201).json({ message: "Application received successfully" });
     } catch (error) {
       console.error("Error creating trader application:", error);
       res.status(400).json({ error: "Invalid application data" });
@@ -407,7 +407,7 @@ export function registerApplicationRoutes(app: Express): void {
 
       const crypto = await import("crypto");
       const rawInviteToken = crypto.randomBytes(32).toString("hex");
-      await storage.updateTrader(trader.id, { inviteToken: hashToken(rawInviteToken) });
+      await storage.updateTrader(trader.id, { inviteToken: hashToken(rawInviteToken), encryptedInviteToken: encryptToken(rawInviteToken) });
 
       let emailSent = true;
       try {
@@ -422,10 +422,38 @@ export function registerApplicationRoutes(app: Express): void {
         emailSent = false;
       }
 
-      res.json({ inviteToken: rawInviteToken, emailSent, message: emailSent ? "Invite email resent successfully" : "Invite token regenerated but email could not be sent" });
+      res.json({ emailSent, message: emailSent ? "Invite email resent successfully" : "Invite token regenerated but email could not be sent" });
     } catch (error) {
       console.error("Error resending trader invite:", error);
       res.status(500).json({ error: "Failed to resend invite email" });
+    }
+  });
+
+  app.post("/api/traders/:traderId/invite-link", requireOrganiser, validateParams(traderIdParamsSchema), async (req, res) => {
+    try {
+      const trader = await storage.getTraderById(req.params.traderId);
+      if (!trader) {
+        return res.status(404).json({ error: "Trader not found" });
+      }
+      if (trader.inviteStatus === "accepted") {
+        return res.status(400).json({ error: "This trader has already accepted their invite" });
+      }
+
+      if (trader.encryptedInviteToken) {
+        const existingToken = decryptToken(trader.encryptedInviteToken);
+        if (existingToken) {
+          return res.json({ inviteToken: existingToken });
+        }
+      }
+
+      const crypto = await import("crypto");
+      const rawInviteToken = crypto.randomBytes(32).toString("hex");
+      await storage.updateTrader(trader.id, { inviteToken: hashToken(rawInviteToken), encryptedInviteToken: encryptToken(rawInviteToken) });
+
+      res.json({ inviteToken: rawInviteToken });
+    } catch (error) {
+      console.error("Error generating trader invite link:", error);
+      res.status(500).json({ error: "Failed to generate invite link" });
     }
   });
 

@@ -59,6 +59,7 @@ export const traders = pgTable("traders", {
   
   auth0UserId: text("auth0_user_id"),
   inviteToken: text("invite_token"),
+  encryptedInviteToken: text("encrypted_invite_token"),
   inviteStatus: text("invite_status").notNull().default("not_invited"), // 'not_invited' | 'pending' | 'accepted'
   
   createdAt: timestamp("created_at").notNull().defaultNow(),

@@ -112,7 +112,7 @@ export function registerStaffMemberRoutes(app: Express): void {
         emailSent = false;
       }
 
-      res.json({ inviteToken: rawInviteToken, emailSent, message: emailSent ? "Invite regenerated successfully" : "Invite token regenerated but email could not be sent" });
+      res.json({ emailSent, message: emailSent ? "Invite regenerated successfully" : "Invite token regenerated but email could not be sent" });
     } catch (error) {
       console.error("Error resending staff invite:", error);
       res.status(500).json({ error: "Failed to resend invite" });
@@ -400,6 +400,7 @@ export function registerStaffMemberRoutes(app: Express): void {
         inviteStatus: "accepted",
         status: "active",
         inviteToken: null,
+        encryptedInviteToken: null,
       });
 
       await logActivity({

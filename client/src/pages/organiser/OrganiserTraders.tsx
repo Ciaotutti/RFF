@@ -1,8 +1,9 @@
+import { apiRequest } from "@/lib/queryClient";
 import OrganiserLayout from "@/components/OrganiserLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Search, MoreHorizontal, CheckCircle2, AlertTriangle, XCircle, Clock, MapPin, ChevronDown, X, FileText, Ban, RotateCcw, History, Activity, Calendar, Mail, UserCheck, UserX, FileCheck, FileX, Upload, CheckCircle, Loader2 } from "lucide-react";
+import { Search, MoreHorizontal, CheckCircle2, AlertTriangle, XCircle, Clock, MapPin, ChevronDown, X, FileText, Ban, RotateCcw, History, Activity, Calendar, Mail, UserCheck, UserX, FileCheck, FileX, Upload, CheckCircle, Loader2, Link2 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { useState, useMemo, useRef, useEffect, useCallback } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -299,29 +300,12 @@ export default function OrganiserTraders() {
 
   const handleSendInvite = async (trader: Trader) => {
     try {
-      const res = await fetch(`/api/traders/${trader.id}/resend-invite`, {
-        method: 'POST',
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({ error: "Failed" }));
-        throw new Error(err.error || 'Failed to send invite');
-      }
-      const data = await res.json();
-      let copied = false;
-      let link = "";
-      if (data.inviteToken) {
-        link = `${window.location.origin}/trader-invite/${data.inviteToken}`;
-        try {
-          await navigator.clipboard.writeText(link);
-          copied = true;
-        } catch {}
-      }
+      const resendRes = await apiRequest('POST', `/api/traders/${trader.id}/resend-invite`);
+      const data = await resendRes.json();
       if (data.emailSent === false) {
         toast({
-          title: copied ? 'Invite link copied' : 'Invite link ready',
-          description: copied
-            ? 'The link has been copied to your clipboard. Please share it with the trader directly.'
-            : `Could not auto-copy. Please copy this link manually: ${link}`,
+          title: 'Invite regenerated',
+          description: 'The invite token was regenerated but the email could not be sent. Use "Copy Invite Link" to share manually.',
         });
       } else {
         toast({
@@ -334,6 +318,28 @@ export default function OrganiserTraders() {
       toast({
         title: 'Error',
         description: error.message || 'Failed to send invite. Please try again.',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  const handleCopyTraderInviteLink = async (trader: Trader) => {
+    try {
+      const linkRes = await apiRequest('POST', `/api/traders/${trader.id}/invite-link`);
+      const data = await linkRes.json();
+      if (data.inviteToken) {
+        const link = `${window.location.origin}/trader-invite/${data.inviteToken}`;
+        try {
+          await navigator.clipboard.writeText(link);
+          toast({ title: 'Link copied', description: 'The invite link has been copied to your clipboard.' });
+        } catch {
+          toast({ title: 'Invite link', description: `Could not auto-copy. Please copy this link manually: ${link}` });
+        }
+      }
+    } catch (error: any) {
+      toast({
+        title: 'Error',
+        description: error.message || 'Failed to get invite link.',
         variant: 'destructive',
       });
     }
@@ -369,13 +375,22 @@ export default function OrganiserTraders() {
         History Log
       </DropdownMenuItem>
       {trader.inviteStatus !== 'accepted' && (
-        <DropdownMenuItem
-          onClick={() => handleSendInvite(trader)}
-          data-testid={`action-send-invite-${variant}-${trader.id}`}
-        >
-          <Mail className="h-4 w-4 mr-2" />
-          {trader.inviteStatus === 'not_invited' ? 'Send Invite' : 'Resend Invite'}
-        </DropdownMenuItem>
+        <>
+          <DropdownMenuItem
+            onClick={() => handleSendInvite(trader)}
+            data-testid={`action-send-invite-${variant}-${trader.id}`}
+          >
+            <Mail className="h-4 w-4 mr-2" />
+            {trader.inviteStatus === 'not_invited' ? 'Send Invite' : 'Resend Invite'}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() => handleCopyTraderInviteLink(trader)}
+            data-testid={`action-copy-invite-link-${variant}-${trader.id}`}
+          >
+            <Link2 className="h-4 w-4 mr-2" />
+            Copy Invite Link
+          </DropdownMenuItem>
+        </>
       )}
       <DropdownMenuSeparator />
       <DropdownMenuItem

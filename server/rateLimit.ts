@@ -105,6 +105,15 @@ export const inviteTokenLimiter = rateLimit({
   handler: rateLimitHandler("invite-token"),
 });
 
+export const applicationLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req: Request) => getClientIp(req),
+  handler: rateLimitHandler("application"),
+});
+
 export const reauthLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 5,

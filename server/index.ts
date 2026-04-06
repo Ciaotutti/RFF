@@ -228,6 +228,14 @@ app.use(express.urlencoded({ extended: false, limit: "1mb" }));
 app.use("/api", securityAuditMiddleware);
 
 setupAuth(app);
+
+import cookieParser from "cookie-parser";
+app.use(cookieParser());
+
+import { csrfProtection, csrfTokenRoute } from "./csrf";
+app.get("/api/csrf-token", csrfTokenRoute);
+app.use("/api", csrfProtection);
+
 app.use("/api", rlsMiddleware);
 app.use("/api", generalLimiter);
 
@@ -418,6 +426,19 @@ import { startTempCleanupScheduler, stopTempCleanupScheduler } from "./services/
         log("[startup] Security audit table ensured");
       } catch (err) {
         console.error("[startup] CRITICAL: Security audit table setup failed — audit logging will be unavailable:", err);
+      }
+
+      try {
+        const { pool: dbPool } = await import("./db");
+        const migClient = await dbPool.connect();
+        try {
+          await migClient.query(`ALTER TABLE traders ADD COLUMN IF NOT EXISTS encrypted_invite_token text`);
+          log("[migration] traders.encrypted_invite_token column ensured");
+        } finally {
+          migClient.release();
+        }
+      } catch (err) {
+        console.error("[migration] traders encrypted_invite_token column migration failed:", err);
       }
 
       try {

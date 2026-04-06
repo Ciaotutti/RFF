@@ -1,5 +1,5 @@
 import OrganiserLayout from "@/components/OrganiserLayout";
-import { throwIfFetchFailed } from "@/lib/queryClient";
+import { throwIfFetchFailed, apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -101,10 +101,7 @@ export default function Staffing() {
 
   const resendInviteMutation = useMutation({
     mutationFn: async (staffId: string) => {
-      const res = await fetch(`/api/staff-members/${staffId}/resend-invite`, {
-        method: "POST",
-      });
-      await throwIfFetchFailed(res, "Failed to resend invite");
+      const res = await apiRequest("POST", `/api/staff-members/${staffId}/resend-invite`);
       return res.json();
     },
     onSuccess: async (data) => {
@@ -125,10 +122,7 @@ export default function Staffing() {
 
   const copyLinkMutation = useMutation({
     mutationFn: async (staffId: string) => {
-      const res = await fetch(`/api/staff-members/${staffId}/invite-link`, {
-        method: "POST",
-      });
-      await throwIfFetchFailed(res, "Failed to get invite link");
+      const res = await apiRequest("POST", `/api/staff-members/${staffId}/invite-link`);
       return res.json();
     },
     onSuccess: async (data) => {

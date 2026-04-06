@@ -71,7 +71,7 @@ export interface IStorage {
   getTraderByInviteToken(token: string): Promise<Trader | undefined>;
   createTrader(trader: InsertTrader): Promise<Trader>;
   bulkCreateTraders(traderList: InsertTrader[]): Promise<Trader[]>;
-  updateTrader(id: string, trader: Partial<InsertTrader> & { inviteToken?: string | null }): Promise<Trader | undefined>;
+  updateTrader(id: string, trader: Partial<InsertTrader> & { inviteToken?: string | null; encryptedInviteToken?: string | null }): Promise<Trader | undefined>;
   deleteTrader(id: string): Promise<boolean>;
   searchTraders(query: string): Promise<Trader[]>;
 
