@@ -5,7 +5,7 @@ import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { setupAuth, requiresAuth, sessionMiddleware, getSessionTableReady, stopTokenPruneInterval } from "./auth";
-import { generalLimiter } from "./rateLimit";
+import { generalLimiter, fileServingLimiter } from "./rateLimit";
 import { rlsMiddleware, getRlsDb } from "./rls";
 import { securityAuditMiddleware, ensureSecurityAuditTable } from "./security-audit";
 import { sanitizeLogValue } from "./utils/sanitizeLog";
@@ -81,6 +81,9 @@ io.use((socket, next) => {
   });
 });
 
+const SOCKET_EVENT_LIMIT = 20;
+const SOCKET_EVENT_WINDOW_MS = 10_000;
+
 io.on("connection", (socket) => {
   const user = socket.data.user;
   const role = user.role;
@@ -95,13 +98,32 @@ io.on("connection", (socket) => {
   }
   userConnectionCounts.set(userKey, currentCount + 1);
 
+  let eventTimestamps: number[] = [];
+  const checkEventRate = (): boolean => {
+    const now = Date.now();
+    eventTimestamps = eventTimestamps.filter(t => now - t < SOCKET_EVENT_WINDOW_MS);
+    if (eventTimestamps.length >= SOCKET_EVENT_LIMIT) {
+      log(`Event rate limit exceeded for ${userKey}, disconnecting socket ${socket.id}`, "socket.io");
+      socket.emit("error", { message: "Rate limit exceeded" });
+      socket.disconnect(true);
+      return false;
+    }
+    eventTimestamps.push(now);
+    return true;
+  };
+
   if (role === 'trader') {
     socket.join(`trader_${entityId}`);
   } else {
     socket.join('staff');
   }
 
+  socket.onAny(() => {
+    checkEventRate();
+  });
+
   socket.on("join:market", (marketId: string) => {
+    if (eventTimestamps.length >= SOCKET_EVENT_LIMIT) return;
     if (role !== 'trader' && typeof marketId === 'string' && marketId.length > 0 && marketId.length <= 100) {
       const currentMarketRooms = Array.from(socket.rooms).filter(r => r.startsWith('market_'));
       for (const room of currentMarketRooms) {
@@ -113,6 +135,7 @@ io.on("connection", (socket) => {
   });
 
   socket.on("leave:market", (marketId: string) => {
+    if (eventTimestamps.length >= SOCKET_EVENT_LIMIT) return;
     if (typeof marketId === 'string') {
       socket.leave(`market_${marketId}`);
       log(`Socket ${socket.id} left market_${marketId}`, "socket.io");
@@ -204,7 +227,7 @@ app.use(async (req: Request, res: Response, next: NextFunction) => {
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   }
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
+  res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=()');
 
   const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
   if (forwardedProto === 'https' || req.secure) {
@@ -241,7 +264,7 @@ app.use("/api", generalLimiter);
 
 import { streamToResponse } from "./objectStorage";
 
-app.get('/objects/*', requiresAuth, rlsMiddleware, async (req, res) => {
+app.get('/objects/*', requiresAuth, fileServingLimiter, rlsMiddleware, async (req, res) => {
   try {
     const objectPath = req.path;
 
@@ -433,12 +456,14 @@ import { startTempCleanupScheduler, stopTempCleanupScheduler } from "./services/
         const migClient = await dbPool.connect();
         try {
           await migClient.query(`ALTER TABLE traders ADD COLUMN IF NOT EXISTS encrypted_invite_token text`);
-          log("[migration] traders.encrypted_invite_token column ensured");
+          await migClient.query(`ALTER TABLE traders ADD COLUMN IF NOT EXISTS invite_expires_at timestamp`);
+          await migClient.query(`ALTER TABLE staff_members ADD COLUMN IF NOT EXISTS invite_expires_at timestamp`);
+          log("[migration] invite token columns ensured");
         } finally {
           migClient.release();
         }
       } catch (err) {
-        console.error("[migration] traders encrypted_invite_token column migration failed:", err);
+        console.error("[migration] invite token column migration failed:", err);
       }
 
       try {

@@ -114,6 +114,19 @@ export const applicationLimiter = rateLimit({
   handler: rateLimitHandler("application"),
 });
 
+export const fileServingLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req: Request) => {
+    const userId = req.session?.user?.entityId;
+    if (userId) return `file:${userId}`;
+    return getClientIp(req);
+  },
+  handler: rateLimitHandler("file-serving"),
+});
+
 export const reauthLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 5,

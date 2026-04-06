@@ -37,6 +37,14 @@ const AUTH0_CLIENT_SECRET = process.env.AUTH0_CLIENT_SECRET as string;
 const PgSession = connectPgSimple(session);
 const isReplit = !!process.env.REPL_ID;
 
+function getSameSiteCookie(): "lax" | "none" | "strict" {
+  const envVal = process.env.COOKIE_SAME_SITE?.toLowerCase();
+  if (envVal === "none" || envVal === "strict" || envVal === "lax") {
+    return envVal;
+  }
+  return "lax";
+}
+
 async function ensureSessionTable() {
   const client = await pool.connect();
   try {
@@ -86,7 +94,7 @@ export const sessionMiddleware = session({
     secure: true,
     httpOnly: true,
     maxAge: 12 * 60 * 60 * 1000,
-    sameSite: isReplit ? "none" as const : "lax" as const,
+    sameSite: getSameSiteCookie(),
   },
 });
 
@@ -251,7 +259,7 @@ export function setupAuth(app: Express) {
         return res.status(403).json({ error: "No account found. Please contact your organiser for an invitation." });
       }
 
-      req.session.user = {
+      const userData = {
         sub: auth0UserId,
         email: userInfo.email,
         name: userInfo.name || userInfo.email,
@@ -268,24 +276,33 @@ export function setupAuth(app: Express) {
 
       logSecurityEventFromRequest(req, "login_success", `role=${sanitizeLogValue(role)}`);
 
-      req.session.save(async (err) => {
-        if (err) {
-          console.error("Session save error:", String(err));
-          return res.status(500).json({ error: "Failed to save session" });
+      req.session.regenerate((regenErr) => {
+        if (regenErr) {
+          console.error("Session regeneration error:", String(regenErr));
+          return res.status(500).json({ error: "Failed to create session" });
         }
-        let authToken: string | undefined;
-        if (isReplit) {
-          try {
-            authToken = await createAuthToken(req.sessionID, req.headers['user-agent'] || '');
-          } catch (e) {
-            console.error("Auth token creation failed:", e);
+
+        req.session.user = userData;
+
+        req.session.save(async (err) => {
+          if (err) {
+            console.error("Session save error:", String(err));
+            return res.status(500).json({ error: "Failed to save session" });
           }
-        }
-        res.json({
-          isAuthenticated: true,
-          user: req.session.user,
-          redirectTo,
-          ...(authToken ? { authToken } : {}),
+          let authToken: string | undefined;
+          if (isReplit) {
+            try {
+              authToken = await createAuthToken(req.sessionID, req.headers['user-agent'] || '');
+            } catch (e) {
+              console.error("Auth token creation failed:", e);
+            }
+          }
+          res.json({
+            isAuthenticated: true,
+            user: req.session.user,
+            redirectTo,
+            ...(authToken ? { authToken } : {}),
+          });
         });
       });
     } catch (error: any) {
@@ -310,7 +327,7 @@ export function setupAuth(app: Express) {
       res.clearCookie("connect.sid", {
         secure: true,
         httpOnly: true,
-        sameSite: isReplit ? "none" as const : "lax" as const,
+        sameSite: getSameSiteCookie(),
       });
       res.json({ success: true });
     });

@@ -118,8 +118,8 @@ PostgreSQL RLS is enabled as a second layer of defense beneath application-level
 - `server/storage.ts` uses `getDb()` for all queries, making RLS transparent
 - Background services (scheduler, seed) use the default `db` directly, bypassing RLS as intended
 
-**RLS-Protected Tables** (15 tables with FORCE ROW LEVEL SECURITY):
-- `traders` — trader sees only own row
+**RLS-Protected Tables** (23 tables with FORCE ROW LEVEL SECURITY):
+- `traders` — trader sees only own row; anon SELECT+UPDATE (for invite acceptance)
 - `compliance_documents` — scoped by `trader_id`
 - `trader_staff` — scoped by `trader_id`
 - `staff_inductions` — scoped via `staff_id` → `trader_staff.trader_id`
@@ -134,10 +134,19 @@ PostgreSQL RLS is enabled as a second layer of defense beneath application-level
 - `trader_checks` — scoped by `trader_id`
 - `scorecard_feedback` — scoped by `trader_id`
 - `scorecard_notes` — scoped by `trader_id`
+- `markets` — traders scoped to accepted invitations/categories; anon SELECT (for public listing)
+- `market_categories` — traders read-only
+- `stalls` — traders read only assigned stalls
+- `trader_applications` — staff/service only; anon INSERT+SELECT (for registration)
+- `site_diary_entries` — staff/service only
+- `market_photos` — staff/service only
+- `daily_summaries` — staff/service only
+- `security_audit_logs` — staff read-only, service full access
 
-**Policy Structure**: Each table has two policies:
+**Policy Structure**: Each table has staff + role-specific policies:
 1. **Staff policy** — allows all operations when `app.current_user_role` is `organiser`, `market_manager`, or `service`
 2. **Trader policy** — allows operations only when the row's `trader_id` matches `app.current_user_id`
+3. **Anonymous policy** (select tables) — allows specific operations when `app.current_user_role` is empty (unauthenticated requests via public routes)
 
 **Migration**: `server/migrations/add-rls-policies.sql` — creates the `app_user` role, grants permissions, enables RLS, and defines all policies. Run via `psql $DATABASE_URL -f server/migrations/add-rls-policies.sql`.
 

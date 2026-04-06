@@ -75,6 +75,24 @@ CREATE POLICY trader_own_row ON traders
     AND id = current_setting('app.current_user_id', true)::text
   );
 
+DROP POLICY IF EXISTS anon_read_traders ON traders;
+CREATE POLICY anon_read_traders ON traders
+  FOR SELECT
+  USING (
+    coalesce(current_setting('app.current_user_role', true), '') = ''
+  );
+
+DROP POLICY IF EXISTS anon_update_traders ON traders;
+CREATE POLICY anon_update_traders ON traders
+  FOR UPDATE
+  USING (
+    coalesce(current_setting('app.current_user_role', true), '') = ''
+    AND invite_status = 'pending'
+  )
+  WITH CHECK (
+    coalesce(current_setting('app.current_user_role', true), '') = ''
+  );
+
 DROP POLICY IF EXISTS staff_all_compliance_documents ON compliance_documents;
 CREATE POLICY staff_all_compliance_documents ON compliance_documents
   FOR ALL
@@ -338,3 +356,140 @@ CREATE POLICY trader_own_scorecard_notes ON scorecard_notes
     current_setting('app.current_user_role', true) = 'trader'
     AND trader_id = current_setting('app.current_user_id', true)::text
   );
+
+-- Markets: staff full access, traders read-only for markets they are accepted into
+ALTER TABLE markets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE markets FORCE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS staff_all_markets ON markets;
+CREATE POLICY staff_all_markets ON markets
+  FOR ALL
+  USING (current_setting('app.current_user_role', true) IN ('organiser', 'market_manager', 'service'))
+  WITH CHECK (current_setting('app.current_user_role', true) IN ('organiser', 'market_manager', 'service'));
+
+DROP POLICY IF EXISTS trader_read_markets ON markets;
+CREATE POLICY trader_read_markets ON markets
+  FOR SELECT
+  USING (
+    current_setting('app.current_user_role', true) = 'trader'
+    AND (
+      id IN (
+        SELECT tmi.market_id FROM trader_market_invitations tmi
+        WHERE tmi.trader_id = current_setting('app.current_user_id', true)::text
+          AND tmi.status = 'accepted'
+      )
+      OR category_id IN (
+        SELECT tca.category_id FROM trader_category_access tca
+        WHERE tca.trader_id = current_setting('app.current_user_id', true)::text
+      )
+    )
+  );
+
+DROP POLICY IF EXISTS anon_read_markets ON markets;
+CREATE POLICY anon_read_markets ON markets
+  FOR SELECT
+  USING (
+    coalesce(current_setting('app.current_user_role', true), '') = ''
+  );
+
+-- Market categories: staff full access, traders read-only
+ALTER TABLE market_categories ENABLE ROW LEVEL SECURITY;
+ALTER TABLE market_categories FORCE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS staff_all_market_categories ON market_categories;
+CREATE POLICY staff_all_market_categories ON market_categories
+  FOR ALL
+  USING (current_setting('app.current_user_role', true) IN ('organiser', 'market_manager', 'service'))
+  WITH CHECK (current_setting('app.current_user_role', true) IN ('organiser', 'market_manager', 'service'));
+
+DROP POLICY IF EXISTS trader_read_market_categories ON market_categories;
+CREATE POLICY trader_read_market_categories ON market_categories
+  FOR SELECT
+  USING (current_setting('app.current_user_role', true) = 'trader');
+
+-- Stalls: staff full access, traders can see stalls assigned to them
+ALTER TABLE stalls ENABLE ROW LEVEL SECURITY;
+ALTER TABLE stalls FORCE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS staff_all_stalls ON stalls;
+CREATE POLICY staff_all_stalls ON stalls
+  FOR ALL
+  USING (current_setting('app.current_user_role', true) IN ('organiser', 'market_manager', 'service'))
+  WITH CHECK (current_setting('app.current_user_role', true) IN ('organiser', 'market_manager', 'service'));
+
+DROP POLICY IF EXISTS trader_own_stalls ON stalls;
+CREATE POLICY trader_own_stalls ON stalls
+  FOR SELECT
+  USING (
+    current_setting('app.current_user_role', true) = 'trader'
+    AND trader_id = current_setting('app.current_user_id', true)::text
+  );
+
+-- Trader applications: staff full access, no trader access (applications are pre-account)
+ALTER TABLE trader_applications ENABLE ROW LEVEL SECURITY;
+ALTER TABLE trader_applications FORCE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS staff_all_trader_applications ON trader_applications;
+CREATE POLICY staff_all_trader_applications ON trader_applications
+  FOR ALL
+  USING (current_setting('app.current_user_role', true) IN ('organiser', 'market_manager', 'service'))
+  WITH CHECK (current_setting('app.current_user_role', true) IN ('organiser', 'market_manager', 'service'));
+
+DROP POLICY IF EXISTS anon_insert_trader_applications ON trader_applications;
+CREATE POLICY anon_insert_trader_applications ON trader_applications
+  FOR INSERT
+  WITH CHECK (
+    coalesce(current_setting('app.current_user_role', true), '') = ''
+  );
+
+DROP POLICY IF EXISTS anon_read_trader_applications ON trader_applications;
+CREATE POLICY anon_read_trader_applications ON trader_applications
+  FOR SELECT
+  USING (
+    coalesce(current_setting('app.current_user_role', true), '') = ''
+  );
+
+-- Site diary entries: staff full access, no trader access (operational data)
+ALTER TABLE site_diary_entries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE site_diary_entries FORCE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS staff_all_site_diary_entries ON site_diary_entries;
+CREATE POLICY staff_all_site_diary_entries ON site_diary_entries
+  FOR ALL
+  USING (current_setting('app.current_user_role', true) IN ('organiser', 'market_manager', 'service'))
+  WITH CHECK (current_setting('app.current_user_role', true) IN ('organiser', 'market_manager', 'service'));
+
+-- Market photos: staff full access, no trader access (operational data)
+ALTER TABLE market_photos ENABLE ROW LEVEL SECURITY;
+ALTER TABLE market_photos FORCE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS staff_all_market_photos ON market_photos;
+CREATE POLICY staff_all_market_photos ON market_photos
+  FOR ALL
+  USING (current_setting('app.current_user_role', true) IN ('organiser', 'market_manager', 'service'))
+  WITH CHECK (current_setting('app.current_user_role', true) IN ('organiser', 'market_manager', 'service'));
+
+-- Daily summaries: staff full access, no trader access (operational reports)
+ALTER TABLE daily_summaries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE daily_summaries FORCE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS staff_all_daily_summaries ON daily_summaries;
+CREATE POLICY staff_all_daily_summaries ON daily_summaries
+  FOR ALL
+  USING (current_setting('app.current_user_role', true) IN ('organiser', 'market_manager', 'service'))
+  WITH CHECK (current_setting('app.current_user_role', true) IN ('organiser', 'market_manager', 'service'));
+
+-- Security audit logs: staff read-only, service full access, no trader access
+ALTER TABLE security_audit_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE security_audit_logs FORCE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS staff_read_security_audit_logs ON security_audit_logs;
+CREATE POLICY staff_read_security_audit_logs ON security_audit_logs
+  FOR SELECT
+  USING (current_setting('app.current_user_role', true) IN ('organiser', 'market_manager'));
+
+DROP POLICY IF EXISTS service_all_security_audit_logs ON security_audit_logs;
+CREATE POLICY service_all_security_audit_logs ON security_audit_logs
+  FOR ALL
+  USING (current_setting('app.current_user_role', true) = 'service')
+  WITH CHECK (current_setting('app.current_user_role', true) = 'service');

@@ -235,11 +235,11 @@ export function registerMarketRoutes(app: Express): void {
       const { REGISTRATION_MARKET_NAMES } = await import("../seedMarkets");
       const allMarkets = await storage.getAllMarkets();
       const seen = new Set<string>();
-      const registrationMarkets: { id: string; name: string }[] = [];
+      const registrationMarkets: { id: string; name: string; date: string; location: string }[] = [];
       for (const m of allMarkets) {
         if (REGISTRATION_MARKET_NAMES.includes(m.name) && !seen.has(m.name)) {
           seen.add(m.name);
-          registrationMarkets.push({ id: m.id, name: m.name });
+          registrationMarkets.push({ id: m.id, name: m.name, date: m.date, location: m.location });
         }
       }
       res.json(registrationMarkets);

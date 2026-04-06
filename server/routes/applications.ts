@@ -339,6 +339,7 @@ export function registerApplicationRoutes(app: Express): void {
       const crypto = await import("crypto");
       const rawInviteToken = crypto.randomBytes(32).toString("hex");
       traderData.inviteToken = hashToken(rawInviteToken);
+      traderData.inviteExpiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
       traderData.inviteStatus = "pending";
 
       const existingTrader = await storage.getTraderByEmail(application.email);
@@ -407,7 +408,8 @@ export function registerApplicationRoutes(app: Express): void {
 
       const crypto = await import("crypto");
       const rawInviteToken = crypto.randomBytes(32).toString("hex");
-      await storage.updateTrader(trader.id, { inviteToken: hashToken(rawInviteToken), encryptedInviteToken: encryptToken(rawInviteToken) });
+      const inviteExpiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
+      await storage.updateTrader(trader.id, { inviteToken: hashToken(rawInviteToken), encryptedInviteToken: encryptToken(rawInviteToken), inviteExpiresAt });
 
       let emailSent = true;
       try {
@@ -439,7 +441,7 @@ export function registerApplicationRoutes(app: Express): void {
         return res.status(400).json({ error: "This trader has already accepted their invite" });
       }
 
-      if (trader.encryptedInviteToken) {
+      if (trader.encryptedInviteToken && trader.inviteExpiresAt && new Date() < trader.inviteExpiresAt) {
         const existingToken = decryptToken(trader.encryptedInviteToken);
         if (existingToken) {
           return res.json({ inviteToken: existingToken });
@@ -448,7 +450,8 @@ export function registerApplicationRoutes(app: Express): void {
 
       const crypto = await import("crypto");
       const rawInviteToken = crypto.randomBytes(32).toString("hex");
-      await storage.updateTrader(trader.id, { inviteToken: hashToken(rawInviteToken), encryptedInviteToken: encryptToken(rawInviteToken) });
+      const inviteExpiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
+      await storage.updateTrader(trader.id, { inviteToken: hashToken(rawInviteToken), encryptedInviteToken: encryptToken(rawInviteToken), inviteExpiresAt });
 
       res.json({ inviteToken: rawInviteToken });
     } catch (error) {

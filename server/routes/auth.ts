@@ -40,7 +40,7 @@ export function registerAuthRoutes(app: Express): void {
 
       const emailCheck = await storage.isEmailInUse(email);
       if (emailCheck.inUse) {
-        return res.status(409).json({ error: `This email is already in use by an existing ${emailCheck.usedBy}.` });
+        return res.status(400).json({ error: "Setup could not be completed. Please try again or contact support." });
       }
 
       let auth0UserId: string | undefined;
@@ -56,10 +56,10 @@ export function registerAuthRoutes(app: Express): void {
           if (existing) {
             auth0UserId = existing.user_id;
           } else {
-            return res.status(500).json({ error: "Account exists in Auth0 but could not be retrieved. Please try again." });
+            return res.status(400).json({ error: "Setup could not be completed. Please try again or contact support." });
           }
         } else {
-          const friendlyMessage = extractAuth0ErrorMessage(auth0Error) || "Failed to create account. Please try again.";
+          const friendlyMessage = extractAuth0ErrorMessage(auth0Error) || "Setup could not be completed. Please try again or contact support.";
           return res.status(400).json({ error: friendlyMessage });
         }
       }

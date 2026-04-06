@@ -3,7 +3,7 @@ import { storage } from "../storage";
 import { requireOrganiser } from "../auth";
 import { z } from "zod";
 import { sanitizeString, zodEmail, zodPhone, zodUUID } from "../validation";
-import { hashToken } from "../utils/tokenHash";
+import { hashToken, encryptToken } from "../utils/tokenHash";
 import { sendTraderInviteEmail } from "../resend";
 import { logActivity } from "./shared";
 import multer from "multer";
@@ -509,8 +509,11 @@ export function registerTraderImportRoutes(app: Express): void {
           }
 
           const rawInviteToken = crypto.randomBytes(32).toString("hex");
+          const inviteExpiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
           await storage.updateTrader(trader.id, {
             inviteToken: hashToken(rawInviteToken),
+            encryptedInviteToken: encryptToken(rawInviteToken),
+            inviteExpiresAt,
             inviteStatus: "pending",
           });
 

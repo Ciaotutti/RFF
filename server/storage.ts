@@ -71,7 +71,7 @@ export interface IStorage {
   getTraderByInviteToken(token: string): Promise<Trader | undefined>;
   createTrader(trader: InsertTrader): Promise<Trader>;
   bulkCreateTraders(traderList: InsertTrader[]): Promise<Trader[]>;
-  updateTrader(id: string, trader: Partial<InsertTrader> & { inviteToken?: string | null; encryptedInviteToken?: string | null }): Promise<Trader | undefined>;
+  updateTrader(id: string, trader: Partial<InsertTrader> & { inviteToken?: string | null; encryptedInviteToken?: string | null; inviteExpiresAt?: Date | null }): Promise<Trader | undefined>;
   deleteTrader(id: string): Promise<boolean>;
   searchTraders(query: string): Promise<Trader[]>;
 
@@ -265,7 +265,7 @@ export interface IStorage {
   getStaffMemberByInviteToken(token: string): Promise<StaffMember | undefined>;
   getStaffMemberByAuth0UserId(auth0UserId: string): Promise<StaffMember | undefined>;
   createStaffMember(staff: InsertStaffMember): Promise<StaffMember>;
-  updateStaffMember(id: string, staff: Partial<InsertStaffMember> & { inviteToken?: string | null; encryptedInviteToken?: string | null }): Promise<StaffMember | undefined>;
+  updateStaffMember(id: string, staff: Partial<InsertStaffMember> & { inviteToken?: string | null; encryptedInviteToken?: string | null; inviteExpiresAt?: Date | null }): Promise<StaffMember | undefined>;
   deleteStaffMember(id: string): Promise<boolean>;
 
   // Cross-table email uniqueness check

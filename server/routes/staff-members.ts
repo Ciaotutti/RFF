@@ -12,9 +12,11 @@ import { createAuth0User, getAuth0UserByEmail, extractAuth0ErrorMessage, deleteA
 import { logActivity } from "./shared";
 
 function stripSensitiveStaffFields(staff: any) {
-  const { auth0UserId, inviteToken, encryptedInviteToken, ...safe } = staff;
+  const { auth0UserId, inviteToken, encryptedInviteToken, inviteExpiresAt, ...safe } = staff;
   return safe;
 }
+
+const INVITE_EXPIRY_MS = 48 * 60 * 60 * 1000;
 
 export function registerStaffMemberRoutes(app: Express): void {
   app.get("/api/staff-members", requireOrganiser, async (_req, res) => {
@@ -60,7 +62,8 @@ export function registerStaffMemberRoutes(app: Express): void {
       const crypto = await import("crypto");
       const rawInviteToken = crypto.randomBytes(32).toString("hex");
       const hashedInviteToken = hashToken(rawInviteToken);
-      const data = insertStaffMemberSchema.parse({ ...sanitizeObject(staffInput), inviteToken: hashedInviteToken, encryptedInviteToken: encryptToken(rawInviteToken) });
+      const inviteExpiresAt = new Date(Date.now() + INVITE_EXPIRY_MS);
+      const data = insertStaffMemberSchema.parse({ ...sanitizeObject(staffInput), inviteToken: hashedInviteToken, encryptedInviteToken: encryptToken(rawInviteToken), inviteExpiresAt });
       const staff = await storage.createStaffMember(data);
       io.to("staff").emit("staff-member:created", { staffId: staff.id });
 
@@ -97,7 +100,8 @@ export function registerStaffMemberRoutes(app: Express): void {
 
       const crypto = await import("crypto");
       const rawInviteToken = crypto.randomBytes(32).toString("hex");
-      await storage.updateStaffMember(staff.id, { inviteToken: hashToken(rawInviteToken), encryptedInviteToken: encryptToken(rawInviteToken) });
+      const inviteExpiresAt = new Date(Date.now() + INVITE_EXPIRY_MS);
+      await storage.updateStaffMember(staff.id, { inviteToken: hashToken(rawInviteToken), encryptedInviteToken: encryptToken(rawInviteToken), inviteExpiresAt });
 
       let emailSent = true;
       try {
@@ -129,7 +133,7 @@ export function registerStaffMemberRoutes(app: Express): void {
         return res.status(400).json({ error: "This staff member has already accepted their invite" });
       }
 
-      if (staff.encryptedInviteToken) {
+      if (staff.encryptedInviteToken && staff.inviteExpiresAt && new Date() < staff.inviteExpiresAt) {
         const existingToken = decryptToken(staff.encryptedInviteToken);
         if (existingToken) {
           return res.json({ inviteToken: existingToken });
@@ -138,7 +142,8 @@ export function registerStaffMemberRoutes(app: Express): void {
 
       const crypto = await import("crypto");
       const rawInviteToken = crypto.randomBytes(32).toString("hex");
-      await storage.updateStaffMember(staff.id, { inviteToken: hashToken(rawInviteToken), encryptedInviteToken: encryptToken(rawInviteToken) });
+      const inviteExpiresAt = new Date(Date.now() + INVITE_EXPIRY_MS);
+      await storage.updateStaffMember(staff.id, { inviteToken: hashToken(rawInviteToken), encryptedInviteToken: encryptToken(rawInviteToken), inviteExpiresAt });
 
       res.json({ inviteToken: rawInviteToken });
     } catch (error) {
@@ -237,6 +242,9 @@ export function registerStaffMemberRoutes(app: Express): void {
       if (!staff) {
         return res.status(404).json({ error: "Invalid invite link" });
       }
+      if (!staff.inviteExpiresAt || new Date() > staff.inviteExpiresAt) {
+        return res.status(410).json({ error: "This invite link has expired. Please ask your organiser to resend the invitation." });
+      }
       res.json({
         id: staff.id,
         name: staff.name,
@@ -266,6 +274,9 @@ export function registerStaffMemberRoutes(app: Express): void {
       const staff = await storage.getStaffMemberByInviteToken(req.params.token);
       if (!staff) {
         return res.status(404).json({ error: "Invalid invite link" });
+      }
+      if (!staff.inviteExpiresAt || new Date() > staff.inviteExpiresAt) {
+        return res.status(410).json({ error: "This invite link has expired. Please ask your organiser to resend the invitation." });
       }
       if (staff.profileCompleted) {
         return res.status(400).json({ error: "This invite has already been accepted" });
@@ -328,6 +339,9 @@ export function registerStaffMemberRoutes(app: Express): void {
       if (!trader) {
         return res.status(404).json({ error: "Invalid invite link" });
       }
+      if (!trader.inviteExpiresAt || new Date() > trader.inviteExpiresAt) {
+        return res.status(410).json({ error: "This invite link has expired. Please contact the organiser to resend the invitation." });
+      }
       res.json({
         id: trader.id,
         businessName: trader.businessName,
@@ -354,6 +368,9 @@ export function registerStaffMemberRoutes(app: Express): void {
       const trader = await storage.getTraderByInviteToken(req.params.token);
       if (!trader) {
         return res.status(404).json({ error: "Invalid invite link" });
+      }
+      if (!trader.inviteExpiresAt || new Date() > trader.inviteExpiresAt) {
+        return res.status(410).json({ error: "This invite link has expired. Please contact the organiser to resend the invitation." });
       }
       if (trader.inviteStatus === "accepted") {
         return res.status(400).json({ error: "This invite has already been accepted" });

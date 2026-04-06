@@ -60,6 +60,7 @@ export const traders = pgTable("traders", {
   auth0UserId: text("auth0_user_id"),
   inviteToken: text("invite_token"),
   encryptedInviteToken: text("encrypted_invite_token"),
+  inviteExpiresAt: timestamp("invite_expires_at"),
   inviteStatus: text("invite_status").notNull().default("not_invited"), // 'not_invited' | 'pending' | 'accepted'
   
   createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -123,6 +124,7 @@ export const insertTraderSchema = createInsertSchema(traders, {
   subTags: true,
   auth0UserId: true,
   inviteToken: true,
+  inviteExpiresAt: true,
   inviteStatus: true,
 });
 
@@ -1386,6 +1388,7 @@ export const staffMembers = pgTable("staff_members", {
   canManageMarkets: boolean("can_manage_markets").notNull().default(false),
   inviteToken: text("invite_token").unique(),
   encryptedInviteToken: text("encrypted_invite_token"),
+  inviteExpiresAt: timestamp("invite_expires_at"),
   inviteStatus: text("invite_status").notNull().default("pending"), // 'pending' | 'accepted'
   profileCompleted: boolean("profile_completed").notNull().default(false),
   auth0UserId: text("auth0_user_id"),
@@ -1421,6 +1424,7 @@ export const insertStaffMemberSchema = createInsertSchema(staffMembers, {
   canManageWaitlist: true,
   canManageMarkets: true,
   inviteStatus: true,
+  inviteExpiresAt: true,
   profileCompleted: true,
   auth0UserId: true,
 });
