@@ -136,32 +136,10 @@ export default function Login() {
         </div>
       </div>
 
-      {/* SVG filter for sketch/edge-detection effect */}
-      <svg className="absolute w-0 h-0" aria-hidden="true">
-        <defs>
-          <filter id="sketch-filter">
-            <feGaussianBlur in="SourceGraphic" stdDeviation="0.7" result="blur" />
-            <feColorMatrix type="saturate" values="0" in="SourceGraphic" result="gray" />
-            <feColorMatrix type="saturate" values="0" in="blur" result="grayBlur" />
-            <feComposite in="gray" in2="grayBlur" operator="arithmetic" k1="0" k2="1.5" k3="-1.2" k4="0" result="edges" />
-            <feComponentTransfer in="edges" result="boosted">
-              <feFuncR type="linear" slope="6" intercept="-0.5" />
-              <feFuncG type="linear" slope="6" intercept="-0.5" />
-              <feFuncB type="linear" slope="6" intercept="-0.5" />
-            </feComponentTransfer>
-            <feColorMatrix type="matrix" in="boosted" result="inverted"
-              values="-1 0 0 0 1
-                       0 -1 0 0 1
-                       0 0 -1 0 1
-                       0 0 0 1 0" />
-          </filter>
-        </defs>
-      </svg>
-
       {/* Right Panel - Sign In Form */}
       <div className="relative lg:w-1/2 flex items-center justify-center p-8 lg:p-12 min-h-[40vh] lg:min-h-screen bg-[#f8f7f5]">
-        <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1488459716781-31db52582fe9?q=80&w=2000&auto=format&fit=crop')] bg-cover bg-center lg:bg-[size:200%_auto] lg:bg-[position:right_center] opacity-[0.12]" style={{ filter: 'url(#sketch-filter)' }}></div>
-        <div className="absolute inset-0 bg-[#f8f7f5]/80"></div>
+        <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1488459716781-31db52582fe9?q=80&w=2000&auto=format&fit=crop')] bg-cover bg-center lg:bg-[size:200%_auto] lg:bg-[position:right_center]"></div>
+        <div className="absolute inset-0 bg-[#f8f7f5]/70"></div>
 
         <div className="relative z-10 w-full max-w-[420px]">
           <div className="space-y-2 mb-6">
