@@ -23,6 +23,7 @@ import { migrateUploadsToObjectStorage } from "./migrations/migrateUploads";
 import { migrateWifiPasswordsToEncrypted } from "./migrations/encryptWifiPasswords";
 import { backfillCheckInDates } from "./migrations/backfillCheckInDates";
 import { backfillChecklistDates } from "./migrations/backfillChecklistDates";
+import { cleanDuplicateCheckIns } from "./migrations/cleanDuplicateCheckIns";
 import { db as defaultDb } from "./db";
 
 registerRlsProvider(getRlsDb);
@@ -447,6 +448,12 @@ import { startTempCleanupScheduler, stopTempCleanupScheduler } from "./services/
         await backfillChecklistDates(defaultDb);
       } catch (err) {
         console.error("[migration] Checklist date backfill failed:", err);
+      }
+
+      try {
+        await cleanDuplicateCheckIns();
+      } catch (err) {
+        console.error("[migration] Duplicate check-in cleanup failed:", err);
       }
 
       try {

@@ -71,13 +71,6 @@
       "when": 1775408211739,
       "tag": "0009_chief_mentor",
       "breakpoints": true
-    },
-    {
-      "idx": 10,
-      "version": "7",
-      "when": 1775500000000,
-      "tag": "0010_clean_duplicate_checkins",
-      "breakpoints": true
     }
   ]
 }
