@@ -2,8 +2,10 @@ import OrganiserLayout from "@/components/OrganiserLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, useRef, useCallback } from "react";
 import { Link } from "wouter";
 import {
@@ -17,6 +19,7 @@ import {
   X,
   FileCheck,
   Mail,
+  MapPin,
 } from "lucide-react";
 import {
   Dialog,
@@ -26,6 +29,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import type { MarketCategory } from "@shared/schema";
 
 // Set to true to restore the "Send Invites to All" prompt on the import summary screen.
 const BULK_INVITE_ENABLED = false;
@@ -76,6 +80,25 @@ export default function TraderImport() {
   const [isSendingInvites, setIsSendingInvites] = useState(false);
   const [inviteSummary, setInviteSummary] = useState<InviteSummary | null>(null);
   const [extraColumns, setExtraColumns] = useState<string[]>([]);
+  const [marketAccessOpen, setMarketAccessOpen] = useState(false);
+  const [selectedMarketCategoryIds, setSelectedMarketCategoryIds] = useState<string[]>([]);
+
+  const { data: marketCategories = [] } = useQuery<MarketCategory[]>({
+    queryKey: ['/api/market-categories'],
+    queryFn: async () => {
+      const response = await fetch('/api/market-categories', { credentials: 'include' });
+      if (!response.ok) throw new Error('Failed to fetch market categories');
+      return response.json();
+    },
+  });
+
+  const toggleMarketCategory = useCallback((categoryId: string) => {
+    setSelectedMarketCategoryIds((prev) =>
+      prev.includes(categoryId)
+        ? prev.filter((id) => id !== categoryId)
+        : [...prev, categoryId]
+    );
+  }, []);
 
   const handleFile = useCallback(async (file: File) => {
     const lowerName = file.name.toLowerCase();
@@ -165,8 +188,14 @@ export default function TraderImport() {
   const validRows = parsedRows.filter(r => r.email.trim() && !isDuplicateEmail(r.email));
   const duplicateRows = parsedRows.filter(r => isDuplicateEmail(r.email));
 
-  const handleImport = async () => {
+  const handleConfirmImport = () => {
     setConfirmOpen(false);
+    setSelectedMarketCategoryIds([]);
+    setMarketAccessOpen(true);
+  };
+
+  const handleImport = async (categoryIds: string[] = []) => {
+    setMarketAccessOpen(false);
     setIsImporting(true);
     try {
       const importData = validRows.map(r => ({
@@ -181,7 +210,7 @@ export default function TraderImport() {
       const res = await fetch("/api/traders/import/bulk", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ traders: importData }),
+        body: JSON.stringify({ traders: importData, marketCategoryIds: categoryIds }),
       });
 
       if (!res.ok) {
@@ -208,6 +237,7 @@ export default function TraderImport() {
     setParseWarnings([]);
     setInviteSummary(null);
     setExtraColumns([]);
+    setSelectedMarketCategoryIds([]);
   };
 
   const handleSendInvites = async () => {
@@ -620,8 +650,75 @@ export default function TraderImport() {
             <Button variant="outline" onClick={() => setConfirmOpen(false)} data-testid="button-cancel-import">
               Cancel
             </Button>
-            <Button onClick={handleImport} data-testid="button-confirm-import-dialog">
+            <Button onClick={handleConfirmImport} data-testid="button-confirm-import-dialog">
               Import {validRows.length} Trader{validRows.length !== 1 ? "s" : ""}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={marketAccessOpen} onOpenChange={setMarketAccessOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2" data-testid="market-access-title">
+              <MapPin className="h-5 w-5" />
+              Which markets should these traders have access to?
+            </DialogTitle>
+            <DialogDescription>
+              Select one or more market categories to grant access to all {validRows.length} imported trader{validRows.length !== 1 ? "s" : ""}. You can skip this step if you prefer to set market access later.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-2 max-h-[40vh] overflow-y-auto py-2">
+            {marketCategories.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-4">No market categories available.</p>
+            ) : (
+              marketCategories.map((market) => {
+                const isSelected = selectedMarketCategoryIds.includes(market.id);
+                return (
+                  <div
+                    key={market.id}
+                    className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+                      isSelected ? "bg-primary/5 border-primary" : "hover:bg-muted/50"
+                    }`}
+                    onClick={() => toggleMarketCategory(market.id)}
+                    data-testid={`market-access-option-${market.id}`}
+                  >
+                    <Checkbox
+                      checked={isSelected}
+                      onCheckedChange={() => {}}
+                      className="pointer-events-none"
+                      data-testid={`market-access-checkbox-${market.id}`}
+                    />
+                    <Label className="cursor-pointer flex items-center gap-2 flex-1">
+                      <MapPin className="h-4 w-4 text-muted-foreground" />
+                      {market.name}
+                    </Label>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {selectedMarketCategoryIds.length > 0 && (
+            <p className="text-xs text-muted-foreground" data-testid="market-access-count">
+              {selectedMarketCategoryIds.length} market{selectedMarketCategoryIds.length !== 1 ? "s" : ""} selected
+            </p>
+          )}
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              variant="outline"
+              onClick={() => handleImport([])}
+              data-testid="button-skip-market-access"
+            >
+              Skip
+            </Button>
+            <Button onClick={() => handleImport(selectedMarketCategoryIds)} data-testid="button-confirm-market-access">
+              {selectedMarketCategoryIds.length > 0
+                ? `Import with ${selectedMarketCategoryIds.length} Market${selectedMarketCategoryIds.length !== 1 ? "s" : ""}`
+                : `Import without Market Access`
+              }
             </Button>
           </DialogFooter>
         </DialogContent>

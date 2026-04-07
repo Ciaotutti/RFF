@@ -376,11 +376,14 @@ export function registerTraderImportRoutes(app: Express): void {
 
   const bulkImportSchema = z.object({
     traders: z.array(z.any()).min(1).max(500),
+    marketCategoryIds: z.array(z.string()).optional().default([]),
   });
 
   app.post("/api/traders/import/bulk", requireOrganiser, async (req, res) => {
     try {
-      const { traders: rawRows } = bulkImportSchema.parse(req.body);
+      const parsed = bulkImportSchema.parse(req.body);
+      const rawRows = parsed.traders;
+      const marketCategoryIds = [...new Set(parsed.marketCategoryIds)];
 
       const created: { id: string; name: string }[] = [];
       const skippedDuplicates: string[] = [];
@@ -439,6 +442,21 @@ export function registerTraderImportRoutes(app: Express): void {
             const createdTraders = await storage.bulkCreateTraders(tradersToCreate.map(t => t.data));
             for (let i = 0; i < createdTraders.length; i++) {
               created.push({ id: createdTraders[i].id, name: tradersToCreate[i].name });
+            }
+
+            if (marketCategoryIds.length > 0 && createdTraders.length > 0) {
+              try {
+                for (const trader of createdTraders) {
+                  for (const categoryId of marketCategoryIds) {
+                    await storage.createCategoryAccess({
+                      traderId: trader.id,
+                      categoryId,
+                    });
+                  }
+                }
+              } catch (accessErr) {
+                console.error("Error creating category access for imported traders:", accessErr);
+              }
             }
           } catch (bulkErr) {
             console.error("Error bulk creating traders:", bulkErr);
