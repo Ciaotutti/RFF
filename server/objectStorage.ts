@@ -109,7 +109,8 @@ export async function streamToResponse(objectPath: string, res: import("express"
   const file = await getFile(objectPath);
   const [metadata] = await file.getMetadata();
 
-  const fileName = objectPath.split("/").pop() || "download";
+  const rawFileName = objectPath.split("/").pop() || "download";
+  const fileName = rawFileName.replace(/[^a-zA-Z0-9._-]/g, "_");
   res.set({
     "Content-Type": (metadata.contentType as string) || "application/octet-stream",
     "Content-Length": String(metadata.size),

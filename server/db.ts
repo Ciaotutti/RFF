@@ -44,9 +44,11 @@ setInterval(checkPoolUtilization, 10_000);
 
 export const db = drizzle(pool, { schema });
 
-let getRlsDbFn: (() => ReturnType<typeof drizzle<typeof schema>> | null) | null = null;
+type AnyDrizzleDb = ReturnType<typeof drizzle<typeof schema>> | import("drizzle-orm/node-postgres").NodePgDatabase<typeof schema>;
 
-export function registerRlsProvider(fn: () => ReturnType<typeof drizzle<typeof schema>> | null) {
+let getRlsDbFn: (() => AnyDrizzleDb | null) | null = null;
+
+export function registerRlsProvider(fn: () => AnyDrizzleDb | null) {
   getRlsDbFn = fn;
 }
 

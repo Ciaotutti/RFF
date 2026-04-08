@@ -369,7 +369,7 @@ export function setupAuth(app: Express) {
   app.post("/api/auth/reset-password", authLimiter, async (req: Request, res: Response) => {
     try {
       const schema = z.object({
-        token: z.string().min(1),
+        token: z.string().regex(/^[a-f0-9]{64}$/i, "Invalid token format"),
         password: z.string().min(8, "Password must be at least 8 characters"),
       });
       const { token, password } = schema.parse(req.body);
@@ -419,6 +419,9 @@ export function setupAuth(app: Express) {
   app.get("/api/auth/reset-password/:token", authLimiter, async (req: Request, res: Response) => {
     try {
       const { token } = req.params;
+      if (!token || !/^[a-f0-9]{64}$/i.test(token)) {
+        return res.json({ valid: false, reason: "invalid" });
+      }
 
       const resetToken = await storage.getPasswordResetToken(token);
 
