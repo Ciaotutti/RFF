@@ -58,7 +58,25 @@ export async function uploadBuffer(
     throw new UploadValidationError(`File content does not match claimed MIME type. Detected: ${detectedMime}, claimed: ${contentType}`);
   }
 
+  const ALLOWED_EXTENSIONS: Record<string, string[]> = {
+    ".pdf": ["application/pdf"],
+    ".jpg": ["image/jpeg"],
+    ".jpeg": ["image/jpeg"],
+    ".png": ["image/png"],
+    ".doc": ["application/msword", "application/x-cfb"],
+    ".docx": ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
+    ".xlsx": ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
+  };
+
   const ext = path.extname(originalName).toLowerCase();
+  const allowedMimesForExt = ALLOWED_EXTENSIONS[ext];
+  if (!allowedMimesForExt) {
+    throw new UploadValidationError(`File extension '${ext}' is not allowed`);
+  }
+  if (!allowedMimesForExt.includes(detectedMime) && !equivalentMimes.some(m => allowedMimesForExt.includes(m))) {
+    throw new UploadValidationError(`File extension '${ext}' does not match detected content type '${detectedMime}'`);
+  }
+
   const objectId = `${randomUUID()}${ext}`;
   const privateDir = getPrivateObjectDir();
   const fullPath = `${privateDir}/uploads/${objectId}`;
