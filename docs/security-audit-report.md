@@ -109,9 +109,9 @@
 
 | Category | Finding Count | Critical/High Fixed | Status |
 |----------|--------------|--------------------|----|
-| Dependencies | 7 HIGH, 1 MODERATE | 7 | All resolved |
+| Dependencies | 7 HIGH, 1 MODERATE | 5 fixed, 2 mitigated | All addressed |
 | SAST | 38 MEDIUM/LOW | 0 (all false positives) | No action needed |
 | Secrets | 5 LOW | 0 (expected behavior) | No action needed |
-| Manual review | 6 categories | 3 code fixes applied | All PASS |
+| Manual review | 6 categories | 4 code fixes applied | All PASS |
 
 **Overall assessment:** The application has a strong security posture with defense-in-depth across authentication, authorization, input validation, file upload security, and infrastructure headers. All critical and high severity findings have been remediated.
