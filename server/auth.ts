@@ -132,6 +132,7 @@ async function lookupAuthToken(token: string, userAgent: string): Promise<string
     );
     if (result.rows.length === 0) return null;
     if (result.rows[0].user_agent !== userAgent) return null;
+    await client.query(`DELETE FROM "auth_tokens" WHERE "token" = $1`, [hashedToken]);
     return result.rows[0].session_id;
   } finally {
     client.release();

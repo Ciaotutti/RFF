@@ -15,7 +15,7 @@
 | vite 7.1.12 | MODERATE | CVE-2025-31486 | **FIXED** → 7.3.2 |
 | drizzle-orm 0.39.3 | HIGH | GHSA-gpj5-g38j-94v9 (SQL injection) | **FIXED** → 0.45.2 |
 | lodash (transitive) | HIGH | CVE-2021-23337 (prototype pollution) | **MITIGATED** via overrides |
-| picomatch (transitive) | HIGH | CVE-2024-4067 (ReDoS) | **MITIGATED** via overrides |
+| picomatch (transitive) | HIGH | CVE-2024-4067 (ReDoS) | **MITIGATED** via npm overrides (pinned to ^4.0.4) |
 
 ### 1.2 SAST Scan (semgrep)
 - **38 findings** (all MEDIUM/LOW severity)
@@ -94,6 +94,7 @@
 1. **Token format validation** (`server/auth.ts`): Added `/^[a-f0-9]{64}$/i` regex validation to GET and POST password reset endpoints, preventing malformed tokens from reaching the database
 2. **MIME↔Extension cross-validation** (`server/objectStorage.ts`): Added extension allowlist with MIME-to-extension consistency checks preventing mismatched file type attacks (e.g., `.exe` with PDF MIME)
 3. **Content-Disposition sanitization** (`server/objectStorage.ts`): Filename sanitization strips non-alphanumeric characters to prevent header injection
+4. **x-auth-token single-use enforcement** (`server/auth.ts`): Auth tokens are now consumed (deleted) on successful use in `lookupAuthToken`, preventing replay attacks
 
 ---
 
