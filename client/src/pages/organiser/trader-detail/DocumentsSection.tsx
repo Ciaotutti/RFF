@@ -2,13 +2,34 @@ import { safeUrl } from "@/lib/safeUrl";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CheckCircle2, XCircle, AlertTriangle, Download, ExternalLink, Clock, Upload, Loader2 } from "lucide-react";
+import { CheckCircle2, XCircle, AlertTriangle, ExternalLink, Download, Clock, Upload } from "lucide-react";
 import { useTraderDetail } from "./TraderDetailContext";
 import { DOCUMENT_TYPE_LABELS, DOCUMENT_TYPES } from "./constants";
+import type { ComplianceDocument } from "@shared/schema";
+
+function getHeadingStatus(docs: ComplianceDocument[]): 'approved' | 'pending' | 'rejected' | 'missing' {
+  if (docs.length === 0) return 'missing';
+  if (docs.some(d => d.status === 'approved')) return 'approved';
+  if (docs.some(d => d.status === 'pending')) return 'pending';
+  return 'rejected';
+}
+
+
+function getDocExpiryStyle(expiryDate: string | null | undefined) {
+  if (!expiryDate) return null;
+  const expiry = new Date(expiryDate);
+  const now = new Date();
+  expiry.setHours(0, 0, 0, 0);
+  now.setHours(0, 0, 0, 0);
+  const daysUntil = Math.ceil((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+  if (daysUntil < 0) return { text: `Expired ${Math.abs(daysUntil)}d ago`, className: "text-red-600 bg-red-50" };
+  if (daysUntil <= 30) return { text: `Expires in ${daysUntil}d`, className: "text-amber-600 bg-amber-50" };
+  return { text: `Expires ${expiry.toLocaleDateString('en-GB')}`, className: "text-muted-foreground" };
+}
 
 export default function DocumentsSection() {
   const {
-    complianceDocuments, stats, getDocumentByType,
+    complianceDocuments, stats, getDocumentsByType,
     openReviewDialog, openUploadDialog, reviewingDocId,
   } = useTraderDetail();
 
@@ -18,6 +39,13 @@ export default function DocumentsSection() {
     .filter((v, i, a) => a.indexOf(v) === i);
 
   const allDocumentTypes = [...DOCUMENT_TYPES, ...customDocumentTypes];
+
+  const headingIcon = (status: string) => {
+    if (status === 'approved') return <CheckCircle2 className="h-5 w-5 text-green-600 shrink-0 mt-0.5" />;
+    if (status === 'rejected') return <XCircle className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />;
+    if (status === 'pending') return <Clock className="h-5 w-5 text-blue-600 shrink-0 mt-0.5" />;
+    return <AlertTriangle className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />;
+  };
 
   return (
     <>
@@ -59,104 +87,116 @@ export default function DocumentsSection() {
         </CardHeader>
         <CardContent className="space-y-3">
           {allDocumentTypes.map((docType) => {
-            const doc = getDocumentByType(docType);
-            const isReviewing = reviewingDocId === doc?.id;
-
-            const getDocExpiryStyle = (expiryDate: string | null | undefined) => {
-              if (!expiryDate) return null;
-              const expiry = new Date(expiryDate);
-              const now = new Date();
-              expiry.setHours(0, 0, 0, 0);
-              now.setHours(0, 0, 0, 0);
-              const daysUntil = Math.ceil((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-              if (daysUntil < 0) return { text: `Expired ${Math.abs(daysUntil)}d ago`, className: "text-red-600 bg-red-50" };
-              if (daysUntil <= 30) return { text: `Expires in ${daysUntil}d`, className: "text-amber-600 bg-amber-50" };
-              return { text: `Expires ${expiry.toLocaleDateString('en-GB')}`, className: "text-muted-foreground" };
-            };
-
+            const docs = getDocumentsByType(docType);
+            const status = getHeadingStatus(docs);
             const docLabel = DOCUMENT_TYPE_LABELS[docType] || docType.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 
             return (
               <div key={docType} className="border rounded-lg p-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-start gap-2 min-w-0 flex-1">
-                    {doc ? (
-                      doc.status === 'approved' ? <CheckCircle2 className="h-5 w-5 text-green-600 shrink-0 mt-0.5" /> :
-                      doc.status === 'rejected' ? <XCircle className="h-5 w-5 text-red-600 shrink-0 mt-0.5" /> :
-                      <Clock className="h-5 w-5 text-blue-600 shrink-0 mt-0.5" />
-                    ) : (
-                      <AlertTriangle className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />
-                    )}
+                    {headingIcon(status)}
                     <div className="min-w-0">
                       <p className="text-sm font-medium">{docLabel}</p>
-                      {doc ? (
-                        <div className="flex flex-wrap items-center gap-2 mt-1">
-                          <Badge
-                            variant={doc.status === 'approved' ? 'default' : doc.status === 'rejected' ? 'destructive' : 'secondary'}
-                            className="text-xs"
-                          >
-                            {doc.status}
-                          </Badge>
-                          {doc.expiryDate && (() => {
-                            const style = getDocExpiryStyle(doc.expiryDate);
-                            if (!style) return null;
-                            return <span className={`text-xs px-1.5 py-0.5 rounded ${style.className}`}>{style.text}</span>;
-                          })()}
-                          {doc.fileName && (
-                            <span className="text-xs text-muted-foreground truncate max-w-[150px]">{doc.fileName}</span>
-                          )}
-                        </div>
-                      ) : (
+                      {docs.length === 0 && (
                         <p className="text-xs text-amber-600 mt-1">Not uploaded</p>
-                      )}
-                      {doc?.reviewNotes && (
-                        <p className="text-xs text-muted-foreground mt-1 italic">Note: {doc.reviewNotes}</p>
                       )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    {doc?.fileUrl && (
-                      <a href={safeUrl(doc.fileUrl) || '#'} target="_blank" rel="noopener noreferrer">
-                        <Button variant="ghost" size="icon" className="h-8 w-8" data-testid={`button-view-doc-${docType}`}>
-                          <ExternalLink className="h-4 w-4" />
-                        </Button>
-                      </a>
-                    )}
-                    {doc && doc.status !== 'approved' && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-green-600"
-                        onClick={() => openReviewDialog(doc, 'approved')}
-                        disabled={isReviewing}
-                        data-testid={`button-approve-doc-${docType}`}
-                      >
-                        <CheckCircle2 className="h-4 w-4" />
-                      </Button>
-                    )}
-                    {doc && doc.status !== 'rejected' && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-red-600"
-                        onClick={() => openReviewDialog(doc, 'rejected')}
-                        disabled={isReviewing}
-                        data-testid={`button-reject-doc-${docType}`}
-                      >
-                        <XCircle className="h-4 w-4" />
-                      </Button>
-                    )}
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8"
-                      onClick={() => openUploadDialog(docType, !!doc)}
-                      data-testid={`button-upload-doc-${docType}`}
-                    >
-                      <Upload className="h-4 w-4" />
-                    </Button>
-                  </div>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 shrink-0"
+                    onClick={() => openUploadDialog(docType, false)}
+                    data-testid={`button-upload-doc-${docType}`}
+                  >
+                    <Upload className="h-4 w-4" />
+                  </Button>
                 </div>
+
+                {docs.length > 0 && (
+                  <div className="ml-7 mt-2 space-y-2">
+                    {docs.map((doc) => {
+                      const isReviewing = reviewingDocId === doc.id;
+                      const expiryStyle = getDocExpiryStyle(doc.expiryDate);
+                      return (
+                        <div key={doc.id} className="flex items-start justify-between gap-2 p-2 bg-muted/30 rounded-md" data-testid={`document-entry-${doc.id}`}>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Badge
+                                variant={doc.status === 'approved' ? 'default' : doc.status === 'rejected' ? 'destructive' : 'secondary'}
+                                className="text-xs"
+                              >
+                                {doc.status}
+                              </Badge>
+                              {expiryStyle && (
+                                <span className={`text-xs px-1.5 py-0.5 rounded ${expiryStyle.className}`}>{expiryStyle.text}</span>
+                              )}
+                              {doc.fileName && (
+                                <span className="text-xs text-muted-foreground truncate max-w-[150px]">{doc.fileName}</span>
+                              )}
+                            </div>
+                            {doc.reviewNotes && (
+                              <p className="text-xs text-muted-foreground mt-1 italic">Note: {doc.reviewNotes}</p>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            {doc.fileUrl && (
+                              <>
+                                <a href={`${safeUrl(doc.fileUrl) || '#'}?view=true`} target="_blank" rel="noopener noreferrer">
+                                  <Button variant="ghost" size="icon" className="h-7 w-7" title="View in browser" data-testid={`button-view-doc-${doc.id}`}>
+                                    <ExternalLink className="h-3.5 w-3.5" />
+                                  </Button>
+                                </a>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7"
+                                  title="Download"
+                                  onClick={() => {
+                                    const u = safeUrl(doc.fileUrl);
+                                    if (!u) return;
+                                    const link = window.document.createElement('a');
+                                    link.href = u;
+                                    link.download = doc.fileName;
+                                    link.click();
+                                  }}
+                                  data-testid={`button-download-doc-${doc.id}`}
+                                >
+                                  <Download className="h-3.5 w-3.5" />
+                                </Button>
+                              </>
+                            )}
+                            {doc.status !== 'approved' && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-green-600"
+                                onClick={() => openReviewDialog(doc, 'approved')}
+                                disabled={isReviewing}
+                                data-testid={`button-approve-doc-${doc.id}`}
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                              </Button>
+                            )}
+                            {doc.status !== 'rejected' && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-red-600"
+                                onClick={() => openReviewDialog(doc, 'rejected')}
+                                disabled={isReviewing}
+                                data-testid={`button-reject-doc-${doc.id}`}
+                              >
+                                <XCircle className="h-3.5 w-3.5" />
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             );
           })}

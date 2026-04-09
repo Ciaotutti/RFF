@@ -114,46 +114,6 @@ export function registerDocumentRoutes(app: Express): void {
       const fileUrl = await uploadFromDisk(req.file.path!, req.file.originalname, req.file.mimetype);
       const fileName = req.file.originalname;
 
-      const existing = await storage.getDocumentByTraderAndType(traderId, documentType);
-
-      if (existing) {
-        const oldFileUrl = existing.fileUrl;
-
-        const updated = await storage.updateDocument(existing.id, {
-          fileName,
-          fileUrl,
-          expiryDate: expiryDate || undefined,
-          status: docStatus,
-          alert30DaySent: false,
-          alert7DaySent: false,
-          alertExpiredSent: false,
-        });
-
-        if (!updated) {
-          return res.status(404).json({ error: "Document no longer exists" });
-        }
-
-        if (oldFileUrl?.startsWith('/objects/')) {
-          try { await deleteObject(oldFileUrl); } catch (e) { /* ignore */ }
-        }
-
-        if (!isOrganiserUpload) {
-          const uploaderLabel = userRole === 'market_manager' ? 'Market manager' : trader.businessName;
-          await storage.createOrganiserNotification({
-            type: 'document',
-            title: 'Document Updated',
-            content: `${uploaderLabel} has updated ${documentType.replace(/_/g, ' ')} for ${trader.businessName}.`,
-            traderId,
-            traderName: trader.businessName,
-            relatedId: existing.id
-          });
-        }
-
-        io.to(`trader_${traderId}`).to('staff').emit('document:updated', { traderId, documentId: existing.id, alsoInvalidate: ['notifications:organiser'] });
-
-        return res.json(updated);
-      }
-
       const document = await storage.createDocument({
         traderId,
         documentType,
@@ -223,31 +183,6 @@ export function registerDocumentRoutes(app: Express): void {
       const trader = await storage.getTraderById(validatedData.traderId);
       if (!trader) {
         return res.status(404).json({ error: "Trader not found" });
-      }
-      
-      const existing = await storage.getDocumentByTraderAndType(
-        validatedData.traderId, 
-        validatedData.documentType
-      );
-      
-      if (existing) {
-        const updated = await storage.updateDocument(existing.id, {
-          fileName: validatedData.fileName,
-          fileUrl: validatedData.fileUrl,
-          expiryDate: validatedData.expiryDate,
-          status: 'pending'
-        });
-        
-        await storage.createOrganiserNotification({
-          type: 'document',
-          title: 'Document Updated',
-          content: `${trader.businessName} has updated their ${validatedData.documentType.replace(/_/g, ' ')} document.`,
-          traderId: validatedData.traderId,
-          traderName: trader.businessName,
-          relatedId: existing.id
-        });
-        
-        return res.json(updated);
       }
       
       const document = await storage.createDocument(validatedData);

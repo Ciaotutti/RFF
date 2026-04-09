@@ -85,7 +85,7 @@ interface ComplianceDocument {
 
 interface DocItemProps {
   documentType: string;
-  document: ComplianceDocument | null;
+  documents: ComplianceDocument[];
   onUpload: (docType: string) => void;
   onDelete: (docId: string) => void;
   onReview: (doc: ComplianceDocument) => void;
@@ -106,14 +106,16 @@ function getExpiryStyle(expiryDate: string | null | undefined): { bg: string; te
   return null;
 }
 
-function DocItem({ documentType, document, onUpload, onDelete, onReview, isDeleting, label, description }: DocItemProps) {
-  const getStatus = (): 'approved' | 'pending' | 'rejected' | 'missing' => {
-    if (!document) return 'missing';
-    return document.status as 'approved' | 'pending' | 'rejected';
-  };
+function getHeadingStatus(docs: ComplianceDocument[]): 'approved' | 'pending' | 'rejected' | 'missing' {
+  if (docs.length === 0) return 'missing';
+  if (docs.some(d => d.status === 'approved')) return 'approved';
+  if (docs.some(d => d.status === 'pending')) return 'pending';
+  if (docs.some(d => d.status === 'rejected' || (d.status as string) === 'expired')) return 'rejected';
+  return 'rejected';
+}
 
-  const status = getStatus();
-  const expiryStyle = document ? getExpiryStyle(document.expiryDate) : null;
+function DocItem({ documentType, documents: docs, onUpload, onDelete, onReview, isDeleting, label, description }: DocItemProps) {
+  const status = getHeadingStatus(docs);
 
   const getStatusColor = (s: string) => {
     switch(s) {
@@ -147,103 +149,125 @@ function DocItem({ documentType, document, onUpload, onDelete, onReview, isDelet
 
   return (
     <div 
-      className={`flex flex-col sm:flex-row sm:items-center justify-between p-4 border rounded-lg transition-colors gap-4 ${expiryStyle ? expiryStyle.bg : 'bg-card hover:bg-muted/10'}`}
+      className="p-4 border rounded-lg transition-colors bg-card hover:bg-muted/10"
       data-testid={`document-item-${documentType}`}
     >
-      <div className="flex items-start gap-4">
-        <div className="p-2 bg-muted rounded-md mt-1">
-          <FileText className="h-6 w-6 text-foreground/70" />
-        </div>
-        <div className="flex-1">
-          <div className="flex items-center gap-2 mb-1 flex-wrap">
-            <h3 className="font-medium text-lg leading-none">{label}</h3>
-            <Badge variant="outline" className={`capitalize ${getStatusColor(status)}`}>
-              <span className="mr-1">{getIcon(status)}</span>
-              {getStatusLabel(status)}
-            </Badge>
-            {expiryStyle && (
-              <Badge variant="outline" className={`${expiryStyle.textClass} border-current`}>
-                <AlertTriangle className="h-3 w-3 mr-1" />
-                {expiryStyle.label}
-              </Badge>
-            )}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-2">
+        <div className="flex items-start gap-4">
+          <div className="p-2 bg-muted rounded-md mt-1">
+            <FileText className="h-6 w-6 text-foreground/70" />
           </div>
-          <p className="text-sm text-muted-foreground">{description}</p>
-          {document && (
-            <div className="mt-2 text-xs text-muted-foreground space-y-1">
-              <p>File: {document.fileName}</p>
-              {document.expiryDate && (
-                <p className={expiryStyle ? expiryStyle.textClass : ''}>Expires: {document.expiryDate}</p>
-              )}
-              {document.reviewNotes && status === 'rejected' && (
-                <p className="text-red-600">Reason: {document.reviewNotes}</p>
-              )}
+          <div className="flex-1">
+            <div className="flex items-center gap-2 mb-1 flex-wrap">
+              <h3 className="font-medium text-lg leading-none">{label}</h3>
+              <Badge variant="outline" className={`capitalize ${getStatusColor(status)}`}>
+                <span className="mr-1">{getIcon(status)}</span>
+                {getStatusLabel(status)}
+              </Badge>
             </div>
-          )}
+            <p className="text-sm text-muted-foreground">{description}</p>
+          </div>
         </div>
-      </div>
-      <div className="flex gap-2 items-center">
-        {document && document.fileUrl && (
-          <>
-            <Button 
-              variant="ghost" 
-              size="icon"
-              onClick={() => { const u = safeUrl(document.fileUrl); if (u) window.open(u, '_blank', 'noopener,noreferrer'); }}
-              title="View document"
-              data-testid={`view-document-${documentType}`}
-            >
-              <Eye className="h-4 w-4" />
-            </Button>
-            <Button 
-              variant="ghost" 
-              size="icon"
-              onClick={() => {
-                const u = safeUrl(document.fileUrl);
-                if (!u) return;
-                const link = window.document.createElement('a');
-                link.href = u;
-                link.download = document.fileName;
-                link.click();
-              }}
-              title="Download document"
-              data-testid={`download-document-${documentType}`}
-            >
-              <Download className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => onReview(document)}
-              title="Review with AI"
-              data-testid={`review-document-${documentType}`}
-              className="flex items-center gap-1"
-            >
-              <Sparkles className="h-4 w-4" />
-              {document.confirmedByTrader ? "View" : "Review"}
-            </Button>
-          </>
-        )}
-        {document && (
-          <Button 
-            variant="ghost" 
-            size="icon"
-            onClick={() => onDelete(document.id)}
-            disabled={isDeleting}
-            className="text-destructive hover:text-destructive hover:bg-destructive/10"
-            data-testid={`delete-document-${documentType}`}
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
-        )}
         <Button 
           onClick={() => onUpload(documentType)} 
           variant={status === 'approved' ? "outline" : "default"}
           data-testid={`upload-document-${documentType}`}
+          className="shrink-0"
         >
           <Upload className="h-4 w-4 mr-2" />
-          {document ? 'Update' : 'Upload'}
+          {docs.length > 0 ? 'Add' : 'Upload'}
         </Button>
       </div>
+
+      {docs.length > 0 && (
+        <div className="ml-0 sm:ml-14 space-y-2 mt-3">
+          {docs.map((doc) => {
+            const expiryStyle = getExpiryStyle(doc.expiryDate);
+            return (
+              <div 
+                key={doc.id} 
+                className={`flex flex-col sm:flex-row sm:items-center justify-between p-3 border rounded-md gap-3 ${expiryStyle ? expiryStyle.bg : 'bg-muted/30'}`}
+                data-testid={`document-entry-${doc.id}`}
+              >
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-sm font-medium truncate">{doc.fileName}</span>
+                    <Badge variant="outline" className={`text-xs capitalize ${getStatusColor(doc.status)}`}>
+                      {doc.status}
+                    </Badge>
+                    {expiryStyle && (
+                      <Badge variant="outline" className={`text-xs ${expiryStyle.textClass} border-current`}>
+                        <AlertTriangle className="h-3 w-3 mr-1" />
+                        {expiryStyle.label}
+                      </Badge>
+                    )}
+                  </div>
+                  {doc.expiryDate && (
+                    <p className={`text-xs mt-1 ${expiryStyle ? expiryStyle.textClass : 'text-muted-foreground'}`}>Expires: {doc.expiryDate}</p>
+                  )}
+                  {doc.reviewNotes && doc.status === 'rejected' && (
+                    <p className="text-xs text-red-600 mt-1">Reason: {doc.reviewNotes}</p>
+                  )}
+                </div>
+                <div className="flex gap-1 items-center shrink-0">
+                  {doc.fileUrl && (
+                    <>
+                      <Button 
+                        variant="ghost" 
+                        size="icon"
+                        className="h-8 w-8"
+                        onClick={() => { const u = safeUrl(doc.fileUrl); if (u) window.open(u + '?view=true', '_blank', 'noopener,noreferrer'); }}
+                        title="View in browser"
+                        data-testid={`view-document-${doc.id}`}
+                      >
+                        <Eye className="h-4 w-4" />
+                      </Button>
+                      <Button 
+                        variant="ghost" 
+                        size="icon"
+                        className="h-8 w-8"
+                        onClick={() => {
+                          const u = safeUrl(doc.fileUrl);
+                          if (!u) return;
+                          const link = window.document.createElement('a');
+                          link.href = u;
+                          link.download = doc.fileName;
+                          link.click();
+                        }}
+                        title="Download document"
+                        data-testid={`download-document-${doc.id}`}
+                      >
+                        <Download className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => onReview(doc)}
+                        title="Review with AI"
+                        data-testid={`review-document-${doc.id}`}
+                        className="flex items-center gap-1 h-8"
+                      >
+                        <Sparkles className="h-3 w-3" />
+                        {doc.confirmedByTrader ? "View" : "Review"}
+                      </Button>
+                    </>
+                  )}
+                  <Button 
+                    variant="ghost" 
+                    size="icon"
+                    onClick={() => onDelete(doc.id)}
+                    disabled={isDeleting}
+                    className="text-destructive hover:text-destructive hover:bg-destructive/10 h-8 w-8"
+                    data-testid={`delete-document-${doc.id}`}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
@@ -316,8 +340,8 @@ export default function Documents() {
     }
   });
 
-  const getDocumentByType = (docType: string): ComplianceDocument | null => {
-    return documents.find(d => d.documentType === docType) || null;
+  const getDocumentsByType = (docType: string): ComplianceDocument[] => {
+    return documents.filter(d => d.documentType === docType);
   };
 
   // Derive custom document types from uploaded documents that aren't in the preset list
@@ -358,13 +382,16 @@ export default function Documents() {
 
   const getComplianceStats = () => {
     const total = allDocumentTypes.length;
-    const uploaded = documents.length;
-    const approved = documents.filter(d => d.status === 'approved').length;
-    const pending = documents.filter(d => d.status === 'pending').length;
-    const rejected = documents.filter(d => d.status === 'rejected').length;
-    const missing = total - uploaded;
-    
-    return { total, uploaded, approved, pending, rejected, missing };
+    let approved = 0, pending = 0, rejected = 0, missing = 0;
+    for (const docType of allDocumentTypes) {
+      const typeDocs = getDocumentsByType(docType);
+      const headingStatus = getHeadingStatus(typeDocs);
+      if (headingStatus === 'approved') approved++;
+      else if (headingStatus === 'pending') pending++;
+      else if (headingStatus === 'rejected') rejected++;
+      else missing++;
+    }
+    return { total, uploaded: documents.length, approved, pending, rejected, missing };
   };
 
   const handleAddCategory = () => {
@@ -494,7 +521,7 @@ export default function Documents() {
               <DocItem 
                 key={docType}
                 documentType={docType}
-                document={getDocumentByType(docType)}
+                documents={getDocumentsByType(docType)}
                 onUpload={handleUploadClick}
                 onDelete={(id) => deleteMutation.mutate(id)}
                 onReview={handleReviewDocument}
@@ -507,7 +534,7 @@ export default function Documents() {
               <DocItem 
                 key={custom.type}
                 documentType={custom.type}
-                document={getDocumentByType(custom.type)}
+                documents={getDocumentsByType(custom.type)}
                 onUpload={handleUploadClick}
                 onDelete={(id) => deleteMutation.mutate(id)}
                 onReview={handleReviewDocument}

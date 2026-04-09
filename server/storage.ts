@@ -186,7 +186,6 @@ export interface IStorage {
   // Compliance document operations
   getDocumentsByTraderId(traderId: string): Promise<ComplianceDocument[]>;
   getDocumentById(id: string): Promise<ComplianceDocument | undefined>;
-  getDocumentByTraderAndType(traderId: string, documentType: string): Promise<ComplianceDocument | undefined>;
   createDocument(document: InsertComplianceDocument): Promise<ComplianceDocument>;
   updateDocument(id: string, document: Partial<InsertComplianceDocument>): Promise<ComplianceDocument | undefined>;
   deleteDocument(id: string): Promise<boolean>;
@@ -527,7 +526,6 @@ export class DatabaseStorage implements IStorage {
   // Compliance document operations
   getDocumentsByTraderId = complianceStorage.getDocumentsByTraderId;
   getDocumentById = complianceStorage.getDocumentById;
-  getDocumentByTraderAndType = complianceStorage.getDocumentByTraderAndType;
   createDocument = complianceStorage.createDocument;
   updateDocument = complianceStorage.updateDocument;
   deleteDocument = complianceStorage.deleteDocument;

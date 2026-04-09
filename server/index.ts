@@ -303,7 +303,8 @@ app.get('/objects/*', requiresAuth, fileServingLimiter, rlsMiddleware, async (re
       }
     }
 
-    await streamToResponse(objectPath, res);
+    const viewInline = req.query.view === 'true';
+    await streamToResponse(objectPath, res, viewInline);
   } catch (error: any) {
     if (error?.code === 404) {
       return res.status(404).send(`

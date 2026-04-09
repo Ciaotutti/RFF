@@ -174,13 +174,6 @@ export default function MMTraderProfile() {
   const handleDocumentUpload = async () => {
     if (!uploadFile || !uploadDocType || !trader) return;
 
-    if (isReplacing) {
-      const confirmed = window.confirm(
-        `This will replace the existing ${DOCUMENT_TYPE_LABELS[uploadDocType] || uploadDocType.replace(/_/g, ' ')} document. Are you sure?`
-      );
-      if (!confirmed) return;
-    }
-
     setIsUploading(true);
     try {
       const formData = new FormData();
@@ -198,15 +191,9 @@ export default function MMTraderProfile() {
 
       if (res.ok) {
         const uploadedDoc = await res.json();
-        setDocuments(prev => {
-          const existing = prev.findIndex(d => d.documentType === uploadDocType);
-          if (existing >= 0) {
-            return prev.map(d => d.documentType === uploadDocType ? uploadedDoc : d);
-          }
-          return [...prev, uploadedDoc];
-        });
+        setDocuments(prev => [...prev, uploadedDoc]);
         toast({
-          title: isReplacing ? "Document Replaced" : "Document Uploaded",
+          title: "Document Uploaded",
           description: `${DOCUMENT_TYPE_LABELS[uploadDocType] || uploadDocType.replace(/_/g, ' ')} has been uploaded and sent for organiser approval.`,
         });
         setUploadDialogOpen(false);
@@ -225,8 +212,16 @@ export default function MMTraderProfile() {
     }
   };
 
-  const getDocumentByType = (docType: string): ComplianceDocument | null => {
-    return documents.find(d => d.documentType === docType) || null;
+  const getDocumentsByType = (docType: string): ComplianceDocument[] => {
+    return documents.filter(d => d.documentType === docType);
+  };
+
+  const getHeadingStatus = (docs: ComplianceDocument[]): 'approved' | 'pending' | 'rejected' | 'missing' => {
+    if (docs.length === 0) return 'missing';
+    if (docs.some(d => d.status === 'approved')) return 'approved';
+    if (docs.some(d => d.status === 'pending')) return 'pending';
+    if (docs.some(d => d.status === 'rejected' || (d.status as string) === 'expired')) return 'rejected';
+    return 'rejected';
   };
 
   const customDocumentTypes = documents
@@ -238,10 +233,15 @@ export default function MMTraderProfile() {
 
   const getDocumentStats = () => {
     const total = allDocumentTypes.length;
-    const approved = documents.filter(d => d.status === 'approved').length;
-    const pending = documents.filter(d => d.status === 'pending').length;
-    const rejected = documents.filter(d => d.status === 'rejected').length;
-    const missing = total - documents.length;
+    let approved = 0, pending = 0, rejected = 0, missing = 0;
+    for (const docType of allDocumentTypes) {
+      const typeDocs = getDocumentsByType(docType);
+      const status = getHeadingStatus(typeDocs);
+      if (status === 'approved') approved++;
+      else if (status === 'pending') pending++;
+      else if (status === 'rejected') rejected++;
+      else missing++;
+    }
     return { total, approved, pending, rejected, missing };
   };
 
@@ -666,107 +666,133 @@ export default function MMTraderProfile() {
 
                 <div className="space-y-3">
                   {allDocumentTypes.map((docType) => {
-                    const doc = getDocumentByType(docType);
-                    const expiryInfo = doc ? getDocExpiryInfo(doc.expiryDate) : null;
+                    const docs = getDocumentsByType(docType);
+                    const headingStatus = getHeadingStatus(docs);
 
                     return (
                       <div
                         key={docType}
-                        className={`flex flex-col p-4 border rounded-lg gap-4 ${expiryInfo ? expiryInfo.bg : ''}`}
+                        className="flex flex-col p-4 border rounded-lg gap-3"
                         data-testid={`mm-document-${docType}`}
                       >
-                        <div className="flex items-start gap-3">
-                          <div className="p-2 bg-muted rounded-md mt-1">
-                            <FileText className="h-5 w-5 text-foreground/70" />
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <h4 className="font-medium">
-                                {DOCUMENT_TYPE_LABELS[docType] || docType.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
-                              </h4>
-                              {doc ? (
-                                doc.status !== 'expired' && (
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-start gap-3">
+                            <div className="p-2 bg-muted rounded-md mt-1">
+                              <FileText className="h-5 w-5 text-foreground/70" />
+                            </div>
+                            <div>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <h4 className="font-medium">
+                                  {DOCUMENT_TYPE_LABELS[docType] || docType.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
+                                </h4>
+                                {docs.length === 0 ? (
+                                  <Badge variant="outline" className="bg-amber-50 text-amber-600 border-amber-200">
+                                    Not Uploaded
+                                  </Badge>
+                                ) : (
                                   <Badge
                                     variant="outline"
                                     className={
-                                      doc.status === 'approved'
+                                      headingStatus === 'approved'
                                         ? 'bg-emerald-50 text-emerald-600 border-emerald-200'
-                                        : doc.status === 'rejected'
+                                        : headingStatus === 'rejected'
                                         ? 'bg-red-50 text-red-600 border-red-200'
                                         : 'bg-blue-50 text-blue-600 border-blue-200'
                                     }
                                   >
-                                    {doc.status === 'approved' && <CheckCircle2 className="h-3 w-3 mr-1" />}
-                                    {doc.status === 'rejected' && <XCircle className="h-3 w-3 mr-1" />}
-                                    {doc.status === 'pending' && <AlertTriangle className="h-3 w-3 mr-1" />}
-                                    {doc.status.charAt(0).toUpperCase() + doc.status.slice(1)}
+                                    {headingStatus === 'approved' && <CheckCircle2 className="h-3 w-3 mr-1" />}
+                                    {headingStatus === 'rejected' && <XCircle className="h-3 w-3 mr-1" />}
+                                    {headingStatus === 'pending' && <AlertTriangle className="h-3 w-3 mr-1" />}
+                                    {headingStatus.charAt(0).toUpperCase() + headingStatus.slice(1)}
                                   </Badge>
-                                )
-                              ) : (
-                                <Badge variant="outline" className="bg-amber-50 text-amber-600 border-amber-200">
-                                  Not Uploaded
-                                </Badge>
-                              )}
-                              {expiryInfo && (
-                                <Badge variant="outline" className={`${expiryInfo.textClass} border-current`}>
-                                  <AlertTriangle className="h-3 w-3 mr-1" />
-                                  {expiryInfo.label}
-                                </Badge>
-                              )}
-                            </div>
-                            {doc && (
-                              <div className="text-xs text-muted-foreground mt-1 space-y-0.5">
-                                <p>File: {doc.fileName}</p>
-                                {doc.expiryDate && <p className={expiryInfo ? expiryInfo.textClass : ''}>Expires: {doc.expiryDate}</p>}
-                                {doc.reviewNotes && (
-                                  <p className={doc.status === 'rejected' ? 'text-red-600' : ''}>
-                                    Notes: {doc.reviewNotes}
-                                  </p>
                                 )}
                               </div>
-                            )}
+                            </div>
                           </div>
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {doc && doc.fileUrl && (
-                            <>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => { const u = safeUrl(doc.fileUrl); if (u) window.open(u, '_blank', 'noopener,noreferrer'); }}
-                                data-testid={`view-mm-document-${docType}`}
-                              >
-                                <Eye className="h-4 w-4 mr-1" />
-                                View
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => {
-                                  const u = safeUrl(doc.fileUrl);
-                                  if (!u) return;
-                                  const link = document.createElement('a');
-                                  link.href = u;
-                                  link.download = doc.fileName;
-                                  link.click();
-                                }}
-                                data-testid={`download-mm-document-${docType}`}
-                              >
-                                <Download className="h-4 w-4 mr-1" />
-                                Download
-                              </Button>
-                            </>
-                          )}
                           <Button
                             size="sm"
-                            variant={doc ? "ghost" : "outline"}
-                            onClick={() => openUploadDialog(docType, !!doc)}
+                            variant={docs.length > 0 ? "ghost" : "outline"}
+                            onClick={() => openUploadDialog(docType, false)}
                             data-testid={`upload-mm-document-${docType}`}
                           >
                             <Upload className="h-4 w-4 mr-1" />
-                            {doc ? "Replace" : "Upload"}
+                            {docs.length > 0 ? "Add" : "Upload"}
                           </Button>
                         </div>
+
+                        {docs.length > 0 && (
+                          <div className="ml-12 space-y-2">
+                            {docs.map((doc) => {
+                              const expiryInfo = getDocExpiryInfo(doc.expiryDate);
+                              return (
+                                <div key={doc.id} className={`flex flex-col sm:flex-row sm:items-center justify-between p-3 rounded-md gap-2 ${expiryInfo ? expiryInfo.bg : 'bg-muted/30'}`} data-testid={`document-entry-${doc.id}`}>
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                      <Badge
+                                        variant="outline"
+                                        className={`text-xs ${
+                                          doc.status === 'approved'
+                                            ? 'bg-emerald-50 text-emerald-600 border-emerald-200'
+                                            : doc.status === 'rejected'
+                                            ? 'bg-red-50 text-red-600 border-red-200'
+                                            : 'bg-blue-50 text-blue-600 border-blue-200'
+                                        }`}
+                                      >
+                                        {doc.status.charAt(0).toUpperCase() + doc.status.slice(1)}
+                                      </Badge>
+                                      <span className="text-xs text-muted-foreground truncate">{doc.fileName}</span>
+                                      {expiryInfo && (
+                                        <Badge variant="outline" className={`text-xs ${expiryInfo.textClass} border-current`}>
+                                          <AlertTriangle className="h-3 w-3 mr-1" />
+                                          {expiryInfo.label}
+                                        </Badge>
+                                      )}
+                                    </div>
+                                    {doc.expiryDate && (
+                                      <p className={`text-xs mt-1 ${expiryInfo ? expiryInfo.textClass : 'text-muted-foreground'}`}>Expires: {doc.expiryDate}</p>
+                                    )}
+                                    {doc.reviewNotes && (
+                                      <p className={`text-xs mt-1 ${doc.status === 'rejected' ? 'text-red-600' : 'text-muted-foreground'}`}>
+                                        Notes: {doc.reviewNotes}
+                                      </p>
+                                    )}
+                                  </div>
+                                  <div className="flex gap-1 shrink-0">
+                                    {doc.fileUrl && (
+                                      <>
+                                        <Button
+                                          size="sm"
+                                          variant="ghost"
+                                          onClick={() => { const u = safeUrl(doc.fileUrl); if (u) window.open(u + '?view=true', '_blank', 'noopener,noreferrer'); }}
+                                          data-testid={`view-mm-document-${doc.id}`}
+                                        >
+                                          <Eye className="h-4 w-4 mr-1" />
+                                          View
+                                        </Button>
+                                        <Button
+                                          size="sm"
+                                          variant="ghost"
+                                          onClick={() => {
+                                            const u = safeUrl(doc.fileUrl);
+                                            if (!u) return;
+                                            const link = window.document.createElement('a');
+                                            link.href = u;
+                                            link.download = doc.fileName;
+                                            link.click();
+                                          }}
+                                          data-testid={`download-mm-document-${doc.id}`}
+                                        >
+                                          <Download className="h-4 w-4 mr-1" />
+                                          Download
+                                        </Button>
+                                      </>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
                     );
                   })}
@@ -856,12 +882,10 @@ export default function MMTraderProfile() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Upload className="h-5 w-5" />
-              {isReplacing ? 'Replace' : 'Upload'} {DOCUMENT_TYPE_LABELS[uploadDocType] || uploadDocType.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
+              Upload {DOCUMENT_TYPE_LABELS[uploadDocType] || uploadDocType.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
             </DialogTitle>
             <DialogDescription>
-              {isReplacing
-                ? 'Select a new file to replace the existing document. The document will be sent to the organiser for approval.'
-                : 'Upload a document on behalf of the trader. The document will be sent to the organiser for approval.'}
+              Upload a document on behalf of the trader. The document will be sent to the organiser for approval.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
@@ -906,7 +930,7 @@ export default function MMTraderProfile() {
               ) : (
                 <>
                   <Upload className="h-4 w-4 mr-2" />
-                  {isReplacing ? 'Replace' : 'Upload'}
+                  Upload
                 </>
               )}
             </Button>

@@ -43,16 +43,25 @@ export function withAutoStatus<T extends { status: string; date: string; endDate
 
 export async function hasExpiredDocuments(traderId: string): Promise<{ hasExpired: boolean; expiredDocs: string[] }> {
   const docs = await storage.getDocumentsByTraderId(traderId);
-  const expiredDocs: string[] = [];
   const DOCUMENT_TYPE_LABELS: Record<string, string> = {
     insurance: 'Insurance', food_hygiene_certificate: 'Food Hygiene Certificate',
     haccp: 'HACCP', risk_assessment: 'Risk Assessment', fire_risk_assessment: 'Fire Risk Assessment',
     food_business_registration: 'Food Business Registration', food_hygiene_rating: 'Food Hygiene Rating',
     gas_safety_certificate: 'Gas Safety Certificate', pat_certificate: 'PAT Certificate'
   };
+  const byType: Record<string, typeof docs> = {};
   for (const doc of docs) {
-    if (doc.expiryDate && isDocumentExpired(doc.expiryDate)) {
-      expiredDocs.push(DOCUMENT_TYPE_LABELS[doc.documentType] || doc.documentType);
+    if (!byType[doc.documentType]) byType[doc.documentType] = [];
+    byType[doc.documentType].push(doc);
+  }
+  const expiredDocs: string[] = [];
+  for (const [docType, typeDocs] of Object.entries(byType)) {
+    const hasValidApproved = typeDocs.some(d => d.status === 'approved' && (!d.expiryDate || !isDocumentExpired(d.expiryDate)));
+    if (hasValidApproved) continue;
+    const hasExpired = typeDocs.some(d => d.expiryDate && isDocumentExpired(d.expiryDate));
+    if (hasExpired) {
+      const label = DOCUMENT_TYPE_LABELS[docType] || docType;
+      expiredDocs.push(label);
     }
   }
   return { hasExpired: expiredDocs.length > 0, expiredDocs };

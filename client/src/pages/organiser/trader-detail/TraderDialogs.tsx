@@ -247,12 +247,10 @@ function UploadDialog({ ctx }: { ctx: ReturnType<typeof useTraderDetail> }) {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Upload className="h-5 w-5" />
-            {ctx.isReplacing ? 'Replace' : 'Upload'} {docLabel}
+            Upload {docLabel}
           </DialogTitle>
           <DialogDescription>
-            {ctx.isReplacing
-              ? 'Select a new file to replace the existing document. The document will be automatically approved.'
-              : 'Upload a document on behalf of the trader. The document will be automatically approved.'}
+            Upload a document on behalf of the trader. The document will be automatically approved.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-2">
@@ -268,7 +266,7 @@ function UploadDialog({ ctx }: { ctx: ReturnType<typeof useTraderDetail> }) {
         <DialogFooter>
           <Button variant="outline" onClick={() => ctx.setUploadDialogOpen(false)} data-testid="button-cancel-upload">Cancel</Button>
           <Button onClick={ctx.handleDocumentUpload} disabled={!ctx.uploadFile || ctx.isUploading} data-testid="button-submit-upload">
-            {ctx.isUploading ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />Uploading...</> : <><Upload className="h-4 w-4 mr-2" />{ctx.isReplacing ? 'Replace' : 'Upload'}</>}
+            {ctx.isUploading ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />Uploading...</> : <><Upload className="h-4 w-4 mr-2" />Upload</>}
           </Button>
         </DialogFooter>
       </DialogContent>

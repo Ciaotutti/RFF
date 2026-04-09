@@ -584,12 +584,6 @@ export default function OrganiserTraderDetail() {
 
   const handleDocumentUpload = async () => {
     if (!uploadFile || !uploadDocType || !trader) return;
-    if (isReplacing) {
-      const confirmed = window.confirm(
-        `This will replace the existing ${DOCUMENT_TYPE_LABELS[uploadDocType] || uploadDocType.replace(/_/g, ' ')} document. Are you sure?`
-      );
-      if (!confirmed) return;
-    }
     setIsUploading(true);
     try {
       const formData = new FormData();
@@ -600,13 +594,9 @@ export default function OrganiserTraderDetail() {
       const res = await fetch("/api/documents/upload", { method: "POST", body: formData });
       if (res.ok) {
         const uploadedDoc = await res.json();
-        setComplianceDocuments(prev => {
-          const existing = prev.findIndex(d => d.documentType === uploadDocType);
-          if (existing >= 0) return prev.map(d => d.documentType === uploadDocType ? uploadedDoc : d);
-          return [...prev, uploadedDoc];
-        });
+        setComplianceDocuments(prev => [...prev, uploadedDoc]);
         toast({
-          title: isReplacing ? "Document Replaced" : "Document Uploaded",
+          title: "Document Uploaded",
           description: `${DOCUMENT_TYPE_LABELS[uploadDocType] || uploadDocType.replace(/_/g, ' ')} has been uploaded and approved.`,
         });
         setUploadDialogOpen(false);
@@ -621,8 +611,8 @@ export default function OrganiserTraderDetail() {
     }
   };
 
-  const getDocumentByType = (docType: string): ComplianceDocument | null => {
-    return complianceDocuments.find(d => d.documentType === docType) || null;
+  const getDocumentsByType = (docType: string): ComplianceDocument[] => {
+    return complianceDocuments.filter(d => d.documentType === docType);
   };
 
   const customDocumentTypes = complianceDocuments
@@ -631,12 +621,25 @@ export default function OrganiserTraderDetail() {
     .filter((type, index, self) => self.indexOf(type) === index);
   const allDocumentTypes = [...DOCUMENT_TYPES, ...customDocumentTypes];
 
+  const getHeadingStatus = (docs: ComplianceDocument[]): 'approved' | 'pending' | 'rejected' | 'missing' => {
+    if (docs.length === 0) return 'missing';
+    if (docs.some(d => d.status === 'approved')) return 'approved';
+    if (docs.some(d => d.status === 'pending')) return 'pending';
+    if (docs.some(d => d.status === 'rejected' || (d.status as string) === 'expired')) return 'rejected';
+    return 'rejected';
+  };
+
   const getComplianceStats = () => {
     const total = allDocumentTypes.length;
-    const approved = complianceDocuments.filter(d => d.status === 'approved').length;
-    const pending = complianceDocuments.filter(d => d.status === 'pending').length;
-    const rejected = complianceDocuments.filter(d => d.status === 'rejected').length;
-    const missing = total - complianceDocuments.length;
+    let approved = 0, pending = 0, rejected = 0, missing = 0;
+    for (const docType of allDocumentTypes) {
+      const typeDocs = getDocumentsByType(docType);
+      const status = getHeadingStatus(typeDocs);
+      if (status === 'approved') approved++;
+      else if (status === 'pending') pending++;
+      else if (status === 'rejected') rejected++;
+      else missing++;
+    }
     return { total, approved, pending, rejected, missing };
   };
   const stats = getComplianceStats();
@@ -910,7 +913,7 @@ export default function OrganiserTraderDetail() {
     uploadFile, setUploadFile, uploadExpiryDate, setUploadExpiryDate,
     isUploading, isReplacing, uploadFileInputRef,
     openUploadDialog, handleDocumentUpload,
-    getDocumentByType, stats,
+    getDocumentsByType, stats,
     noteDialogOpen, setNoteDialogOpen, noteContent, setNoteContent,
     savingNote, handleSaveNote,
     showScorecardFeedbackDialog, setShowScorecardFeedbackDialog,

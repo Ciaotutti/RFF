@@ -200,9 +200,18 @@ export function registerScorecardRoutes(app: Express): void {
       const punctualityRate = totalDays > 0 ? (onTime / totalDays) * 100 : 0;
 
       const docs = await storage.getDocumentsByTraderId(traderId);
-      const totalDocs = docs.length;
-      const approvedDocs = docs.filter(d => d.status === "approved").length;
-      const expiredDocs = docs.filter(d => d.expiryDate && isDocumentExpired(d.expiryDate)).length;
+      const docsByType: Record<string, typeof docs> = {};
+      for (const doc of docs) {
+        if (!docsByType[doc.documentType]) docsByType[doc.documentType] = [];
+        docsByType[doc.documentType].push(doc);
+      }
+      const docTypes = Object.keys(docsByType);
+      const totalDocs = docTypes.length;
+      const approvedDocs = docTypes.filter(t => docsByType[t].some(d => d.status === "approved" && (!d.expiryDate || !isDocumentExpired(d.expiryDate)))).length;
+      const expiredDocs = docTypes.filter(t => {
+        const hasValidApproved = docsByType[t].some(d => d.status === "approved" && (!d.expiryDate || !isDocumentExpired(d.expiryDate)));
+        return !hasValidApproved && docsByType[t].some(d => d.expiryDate && isDocumentExpired(d.expiryDate));
+      }).length;
       const complianceRate = totalDocs > 0 ? (approvedDocs / totalDocs) * 100 : 0;
 
       const feedback = await storage.getScorecardFeedbackByTraderId(traderId);

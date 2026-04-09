@@ -123,17 +123,18 @@ export async function downloadToBuffer(objectPath: string): Promise<{ buffer: Bu
   };
 }
 
-export async function streamToResponse(objectPath: string, res: import("express").Response): Promise<void> {
+export async function streamToResponse(objectPath: string, res: import("express").Response, inline = false): Promise<void> {
   const file = await getFile(objectPath);
   const [metadata] = await file.getMetadata();
 
   const rawFileName = objectPath.split("/").pop() || "download";
   const fileName = rawFileName.replace(/[^a-zA-Z0-9._-]/g, "_");
+  const disposition = inline ? `inline; filename="${fileName}"` : `attachment; filename="${fileName}"`;
   res.set({
     "Content-Type": (metadata.contentType as string) || "application/octet-stream",
     "Content-Length": String(metadata.size),
     "Cache-Control": "private, max-age=3600",
-    "Content-Disposition": `attachment; filename="${fileName}"`,
+    "Content-Disposition": disposition,
   });
 
   const stream = file.createReadStream();

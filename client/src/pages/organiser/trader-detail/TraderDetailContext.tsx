@@ -80,7 +80,7 @@ export interface TraderDetailContextType {
   openUploadDialog: (docType: string, replacing: boolean) => void;
   handleDocumentUpload: () => Promise<void>;
 
-  getDocumentByType: (docType: string) => ComplianceDocument | null;
+  getDocumentsByType: (docType: string) => ComplianceDocument[];
   stats: { total: number; approved: number; pending: number; rejected: number; missing: number };
 
   noteDialogOpen: boolean;
