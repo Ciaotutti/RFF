@@ -199,8 +199,10 @@ export default function OrganiserTraderDetail() {
       logoUrl: trader.logoUrl || '', primaryTag: trader.primaryTag || '',
       subTagsObj: parsedSubTags, contactName: trader.contactName || '',
       email: trader.email || '', phone: trader.phone || '',
-      contactNames: trader.contactNames || [], emails: trader.emails || [],
-      phones: trader.phones || [], websiteUrl: trader.websiteUrl || '',
+      contactNames: (trader.contactNames && trader.contactNames.length > 0) ? trader.contactNames : [trader.contactName || ''],
+      emails: (trader.emails && trader.emails.length > 0) ? trader.emails : [trader.email || ''],
+      phones: (trader.phones && trader.phones.length > 0) ? trader.phones : [trader.phone || ''],
+      websiteUrl: trader.websiteUrl || '',
       instagram: trader.instagram || '', facebook: trader.facebook || '',
       foodSpecialization: trader.foodSpecialization || '',
       dietaryOptions: trader.dietaryOptions || [], stallSize: trader.stallSize || '',
@@ -215,7 +217,22 @@ export default function OrganiserTraderDetail() {
 
   const saveProfileEdit = async () => {
     if (!trader) return;
-    if (!profileEditForm.businessName?.trim() || !profileEditForm.contactName?.trim() || !profileEditForm.email?.trim()) {
+    const rawNames: string[] = profileEditForm.contactNames || [];
+    const rawEmails: string[] = profileEditForm.emails || [];
+    const rawPhones: string[] = profileEditForm.phones || [];
+    const maxLen = Math.max(rawNames.length, rawEmails.length, rawPhones.length, 1);
+    const validIndices: number[] = [];
+    for (let i = 0; i < maxLen; i++) {
+      if (i === 0 || (rawNames[i] || '').trim()) {
+        validIndices.push(i);
+      }
+    }
+    const contactNames = validIndices.map(i => (rawNames[i] || '').trim());
+    const emails = validIndices.map(i => (rawEmails[i] || '').trim());
+    const phones = validIndices.map(i => (rawPhones[i] || '').trim());
+    const primaryName = contactNames[0] || '';
+    const primaryEmail = emails[0] || '';
+    if (!profileEditForm.businessName?.trim() || !primaryName || !primaryEmail) {
       toast({ title: "Validation Error", description: "Business name, contact name, and email are required.", variant: "destructive" });
       return;
     }
@@ -224,6 +241,12 @@ export default function OrganiserTraderDetail() {
       const { subTagsObj, ...rest } = profileEditForm;
       const payload = {
         ...rest,
+        contactName: primaryName,
+        email: primaryEmail,
+        phone: phones[0] || '',
+        contactNames,
+        emails,
+        phones,
         subTags: Object.keys(subTagsObj || {}).length > 0 ? JSON.stringify(subTagsObj) : null,
         primaryTag: profileEditForm.primaryTag || null,
         logoUrl: profileEditForm.logoUrl?.trim() || null,
