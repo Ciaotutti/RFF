@@ -450,21 +450,21 @@ export default function ProfileSection() {
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {contact.name && (
-                    <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex items-center gap-2">
                       <User className="h-4 w-4 text-muted-foreground shrink-0" />
-                      <span className="text-sm font-medium">{contact.name}</span>
+                      <span className="min-w-0 flex-1 text-sm font-medium truncate">{contact.name}</span>
                     </div>
                   )}
                   {contact.email && (
-                    <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex items-center gap-2">
                       <Mail className="h-4 w-4 text-muted-foreground shrink-0" />
-                      <a href={`mailto:${contact.email}`} className="text-sm font-medium text-primary hover:underline">{contact.email}</a>
+                      <a href={`mailto:${contact.email}`} className="min-w-0 flex-1 text-sm font-medium text-primary hover:underline truncate">{contact.email}</a>
                     </div>
                   )}
                   {contact.phone && (
-                    <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex items-center gap-2">
                       <Phone className="h-4 w-4 text-muted-foreground shrink-0" />
-                      <a href={`tel:${contact.phone}`} className="text-sm font-medium text-primary hover:underline">{contact.phone}</a>
+                      <a href={`tel:${contact.phone}`} className="min-w-0 flex-1 text-sm font-medium text-primary hover:underline truncate">{contact.phone}</a>
                     </div>
                   )}
                 </div>
