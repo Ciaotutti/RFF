@@ -54,8 +54,20 @@ Preferred communication style: Simple, everyday language.
 ### PWA Support
 - **Manifest**: `client/public/manifest.json` — app name, theme color, icons
 - **Service Worker**: `client/public/sw.js` — network-first caching for static assets, push notification handling (push + notificationclick events)
-- **Registration**: Service worker registered in `client/src/main.tsx` on window load
+- **Registration**: Service worker registered in `client/src/main.tsx` on window load; disabled when running inside Capacitor native shell
 - **Meta Tags**: Apple PWA meta tags and theme-color in `client/index.html`
+
+### Capacitor (Native Mobile App)
+- **Config**: `capacitor.config.ts` — app ID `uk.co.realfoodfestival.traders`, web dir `dist/public`
+- **Platforms**: iOS (`ios/`) and Android (`android/`) native project scaffolding
+- **Plugins**: `@capacitor/preferences` (secure token storage), `@capacitor/status-bar`, `@capacitor/splash-screen`
+- **Platform Detection**: `client/src/lib/capacitor.ts` — `isNativePlatform()`, `getPlatform()`, `isIos()`, `isAndroid()`
+- **Token Persistence**: `client/src/lib/capacitorStorage.ts` — saves/restores auth tokens via Capacitor Preferences so users stay logged in between app launches
+- **PWA Banner**: Automatically hidden when running inside Capacitor native shell (`usePwaInstall` hook checks `isNativePlatform()`)
+- **Service Worker**: Disabled inside Capacitor WebView (files served from local filesystem)
+- **Build Workflow**: `npm run build` then `npx cap sync` to sync web assets into native projects; `npx cap open ios` / `npx cap open android` to open in Xcode/Android Studio
+- **Status Bar**: Configured for dark content on `#1a3a2a` background; viewport already uses `viewport-fit=cover` for safe area insets
+- **Splash Screen**: Dark green background (#1a3a2a) with white spinner, full-screen immersive
 
 ### Web Push Notifications
 - **VAPID Keys**: Stored as environment variables (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`)

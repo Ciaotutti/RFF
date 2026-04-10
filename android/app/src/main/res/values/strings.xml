@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">RFF Traders</string>
+    <string name="title_activity_main">RFF Traders</string>
+    <string name="package_name">uk.co.realfoodfestival.traders</string>
+    <string name="custom_url_scheme">uk.co.realfoodfestival.traders</string>
+</resources>

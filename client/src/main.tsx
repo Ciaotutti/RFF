@@ -3,6 +3,9 @@ import "./lib/authToken";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
+import { isNativePlatform } from "./lib/capacitor";
+import { getTokenFromStorage } from "./lib/capacitorStorage";
+import { restoreTokenInMemory } from "./lib/authToken";
 
 if ('serviceWorker' in navigator && import.meta.env.DEV) {
   navigator.serviceWorker.getRegistrations().then((registrations) => {
@@ -16,9 +19,23 @@ window.addEventListener('beforeinstallprompt', (e) => {
   window.__pwaInstallPrompt = e;
 });
 
-createRoot(document.getElementById("root")!).render(<App />);
+async function bootstrap() {
+  if (isNativePlatform()) {
+    try {
+      const storedToken = await getTokenFromStorage();
+      if (storedToken) {
+        restoreTokenInMemory(storedToken);
+      }
+    } catch {
+    }
+  }
 
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  createRoot(document.getElementById("root")!).render(<App />);
+}
+
+bootstrap();
+
+if ('serviceWorker' in navigator && import.meta.env.PROD && !isNativePlatform()) {
   let refreshing = false;
 
   navigator.serviceWorker.addEventListener('controllerchange', () => {

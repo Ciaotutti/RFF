@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { isNativePlatform } from '@/lib/capacitor';
 
 const DISMISSED_KEY = 'pwa-install-dismissed';
 
@@ -22,6 +23,8 @@ export function usePwaInstall() {
   const deferredPrompt = useRef<BeforeInstallPromptEvent | null>(null);
 
   useEffect(() => {
+    if (isNativePlatform()) return;
+
     const nav = window.navigator as NavigatorStandalone;
     const isStandalone =
       window.matchMedia('(display-mode: standalone)').matches ||

@@ -1,3 +1,5 @@
+import { saveTokenToStorage, removeTokenFromStorage } from './capacitorStorage';
+
 let token: string | null = null;
 
 export function getAuthToken(): string | null {
@@ -6,10 +8,16 @@ export function getAuthToken(): string | null {
 
 export function setAuthToken(t: string) {
   token = t;
+  saveTokenToStorage(t).catch(() => {});
 }
 
 export function clearAuthToken() {
   token = null;
+  removeTokenFromStorage().catch(() => {});
+}
+
+export function restoreTokenInMemory(t: string) {
+  token = t;
 }
 
 const originalFetch = window.fetch.bind(window);
