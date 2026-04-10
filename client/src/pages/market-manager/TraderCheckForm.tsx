@@ -26,6 +26,7 @@ import { useParams, useLocation, useSearch } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import type { Trader, TraderCheck, TraderCheckIssue } from "@shared/schema";
+import { ChecklistErrorBoundary } from "@/components/ChecklistErrorBoundary";
 
 interface CheckItem {
   checkId: string;
@@ -261,7 +262,7 @@ function CurrentIssuesSection({
   );
 }
 
-export default function TraderCheckForm() {
+function TraderCheckFormInner() {
   const { marketId, traderId } = useParams<{ marketId: string; traderId: string }>();
   const [, navigate] = useLocation();
   const searchString = useSearch();
@@ -310,13 +311,58 @@ export default function TraderCheckForm() {
     try {
       const raw = localStorage.getItem(draftKey);
       if (!raw) return null;
-      return JSON.parse(raw) as {
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") {
+        localStorage.removeItem(draftKey);
+        return null;
+      }
+      if (!Array.isArray(parsed.checkItems)) {
+        localStorage.removeItem(draftKey);
+        return null;
+      }
+      const validResponses = new Set(["yes", "no", "na", null]);
+      for (const item of parsed.checkItems) {
+        if (!item || typeof item !== "object" || typeof item.checkId !== "string" || typeof item.category !== "string" || typeof item.label !== "string") {
+          localStorage.removeItem(draftKey);
+          return null;
+        }
+        if (!validResponses.has(item.response)) {
+          localStorage.removeItem(draftKey);
+          return null;
+        }
+        if (typeof item.notes !== "string") {
+          localStorage.removeItem(draftKey);
+          return null;
+        }
+      }
+      if (parsed.collapsedCategories !== undefined && (typeof parsed.collapsedCategories !== "object" || parsed.collapsedCategories === null)) {
+        localStorage.removeItem(draftKey);
+        return null;
+      }
+      if (parsed.collapsedCategories) {
+        for (const v of Object.values(parsed.collapsedCategories)) {
+          if (typeof v !== "boolean") {
+            localStorage.removeItem(draftKey);
+            return null;
+          }
+        }
+      }
+      if (parsed.visualCheckConfirmed !== undefined && typeof parsed.visualCheckConfirmed !== "boolean") {
+        localStorage.removeItem(draftKey);
+        return null;
+      }
+      if (parsed.visualCheckNotes !== undefined && typeof parsed.visualCheckNotes !== "string") {
+        localStorage.removeItem(draftKey);
+        return null;
+      }
+      return parsed as {
         checkItems: CheckItem[];
         collapsedCategories: Record<string, boolean>;
         visualCheckConfirmed: boolean;
         visualCheckNotes: string;
       };
     } catch {
+      try { localStorage.removeItem(draftKey); } catch {}
       return null;
     }
   }, [draftKey]);
@@ -381,10 +427,26 @@ export default function TraderCheckForm() {
     },
   });
 
+  const userHasEditedRef = useRef(false);
+  const draftSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   useEffect(() => {
-    if (loaded && !existingCheck) {
-      saveDraft();
+    return () => {
+      if (draftSaveTimerRef.current) clearTimeout(draftSaveTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!loaded) return;
+    if (!userHasEditedRef.current) {
+      userHasEditedRef.current = true;
+      return;
     }
+    if (existingCheck) return;
+    if (draftSaveTimerRef.current) clearTimeout(draftSaveTimerRef.current);
+    draftSaveTimerRef.current = setTimeout(() => {
+      saveDraft();
+    }, 750);
   }, [loaded, existingCheck, checkItems, collapsedCategories, visualCheckConfirmed, visualCheckNotes, saveDraft]);
 
   const { data: issues = [], isLoading: loadingIssues } = useQuery<TraderCheckIssue[]>({
@@ -406,6 +468,7 @@ export default function TraderCheckForm() {
     setTemplateLoaded(false);
     setCollapsedCategories({});
     mergedRef.current = false;
+    userHasEditedRef.current = false;
   }, [traderId, dateParam]);
 
   useEffect(() => {
@@ -497,29 +560,41 @@ export default function TraderCheckForm() {
 
   const saveMutation = useMutation({
     mutationFn: async (status: "draft" | "submitted") => {
-      const body = isVisualCheck
-        ? {
-            checkItems: [],
-            checkType: "visual" as const,
-            visualCheckNotes,
-            checkDate: dateParam,
-            status,
-            submittedBy: "Market Manager",
-          }
-        : {
-            checkItems,
-            checkType: "full" as const,
-            checkDate: dateParam,
-            status,
-            submittedBy: "Market Manager",
-          };
-      const res = await fetch(`/api/markets/${marketId}/trader-checks/${traderId}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      await throwIfFetchFailed(res, "Failed to save");
-      return res.json();
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 15000);
+      try {
+        const body = isVisualCheck
+          ? {
+              checkItems: [],
+              checkType: "visual" as const,
+              visualCheckNotes,
+              checkDate: dateParam,
+              status,
+              submittedBy: "Market Manager",
+            }
+          : {
+              checkItems,
+              checkType: "full" as const,
+              checkDate: dateParam,
+              status,
+              submittedBy: "Market Manager",
+            };
+        const res = await fetch(`/api/markets/${marketId}/trader-checks/${traderId}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+          signal: controller.signal,
+        });
+        await throwIfFetchFailed(res, "Failed to save");
+        return res.json();
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") {
+          throw new Error("Request timed out. Please check your connection and try again.");
+        }
+        throw error;
+      } finally {
+        clearTimeout(timeout);
+      }
     },
     onSuccess: (_, status) => {
       queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/trader-checks`] });
@@ -1313,5 +1388,13 @@ export default function TraderCheckForm() {
         </AlertDialogContent>
       </AlertDialog>
     </MarketManagerLayout>
+  );
+}
+
+export default function TraderCheckForm() {
+  return (
+    <ChecklistErrorBoundary storageType="local" storageKeyPrefix="hs-check-draft-">
+      <TraderCheckFormInner />
+    </ChecklistErrorBoundary>
   );
 }

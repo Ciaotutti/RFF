@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useRef, useEffect } from "react";
 
 type ItemStatus = "yes" | "no" | "unchecked";
 
@@ -18,12 +18,43 @@ function storageKey(marketId: string, date: string, type: ChecklistType): string
   return `checklist_${marketId}_${date}_${type}`;
 }
 
-function readFromStorage<T>(key: string): T | null {
+function isValidItemStatus(v: unknown): v is ItemStatus {
+  return v === "yes" || v === "no" || v === "unchecked";
+}
+
+function isValidChecklistState(data: unknown): data is ChecklistPersistedState {
+  if (!data || typeof data !== "object") return false;
+  const d = data as Record<string, unknown>;
+  if (typeof d.statuses !== "object" || d.statuses === null) return false;
+  if (typeof d.notes !== "object" || d.notes === null) return false;
+  if (typeof d.generalNotes !== "string") return false;
+  for (const v of Object.values(d.statuses as Record<string, unknown>)) {
+    if (!isValidItemStatus(v)) return false;
+  }
+  for (const v of Object.values(d.notes as Record<string, unknown>)) {
+    if (typeof v !== "string") return false;
+  }
+  return true;
+}
+
+function isValidBombCheckState(data: unknown): data is BombCheckPersistedState {
+  if (!data || typeof data !== "object") return false;
+  const d = data as Record<string, unknown>;
+  return typeof d.note === "string";
+}
+
+function readFromStorage<T>(key: string, validator?: (data: unknown) => data is T): T | null {
   try {
     const raw = sessionStorage.getItem(key);
     if (!raw) return null;
-    return JSON.parse(raw) as T;
+    const parsed = JSON.parse(raw);
+    if (validator && !validator(parsed)) {
+      sessionStorage.removeItem(key);
+      return null;
+    }
+    return parsed as T;
   } catch {
+    try { sessionStorage.removeItem(key); } catch {}
     return null;
   }
 }
@@ -46,10 +77,22 @@ export function useChecklistPersistence(marketId: string | undefined, date: stri
   const getPersistedChecklist = useCallback(
     (type: "opening" | "closing"): ChecklistPersistedState | null => {
       if (!marketId || !date) return null;
-      return readFromStorage<ChecklistPersistedState>(storageKey(marketId, date, type));
+      return readFromStorage<ChecklistPersistedState>(
+        storageKey(marketId, date, type),
+        isValidChecklistState
+      );
     },
     [marketId, date]
   );
+
+  const debounceTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+
+  useEffect(() => {
+    const timers = debounceTimers.current;
+    return () => {
+      for (const t of Object.values(timers)) clearTimeout(t);
+    };
+  }, []);
 
   const persistChecklist = useCallback(
     (
@@ -59,11 +102,17 @@ export function useChecklistPersistence(marketId: string | undefined, date: stri
       generalNotes: string
     ) => {
       if (!marketId || !date) return;
-      writeToStorage<ChecklistPersistedState>(storageKey(marketId, date, type), {
-        statuses,
-        notes,
-        generalNotes,
-      });
+      const timerKey = `checklist_${type}`;
+      if (debounceTimers.current[timerKey]) {
+        clearTimeout(debounceTimers.current[timerKey]);
+      }
+      debounceTimers.current[timerKey] = setTimeout(() => {
+        writeToStorage<ChecklistPersistedState>(storageKey(marketId, date, type), {
+          statuses,
+          notes,
+          generalNotes,
+        });
+      }, 750);
     },
     [marketId, date]
   );
@@ -71,6 +120,10 @@ export function useChecklistPersistence(marketId: string | undefined, date: stri
   const clearPersistedChecklist = useCallback(
     (type: "opening" | "closing") => {
       if (!marketId || !date) return;
+      const timerKey = `checklist_${type}`;
+      if (debounceTimers.current[timerKey]) {
+        clearTimeout(debounceTimers.current[timerKey]);
+      }
       removeFromStorage(storageKey(marketId, date, type));
     },
     [marketId, date]
@@ -78,24 +131,37 @@ export function useChecklistPersistence(marketId: string | undefined, date: stri
 
   const getPersistedBombCheckNote = useCallback((): string | null => {
     if (!marketId || !date) return null;
-    const data = readFromStorage<BombCheckPersistedState>(storageKey(marketId, date, "bombcheck"));
+    const data = readFromStorage<BombCheckPersistedState>(
+      storageKey(marketId, date, "bombcheck"),
+      isValidBombCheckState
+    );
     return data?.note ?? null;
   }, [marketId, date]);
 
   const persistBombCheckNote = useCallback(
     (note: string) => {
       if (!marketId || !date) return;
-      if (note.trim()) {
-        writeToStorage<BombCheckPersistedState>(storageKey(marketId, date, "bombcheck"), { note });
-      } else {
-        removeFromStorage(storageKey(marketId, date, "bombcheck"));
+      const timerKey = "bombcheck";
+      if (debounceTimers.current[timerKey]) {
+        clearTimeout(debounceTimers.current[timerKey]);
       }
+      debounceTimers.current[timerKey] = setTimeout(() => {
+        if (note.trim()) {
+          writeToStorage<BombCheckPersistedState>(storageKey(marketId, date, "bombcheck"), { note });
+        } else {
+          removeFromStorage(storageKey(marketId, date, "bombcheck"));
+        }
+      }, 750);
     },
     [marketId, date]
   );
 
   const clearPersistedBombCheckNote = useCallback(() => {
     if (!marketId || !date) return;
+    const timerKey = "bombcheck";
+    if (debounceTimers.current[timerKey]) {
+      clearTimeout(debounceTimers.current[timerKey]);
+    }
     removeFromStorage(storageKey(marketId, date, "bombcheck"));
   }, [marketId, date]);
 

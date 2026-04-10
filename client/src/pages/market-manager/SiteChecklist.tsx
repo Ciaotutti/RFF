@@ -40,6 +40,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { useChecklistPersistence } from "@/hooks/usePersistedChecklistState";
+import { ChecklistErrorBoundary } from "@/components/ChecklistErrorBoundary";
 import type { Market, MarketChecklist, BombCheck } from "@shared/schema";
 import {
   DEFAULT_OPENING_TEMPLATE,
@@ -449,7 +450,7 @@ function ChecklistSection({
   );
 }
 
-export default function SiteChecklist() {
+function SiteChecklistInner() {
   const { marketId } = useParams<{ marketId: string }>();
   const { toast } = useToast();
   const { user } = useAuth();
@@ -485,6 +486,7 @@ export default function SiteChecklist() {
   const [isSavingClosing, setIsSavingClosing] = useState(false);
   const [loading, setLoading] = useState(true);
   const isHydratingDayDataRef = useRef(true);
+  const hydrationCycleRef = useRef(0);
 
   const {
     getPersistedChecklist,
@@ -548,17 +550,23 @@ export default function SiteChecklist() {
     if (!marketId || !selectedDay || !market) return;
 
     isHydratingDayDataRef.current = true;
+    const cycleId = ++hydrationCycleRef.current;
+    const controller = new AbortController();
+    const signal = controller.signal;
+    let didTimeout = false;
+    const timeoutId = setTimeout(() => { didTimeout = true; controller.abort(); }, 15000);
+
     const loadDayData = async () => {
       try {
         const marketCategoryId = market?.categoryId || undefined;
 
         const [checklistsRes, summaryRes, templateRes] = await Promise.all([
-          fetch(`/api/markets/${marketId}/checklists?date=${selectedDay}`),
-          fetch(`/api/markets/${marketId}/checklist-summary?date=${selectedDay}`),
-          fetch(`/api/site-checks-template`),
+          fetch(`/api/markets/${marketId}/checklists?date=${selectedDay}`, { signal }),
+          fetch(`/api/markets/${marketId}/checklist-summary?date=${selectedDay}`, { signal }),
+          fetch(`/api/site-checks-template`, { signal }),
         ]);
 
-        const bombChecksRes = await fetch(`/api/markets/${marketId}/bomb-checks?date=${selectedDay}`);
+        const bombChecksRes = await fetch(`/api/markets/${marketId}/bomb-checks?date=${selectedDay}`, { signal });
 
         if (templateRes.ok) {
           const tmpl = await templateRes.json();
@@ -571,7 +579,7 @@ export default function SiteChecklist() {
           }
 
           if (marketCategoryId) {
-            const catTemplateRes = await fetch(`/api/site-checks-template?categoryId=${marketCategoryId}`);
+            const catTemplateRes = await fetch(`/api/site-checks-template?categoryId=${marketCategoryId}`, { signal });
             if (catTemplateRes.ok) {
               const catTmpl = await catTemplateRes.json();
               if (catTmpl.openingTemplate) {
@@ -665,14 +673,41 @@ export default function SiteChecklist() {
           setBombCheckNote(persistedBombNote);
         }
       } catch (error) {
-        console.error("Error loading day data:", error);
+        if (error instanceof DOMException && error.name === "AbortError") {
+          if (didTimeout) {
+            toast({
+              title: "Request timed out",
+              description: "Loading checklist data took too long. Please check your connection and try again.",
+              variant: "destructive",
+            });
+          }
+        } else {
+          console.error("Error loading day data:", error);
+          toast({
+            title: "Error loading data",
+            description: "Failed to load checklist data. Please try refreshing the page.",
+            variant: "destructive",
+          });
+        }
       } finally {
-        isHydratingDayDataRef.current = false;
+        clearTimeout(timeoutId);
       }
     };
 
-    loadDayData();
-  }, [marketId, selectedDay, market, getPersistedChecklist, getPersistedBombCheckNote, clearPersistedChecklist]);
+    loadDayData().finally(() => {
+      if (hydrationCycleRef.current !== cycleId) return;
+      requestAnimationFrame(() => {
+        if (hydrationCycleRef.current === cycleId) {
+          isHydratingDayDataRef.current = false;
+        }
+      });
+    });
+
+    return () => {
+      controller.abort();
+      clearTimeout(timeoutId);
+    };
+  }, [marketId, selectedDay, market, getPersistedChecklist, getPersistedBombCheckNote, clearPersistedChecklist, toast]);
 
   useEffect(() => {
     if (!marketId || !selectedDay || loading || isHydratingDayDataRef.current || openingSubmitted) return;
@@ -711,6 +746,9 @@ export default function SiteChecklist() {
     const setIsSaving = type === "opening" ? setIsSavingOpening : setIsSavingClosing;
     setIsSaving(true);
 
+    const saveController = new AbortController();
+    const saveTimeout = setTimeout(() => saveController.abort(), 15000);
+
     const checkedItems = Object.entries(statuses)
       .filter(([, s]) => s === "yes")
       .map(([id]) => id);
@@ -741,12 +779,14 @@ export default function SiteChecklist() {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
+          signal: saveController.signal,
         });
       } else {
         res = await fetch(`/api/markets/${marketId}/checklists`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
+          signal: saveController.signal,
         });
       }
 
@@ -772,14 +812,23 @@ export default function SiteChecklist() {
       const saved = await res.json();
       return saved;
     } catch (error: unknown) {
-      console.error("Error saving checklist:", error);
-      toast({
-        title: "Error",
-        description: error instanceof Error ? error.message : "Failed to save checklist. Please try again.",
-        variant: "destructive",
-      });
+      if (error instanceof DOMException && error.name === "AbortError") {
+        toast({
+          title: "Request timed out",
+          description: "Saving took too long. Please check your connection and try again.",
+          variant: "destructive",
+        });
+      } else {
+        console.error("Error saving checklist:", error);
+        toast({
+          title: "Error",
+          description: error instanceof Error ? error.message : "Failed to save checklist. Please try again.",
+          variant: "destructive",
+        });
+      }
       return null;
     } finally {
+      clearTimeout(saveTimeout);
       setIsSaving(false);
     }
   }, [marketId, selectedDay, user, toast]);
@@ -1165,5 +1214,13 @@ export default function SiteChecklist() {
         />
       </div>
     </MarketManagerLayout>
+  );
+}
+
+export default function SiteChecklist() {
+  return (
+    <ChecklistErrorBoundary storageType="session" storageKeyPrefix="checklist_">
+      <SiteChecklistInner />
+    </ChecklistErrorBoundary>
   );
 }
