@@ -4,3 +4,13 @@ dist
 server/public
 vite.config.ts.*
 *.tar.gz
+
+# Capacitor native build artifacts
+ios/App/Pods
+ios/App/App/public
+ios/App/output
+android/app/src/main/assets/public
+android/.gradle
+android/app/build
+android/build
+android/local.properties
