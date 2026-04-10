@@ -185,7 +185,7 @@ const MarketCard = ({ market }: { market: MarketWithCategory }) => {
             <div className="flex flex-wrap gap-2">
               {market.categoryDetails?.marketManualUrl && (
                 <a
-                  href={market.categoryDetails.marketManualUrl}
+                  href={`${market.categoryDetails.marketManualUrl}?view=true`}
                   target="_blank"
                   rel="noopener noreferrer"
                   data-testid={`link-schedule-manual-${market.id}`}
@@ -198,7 +198,7 @@ const MarketCard = ({ market }: { market: MarketWithCategory }) => {
               )}
               {market.categoryDetails?.codeOfConductUrl && (
                 <a
-                  href={market.categoryDetails.codeOfConductUrl}
+                  href={`${market.categoryDetails.codeOfConductUrl}?view=true`}
                   target="_blank"
                   rel="noopener noreferrer"
                   data-testid={`link-schedule-conduct-${market.id}`}

@@ -317,7 +317,7 @@ export default function MarketDetails() {
               <div className="grid gap-3 sm:grid-cols-2">
                 {market.categoryDetails?.marketManualUrl && (
                   <a
-                    href={safeUrl(market.categoryDetails.marketManualUrl) || '#'}
+                    href={`${safeUrl(market.categoryDetails.marketManualUrl) || '#'}?view=true`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center gap-3 p-4 rounded-lg border bg-muted/30 hover:bg-muted/60 transition-colors group"
@@ -337,7 +337,7 @@ export default function MarketDetails() {
                 )}
                 {market.categoryDetails?.codeOfConductUrl && (
                   <a
-                    href={safeUrl(market.categoryDetails.codeOfConductUrl) || '#'}
+                    href={`${safeUrl(market.categoryDetails.codeOfConductUrl) || '#'}?view=true`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center gap-3 p-4 rounded-lg border bg-muted/30 hover:bg-muted/60 transition-colors group"
