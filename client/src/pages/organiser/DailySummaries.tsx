@@ -22,6 +22,7 @@ interface DailySummaryWithMarket {
   tradersNoShow: number;
   openingChecklistComplete: boolean;
   closingChecklistComplete: boolean;
+  packdownChecklistComplete: boolean;
   openingTime: string | null;
   closingTime: string | null;
   incidentCount: number;
@@ -96,6 +97,7 @@ function ExpandedSummaryView({ summary, fullData, isLoadingData }: { summary: Da
   const checklists = fullData?.checklists || [];
   const openingChecklist = checklists.find(c => c.type === "opening");
   const closingChecklist = checklists.find(c => c.type === "closing");
+  const packdownChecklist = checklists.find(c => c.type === "packdown");
 
   return (
     <div className="mt-4 ml-7 space-y-6 pb-2">
@@ -148,7 +150,7 @@ function ExpandedSummaryView({ summary, fullData, isLoadingData }: { summary: Da
           <CheckCircle2 className="h-3.5 w-3.5" />
           Checklists
         </h4>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
           <div className="rounded-lg border p-3">
             <div className="flex items-center gap-2 mb-2">
               {summary.openingChecklistComplete ? (
@@ -193,6 +195,33 @@ function ExpandedSummaryView({ summary, fullData, isLoadingData }: { summary: Da
             )}
             {closingChecklist && (() => {
               const items = safeParse(closingChecklist.items);
+              return items.length > 0 ? (
+                <ul className="space-y-1">
+                  {items.map((item: any, i: number) => (
+                    <li key={i} className="flex items-center gap-1.5 text-xs">
+                      {(typeof item === "object" && item.completed) ? (
+                        <CheckCircle2 className="h-3 w-3 text-green-500 shrink-0" />
+                      ) : (
+                        <XCircle className="h-3 w-3 text-red-400 shrink-0" />
+                      )}
+                      <span>{typeof item === "object" ? item.label || item.text || item.name : item}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null;
+            })()}
+          </div>
+          <div className="rounded-lg border p-3">
+            <div className="flex items-center gap-2 mb-2">
+              {summary.packdownChecklistComplete ? (
+                <CheckCircle2 className="h-4 w-4 text-green-600" />
+              ) : (
+                <XCircle className="h-4 w-4 text-red-500" />
+              )}
+              <span className="text-sm font-medium">Pack Down Checks</span>
+            </div>
+            {packdownChecklist && (() => {
+              const items = safeParse(packdownChecklist.items);
               return items.length > 0 ? (
                 <ul className="space-y-1">
                   {items.map((item: any, i: number) => (
@@ -847,8 +876,10 @@ async function downloadFullSummaryPDF(summary: DailySummaryWithMarket, fullData?
   addSectionHeader("Checklists");
   const openIcon = summary.openingChecklistComplete ? "PASS" : "FAIL";
   const closeIcon = summary.closingChecklistComplete ? "PASS" : "FAIL";
+  const packdownIcon = summary.packdownChecklistComplete ? "PASS" : "FAIL";
   const openColor = summary.openingChecklistComplete ? GREEN : { r: 180, g: 50, b: 40 };
   const closeColor = summary.closingChecklistComplete ? GREEN : { r: 180, g: 50, b: 40 };
+  const packdownColor = summary.packdownChecklistComplete ? GREEN : { r: 180, g: 50, b: 40 };
 
   doc.setFontSize(9);
   doc.setFont("helvetica", "bold");
@@ -865,6 +896,14 @@ async function downloadFullSummaryPDF(summary: DailySummaryWithMarket, fullData?
   doc.setFont("helvetica", "normal");
   doc.setTextColor(CHARCOAL.r, CHARCOAL.g, CHARCOAL.b);
   doc.text(`  Closing Checks${summary.closingTime ? ` — ${summary.closingTime}` : ""}`, margin + 16, y);
+  y += lineHeight;
+
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(packdownColor.r, packdownColor.g, packdownColor.b);
+  doc.text(`[${packdownIcon}]`, margin + 2, y);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(CHARCOAL.r, CHARCOAL.g, CHARCOAL.b);
+  doc.text(`  Pack Down Checks`, margin + 16, y);
   y += lineHeight;
 
   if (summary.bombCheckCount > 0) {

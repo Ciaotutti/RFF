@@ -943,7 +943,7 @@ export type MarketPhoto = typeof marketPhotos.$inferSelect;
 export const marketChecklists = pgTable("market_checklists", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   marketId: varchar("market_id").notNull().references(() => markets.id, { onDelete: "cascade" }),
-  type: text("type").notNull(), // 'opening' | 'closing'
+  type: text("type").notNull(), // 'opening' | 'closing' | 'packdown'
   checkDate: text("checklist_date"), // YYYY-MM-DD — nullable for legacy rows
   items: text("items").notNull().default("[]"), // JSON array of checklist items with status
   completedAt: timestamp("completed_at"),
@@ -980,6 +980,7 @@ export const dailySummaries = pgTable("daily_summaries", {
   // Operations
   openingChecklistComplete: boolean("opening_checklist_complete").notNull().default(false),
   closingChecklistComplete: boolean("closing_checklist_complete").notNull().default(false),
+  packdownChecklistComplete: boolean("packdown_checklist_complete").notNull().default(false),
   openingTime: text("opening_time"),
   closingTime: text("closing_time"),
   
@@ -1796,6 +1797,7 @@ export const siteChecksTemplate = pgTable("site_checks_template", {
   categoryId: varchar("category_id").references(() => marketCategories.id, { onDelete: "cascade" }),
   openingTemplate: jsonb("opening_template").notNull().$type<{ category: string; items: { id: string; label: string; requiresNote?: boolean }[] }[]>(),
   closingTemplate: jsonb("closing_template").notNull().$type<{ category: string; items: { id: string; label: string; requiresNote?: boolean }[] }[]>(),
+  packdownTemplate: jsonb("packdown_template").$type<{ category: string; items: { id: string; label: string; requiresNote?: boolean }[] }[]>(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
   updatedBy: text("updated_by"),
 }, (table) => [

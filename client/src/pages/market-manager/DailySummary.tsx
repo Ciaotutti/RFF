@@ -198,6 +198,7 @@ export default function DailySummaryPage() {
 
     const openingChecklist = summaryData.checklists?.find(c => c.type === "opening");
     const closingChecklist = summaryData.checklists?.find(c => c.type === "closing");
+    const packdownChecklist = summaryData.checklists?.find(c => c.type === "packdown");
 
     const summaryPayload = {
       marketId,
@@ -207,6 +208,7 @@ export default function DailySummaryPage() {
       tradersNoShow,
       openingChecklistComplete: !!openingChecklist?.completedAt,
       closingChecklistComplete: !!closingChecklist?.completedAt,
+      packdownChecklistComplete: !!packdownChecklist?.completedAt,
       openingTime: openingChecklist?.completedAt ? new Date(openingChecklist.completedAt).toLocaleTimeString("en-GB") : null,
       closingTime: closingChecklist?.completedAt ? new Date(closingChecklist.completedAt).toLocaleTimeString("en-GB") : null,
       incidentCount: summaryData.incidents?.length || 0,

@@ -22,6 +22,7 @@ const templateCategorySchema = z.object({
 const updateBodySchema = z.object({
   openingTemplate: z.array(templateCategorySchema),
   closingTemplate: z.array(templateCategorySchema),
+  packdownTemplate: z.array(templateCategorySchema).optional().nullable(),
   updatedBy: z.string().max(200).optional(),
 });
 
@@ -31,7 +32,7 @@ export function registerSiteChecksTemplateRoutes(app: Express): void {
       const categoryId = typeof req.query.categoryId === "string" ? req.query.categoryId : undefined;
       const row = await storage.getSiteChecksTemplate(categoryId);
       if (!row) {
-        return res.json({ openingTemplate: null, closingTemplate: null });
+        return res.json({ openingTemplate: null, closingTemplate: null, packdownTemplate: null });
       }
       res.json(row);
     } catch (error) {
@@ -46,9 +47,9 @@ export function registerSiteChecksTemplateRoutes(app: Express): void {
       if (!parsed.success) {
         return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
       }
-      const { openingTemplate, closingTemplate, updatedBy } = parsed.data;
+      const { openingTemplate, closingTemplate, packdownTemplate, updatedBy } = parsed.data;
       const categoryId = typeof req.query.categoryId === "string" ? req.query.categoryId : undefined;
-      const result = await storage.upsertSiteChecksTemplate(openingTemplate, closingTemplate, updatedBy, categoryId);
+      const result = await storage.upsertSiteChecksTemplate(openingTemplate, closingTemplate, updatedBy, categoryId, packdownTemplate);
       res.json(result);
     } catch (error) {
       console.error("Error saving site checks template:", error);

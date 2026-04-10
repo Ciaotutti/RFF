@@ -45,6 +45,7 @@ import type { Market, MarketChecklist, BombCheck } from "@shared/schema";
 import {
   DEFAULT_OPENING_TEMPLATE,
   DEFAULT_CLOSING_TEMPLATE,
+  DEFAULT_PACKDOWN_TEMPLATE,
 } from "@shared/site-checks-defaults";
 import { format, parseISO, eachDayOfInterval, isSameDay } from "date-fns";
 
@@ -72,6 +73,11 @@ const CATEGORY_ICONS: Record<string, React.ElementType> = {
   "Trader Departure": Users,
   "Equipment & Safety": Wrench,
   "Handover & Sign Out": LogOut,
+  "Permits & Access": Lock,
+  "Equipment & Pack Down": Wrench,
+  "Site Clearance": Eye,
+  "Site Specific – King's Cross": HardHat,
+  General: ClipboardList,
 };
 
 function templateToCheckItems(
@@ -403,13 +409,15 @@ function ChecklistSection({
             <Card className="border shadow-sm">
               <CardHeader>
                 <CardTitle className="text-lg font-semibold">
-                  {title === "Opening Checks" ? "Additional Notes" : "End of Day Notes"}
+                  {title === "Opening Checks" ? "Additional Notes" : title === "Pack Down Checks" ? "Pack Down Notes" : "End of Day Notes"}
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 <Textarea
                   placeholder={title === "Opening Checks" 
                     ? "Any additional observations or notes for today's opening..." 
+                    : title === "Pack Down Checks"
+                    ? "Any notes about the pack down, equipment issues, or items left behind..."
                     : "Any additional observations, issues to follow up, or notes for tomorrow..."}
                   value={generalNotes}
                   onChange={(e) => onGeneralNotesChange(e.target.value)}
@@ -470,8 +478,15 @@ function SiteChecklistInner() {
   const [closingChecklistId, setClosingChecklistId] = useState<string | null>(null);
   const [closingSubmitted, setClosingSubmitted] = useState(false);
 
+  const [packdownStatuses, setPackdownStatuses] = useState<Record<string, ItemStatus>>({});
+  const [packdownNotes, setPackdownNotes] = useState<Record<string, string>>({});
+  const [packdownGeneralNotes, setPackdownGeneralNotes] = useState("");
+  const [packdownChecklistId, setPackdownChecklistId] = useState<string | null>(null);
+  const [packdownSubmitted, setPackdownSubmitted] = useState(false);
+
   const [openingCheckItems, setOpeningCheckItems] = useState<CheckItem[]>(() => templateToCheckItems(DEFAULT_OPENING_TEMPLATE));
   const [closingCheckItems, setClosingCheckItems] = useState<CheckItem[]>(() => templateToCheckItems(DEFAULT_CLOSING_TEMPLATE));
+  const [packdownCheckItems, setPackdownCheckItems] = useState<CheckItem[]>(() => templateToCheckItems(DEFAULT_PACKDOWN_TEMPLATE));
 
   const [bombChecksList, setBombChecksList] = useState<BombCheck[]>([]);
   const [bombCheckNote, setBombCheckNote] = useState("");
@@ -484,6 +499,7 @@ function SiteChecklistInner() {
   });
   const [isSavingOpening, setIsSavingOpening] = useState(false);
   const [isSavingClosing, setIsSavingClosing] = useState(false);
+  const [isSavingPackdown, setIsSavingPackdown] = useState(false);
   const [loading, setLoading] = useState(true);
   const isHydratingDayDataRef = useRef(true);
   const hydrationCycleRef = useRef(0);
@@ -577,6 +593,9 @@ function SiteChecklistInner() {
           if (tmpl.closingTemplate) {
             setClosingCheckItems(templateToCheckItems(tmpl.closingTemplate));
           }
+          if (tmpl.packdownTemplate) {
+            setPackdownCheckItems(templateToCheckItems(tmpl.packdownTemplate));
+          }
 
           if (marketCategoryId) {
             const catTemplateRes = await fetch(`/api/site-checks-template?categoryId=${marketCategoryId}`, { signal });
@@ -587,6 +606,9 @@ function SiteChecklistInner() {
               }
               if (catTmpl.closingTemplate) {
                 setClosingCheckItems(templateToCheckItems(catTmpl.closingTemplate));
+              }
+              if (catTmpl.packdownTemplate) {
+                setPackdownCheckItems(templateToCheckItems(catTmpl.packdownTemplate));
               }
             }
           }
@@ -612,10 +634,16 @@ function SiteChecklistInner() {
         setClosingStatuses({});
         setClosingNotes({});
         setClosingGeneralNotes("");
+        setPackdownChecklistId(null);
+        setPackdownSubmitted(false);
+        setPackdownStatuses({});
+        setPackdownNotes({});
+        setPackdownGeneralNotes("");
         setBombCheckNote("");
 
         let hasServerOpening = false;
         let hasServerClosing = false;
+        let hasServerPackdown = false;
 
         if (checklistsRes.ok) {
           const checklists: MarketChecklist[] = await checklistsRes.json();
@@ -643,6 +671,18 @@ function SiteChecklistInner() {
             setClosingGeneralNotes(saved.generalNotes);
             clearPersistedChecklist("closing");
           }
+
+          const packdown = checklists.find(c => c.type === "packdown");
+          if (packdown) {
+            hasServerPackdown = true;
+            setPackdownChecklistId(packdown.id);
+            setPackdownSubmitted(!!packdown.completedAt);
+            const saved = parseChecklistItems(packdown.items);
+            setPackdownStatuses(saved.itemStatuses);
+            setPackdownNotes(saved.notes);
+            setPackdownGeneralNotes(saved.generalNotes);
+            clearPersistedChecklist("packdown");
+          }
         }
 
         if (!hasServerOpening) {
@@ -660,6 +700,15 @@ function SiteChecklistInner() {
             setClosingStatuses(persisted.statuses);
             setClosingNotes(persisted.notes);
             setClosingGeneralNotes(persisted.generalNotes);
+          }
+        }
+
+        if (!hasServerPackdown) {
+          const persisted = getPersistedChecklist("packdown");
+          if (persisted) {
+            setPackdownStatuses(persisted.statuses);
+            setPackdownNotes(persisted.notes);
+            setPackdownGeneralNotes(persisted.generalNotes);
           }
         }
 
@@ -730,12 +779,22 @@ function SiteChecklistInner() {
   }, [closingStatuses, closingNotes, closingGeneralNotes, marketId, selectedDay, loading, closingSubmitted, persistChecklist, clearPersistedChecklist]);
 
   useEffect(() => {
+    if (!marketId || !selectedDay || loading || isHydratingDayDataRef.current || packdownSubmitted) return;
+    const hasData = Object.keys(packdownStatuses).length > 0 || Object.keys(packdownNotes).length > 0 || packdownGeneralNotes.trim().length > 0;
+    if (hasData) {
+      persistChecklist("packdown", packdownStatuses, packdownNotes, packdownGeneralNotes);
+    } else {
+      clearPersistedChecklist("packdown");
+    }
+  }, [packdownStatuses, packdownNotes, packdownGeneralNotes, marketId, selectedDay, loading, packdownSubmitted, persistChecklist, clearPersistedChecklist]);
+
+  useEffect(() => {
     if (!marketId || !selectedDay || loading || isHydratingDayDataRef.current) return;
     persistBombCheckNote(bombCheckNote);
   }, [bombCheckNote, marketId, selectedDay, loading, persistBombCheckNote]);
 
   const saveChecklist = useCallback(async (
-    type: "opening" | "closing",
+    type: "opening" | "closing" | "packdown",
     existingId: string | null,
     statuses: Record<string, ItemStatus>,
     notes: Record<string, string>,
@@ -743,7 +802,7 @@ function SiteChecklistInner() {
     submit: boolean,
   ) => {
     if (!marketId) return null;
-    const setIsSaving = type === "opening" ? setIsSavingOpening : setIsSavingClosing;
+    const setIsSaving = type === "opening" ? setIsSavingOpening : type === "closing" ? setIsSavingClosing : setIsSavingPackdown;
     setIsSaving(true);
 
     const saveController = new AbortController();
@@ -907,6 +966,43 @@ function SiteChecklistInner() {
     }
   };
 
+  const handlePackdownToggle = (id: string, status: ItemStatus) => {
+    if (packdownSubmitted) return;
+    setPackdownStatuses(prev => {
+      const next = { ...prev };
+      if (status === "unchecked") {
+        delete next[id];
+      } else {
+        next[id] = status;
+      }
+      return next;
+    });
+  };
+
+  const handlePackdownSaveDraft = async () => {
+    const saved = await saveChecklist("packdown", packdownChecklistId, packdownStatuses, packdownNotes, packdownGeneralNotes, false);
+    if (saved) {
+      setPackdownChecklistId(saved.id);
+      toast({
+        title: "Draft Saved",
+        description: "Pack down checks progress has been saved.",
+      });
+    }
+  };
+
+  const handlePackdownSubmit = async () => {
+    const saved = await saveChecklist("packdown", packdownChecklistId, packdownStatuses, packdownNotes, packdownGeneralNotes, true);
+    if (saved) {
+      setPackdownChecklistId(saved.id);
+      setPackdownSubmitted(true);
+      clearPersistedChecklist("packdown");
+      toast({
+        title: "Pack Down Checks Submitted",
+        description: `Pack down completed at ${new Date().toLocaleTimeString("en-GB")}`,
+      });
+    }
+  };
+
   const generateHourlySlots = (): string[] => {
     if (!market) return [];
     const parseTime = (t: string) => {
@@ -1005,7 +1101,7 @@ function SiteChecklistInner() {
           <h1 className="text-3xl font-bold text-slate-900 tracking-tight" data-testid="text-page-title">
             Site Checklist
           </h1>
-          <p className="text-slate-500 mt-1">Opening and closing checklists for {isMultiDay ? "each market day" : "today's market"}</p>
+          <p className="text-slate-500 mt-1">Opening, closing and pack down checklists for {isMultiDay ? "each market day" : "today's market"}</p>
         </div>
 
         {isMultiDay && (
@@ -1211,6 +1307,35 @@ function SiteChecklistInner() {
           }}
           summaryContent={closingSummary}
           icon={Moon}
+        />
+
+        <ChecklistSection
+          title="Pack Down Checks"
+          description="Complete pack down tasks for site takedown"
+          checkItems={packdownCheckItems}
+          itemStatuses={packdownStatuses}
+          onToggle={handlePackdownToggle}
+          notes={packdownNotes}
+          onNoteChange={(id, note) => setPackdownNotes({ ...packdownNotes, [id]: note })}
+          generalNotes={packdownGeneralNotes}
+          onGeneralNotesChange={setPackdownGeneralNotes}
+          onSaveDraft={handlePackdownSaveDraft}
+          onSubmit={handlePackdownSubmit}
+          submitLabel="Submit Pack Down"
+          isSubmitted={packdownSubmitted}
+          isSaving={isSavingPackdown}
+          isReadOnly={!isCurrentDay}
+          colorScheme={{
+            gradient: "bg-gradient-to-r from-orange-500 to-amber-600",
+            hoverGradient: "hover:from-orange-600 hover:to-amber-700",
+            checkedBorder: "border-orange-200",
+            checkedBg: "bg-orange-50",
+            checkedText: "text-orange-700",
+            checkedIcon: "text-orange-500",
+            progressTextColor: "text-orange-100",
+            progressSubColor: "text-orange-100",
+          }}
+          icon={Package}
         />
       </div>
     </MarketManagerLayout>

@@ -12,7 +12,7 @@ interface BombCheckPersistedState {
   note: string;
 }
 
-type ChecklistType = "opening" | "closing" | "bombcheck";
+type ChecklistType = "opening" | "closing" | "packdown" | "bombcheck";
 
 function storageKey(marketId: string, date: string, type: ChecklistType): string {
   return `checklist_${marketId}_${date}_${type}`;
@@ -75,7 +75,7 @@ function removeFromStorage(key: string): void {
 
 export function useChecklistPersistence(marketId: string | undefined, date: string) {
   const getPersistedChecklist = useCallback(
-    (type: "opening" | "closing"): ChecklistPersistedState | null => {
+    (type: "opening" | "closing" | "packdown"): ChecklistPersistedState | null => {
       if (!marketId || !date) return null;
       return readFromStorage<ChecklistPersistedState>(
         storageKey(marketId, date, type),
@@ -96,7 +96,7 @@ export function useChecklistPersistence(marketId: string | undefined, date: stri
 
   const persistChecklist = useCallback(
     (
-      type: "opening" | "closing",
+      type: "opening" | "closing" | "packdown",
       statuses: Record<string, ItemStatus>,
       notes: Record<string, string>,
       generalNotes: string
@@ -118,7 +118,7 @@ export function useChecklistPersistence(marketId: string | undefined, date: stri
   );
 
   const clearPersistedChecklist = useCallback(
-    (type: "opening" | "closing") => {
+    (type: "opening" | "closing" | "packdown") => {
       if (!marketId || !date) return;
       const timerKey = `checklist_${type}`;
       if (debounceTimers.current[timerKey]) {

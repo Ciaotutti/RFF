@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Sun,
   Moon,
+  Package,
   Plus,
   Trash2,
   GripVertical,
@@ -27,6 +28,7 @@ import { cn } from "@/lib/utils";
 import {
   DEFAULT_OPENING_TEMPLATE,
   DEFAULT_CLOSING_TEMPLATE,
+  DEFAULT_PACKDOWN_TEMPLATE,
   type SiteCheckTemplateCategory,
 } from "@shared/site-checks-defaults";
 import type { MarketCategory } from "@shared/schema";
@@ -453,10 +455,12 @@ export default function Checklists() {
   const [hsTemplate, setHsTemplate] = useState<HsChecklistCategory[] | null>(null);
   const [openingTemplate, setOpeningTemplate] = useState<SiteCheckTemplateCategory[] | null>(null);
   const [closingTemplate, setClosingTemplate] = useState<SiteCheckTemplateCategory[] | null>(null);
+  const [packdownTemplate, setPackdownTemplate] = useState<SiteCheckTemplateCategory[] | null>(null);
   const [hasChanges, setHasChanges] = useState(false);
   const [hsOpen, setHsOpen] = useState(false);
   const [openingOpen, setOpeningOpen] = useState(false);
   const [closingOpen, setClosingOpen] = useState(false);
+  const [packdownOpen, setPackdownOpen] = useState(false);
 
   const categoryParam = selectedCategoryId === "default" ? undefined : selectedCategoryId;
   const categoryQs = categoryParam ? `?categoryId=${categoryParam}` : "";
@@ -482,6 +486,7 @@ export default function Checklists() {
   const { isLoading: loadingSite, data: siteData } = useQuery<{
     openingTemplate: SiteCheckTemplateCategory[] | null;
     closingTemplate: SiteCheckTemplateCategory[] | null;
+    packdownTemplate: SiteCheckTemplateCategory[] | null;
   }>({
     queryKey: ["/api/site-checks-template", categoryParam],
     queryFn: async () => {
@@ -495,6 +500,7 @@ export default function Checklists() {
     setHsTemplate(null);
     setOpeningTemplate(null);
     setClosingTemplate(null);
+    setPackdownTemplate(null);
     setHasChanges(false);
   }, [selectedCategoryId]);
 
@@ -508,6 +514,7 @@ export default function Checklists() {
     if (siteData !== undefined && openingTemplate === null) {
       setOpeningTemplate(siteData.openingTemplate ?? DEFAULT_OPENING_TEMPLATE);
       setClosingTemplate(siteData.closingTemplate ?? DEFAULT_CLOSING_TEMPLATE);
+      setPackdownTemplate(siteData.packdownTemplate ?? DEFAULT_PACKDOWN_TEMPLATE);
     }
   }, [siteData]);
 
@@ -526,6 +533,7 @@ export default function Checklists() {
         body: JSON.stringify({
           openingTemplate: openingTemplate ?? DEFAULT_OPENING_TEMPLATE,
           closingTemplate: closingTemplate ?? DEFAULT_CLOSING_TEMPLATE,
+          packdownTemplate: packdownTemplate ?? DEFAULT_PACKDOWN_TEMPLATE,
           updatedBy: user?.name || "Organiser",
         }),
       });
@@ -554,6 +562,10 @@ export default function Checklists() {
     setClosingTemplate((prev) => { setHasChanges(true); return updater(prev ?? DEFAULT_CLOSING_TEMPLATE); });
   }, []);
 
+  const updatePackdown = useCallback((updater: (prev: SiteCheckTemplateCategory[]) => SiteCheckTemplateCategory[]) => {
+    setPackdownTemplate((prev) => { setHasChanges(true); return updater(prev ?? DEFAULT_PACKDOWN_TEMPLATE); });
+  }, []);
+
   const isLoading = loadingHs || loadingSite;
 
   if (isLoading && hsTemplate === null) {
@@ -580,7 +592,7 @@ export default function Checklists() {
               Checklists
             </h1>
             <p className="text-muted-foreground mt-1 text-sm">
-              Configure H&S, opening and closing check templates per market category. Changes are reflected immediately for market managers.
+              Configure H&S, opening, closing and pack down check templates per market category. Changes are reflected immediately for market managers.
             </p>
           </div>
           <Button
@@ -654,6 +666,20 @@ export default function Checklists() {
           </CollapsibleTrigger>
           <CollapsibleContent className="pt-2">
             <SiteCheckSectionEditor template={closingTemplate ?? DEFAULT_CLOSING_TEMPLATE} onUpdate={updateClosing} testIdPrefix="closing" />
+          </CollapsibleContent>
+        </Collapsible>
+
+        <Collapsible open={packdownOpen} onOpenChange={setPackdownOpen}>
+          <CollapsibleTrigger asChild>
+            <button className="flex items-center gap-2 w-full text-left px-1 py-2 hover:bg-muted/30 rounded-md transition-colors" data-testid="toggle-packdown-section">
+              <ChevronDown className={cn("h-5 w-5 transition-transform", !packdownOpen && "-rotate-90")} />
+              <Package className="h-5 w-5 text-orange-500" />
+              <span className="font-semibold text-lg">Pack Down Checks</span>
+              <span className="text-xs text-muted-foreground ml-2">({(packdownTemplate ?? DEFAULT_PACKDOWN_TEMPLATE).reduce((n, c) => n + c.items.length, 0)} items)</span>
+            </button>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="pt-2">
+            <SiteCheckSectionEditor template={packdownTemplate ?? DEFAULT_PACKDOWN_TEMPLATE} onUpdate={updatePackdown} testIdPrefix="packdown" />
           </CollapsibleContent>
         </Collapsible>
 

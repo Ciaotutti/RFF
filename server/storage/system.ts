@@ -396,20 +396,25 @@ export async function upsertSiteChecksTemplate(
   openingTemplate: { category: string; items: { id: string; label: string; requiresNote?: boolean }[] }[],
   closingTemplate: { category: string; items: { id: string; label: string; requiresNote?: boolean }[] }[],
   updatedBy?: string,
-  categoryId?: string
+  categoryId?: string,
+  packdownTemplate?: { category: string; items: { id: string; label: string; requiresNote?: boolean }[] }[] | null
 ): Promise<SiteChecksTemplate> {
   const existing = await getSiteChecksTemplate(categoryId);
   if (existing) {
+    const setData: Record<string, unknown> = { openingTemplate, closingTemplate, updatedAt: new Date(), updatedBy: updatedBy ?? null };
+    if (packdownTemplate !== undefined) {
+      setData.packdownTemplate = packdownTemplate;
+    }
     const [updated] = await db()
       .update(siteChecksTemplate)
-      .set({ openingTemplate, closingTemplate, updatedAt: new Date(), updatedBy: updatedBy ?? null })
+      .set(setData)
       .where(eq(siteChecksTemplate.id, existing.id))
       .returning();
     return updated;
   } else {
     const [created] = await db()
       .insert(siteChecksTemplate)
-      .values({ openingTemplate, closingTemplate, updatedBy: updatedBy ?? null, categoryId: categoryId ?? null })
+      .values({ openingTemplate, closingTemplate, packdownTemplate: packdownTemplate ?? null, updatedBy: updatedBy ?? null, categoryId: categoryId ?? null })
       .returning();
     return created;
   }

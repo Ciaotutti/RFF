@@ -371,7 +371,8 @@ export interface IStorage {
     openingTemplate: { category: string; items: { id: string; label: string; requiresNote?: boolean }[] }[],
     closingTemplate: { category: string; items: { id: string; label: string; requiresNote?: boolean }[] }[],
     updatedBy?: string,
-    categoryId?: string
+    categoryId?: string,
+    packdownTemplate?: { category: string; items: { id: string; label: string; requiresNote?: boolean }[] }[] | null
   ): Promise<SiteChecksTemplate>;
 
   // Bomb check operations

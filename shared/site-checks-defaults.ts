@@ -52,6 +52,48 @@ export const DEFAULT_OPENING_TEMPLATE: SiteCheckTemplateCategory[] = [
   },
 ];
 
+export const DEFAULT_PACKDOWN_TEMPLATE: SiteCheckTemplateCategory[] = [
+  {
+    category: "General",
+    items: [
+      { id: "packdown-site-safe-secure", label: "Ensure site is safe and secure to keep the public out during takedown (barriers, tape, etc.)" },
+      { id: "packdown-staff-signed-in", label: "Staff signed in where applicable", requiresNote: true },
+      { id: "packdown-staff-signed-out", label: "Staff signed out where applicable", requiresNote: true },
+    ],
+  },
+  {
+    category: "Permits & Access",
+    items: [
+      { id: "packdown-sign-in-permits", label: "Sign in permits where applicable", requiresNote: true },
+      { id: "packdown-sign-out-permits", label: "Sign out permits where applicable", requiresNote: true },
+      { id: "packdown-sign-out-keys-badges", label: "Sign out any keys/badges required", requiresNote: true },
+      { id: "packdown-return-keys-badges", label: "Return all keys/badges", requiresNote: true },
+    ],
+  },
+  {
+    category: "Equipment & Pack Down",
+    items: [
+      { id: "packdown-pack-gear-organised", label: "Pack gear away in an organised manner" },
+      { id: "packdown-broken-electrics-front", label: "Place any broken electrics at the front of the vehicle for John (where applicable)", requiresNote: true },
+    ],
+  },
+  {
+    category: "Site Clearance",
+    items: [
+      { id: "packdown-equipment-removed", label: "Confirm all of our equipment has been removed from site" },
+      { id: "packdown-site-clean", label: "Check site is clean (e.g. no cable ties or debris left behind)" },
+      { id: "packdown-final-walkaround", label: "Do a final walk-around to ensure nothing has been left behind" },
+    ],
+  },
+  {
+    category: "Site Specific – King's Cross",
+    items: [
+      { id: "packdown-kx-barriers-hatch", label: "Barriers placed around hatch" },
+      { id: "packdown-kx-weights-hatch", label: "Weights secured on the hatch" },
+    ],
+  },
+];
+
 export const DEFAULT_CLOSING_TEMPLATE: SiteCheckTemplateCategory[] = [
   {
     category: "Trader Departure",
