@@ -545,6 +545,8 @@ export default function OrganiserEvents() {
     }
 
     let copiedCount = 0;
+    const copiedTraderIds = new Set<string>();
+
     const interestResponse = await fetch(`/api/interest-requests/market/${marketToRepeat.id}`);
     if (interestResponse.ok) {
       const marketRequests = await interestResponse.json();
@@ -564,7 +566,34 @@ export default function OrganiserEvents() {
             assignedStallNumber: request.assignedStallNumber
           })
         });
-        if (copyResponse.ok) copiedCount++;
+        if (copyResponse.ok) {
+          copiedCount++;
+          copiedTraderIds.add(request.traderId);
+        }
+      }
+    }
+
+    const invitationsResponse = await fetch(`/api/invitations/market/${marketToRepeat.id}`);
+    if (invitationsResponse.ok) {
+      const invitations = await invitationsResponse.json();
+      const acceptedInvitations = invitations.filter(
+        (inv: any) => inv.status === 'accepted' && !copiedTraderIds.has(inv.traderId)
+      );
+      for (const inv of acceptedInvitations) {
+        const copyResponse = await fetch('/api/invitations?skipNotifications=true', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            traderId: inv.traderId,
+            marketId: newMarket.id,
+            stallNumber: inv.stallNumber || undefined,
+            status: 'pending',
+          })
+        });
+        if (copyResponse.ok) {
+          copiedCount++;
+          copiedTraderIds.add(inv.traderId);
+        }
       }
     }
 

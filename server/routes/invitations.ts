@@ -45,6 +45,7 @@ export function registerInvitationRoutes(app: Express): void {
   app.post("/api/invitations", requireStaff, async (req, res) => {
     try {
       const validatedData = sanitizeObject(insertTraderMarketInvitationSchema.parse(req.body));
+      const skipNotifications = req.query.skipNotifications === 'true';
       
       if (validatedData.stallNumber !== undefined) {
         validatedData.stallNumber = validatedData.stallNumber.trim() || undefined;
@@ -57,38 +58,41 @@ export function registerInvitationRoutes(app: Express): void {
         });
       }
       
+      const invitationStatus = skipNotifications ? (validatedData.status || 'pending') : 'accepted';
       const invitation = await storage.createInvitation({
         ...validatedData,
-        status: 'accepted',
-        respondedAt: new Date(),
+        status: invitationStatus,
+        respondedAt: invitationStatus === 'accepted' ? new Date() : undefined,
       });
       
-      const market = await storage.getMarketById(invitation.marketId);
-      if (market) {
-        const stallInfo = invitation.stallNumber ? ` You have been assigned stall ${invitation.stallNumber}.` : '';
-        const msgContent = `You have been booked to trade at ${market.name} on ${market.date}.${stallInfo} You can log in to your trader portal to view and manage your booking.`;
-        const subject = `Market Booking Confirmed - ${market.name}`;
-        
-        const thread = await storage.createConversationThread({ traderId: invitation.traderId, subject });
-        await storage.createConversationMessage({
-          threadId: thread.id,
-          senderType: 'organiser',
-          senderName: null,
-          content: msgContent,
-        });
-        await storage.updateThreadLastMessage(thread.id);
-        await storage.incrementThreadUnread(thread.id, 'trader');
-        
-        await storage.createTraderNotification({
-          traderId: invitation.traderId,
-          type: 'market_invitation',
-          title: 'Market Booking Confirmed',
-          content: `You've been booked to trade at ${market.name} on ${market.date}.${stallInfo}`,
-          relatedId: invitation.marketId,
-          isRead: false
-        });
-        
-        io.to(`trader_${invitation.traderId}`).emit('conversation:updated', { threadId: thread.id, traderId: invitation.traderId });
+      if (!skipNotifications) {
+        const market = await storage.getMarketById(invitation.marketId);
+        if (market) {
+          const stallInfo = invitation.stallNumber ? ` You have been assigned stall ${invitation.stallNumber}.` : '';
+          const msgContent = `You have been booked to trade at ${market.name} on ${market.date}.${stallInfo} You can log in to your trader portal to view and manage your booking.`;
+          const subject = `Market Booking Confirmed - ${market.name}`;
+          
+          const thread = await storage.createConversationThread({ traderId: invitation.traderId, subject });
+          await storage.createConversationMessage({
+            threadId: thread.id,
+            senderType: 'organiser',
+            senderName: null,
+            content: msgContent,
+          });
+          await storage.updateThreadLastMessage(thread.id);
+          await storage.incrementThreadUnread(thread.id, 'trader');
+          
+          await storage.createTraderNotification({
+            traderId: invitation.traderId,
+            type: 'market_invitation',
+            title: 'Market Booking Confirmed',
+            content: `You've been booked to trade at ${market.name} on ${market.date}.${stallInfo}`,
+            relatedId: invitation.marketId,
+            isRead: false
+          });
+          
+          io.to(`trader_${invitation.traderId}`).emit('conversation:updated', { threadId: thread.id, traderId: invitation.traderId });
+        }
       }
       
       const trader = await storage.getTraderById(invitation.traderId);
@@ -102,7 +106,9 @@ export function registerInvitationRoutes(app: Express): void {
       });
       
       io.to("staff").emit("invitation:created", { marketId: invitation.marketId, traderId: invitation.traderId });
-      io.to(`trader_${invitation.traderId}`).emit("invitation:created", { marketId: invitation.marketId, traderId: invitation.traderId, alsoInvalidate: ['notifications:trader'] });
+      if (!skipNotifications) {
+        io.to(`trader_${invitation.traderId}`).emit("invitation:created", { marketId: invitation.marketId, traderId: invitation.traderId, alsoInvalidate: ['notifications:trader'] });
+      }
       res.status(201).json(invitation);
     } catch (error) {
       console.error("Error creating invitation:", error);
