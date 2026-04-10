@@ -860,6 +860,7 @@ export const traderCheckIns = pgTable("trader_check_ins", {
   index("trader_check_ins_trader_id_idx").on(table.traderId),
   index("trader_check_ins_market_date_idx").on(table.marketId, table.checkInDate),
   index("trader_check_ins_date_idx").on(table.checkInDate),
+  uniqueIndex("trader_check_ins_market_trader_date_idx").on(table.marketId, table.traderId, table.checkInDate),
 ]);
 
 export const insertTraderCheckInSchema = createInsertSchema(traderCheckIns, {
