@@ -136,6 +136,7 @@ function ChecklistSection({
   isSubmitted,
   isSaving,
   isReadOnly = false,
+  requireNotesForNo = false,
 }: {
   title: string;
   description: string;
@@ -164,6 +165,7 @@ function ChecklistSection({
   isSubmitted: boolean;
   isSaving: boolean;
   isReadOnly?: boolean;
+  requireNotesForNo?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const respondedCount = checkItems.filter(item => itemStatuses[item.id] === "yes" || itemStatuses[item.id] === "no").length;
@@ -171,7 +173,7 @@ function ChecklistSection({
   const noCount = checkItems.filter(item => itemStatuses[item.id] === "no").length;
   const progress = Math.round((respondedCount / checkItems.length) * 100);
   const allResponded = respondedCount === checkItems.length;
-  const allNoItemsHaveNotes = checkItems.every(item => {
+  const allNoItemsHaveNotes = !requireNotesForNo || checkItems.every(item => {
     if (itemStatuses[item.id] !== "no") return true;
     return (notes[item.id] || "").trim().length > 0;
   });
@@ -265,7 +267,7 @@ function ChecklistSection({
                         const status = itemStatuses[item.id] || "unchecked";
                         const isNo = status === "no";
                         const isYes = status === "yes";
-                        const needsNote = isNo && !(notes[item.id] || "").trim();
+                        const needsNote = requireNotesForNo && isNo && !(notes[item.id] || "").trim();
 
                         let rowClasses = "border-slate-100 bg-white";
                         if (isYes) {
@@ -344,7 +346,7 @@ function ChecklistSection({
                                 {isNo && !isSubmitted && !isReadOnly && (
                                   <div className="mt-2">
                                     <Textarea
-                                      placeholder="Please explain why this item could not be completed (required)..."
+                                      placeholder={requireNotesForNo ? "Please explain why this item could not be completed (required)..." : "Add a note (optional)..."}
                                       value={notes[item.id] || ""}
                                       onChange={(e) => onNoteChange(item.id, e.target.value)}
                                       className={`text-sm min-h-[60px] resize-none ${needsNote ? "border-amber-400 focus:border-amber-500" : ""}`}
@@ -1147,6 +1149,7 @@ export default function SiteChecklist() {
           isSubmitted={closingSubmitted}
           isSaving={isSavingClosing}
           isReadOnly={!isCurrentDay}
+          requireNotesForNo={true}
           colorScheme={{
             gradient: "bg-gradient-to-r from-indigo-500 to-purple-600",
             hoverGradient: "hover:from-indigo-600 hover:to-purple-700",
