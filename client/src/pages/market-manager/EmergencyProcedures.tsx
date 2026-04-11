@@ -75,14 +75,6 @@ const LOCATION_ICONS: Record<string, React.ElementType> = {
   "Emergency Exit B": Navigation,
 };
 
-const DEFAULT_CONTACTS: EmergencyContact[] = [
-  { name: "Emergency Services", role: "Police/Fire/Ambulance", phone: "999" },
-  { name: "Market Manager", role: "Market Manager (On-site)", phone: "—" },
-  { name: "Deputy Manager", role: "Deputy Manager", phone: "—" },
-  { name: "Market Control", role: "Operations Centre", phone: "—" },
-  { name: "Local Council", role: "Emergency Line", phone: "—" },
-  { name: "Site Security", role: "24/7 Security", phone: "—" },
-];
 
 const DEFAULT_LOCATIONS = [
   { name: "First Aid Station", location: "See site map for location" },
@@ -151,7 +143,7 @@ export default function EmergencyProcedures() {
     }
   };
 
-  const emergencyContacts: EmergencyContact[] = emergencyInfo?.emergencyContacts || DEFAULT_CONTACTS;
+  const emergencyContacts: EmergencyContact[] = emergencyInfo?.emergencyContacts || [];
   const keyLocationsData = emergencyInfo?.keyLocations || DEFAULT_LOCATIONS;
   const quickRef = emergencyInfo?.quickReference || {
     assemblyPoint: "Car Park A - North Corner",
@@ -374,6 +366,7 @@ export default function EmergencyProcedures() {
 
         <div className="grid lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-6">
+            {emergencyContacts.length > 0 ? (
             <Card className="border-red-200 bg-red-50/30">
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2 text-red-700">
@@ -418,6 +411,7 @@ export default function EmergencyProcedures() {
                 </div>
               </CardContent>
             </Card>
+            ) : null}
 
             <Card>
               <CardHeader>

@@ -174,14 +174,6 @@ function DocumentUploadButton({
   );
 }
 
-const DEFAULT_EMERGENCY_CONTACTS = [
-  { name: "Emergency Services", role: "Police/Fire/Ambulance", phone: "999" },
-  { name: "", role: "Market Manager (On-site)", phone: "" },
-  { name: "", role: "Deputy Manager", phone: "" },
-  { name: "", role: "Operations Centre", phone: "" },
-  { name: "", role: "Local Council Emergency Line", phone: "" },
-  { name: "", role: "24/7 Site Security", phone: "" },
-];
 
 const DEFAULT_KEY_LOCATIONS = [
   { name: "First Aid Station", location: "" },
@@ -246,7 +238,7 @@ function EmergencyContactsSection({
             <Phone className="h-3.5 w-3.5" /> Emergency Contacts
           </Label>
           {emergencyContacts.map((contact, i) => (
-            <div key={i} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div key={i} className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_1fr_auto] gap-2">
               <Input
                 placeholder="Name"
                 value={contact.name}
@@ -268,8 +260,30 @@ function EmergencyContactsSection({
                 className="text-sm"
                 data-testid={`input-emergency-contact-phone-${i}`}
               />
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  const updated = emergencyContacts.filter((_, idx) => idx !== i);
+                  onChangeContacts(updated);
+                }}
+                className="text-muted-foreground hover:text-destructive"
+                data-testid={`button-remove-emergency-contact-${i}`}
+              >
+                ✕
+              </Button>
             </div>
           ))}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => onChangeContacts([...emergencyContacts, { name: "", role: "", phone: "" }])}
+            data-testid="button-add-emergency-contact"
+          >
+            + Add Contact
+          </Button>
         </div>
 
         <div className="space-y-3">
@@ -342,7 +356,7 @@ export default function Markets() {
   const [editingMarket, setEditingMarket] = useState<MarketCategory | null>(null);
   const [togglingLockId, setTogglingLockId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<MarketCategory>>({});
-  const [createEmergencyContacts, setCreateEmergencyContacts] = useState(DEFAULT_EMERGENCY_CONTACTS.map(c => ({ ...c })));
+  const [createEmergencyContacts, setCreateEmergencyContacts] = useState<Array<{ name: string; role: string; phone: string }>>([]);
   const [createKeyLocations, setCreateKeyLocations] = useState(DEFAULT_KEY_LOCATIONS.map(l => ({ ...l })));
   const [createQuickReference, setCreateQuickReference] = useState({ ...DEFAULT_QUICK_REFERENCE });
   const { toast } = useToast();
@@ -370,7 +384,7 @@ export default function Markets() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/market-categories"] });
       setIsCreateOpen(false);
-      setCreateEmergencyContacts(DEFAULT_EMERGENCY_CONTACTS.map(c => ({ ...c })));
+      setCreateEmergencyContacts([]);
       setCreateKeyLocations(DEFAULT_KEY_LOCATIONS.map(l => ({ ...l })));
       setCreateQuickReference({ ...DEFAULT_QUICK_REFERENCE });
       toast({ title: "Market Created", description: "New market has been added successfully." });
@@ -450,7 +464,7 @@ export default function Markets() {
       location: market.location || "",
       description: market.description || "",
       siteContacts: market.siteContacts || "",
-      emergencyContacts: market.emergencyContacts || DEFAULT_EMERGENCY_CONTACTS.map(c => ({ ...c })),
+      emergencyContacts: market.emergencyContacts || [],
       keyLocations: market.keyLocations || DEFAULT_KEY_LOCATIONS.map(l => ({ ...l })),
       quickReference: market.quickReference || { ...DEFAULT_QUICK_REFERENCE },
     });
@@ -742,7 +756,7 @@ export default function Markets() {
               />
             </div>
             <EmergencyContactsSection
-              emergencyContacts={(editForm.emergencyContacts as any) || DEFAULT_EMERGENCY_CONTACTS}
+              emergencyContacts={(editForm.emergencyContacts as any) || []}
               keyLocations={(editForm.keyLocations as any) || DEFAULT_KEY_LOCATIONS}
               quickReference={(editForm.quickReference as any) || DEFAULT_QUICK_REFERENCE}
               onChangeContacts={(contacts) => setEditForm({ ...editForm, emergencyContacts: contacts })}
