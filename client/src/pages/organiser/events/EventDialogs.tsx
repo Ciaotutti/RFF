@@ -533,8 +533,8 @@ function RepeatDialog(props: EventDialogsProps) {
           {props.seriesProgress && (
             <div className="space-y-2">
               <div className="flex justify-between text-sm">
-                <span>Creating markets...</span>
-                <span>{props.seriesProgress.current} / {props.seriesProgress.total}</span>
+                <span>{props.seriesProgress.current === 0 ? 'Processing series...' : 'Creating markets...'}</span>
+                <span>{props.seriesProgress.current === 0 ? `${props.seriesProgress.total} markets` : `${props.seriesProgress.current} / ${props.seriesProgress.total}`}</span>
               </div>
               <div className="w-full bg-muted rounded-full h-2.5 overflow-hidden">
                 <div className="bg-primary h-2.5 rounded-full transition-all duration-300" style={{ width: `${(props.seriesProgress.current / props.seriesProgress.total) * 100}%` }} />

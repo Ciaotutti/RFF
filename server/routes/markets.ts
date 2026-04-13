@@ -399,6 +399,148 @@ export function registerMarketRoutes(app: Express): void {
     }
   });
 
+  const bulkSeriesSchema = z.object({
+    sourceMarketId: z.string().min(1).max(100),
+    dateRanges: z.array(z.object({
+      startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD format"),
+      endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD format").optional(),
+    })).min(1).max(200),
+  });
+
+  app.post("/api/markets/bulk-series", requireStaff, async (req, res) => {
+    try {
+      const { sourceMarketId, dateRanges } = bulkSeriesSchema.parse(req.body);
+
+      const sourceMarket = await storage.getMarketById(sourceMarketId);
+      if (!sourceMarket) {
+        return res.status(404).json({ error: "Source market not found" });
+      }
+
+      const sourceDocs = await storage.getMarketDocuments(sourceMarketId);
+      const sourceInterestRequests = await storage.getInterestRequestsByMarketId(sourceMarketId);
+      const acceptedInterests = sourceInterestRequests.filter(r => r.status === 'accepted');
+      const sourceInvitations = await storage.getInvitationsByMarketId(sourceMarketId);
+      const acceptedInvitations = sourceInvitations.filter(inv => inv.status === 'accepted');
+
+      const results: {
+        index: number;
+        success: boolean;
+        market?: ReturnType<typeof withAutoStatus>;
+        error?: string;
+        date: string;
+        copiedTraders: number;
+        warnings: string[];
+      }[] = [];
+
+      for (let i = 0; i < dateRanges.length; i++) {
+        const range = dateRanges[i];
+        try {
+          const marketData = sanitizeObject(insertMarketSchema.parse({
+            organiserId: sourceMarket.organiserId,
+            categoryId: sourceMarket.categoryId,
+            name: sourceMarket.name,
+            location: sourceMarket.location,
+            date: range.startDate,
+            endDate: range.endDate || undefined,
+            startTime: sourceMarket.startTime,
+            endTime: sourceMarket.endTime,
+            capacity: sourceMarket.capacity,
+            status: 'upcoming',
+            wasteFacilities: sourceMarket.wasteFacilities || undefined,
+            waterFacilities: sourceMarket.waterFacilities || undefined,
+            loadingBays: sourceMarket.loadingBays || undefined,
+            keyContactDetails: sourceMarket.keyContactDetails || undefined,
+            wifiName: sourceMarket.wifiName || undefined,
+            wifiPassword: sourceMarket.wifiPassword || undefined,
+          }));
+
+          const newMarket = await storage.createMarket(marketData);
+          const warnings: string[] = [];
+
+          let failedDocs = 0;
+          for (const doc of sourceDocs) {
+            try {
+              await storage.createMarketDocument({
+                marketId: newMarket.id,
+                documentType: doc.documentType,
+                fileName: doc.fileName,
+                fileUrl: doc.fileUrl,
+              });
+            } catch {
+              failedDocs++;
+            }
+          }
+          if (failedDocs > 0) {
+            warnings.push(`${failedDocs} of ${sourceDocs.length} document(s) failed to copy`);
+          }
+
+          let copiedCount = 0;
+          let failedTraderCopies = 0;
+          const copiedTraderIds = new Set<string>();
+
+          for (const request of acceptedInterests) {
+            try {
+              await storage.createInterestRequest({
+                traderId: request.traderId,
+                marketId: newMarket.id,
+                traderMessage: request.traderMessage || '',
+                status: 'accepted',
+                organiserResponse: 'Automatically copied from repeated event',
+                assignedStallNumber: request.assignedStallNumber || undefined,
+              });
+              copiedCount++;
+              copiedTraderIds.add(request.traderId);
+            } catch {
+              failedTraderCopies++;
+            }
+          }
+
+          for (const inv of acceptedInvitations) {
+            if (copiedTraderIds.has(inv.traderId)) continue;
+            try {
+              await storage.createInvitation({
+                traderId: inv.traderId,
+                marketId: newMarket.id,
+                stallNumber: inv.stallNumber || undefined,
+                status: 'accepted',
+                respondedAt: new Date(),
+              });
+              copiedCount++;
+              copiedTraderIds.add(inv.traderId);
+            } catch {
+              failedTraderCopies++;
+            }
+          }
+          if (failedTraderCopies > 0) {
+            warnings.push(`${failedTraderCopies} trader assignment(s) failed to copy`);
+          }
+
+          await logActivity({
+            actionType: 'market_created',
+            description: `Market "${newMarket.name}" created for ${newMarket.date} (bulk series)`,
+            targetType: 'market',
+            targetId: newMarket.id,
+            targetName: newMarket.name,
+          });
+
+          io.to("staff").emit("market:created", { marketId: newMarket.id });
+
+          results.push({ index: i, success: true, market: withAutoStatus(newMarket), date: range.startDate, copiedTraders: copiedCount, warnings });
+        } catch (error: any) {
+          results.push({ index: i, success: false, error: error?.message || 'Unknown error', date: range.startDate, copiedTraders: 0, warnings: [] });
+        }
+      }
+
+      const succeeded = results.filter(r => r.success).length;
+      const failed = results.filter(r => !r.success).length;
+      res.status(201).json({ results, succeeded, failed, total: dateRanges.length });
+    } catch (error: any) {
+      console.error("Error creating bulk market series:", error);
+      if (error.name === "ZodError") return res.status(400).json({ error: "Invalid request data", details: error.errors });
+      res.status(500).json({ error: "Failed to create market series" });
+    }
+  });
+
   app.patch("/api/markets/:id", requireStaff, validateParams(idParamsSchema), async (req, res) => {
     try {
       const validatedData = sanitizeObject(insertMarketSchema.partial().parse(req.body));

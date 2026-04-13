@@ -18,6 +18,23 @@ import type { Market, MarketCategory, DailySummary, CalendarEvent } from "@share
 import { DatePicker } from "@/components/ui/date-picker";
 import EventDialogs from "./events/EventDialogs";
 
+interface BulkSeriesResult {
+  index: number;
+  success: boolean;
+  market?: Market;
+  error?: string;
+  date: string;
+  copiedTraders: number;
+  warnings: string[];
+}
+
+interface BulkSeriesResponse {
+  results: BulkSeriesResult[];
+  succeeded: number;
+  failed: number;
+  total: number;
+}
+
 const DEFAULT_ORGANISER_ID = "00000000-0000-0000-0000-000000000001";
 
 const getEffectiveStatus = (market: { status: string }): string => {
@@ -587,7 +604,7 @@ export default function OrganiserEvents() {
             traderId: inv.traderId,
             marketId: newMarket.id,
             stallNumber: inv.stallNumber || undefined,
-            status: 'pending',
+            status: 'accepted',
           })
         });
         if (copyResponse.ok) {
@@ -708,24 +725,48 @@ export default function OrganiserEvents() {
       setIsSubmitting(true);
       setSeriesProgress({ current: 0, total: groups.length, succeeded: 0, failed: 0 });
 
-      const newMarkets: Market[] = [];
-      let totalTraders = 0;
       let succeeded = 0;
       let failed = 0;
+      let totalTraders = 0;
+      let failedDatesList: string[] = [];
+      let warningsList: string[] = [];
 
-      for (let i = 0; i < groups.length; i++) {
-        try {
-          const result = await createSingleMarketCopy(marketToRepeat, groups[i].startDate, groups[i].endDate);
-          newMarkets.push(result.market);
-          totalTraders += result.copiedTraders;
-          succeeded++;
-        } catch {
-          failed++;
+      try {
+        const response = await fetch('/api/markets/bulk-series', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sourceMarketId: marketToRepeat.id,
+            dateRanges: groups,
+          }),
+        });
+
+        if (!response.ok) {
+          await throwIfFetchFailed(response, 'Failed to create market series');
         }
-        setSeriesProgress({ current: i + 1, total: groups.length, succeeded, failed });
+
+        const data: BulkSeriesResponse = await response.json();
+        const results = data.results;
+        succeeded = data.succeeded;
+        failed = data.failed;
+        totalTraders = results.reduce((sum, r) => sum + r.copiedTraders, 0);
+
+        const newMarkets: Market[] = results
+          .filter(r => r.success && r.market)
+          .map(r => r.market as Market);
+        setSeriesProgress({ current: groups.length, total: groups.length, succeeded, failed });
+        setMarkets(prev => [...prev, ...newMarkets]);
+
+        failedDatesList = results
+          .filter(r => !r.success)
+          .map(r => `${r.date}${r.error ? ` (${r.error})` : ''}`);
+
+        warningsList = results.flatMap(r => r.warnings);
+      } catch {
+        failed = groups.length;
+        setSeriesProgress({ current: groups.length, total: groups.length, succeeded: 0, failed: groups.length });
       }
 
-      setMarkets(prev => [...prev, ...newMarkets]);
       setRepeatDialogOpen(false);
       setMarketToRepeat(null);
       setRepeatStartDate("");
@@ -740,9 +781,12 @@ export default function OrganiserEvents() {
       const tradersMsg = tradersPerMarket > 0 ? ` with ${tradersPerMarket} trader${tradersPerMarket !== 1 ? 's' : ''} assigned to each` : '';
 
       if (failed > 0 && succeeded > 0) {
+        const failedInfo = failedDatesList.length > 0
+          ? ` Failed dates: ${failedDatesList.join(', ')}.`
+          : '';
         toast({
           title: "Series Partially Created",
-          description: `Created ${succeeded} of ${groups.length} markets${tradersMsg}. ${failed} failed to create.`,
+          description: `Created ${succeeded} of ${groups.length} markets${tradersMsg}. ${failed} failed to create.${failedInfo}`,
           variant: "destructive"
         });
       } else if (failed > 0 && succeeded === 0) {
@@ -752,9 +796,10 @@ export default function OrganiserEvents() {
           variant: "destructive"
         });
       } else {
+        const warningsInfo = warningsList.length > 0 ? ` Note: ${warningsList.join('; ')}` : '';
         toast({
           title: "Series Created",
-          description: `Created ${succeeded} markets${tradersMsg}.`,
+          description: `Created ${succeeded} markets${tradersMsg}.${warningsInfo}`,
         });
       }
     } else {
