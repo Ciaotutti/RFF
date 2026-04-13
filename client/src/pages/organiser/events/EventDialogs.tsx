@@ -531,14 +531,9 @@ function RepeatDialog(props: EventDialogsProps) {
             </>
           )}
           {props.seriesProgress && (
-            <div className="space-y-2">
-              <div className="flex justify-between text-sm">
-                <span>{props.seriesProgress.current === 0 ? 'Processing series...' : 'Creating markets...'}</span>
-                <span>{props.seriesProgress.current === 0 ? `${props.seriesProgress.total} markets` : `${props.seriesProgress.current} / ${props.seriesProgress.total}`}</span>
-              </div>
-              <div className="w-full bg-muted rounded-full h-2.5 overflow-hidden">
-                <div className="bg-primary h-2.5 rounded-full transition-all duration-300" style={{ width: `${(props.seriesProgress.current / props.seriesProgress.total) * 100}%` }} />
-              </div>
+            <div className="flex flex-col items-center gap-2 py-4">
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+              <p className="text-sm text-muted-foreground">Loading - do not close this window</p>
               {props.seriesProgress.failed > 0 && (
                 <p className="text-sm text-destructive">{props.seriesProgress.failed} failed so far</p>
               )}
@@ -556,7 +551,7 @@ function RepeatDialog(props: EventDialogsProps) {
           <Button variant="outline" onClick={() => props.setRepeatDialogOpen(false)} disabled={props.isSubmitting}>Cancel</Button>
           <Button onClick={props.handleRepeatEvent} disabled={props.isSubmitting || !props.repeatStartDate || (props.seriesMode && (props.seriesDays.length === 0 || !props.seriesEndDate))} data-testid="button-repeat-event">
             {props.isSubmitting
-              ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {props.seriesProgress ? `Creating ${props.seriesProgress.current}/${props.seriesProgress.total}...` : 'Creating...'}</>
+              ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creating...</>
               : props.seriesMode ? 'Create Series' : 'Repeat Event'}
           </Button>
         </DialogFooter>
