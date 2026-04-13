@@ -356,13 +356,10 @@ export default function MarketDetails() {
                   </a>
                 )}
                 {marketDocs.map(doc => (
-                  <a
+                  <div
                     key={doc.id}
-                    href={safeUrl(doc.fileUrl) || '#'}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-3 p-4 rounded-lg border bg-muted/30 hover:bg-muted/60 transition-colors group"
-                    data-testid={`link-doc-${doc.id}`}
+                    className="flex items-center gap-3 p-4 rounded-lg border bg-muted/30"
+                    data-testid={`doc-row-${doc.id}`}
                   >
                     <div className={`h-10 w-10 rounded-lg flex items-center justify-center shrink-0 ${doc.documentType === 'emergency_exit_route' ? 'bg-red-100' : 'bg-primary/10'}`}>
                       {doc.documentType === 'emergency_exit_route' ? (
@@ -377,8 +374,19 @@ export default function MarketDetails() {
                       </p>
                       <p className="text-xs text-muted-foreground truncate">{doc.fileName}</p>
                     </div>
-                    <Download className="h-4 w-4 text-muted-foreground group-hover:text-primary shrink-0" />
-                  </a>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <a href={`${safeUrl(doc.fileUrl) || '#'}?view=true`} target="_blank" rel="noopener noreferrer">
+                        <Button variant="ghost" size="sm" data-testid={`button-view-doc-${doc.id}`}>
+                          <ExternalLink className="h-4 w-4" />
+                        </Button>
+                      </a>
+                      <a href={safeUrl(doc.fileUrl) || '#'} download={doc.fileName}>
+                        <Button variant="ghost" size="sm" data-testid={`button-download-doc-${doc.id}`}>
+                          <Download className="h-4 w-4" />
+                        </Button>
+                      </a>
+                    </div>
+                  </div>
                 ))}
               </div>
             </CardContent>

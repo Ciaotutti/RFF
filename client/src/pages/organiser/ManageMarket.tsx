@@ -35,7 +35,8 @@ import {
   Phone,
   Droplets,
   Truck,
-  Download
+  Download,
+  ExternalLink
 } from "lucide-react";
 import { Link } from "wouter";
 import type { Market, TraderListItem, TraderMarketInvitation, MarketDocument } from "@shared/schema";
@@ -175,30 +176,38 @@ export default function ManageMarket() {
     }
   };
 
-  const handleDocUpload = async (file: File) => {
+  const handleMultiDocUpload = async (files: File[]) => {
     if (!id) return;
     setIsUploading(true);
-    try {
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('documentType', uploadDocType);
-      const res = await fetch(`/api/markets/${id}/documents`, {
-        method: 'POST',
-        body: formData,
-      });
-      if (res.ok) {
-        const doc = await res.json();
-        setMarketDocs(prev => [...prev, doc]);
-        toast({ title: "Document Uploaded", description: `${file.name} has been uploaded.` });
-      } else {
-        throw new Error('Upload failed');
+    let successCount = 0;
+    let failCount = 0;
+    for (const file of files) {
+      try {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('documentType', uploadDocType);
+        const res = await fetch(`/api/markets/${id}/documents`, {
+          method: 'POST',
+          body: formData,
+        });
+        if (res.ok) {
+          const doc = await res.json();
+          setMarketDocs(prev => [...prev, doc]);
+          successCount++;
+        } else {
+          failCount++;
+        }
+      } catch {
+        failCount++;
       }
-    } catch {
-      toast({ title: "Error", description: "Failed to upload document.", variant: "destructive" });
-    } finally {
-      setIsUploading(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
     }
+    if (successCount > 0) {
+      toast({ title: "Documents Uploaded", description: `${successCount} file${successCount > 1 ? 's' : ''} uploaded successfully.${failCount > 0 ? ` ${failCount} failed.` : ''}` });
+    } else {
+      toast({ title: "Error", description: "Failed to upload documents.", variant: "destructive" });
+    }
+    setIsUploading(false);
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const handleDeleteDoc = async (docId: string) => {
@@ -672,9 +681,16 @@ export default function ManageMarket() {
                     type="file"
                     ref={fileInputRef}
                     className="hidden"
+                    multiple
                     onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) handleDocUpload(file);
+                      const files = e.target.files;
+                      if (!files || files.length === 0) return;
+                      if (files.length > 5) {
+                        toast({ title: "Too many files", description: "You can upload a maximum of 5 files at a time.", variant: "destructive" });
+                        if (fileInputRef.current) fileInputRef.current.value = '';
+                        return;
+                      }
+                      handleMultiDocUpload(Array.from(files));
                     }}
                     data-testid="input-doc-file"
                   />
@@ -710,7 +726,12 @@ export default function ManageMarket() {
                           </div>
                         </div>
                         <div className="flex items-center gap-2">
-                          <a href={safeUrl(doc.fileUrl) || '#'} target="_blank" rel="noopener noreferrer">
+                          <a href={`${safeUrl(doc.fileUrl) || '#'}?view=true`} target="_blank" rel="noopener noreferrer">
+                            <Button variant="ghost" size="sm" data-testid={`button-view-doc-${doc.id}`}>
+                              <ExternalLink className="h-4 w-4" />
+                            </Button>
+                          </a>
+                          <a href={safeUrl(doc.fileUrl) || '#'} download={doc.fileName}>
                             <Button variant="ghost" size="sm" data-testid={`button-download-doc-${doc.id}`}>
                               <Download className="h-4 w-4" />
                             </Button>
