@@ -14,6 +14,7 @@ import {
   Star,
   History,
   Home,
+  CalendarRange,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import OrganiserNotifications from "@/components/OrganiserNotifications";
@@ -69,6 +70,7 @@ export default function OrganiserLayout({ children }: LayoutProps) {
       { icon: Users, label: "Traders", href: "/organiser/traders" },
       { icon: Store, label: "Market Categories", href: "/organiser/markets" },
       { icon: Calendar, label: "Market Schedule", href: "/organiser/events" },
+      { icon: CalendarRange, label: "Yearly Planner", href: "/organiser/planner" },
       { icon: Map, label: "Stall Map", href: "/organiser/stall-map" },
       { icon: ClipboardList, label: "Waitlist", href: "/organiser/waitlist", badge: pendingApplications.length > 0 ? pendingApplications.length : undefined },
       { icon: Inbox, label: "Interest Requests", href: "/organiser/interest-requests" },

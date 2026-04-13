@@ -44,6 +44,9 @@ import type {
   HsChecklistTemplate,
   SiteChecksTemplate,
   TraderListItem, TraderApplicationListItem,
+  MarketPlannerWeek, InsertMarketPlannerWeek,
+  MarketPlannerSettings, PlannerCustomColumn,
+  MarketPlannerNote, InsertMarketPlannerNote,
 } from "@shared/schema";
 
 import * as traderStorage from "./storage/trader";
@@ -54,6 +57,7 @@ import * as complianceStorage from "./storage/compliance";
 import * as operationsStorage from "./storage/operations";
 import * as scorecardStorage from "./storage/scorecard";
 import * as systemStorage from "./storage/system";
+import * as plannerStorage from "./storage/planner";
 
 export interface IStorage {
   // User operations
@@ -390,6 +394,18 @@ export interface IStorage {
   createGearRequest(data: InsertGearRequest): Promise<GearRequest>;
   updateGearRequest(id: string, marketId: string, data: Partial<InsertGearRequest>): Promise<GearRequest | undefined>;
   deleteGearRequest(id: string, marketId: string): Promise<boolean>;
+
+  // Market planner operations
+  getPlannerWeeks(categoryId: string, year: number): Promise<MarketPlannerWeek[]>;
+  upsertPlannerWeek(data: InsertMarketPlannerWeek): Promise<MarketPlannerWeek>;
+  bulkUpsertPlannerWeeks(weeks: InsertMarketPlannerWeek[]): Promise<MarketPlannerWeek[]>;
+  getPlannerSettings(categoryId: string): Promise<MarketPlannerSettings | undefined>;
+  upsertPlannerSettings(categoryId: string, guestColumnCount: number, customColumns?: PlannerCustomColumn[]): Promise<MarketPlannerSettings>;
+  getPlannerNotes(categoryId: string, year: number): Promise<MarketPlannerNote[]>;
+  createPlannerNote(data: InsertMarketPlannerNote): Promise<MarketPlannerNote>;
+  updatePlannerNote(id: string, subject: string, body: string, updatedBy?: string): Promise<MarketPlannerNote | undefined>;
+  getPlannerNoteById(id: string): Promise<MarketPlannerNote | undefined>;
+  deletePlannerNote(id: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -731,6 +747,18 @@ export class DatabaseStorage implements IStorage {
   createGearRequest = operationsStorage.createGearRequest;
   updateGearRequest = operationsStorage.updateGearRequest;
   deleteGearRequest = operationsStorage.deleteGearRequest;
+
+  // Market planner operations
+  getPlannerWeeks = plannerStorage.getPlannerWeeks;
+  upsertPlannerWeek = plannerStorage.upsertPlannerWeek;
+  bulkUpsertPlannerWeeks = plannerStorage.bulkUpsertPlannerWeeks;
+  getPlannerSettings = plannerStorage.getPlannerSettings;
+  upsertPlannerSettings = plannerStorage.upsertPlannerSettings;
+  getPlannerNotes = plannerStorage.getPlannerNotes;
+  createPlannerNote = plannerStorage.createPlannerNote;
+  updatePlannerNote = plannerStorage.updatePlannerNote;
+  getPlannerNoteById = plannerStorage.getPlannerNoteById;
+  deletePlannerNote = plannerStorage.deletePlannerNote;
 }
 
 export const storage = new DatabaseStorage();

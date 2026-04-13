@@ -24,6 +24,7 @@ import { migrateWifiPasswordsToEncrypted } from "./migrations/encryptWifiPasswor
 import { backfillCheckInDates } from "./migrations/backfillCheckInDates";
 import { backfillChecklistDates } from "./migrations/backfillChecklistDates";
 import { cleanDuplicateCheckIns } from "./migrations/cleanDuplicateCheckIns";
+import { ensurePlannerTables } from "./migrations/add-planner-tables";
 import { db as defaultDb } from "./db";
 
 registerRlsProvider(getRlsDb);
@@ -501,6 +502,14 @@ import { startTempCleanupScheduler, stopTempCleanupScheduler } from "./services/
         await cleanDuplicateCheckIns();
       } catch (err) {
         console.error("[migration] Duplicate check-in cleanup failed:", err);
+      }
+
+      try {
+        const { pool: plannerPool } = await import("./db");
+        await ensurePlannerTables(plannerPool);
+        log("[migration] Planner tables ensured");
+      } catch (err) {
+        console.error("[migration] Planner tables migration failed:", err);
       }
 
       try {

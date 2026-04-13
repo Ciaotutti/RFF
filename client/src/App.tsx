@@ -39,6 +39,7 @@ import BulkMessaging from "@/pages/organiser/BulkMessaging";
 import OrganiserInterestRequests from "@/pages/organiser/OrganiserInterestRequests";
 import OrganiserApprovals from "@/pages/organiser/OrganiserApprovals";
 import Staffing from "@/pages/organiser/Staffing";
+import Planner from "@/pages/organiser/Planner";
 import DailySummaries from "@/pages/organiser/DailySummaries";
 import ChecklistHistory from "@/pages/organiser/ChecklistHistory";
 import Checklists from "@/pages/organiser/Checklists";
@@ -175,6 +176,7 @@ function Router() {
       <Route path="/organiser/checklists">{() => <ProtectedRoute path="/organiser/checklists" component={Checklists} allowedRoles={["organiser"]} />}</Route>
       <Route path="/organiser/scorecards">{() => <ProtectedRoute path="/organiser/scorecards" component={TraderScorecards} allowedRoles={["organiser"]} />}</Route>
       <Route path="/organiser/scorecards/:id">{(params) => <ProtectedRoute path="/organiser/scorecards/:id" component={TraderScorecardDetail} allowedRoles={["organiser"]} {...params} />}</Route>
+      <Route path="/organiser/planner">{() => <ProtectedRoute path="/organiser/planner" component={Planner} allowedRoles={["organiser"]} />}</Route>
       <Route path="/organiser/my-profile">{() => <ProtectedRoute path="/organiser/my-profile" component={OrganiserStaffProfile} allowedRoles={["organiser"]} />}</Route>
 
       {/* Market Manager Routes (protected — organisers can portal-switch) */}
