@@ -339,6 +339,7 @@ export default function TraderChecks() {
 
   const handleSignIn = (traderId: string, e: React.MouseEvent) => {
     e.stopPropagation();
+    e.preventDefault();
     const ci = checkInMap.get(traderId);
     const trader = traderList.find(t => t.traderId === traderId);
     const onSuccess = () => toast({ title: "Signed In", description: `${trader?.business} is now checked in` });
@@ -351,6 +352,7 @@ export default function TraderChecks() {
 
   const handleLate = (traderId: string, e: React.MouseEvent) => {
     e.stopPropagation();
+    e.preventDefault();
     const ci = checkInMap.get(traderId);
     const trader = traderList.find(t => t.traderId === traderId);
     const onSuccess = () => toast({ title: "Marked Late", description: `${trader?.business} checked in late` });
@@ -363,6 +365,7 @@ export default function TraderChecks() {
 
   const handleNoShow = (traderId: string, e: React.MouseEvent) => {
     e.stopPropagation();
+    e.preventDefault();
     const ci = checkInMap.get(traderId);
     const trader = traderList.find(t => t.traderId === traderId);
     const onSuccess = () => toast({ title: "No Show", description: `${trader?.business} marked as no show`, variant: "destructive" });
@@ -375,6 +378,7 @@ export default function TraderChecks() {
 
   const handleUndoCheckIn = (trader: TraderListItem, e: React.MouseEvent) => {
     e.stopPropagation();
+    e.preventDefault();
     setUndoConfirmTrader(trader);
   };
 
@@ -393,6 +397,7 @@ export default function TraderChecks() {
 
   const openTraderProfile = (trader: Trader, e: React.MouseEvent) => {
     e.stopPropagation();
+    e.preventDefault();
     navigate(`/market-manager/${marketId}/trader-profile/${trader.id}`);
   };
 
@@ -568,7 +573,9 @@ export default function TraderChecks() {
                         isSignedIn ? "bg-green-50 border-green-200" :
                         hasOpenIssues ? "border-red-300" : hasEscalatedIssues ? "border-orange-300" : ""
                       }`}
-                      onClick={() => {
+                      onClick={(e) => {
+                        const target = e.target as HTMLElement;
+                        if (target.closest("button, a, [role='button']")) return;
                         const ciStatus = checkInMap.get(trader.traderId)?.status;
                         if (ciStatus !== "checked-in" && ciStatus !== "late") {
                           toast({ variant: "destructive", title: "Not signed in", description: "Please sign in this trader before completing checks" });
@@ -674,7 +681,11 @@ export default function TraderChecks() {
                           )}
 
                           {(isExpected || isNoShow) && isCurrentDay && (
-                            <div className="flex items-center gap-1.5 flex-wrap">
+                            <div
+                              className="flex items-center gap-1.5 flex-wrap"
+                              onClick={(e) => e.stopPropagation()}
+                              onTouchEnd={(e) => e.stopPropagation()}
+                            >
                               <Button
                                 size="sm"
                                 variant="default"
@@ -713,17 +724,22 @@ export default function TraderChecks() {
                             </div>
                           )}
                           {isSignedIn && isCurrentDay && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-8 px-3 text-xs border-slate-300 text-slate-600 hover:bg-slate-50 min-w-[44px]"
-                              onClick={(e) => handleUndoCheckIn(trader, e)}
-                              disabled={updateCheckInMutation.isPending}
-                              data-testid={`button-undo-checkin-${trader.traderId}`}
+                            <div
+                              onClick={(e) => e.stopPropagation()}
+                              onTouchEnd={(e) => e.stopPropagation()}
                             >
-                              <Undo2 className="h-3.5 w-3.5 mr-1" />
-                              Undo
-                            </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-8 px-3 text-xs border-slate-300 text-slate-600 hover:bg-slate-50 min-w-[44px]"
+                                onClick={(e) => handleUndoCheckIn(trader, e)}
+                                disabled={updateCheckInMutation.isPending}
+                                data-testid={`button-undo-checkin-${trader.traderId}`}
+                              >
+                                <Undo2 className="h-3.5 w-3.5 mr-1" />
+                                Undo
+                              </Button>
+                            </div>
                           )}
                         </div>
                       </CardContent>
