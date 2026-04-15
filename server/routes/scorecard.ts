@@ -62,6 +62,7 @@ const shiftSignInBodySchema = z.object({
   signInTime: z.string().min(1).max(10),
   signedInBy: z.string().min(1).max(200),
   signInDate: z.string().max(20).optional(),
+  lateNotes: z.string().max(2000).optional(),
 });
 
 const shiftSignOutBodySchema = z.object({
@@ -457,6 +458,19 @@ export function registerScorecardRoutes(app: Express): void {
 
   app.post("/api/markets/:marketId/shift-sign-ins", requireStaff, validateParams(marketIdParamsSchema), validateBody(shiftSignInBodySchema), async (req, res) => {
     try {
+      const now = new Date();
+      const currentHours = now.getHours();
+      const currentMinutes = now.getMinutes();
+      const [signInH, signInM] = req.body.signInTime.split(":").map(Number);
+
+      if (!isNaN(signInH) && !isNaN(signInM)) {
+        const signInTotalMinutes = signInH * 60 + signInM;
+        const currentTotalMinutes = currentHours * 60 + currentMinutes;
+        if (signInTotalMinutes < currentTotalMinutes) {
+          return res.status(400).json({ error: "Sign-in time cannot be in the past" });
+        }
+      }
+
       const signIn = await storage.createShiftSignIn({
         marketId: req.params.marketId,
         personName: req.body.personName,
@@ -464,6 +478,7 @@ export function registerScorecardRoutes(app: Express): void {
         signInTime: req.body.signInTime,
         signedInBy: req.body.signedInBy,
         ...(req.body.signInDate ? { signInDate: req.body.signInDate } : {}),
+        ...(req.body.lateNotes ? { lateNotes: req.body.lateNotes } : {}),
       });
       io.to(`market_${req.params.marketId}`).to("staff").emit("shift:created", { marketId: req.params.marketId });
       res.status(201).json(signIn);

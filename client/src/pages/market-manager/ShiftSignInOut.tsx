@@ -5,6 +5,7 @@ import MarketManagerLayout from "@/components/MarketManagerLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
@@ -86,6 +87,7 @@ export default function ShiftSignInOutPage() {
   const [newPersonSignInTime, setNewPersonSignInTime] = useState(getCurrentTime());
 
   const [selfSignInTime, setSelfSignInTime] = useState(getCurrentTime());
+  const [selfLateNotes, setSelfLateNotes] = useState("");
   const [signOutTimes, setSignOutTimes] = useState<Record<string, string>>({});
   const [editingNameId, setEditingNameId] = useState<string | null>(null);
   const [editingNameValue, setEditingNameValue] = useState("");
@@ -176,18 +178,20 @@ export default function ShiftSignInOutPage() {
   }, [isReadOnly]);
 
   const signInMutation = useMutation({
-    mutationFn: async (data: { personName: string; role: string; signInTime: string }) => {
+    mutationFn: async (data: { personName: string; role: string; signInTime: string; lateNotes?: string }) => {
       const res = await apiRequest("POST", `/api/markets/${marketId}/shift-sign-ins`, {
         personName: data.personName,
         role: data.role,
         signInTime: data.signInTime,
         signedInBy: user?.name || "Unknown",
         ...(isMultiDay && selectedDay ? { signInDate: selectedDay } : {}),
+        ...(data.lateNotes ? { lateNotes: data.lateNotes } : {}),
       });
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/shift-sign-ins`] });
+      setSelfLateNotes("");
       toast({ title: "Signed in successfully" });
     },
     onError: (error: Error) => {
@@ -229,13 +233,39 @@ export default function ShiftSignInOutPage() {
     },
   });
 
+  const isTimeInPast = (time: string): boolean => {
+    const [h, m] = time.split(":").map(Number);
+    if (isNaN(h) || isNaN(m)) return false;
+    const now = new Date();
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+    return h * 60 + m < nowMinutes;
+  };
+
+  const isAfterMarketStart = useMemo(() => {
+    if (!market?.startTime) return false;
+    const now = new Date();
+    const [startH, startM] = market.startTime.split(":").map(Number);
+    if (isNaN(startH) || isNaN(startM)) return false;
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+    return nowMinutes > startH * 60 + startM;
+  }, [market?.startTime]);
+
   const handleSelfSignIn = () => {
     if (!user?.name) return;
     if (!selfSignInTime) {
       toast({ title: "Please enter a sign-in time", variant: "destructive" });
       return;
     }
-    signInMutation.mutate({ personName: user.name, role: "Market Manager", signInTime: selfSignInTime });
+    if (isTimeInPast(selfSignInTime)) {
+      toast({ title: "Sign-in time cannot be in the past", variant: "destructive" });
+      return;
+    }
+    signInMutation.mutate({
+      personName: user.name,
+      role: "Market Manager",
+      signInTime: selfSignInTime,
+      ...(selfLateNotes.trim() ? { lateNotes: selfLateNotes.trim() } : {}),
+    });
   };
 
   const handleSelfSignOut = () => {
@@ -420,6 +450,7 @@ export default function ShiftSignInOutPage() {
                     <Input
                       type="time"
                       className="w-32"
+                      min={getCurrentTime()}
                       value={selfSignInTime}
                       onChange={(e) => setSelfSignInTime(e.target.value)}
                       data-testid="input-self-sign-in-time"
@@ -427,7 +458,7 @@ export default function ShiftSignInOutPage() {
                   </div>
                   <Button
                     onClick={handleSelfSignIn}
-                    disabled={signInMutation.isPending || isReadOnly}
+                    disabled={signInMutation.isPending || isReadOnly || isTimeInPast(selfSignInTime)}
                     data-testid="button-self-sign-in"
                   >
                     {signInMutation.isPending ? (
@@ -438,6 +469,26 @@ export default function ShiftSignInOutPage() {
                     Sign In
                   </Button>
                 </div>
+                {isTimeInPast(selfSignInTime) && (
+                  <p className="text-sm text-red-600 font-medium" data-testid="text-past-time-error">
+                    Sign-in time cannot be in the past. Please select the current time or later.
+                  </p>
+                )}
+                {isAfterMarketStart && (
+                  <div className="space-y-1.5" data-testid="form-late-notes">
+                    <label className="text-sm font-medium text-amber-700 dark:text-amber-400">
+                      Late arrival notes
+                    </label>
+                    <Textarea
+                      placeholder="Please explain why you're arriving after the market's scheduled start time..."
+                      value={selfLateNotes}
+                      onChange={(e) => setSelfLateNotes(e.target.value)}
+                      className="resize-none"
+                      rows={3}
+                      data-testid="input-late-notes"
+                    />
+                  </div>
+                )}
               </div>
             )}
           </CardContent>

@@ -1,4 +1,4 @@
-import { Link, useParams } from "wouter";
+import { Link, useParams, useLocation } from "wouter";
 import {
   ClipboardCheck,
   ClipboardList,
@@ -13,12 +13,15 @@ import {
   Home,
   Bell,
   XCircle,
+  LogIn,
+  AlertTriangle,
 } from "lucide-react";
 import { lazy, Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import type { Market } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
+import { useShiftStatus } from "@/hooks/useShiftStatus";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { useLiveSync } from "@/hooks/useLiveSync";
 import AppLayout from "@/components/AppLayout";
@@ -34,8 +37,11 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
   const params = useParams<{ marketId: string }>();
   const marketId = params.marketId || "1";
   const { user } = useAuth();
+  const [location] = useLocation();
   useLiveSync({ isOrganiser: true, marketId });
   usePushNotifications();
+
+  const { isSignedIn, isLoading: shiftLoading } = useShiftStatus(marketId);
 
   const { data: market, isLoading: marketLoading } = useQuery<Market>({
     queryKey: ["/api/markets", marketId],
@@ -48,6 +54,7 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
 
   const basePath = `/market-manager/${marketId}`;
   const isCancelled = market?.status === 'cancelled';
+  const isShiftPage = location === `${basePath}/shift`;
 
   const cancelledContent = (
     <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-4">
@@ -118,5 +125,44 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
         ],
   };
 
-  return <AppLayout config={config}>{isCancelled ? cancelledContent : children}</AppLayout>;
+  if (isCancelled) {
+    return <AppLayout config={config}>{cancelledContent}</AppLayout>;
+  }
+
+  const showShiftGate = !shiftLoading && !isSignedIn && !isShiftPage;
+
+  return (
+    <AppLayout config={config}>
+      {showShiftGate ? (
+        <div className="relative">
+          <div className="pointer-events-none opacity-30 select-none" aria-hidden="true">
+            {children}
+          </div>
+          <div className="absolute inset-0 flex items-start justify-center pt-16 z-10" data-testid="overlay-shift-gate">
+            <div className="bg-white dark:bg-gray-900 border-2 border-amber-400 rounded-2xl shadow-2xl p-8 max-w-md mx-4 text-center">
+              <div className="flex justify-center mb-4">
+                <div className="h-16 w-16 rounded-full bg-amber-100 dark:bg-amber-900/50 flex items-center justify-center">
+                  <AlertTriangle className="h-8 w-8 text-amber-600" />
+                </div>
+              </div>
+              <h2 className="text-xl font-bold text-foreground mb-2" data-testid="text-shift-gate-title">
+                Shift Sign-In Required
+              </h2>
+              <p className="text-muted-foreground mb-6">
+                You must sign in for your shift before you can access the market manager portal. Please sign in to record your presence on-site.
+              </p>
+              <Link href={`${basePath}/shift`}>
+                <Button size="lg" className="w-full gap-2" data-testid="button-go-to-shift-signin">
+                  <LogIn className="h-5 w-5" />
+                  Go to Shift Sign-In
+                </Button>
+              </Link>
+            </div>
+          </div>
+        </div>
+      ) : (
+        children
+      )}
+    </AppLayout>
+  );
 }
