@@ -410,9 +410,10 @@ export function registerMarketManagerRoutes(app: Express): void {
         );
       }
 
-      const [checkIns, diaryEntries, checklists, existingSummary, shiftSignIns, bombChecksList] = await Promise.all([
+      const [checkIns, diaryEntries, allDiaryEntries, checklists, existingSummary, shiftSignIns, bombChecksList] = await Promise.all([
         safeQuery(() => storage.getCheckInsByMarketId(marketId, effectiveDate), [] as TraderCheckIn[], "check-ins"),
         safeQuery(() => storage.getDiaryEntriesByMarketId(marketId, effectiveDate), [] as SiteDiaryEntry[], "diary entries"),
+        safeQuery(() => storage.getDiaryEntriesByMarketId(marketId), [] as SiteDiaryEntry[], "all diary entries"),
         safeQuery(() => storage.getChecklistsByMarketId(marketId, effectiveDate), [] as MarketChecklist[], "checklists"),
         safeQuery(() => storage.getDailySummaryByMarketId(marketId, effectiveDate), null as DailySummary | null, "existing summary"),
         safeQuery(() => storage.getShiftSignInsByMarketId(marketId), [] as ShiftSignIn[], "shift sign-ins"),
@@ -463,7 +464,7 @@ export function registerMarketManagerRoutes(app: Express): void {
         };
       });
 
-      const incidentEntries = diaryEntries.filter((e: SiteDiaryEntry) => e.category === "incident");
+      const incidentEntries = allDiaryEntries.filter((e: SiteDiaryEntry) => e.category === "incident");
 
       res.json({
         market,
