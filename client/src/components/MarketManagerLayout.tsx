@@ -12,6 +12,7 @@ import {
   Wrench,
   Home,
   Bell,
+  XCircle,
 } from "lucide-react";
 import { lazy, Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -46,6 +47,21 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
   });
 
   const basePath = `/market-manager/${marketId}`;
+  const isCancelled = market?.status === 'cancelled';
+
+  const cancelledContent = (
+    <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-4">
+      <div className="bg-destructive/10 border border-destructive/30 rounded-lg p-8 max-w-md text-center" data-testid="cancelled-market-notice">
+        <XCircle className="h-12 w-12 text-destructive mx-auto mb-4" />
+        <h2 className="text-xl font-semibold text-foreground mb-2">Market Cancelled</h2>
+        <p className="text-muted-foreground mb-1 font-medium">{market?.name}</p>
+        <p className="text-muted-foreground mb-6">This market has been cancelled and is no longer available for management.</p>
+        <Link href="/market-manager" className="inline-flex items-center justify-center rounded-md bg-primary text-primary-foreground px-4 py-2 text-sm font-medium hover:bg-primary/90" data-testid="link-back-to-markets">
+          Back to Markets
+        </Link>
+      </div>
+    </div>
+  );
 
   const config: AppLayoutConfig = {
     subtitle: "Manager",
@@ -77,26 +93,30 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
     } : null,
     isActive: (location, href) =>
       location === href || (href !== basePath && location.startsWith(href + "/")),
-    navItems: [
-      { icon: LayoutDashboard, label: "Dashboard", href: basePath },
-      { icon: UserCheck, label: "Shift Sign In/Out", href: `${basePath}/shift` },
-      { icon: ClipboardCheck, label: "Site Checklist", href: `${basePath}/checklist` },
-      { icon: BookOpen, label: "Site Diary", href: `${basePath}/diary` },
-      { icon: MessageSquare, label: "Quick Comms", href: `${basePath}/comms` },
-      { icon: FileText, label: "Documents", href: `${basePath}/documents` },
-      { icon: FileText, label: "Daily Summary", href: `${basePath}/summary` },
-      { icon: Shield, label: "Emergency", href: `${basePath}/emergency` },
-      { icon: ClipboardList, label: "Trader Checks", href: `${basePath}/trader-checks` },
-      { icon: Wrench, label: "Equipment", href: `${basePath}/equipment` },
-      { icon: UserCircle, label: "My Profile", href: `${basePath}/my-profile` },
-    ],
-    mobileNavItems: [
-      { icon: Home, label: "Home", href: basePath },
-      { icon: ClipboardList, label: "Traders", href: `${basePath}/trader-checks` },
-      { icon: UserCheck, label: "Shifts", href: `${basePath}/shift` },
-      { icon: BookOpen, label: "Diary", href: `${basePath}/diary` },
-    ],
+    navItems: isCancelled
+      ? [{ icon: LayoutDashboard, label: "Dashboard", href: basePath }]
+      : [
+          { icon: LayoutDashboard, label: "Dashboard", href: basePath },
+          { icon: UserCheck, label: "Shift Sign In/Out", href: `${basePath}/shift` },
+          { icon: ClipboardCheck, label: "Site Checklist", href: `${basePath}/checklist` },
+          { icon: BookOpen, label: "Site Diary", href: `${basePath}/diary` },
+          { icon: MessageSquare, label: "Quick Comms", href: `${basePath}/comms` },
+          { icon: FileText, label: "Documents", href: `${basePath}/documents` },
+          { icon: FileText, label: "Daily Summary", href: `${basePath}/summary` },
+          { icon: Shield, label: "Emergency", href: `${basePath}/emergency` },
+          { icon: ClipboardList, label: "Trader Checks", href: `${basePath}/trader-checks` },
+          { icon: Wrench, label: "Equipment", href: `${basePath}/equipment` },
+          { icon: UserCircle, label: "My Profile", href: `${basePath}/my-profile` },
+        ],
+    mobileNavItems: isCancelled
+      ? [{ icon: Home, label: "Home", href: basePath }]
+      : [
+          { icon: Home, label: "Home", href: basePath },
+          { icon: ClipboardList, label: "Traders", href: `${basePath}/trader-checks` },
+          { icon: UserCheck, label: "Shifts", href: `${basePath}/shift` },
+          { icon: BookOpen, label: "Diary", href: `${basePath}/diary` },
+        ],
   };
 
-  return <AppLayout config={config}>{children}</AppLayout>;
+  return <AppLayout config={config}>{isCancelled ? cancelledContent : children}</AppLayout>;
 }

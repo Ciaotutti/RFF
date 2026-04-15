@@ -115,12 +115,14 @@ export default function MarketSelect() {
     return marketList.filter(market => market.categoryId === selectedCategory);
   };
 
-  const allPreviousMarkets = markets.filter(market => 
+  const activeMarkets = markets.filter(market => market.status !== 'cancelled');
+
+  const allPreviousMarkets = activeMarkets.filter(market => 
     isMarketPast(market) && !isMarketActiveToday(market)
   ).sort((a, b) => parseISO(b.date).getTime() - parseISO(a.date).getTime());
 
-  const allTodaysMarkets = markets.filter(market => isMarketActiveToday(market));
-  const allUpcomingMarkets = markets.filter(market => isMarketUpcoming(market));
+  const allTodaysMarkets = activeMarkets.filter(market => isMarketActiveToday(market));
+  const allUpcomingMarkets = activeMarkets.filter(market => isMarketUpcoming(market));
 
   const previousMarkets = filterByCategory(allPreviousMarkets);
   const todaysMarkets = filterByCategory(allTodaysMarkets);
