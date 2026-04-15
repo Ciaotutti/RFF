@@ -953,17 +953,67 @@ export default function OrganiserEvents() {
     return d < today;
   };
 
-  const liveMarkets = filteredMarkets
-    .filter(m => !isPastMarket(m) && getEffectiveStatus(m) === 'live')
-    .sort((a, b) => parseMarketDate(a.date).getTime() - parseMarketDate(b.date).getTime());
+  const getMonthKey = (dateStr: string): string => {
+    const d = parseMarketDate(dateStr);
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    return `${year}-${month}`;
+  };
 
-  const upcomingMarkets = filteredMarkets
-    .filter(m => !isPastMarket(m) && getEffectiveStatus(m) !== 'live')
-    .sort((a, b) => parseMarketDate(a.date).getTime() - parseMarketDate(b.date).getTime());
+  const formatMonthLabel = (monthKey: string): string => {
+    const [year, month] = monthKey.split('-').map(Number);
+    const date = new Date(year, month - 1, 1);
+    return date.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  };
 
-  const pastMarkets = filteredMarkets
-    .filter(m => isPastMarket(m))
-    .sort((a, b) => parseMarketDate(b.date).getTime() - parseMarketDate(a.date).getTime());
+  const currentMonthKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+
+  const groupByMonth = (marketsList: Market[]) => {
+    const monthMap = new Map<string, Market[]>();
+
+    for (const market of marketsList) {
+      const key = getMonthKey(market.date);
+      if (!monthMap.has(key)) {
+        monthMap.set(key, []);
+      }
+      monthMap.get(key)!.push(market);
+    }
+
+    const currentAndFuture: { monthKey: string; label: string; markets: Market[] }[] = [];
+    const past: { monthKey: string; label: string; markets: Market[] }[] = [];
+
+    for (const [monthKey, markets] of Array.from(monthMap.entries())) {
+      const entry = { monthKey, label: formatMonthLabel(monthKey), markets: markets.sort((a, b) => parseMarketDate(a.date).getTime() - parseMarketDate(b.date).getTime()) };
+      if (monthKey >= currentMonthKey) {
+        currentAndFuture.push(entry);
+      } else {
+        past.push(entry);
+      }
+    }
+
+    currentAndFuture.sort((a, b) => a.monthKey.localeCompare(b.monthKey));
+    past.sort((a, b) => b.monthKey.localeCompare(a.monthKey));
+
+    return [...currentAndFuture, ...past];
+  };
+
+  const monthSections = groupByMonth(filteredMarkets);
+
+  const [hasAutoExpanded, setHasAutoExpanded] = useState(false);
+
+  useEffect(() => {
+    if (!isLoading && !hasAutoExpanded && monthSections.length > 0) {
+      const hasCurrentMonth = monthSections.some(s => s.monthKey === currentMonthKey);
+      if (hasCurrentMonth) {
+        setExpandedSections(prev => {
+          const next = new Set(prev);
+          next.add(currentMonthKey);
+          return next;
+        });
+      }
+      setHasAutoExpanded(true);
+    }
+  }, [isLoading, hasAutoExpanded, monthSections.length]);
 
   const toggleSection = (section: string) => {
     setExpandedSections(prev => {
@@ -1234,82 +1284,85 @@ export default function OrganiserEvents() {
           </Card>
         ) : (
           <div className="space-y-3">
-            {[
-              { sectionId: 'live', label: 'Live', icon: Radio, sectionData: liveMarkets, badgeClass: 'bg-emerald-100 text-emerald-700 border-emerald-300' },
-              { sectionId: 'upcoming', label: 'Upcoming', icon: CalendarIcon, sectionData: upcomingMarkets, badgeClass: 'bg-blue-100 text-blue-700 border-blue-300' },
-              { sectionId: 'previous', label: 'Previous Markets', icon: History, sectionData: pastMarkets, badgeClass: 'bg-gray-100 text-gray-600 border-gray-300' },
-            ].map((section) => (
-              <div key={section.sectionId}>
-                <button
-                  type="button"
-                  className="w-full flex items-center justify-center gap-2 py-3 px-5 rounded-full border border-border/50 bg-card/60 backdrop-blur-sm hover:bg-card/90 hover:shadow-sm transition-all text-sm font-medium text-foreground/80 hover:text-foreground"
-                  onClick={() => toggleSection(section.sectionId)}
-                  data-testid={`button-toggle-section-${section.sectionId}`}
-                >
-                  <section.icon className="mr-2 h-4 w-4" />
-                  {section.label}
-                  <Badge variant="outline" className={`${section.badgeClass} rounded-full text-xs`}>
-                    {section.sectionData.length}
-                  </Badge>
-                  {expandedSections.has(section.sectionId) ? (
-                    <ChevronDown className="h-4 w-4 ml-1 text-muted-foreground" />
-                  ) : (
-                    <ChevronRight className="h-4 w-4 ml-1 text-muted-foreground" />
-                  )}
-                </button>
+            {monthSections.map((section) => {
+              const isPastMonth = section.monthKey < currentMonthKey;
+              const isCurrentMonth = section.monthKey === currentMonthKey;
+              const badgeClass = isCurrentMonth
+                ? 'bg-emerald-100 text-emerald-700 border-emerald-300'
+                : isPastMonth
+                  ? 'bg-gray-100 text-gray-600 border-gray-300'
+                  : 'bg-blue-100 text-blue-700 border-blue-300';
+              const SectionIcon = isCurrentMonth ? Radio : isPastMonth ? History : CalendarIcon;
 
-                {expandedSections.has(section.sectionId) && section.sectionData.length > 0 && (
-                  <div className="space-y-2 mt-2 pl-3">
-                    {groupByCategory(section.sectionData).map((group) => {
-                      const catKey = `${section.sectionId}-${group.categoryId}`;
-                      const isCatExpanded = expandedCategories.has(catKey);
-                      return (
-                        <div key={catKey}>
-                          <button
-                            type="button"
-                            className="w-full flex items-center gap-2 py-2 px-3 rounded-lg text-left hover:bg-muted/40 transition-colors text-sm"
-                            onClick={() => toggleCategory(catKey)}
-                            data-testid={`button-toggle-category-${catKey}`}
-                          >
-                            {isCatExpanded ? (
-                              <ChevronDown className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                            ) : (
-                              <ChevronRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+              return (
+                <div key={section.monthKey}>
+                  <button
+                    type="button"
+                    className="w-full flex items-center justify-center gap-2 py-3 px-5 rounded-full border border-border/50 bg-card/60 backdrop-blur-sm hover:bg-card/90 hover:shadow-sm transition-all text-sm font-medium text-foreground/80 hover:text-foreground"
+                    onClick={() => toggleSection(section.monthKey)}
+                    data-testid={`button-toggle-section-${section.monthKey}`}
+                  >
+                    <SectionIcon className="mr-2 h-4 w-4" />
+                    {section.label}
+                    <Badge variant="outline" className={`${badgeClass} rounded-full text-xs`}>
+                      {section.markets.length}
+                    </Badge>
+                    {expandedSections.has(section.monthKey) ? (
+                      <ChevronDown className="h-4 w-4 ml-1 text-muted-foreground" />
+                    ) : (
+                      <ChevronRight className="h-4 w-4 ml-1 text-muted-foreground" />
+                    )}
+                  </button>
+
+                  {expandedSections.has(section.monthKey) && section.markets.length > 0 && (
+                    <div className="space-y-2 mt-2 pl-3">
+                      {groupByCategory(section.markets).map((group) => {
+                        const catKey = `${section.monthKey}-${group.categoryId}`;
+                        const isCatExpanded = expandedCategories.has(catKey);
+                        return (
+                          <div key={catKey}>
+                            <button
+                              type="button"
+                              className="w-full flex items-center gap-2 py-2 px-3 rounded-lg text-left hover:bg-muted/40 transition-colors text-sm"
+                              onClick={() => toggleCategory(catKey)}
+                              data-testid={`button-toggle-category-${catKey}`}
+                            >
+                              {isCatExpanded ? (
+                                <ChevronDown className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                              ) : (
+                                <ChevronRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                              )}
+                              <FolderOpen className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                              <span className="font-medium text-foreground/80">{group.categoryName}</span>
+                              <Badge variant="outline" className="ml-1 rounded-full text-xs bg-muted/50 text-muted-foreground border-border/50">
+                                {group.markets.length}
+                              </Badge>
+                            </button>
+
+                            {isCatExpanded && (
+                              <div className="space-y-1.5 mt-1 pl-4">
+                                {group.markets.map((market) => (
+                                  <MarketEventRow
+                                    key={market.id}
+                                    market={market}
+                                    isPrevious={isPastMarket(market)}
+                                    dailySummary={dailySummaries[market.id] || null}
+                                    onViewSummary={() => setSelectedSummary({ market, summary: dailySummaries[market.id] })}
+                                    onRepeat={() => openRepeatDialog(market)}
+                                    onCancel={() => openCancelDialog(market)}
+                                    formatDateRange={formatDateRange}
+                                  />
+                                ))}
+                              </div>
                             )}
-                            <FolderOpen className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                            <span className="font-medium text-foreground/80">{group.categoryName}</span>
-                            <Badge variant="outline" className="ml-1 rounded-full text-xs bg-muted/50 text-muted-foreground border-border/50">
-                              {group.markets.length}
-                            </Badge>
-                          </button>
-
-                          {isCatExpanded && (
-                            <div className="space-y-1.5 mt-1 pl-4">
-                              {group.markets.map((market) => (
-                                <MarketEventRow
-                                  key={market.id}
-                                  market={market}
-                                  isPrevious={section.sectionId === 'previous'}
-                                  dailySummary={dailySummaries[market.id] || null}
-                                  onViewSummary={() => setSelectedSummary({ market, summary: dailySummaries[market.id] })}
-                                  onRepeat={() => openRepeatDialog(market)}
-                                  onCancel={() => openCancelDialog(market)}
-                                  formatDateRange={formatDateRange}
-                                />
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {expandedSections.has(section.sectionId) && section.sectionData.length === 0 && (
-                  <p className="text-sm text-muted-foreground py-3 px-4">No {section.label.toLowerCase()} events.</p>
-                )}
-              </div>
-            ))}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
 
             <Button 
               variant="outline" 
