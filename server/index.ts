@@ -380,6 +380,7 @@ app.use((req, res, next) => {
 
 import { startDocumentExpiryScheduler, stopDocumentExpiryScheduler } from "./services/documentExpiryScheduler";
 import { startTempCleanupScheduler, stopTempCleanupScheduler } from "./services/documentParser";
+import { startDailySummaryAutoSubmitScheduler, stopDailySummaryAutoSubmitScheduler } from "./services/dailySummaryAutoSubmitScheduler";
 
 (async () => {
   await getSessionTableReady();
@@ -534,6 +535,7 @@ import { startTempCleanupScheduler, stopTempCleanupScheduler } from "./services/
       setTimeout(() => {
         startDocumentExpiryScheduler();
         startTempCleanupScheduler();
+        startDailySummaryAutoSubmitScheduler();
       }, 5000);
     },
   );
@@ -543,6 +545,7 @@ import { startTempCleanupScheduler, stopTempCleanupScheduler } from "./services/
     stopTokenPruneInterval();
     stopDocumentExpiryScheduler();
     stopTempCleanupScheduler();
+    stopDailySummaryAutoSubmitScheduler();
     httpServer.close(() => {
       log("[shutdown] HTTP server closed");
       process.exit(0);

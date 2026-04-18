@@ -387,7 +387,10 @@ export async function createDailySummary(summary: InsertDailySummary): Promise<D
   return created;
 }
 
-export async function updateDailySummary(id: string, summary: Partial<InsertDailySummary>): Promise<DailySummary | undefined> {
+export async function updateDailySummary(
+  id: string,
+  summary: Partial<InsertDailySummary> & { submittedAt?: Date }
+): Promise<DailySummary | undefined> {
   const [updated] = await db().update(dailySummaries).set(summary).where(eq(dailySummaries.id, id)).returning();
   return updated || undefined;
 }
