@@ -336,6 +336,7 @@ export const marketCategories = pgTable("market_categories", {
   wasteFacilities: text("waste_facilities"),
   waterFacilities: text("water_facilities"),
   loadingBays: text("loading_bays"),
+  hideFromTraderMatrixByDefault: boolean("hide_from_trader_matrix_by_default").notNull().default(false),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -356,6 +357,7 @@ export const insertMarketCategorySchema = createInsertSchema(marketCategories, {
   wasteFacilities: z.string().max(1000).optional().nullable(),
   waterFacilities: z.string().max(1000).optional().nullable(),
   loadingBays: z.string().max(1000).optional().nullable(),
+  hideFromTraderMatrixByDefault: z.boolean().optional(),
 }).omit({
   id: true,
   createdAt: true,

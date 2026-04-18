@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Plus, MapPin, Loader2, Pencil, Lock, Unlock, X, Store, ChevronRight, Upload, FileText, Trash2, AlertTriangle, Phone, ChevronDown, Wifi, Droplets, Truck, Layers } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Switch } from "@/components/ui/switch";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import {
@@ -466,6 +467,7 @@ export default function Markets() {
   const [createKeyLocations, setCreateKeyLocations] = useState(DEFAULT_KEY_LOCATIONS.map(l => ({ ...l })));
   const [createQuickReference, setCreateQuickReference] = useState({ ...DEFAULT_QUICK_REFERENCE });
   const [createVenueFields, setCreateVenueFields] = useState<VenueFields>({ ...EMPTY_VENUE_FIELDS });
+  const [createHideFromMatrix, setCreateHideFromMatrix] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -495,6 +497,7 @@ export default function Markets() {
       setCreateKeyLocations(DEFAULT_KEY_LOCATIONS.map(l => ({ ...l })));
       setCreateQuickReference({ ...DEFAULT_QUICK_REFERENCE });
       setCreateVenueFields({ ...EMPTY_VENUE_FIELDS });
+      setCreateHideFromMatrix(false);
       toast({ title: "Market Created", description: "New market has been added successfully." });
     },
     onError: (error: Error) => {
@@ -632,6 +635,7 @@ export default function Markets() {
       wasteFacilities: createVenueFields.wasteFacilities || null,
       waterFacilities: createVenueFields.waterFacilities || null,
       loadingBays: createVenueFields.loadingBays || null,
+      hideFromTraderMatrixByDefault: createHideFromMatrix,
     } as Partial<MarketCategory>);
   };
 
@@ -657,6 +661,7 @@ export default function Markets() {
       wasteFacilities: market.wasteFacilities || "",
       waterFacilities: market.waterFacilities || "",
       loadingBays: market.loadingBays || "",
+      hideFromTraderMatrixByDefault: !!market.hideFromTraderMatrixByDefault,
     });
   };
 
@@ -746,6 +751,22 @@ export default function Markets() {
                   values={createVenueFields}
                   onChange={setCreateVenueFields}
                 />
+                <div className="flex items-start justify-between gap-4 rounded-md border p-3">
+                  <div className="space-y-1">
+                    <Label htmlFor="create-hide-from-matrix" className="text-sm font-medium">
+                      Hide from trader matrix by default
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      Traders who only belong to this category will be hidden from the trader matrix unless this category is selected in the filter.
+                    </p>
+                  </div>
+                  <Switch
+                    id="create-hide-from-matrix"
+                    checked={createHideFromMatrix}
+                    onCheckedChange={setCreateHideFromMatrix}
+                    data-testid="switch-create-hide-from-trader-matrix"
+                  />
+                </div>
                 <DialogFooter>
                   <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)}>
                     Cancel
@@ -969,6 +990,22 @@ export default function Markets() {
               onChange={(v) => setEditForm({ ...editForm, ...v })}
               defaultOpen
             />
+            <div className="flex items-start justify-between gap-4 rounded-md border p-3">
+              <div className="space-y-1">
+                <Label htmlFor="edit-hide-from-matrix" className="text-sm font-medium">
+                  Hide from trader matrix by default
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  Traders who only belong to this category will be hidden from the trader matrix unless this category is selected in the filter.
+                </p>
+              </div>
+              <Switch
+                id="edit-hide-from-matrix"
+                checked={!!editForm.hideFromTraderMatrixByDefault}
+                onCheckedChange={(checked) => setEditForm({ ...editForm, hideFromTraderMatrixByDefault: checked })}
+                data-testid="switch-hide-from-trader-matrix"
+              />
+            </div>
             {editingMarket && (
               <div className="border-t pt-4 space-y-2">
                 <Label className="text-sm font-medium">Market Documents</Label>

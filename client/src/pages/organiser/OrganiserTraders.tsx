@@ -230,10 +230,24 @@ export default function OrganiserTraders() {
       }
       const traderCategoryIds = traderCategoryAccessMap[t.id] || [];
       const matchesMarketCategory = marketCategoryFilter.length === 0 || marketCategoryFilter.some(id => traderCategoryIds.includes(id));
-      
-      return matchesSearch && matchesCategory && matchesSubTag && matchesMarketCategory;
+
+      // Hide traders whose only category access is to categories flagged as
+      // hidden-by-default (e.g. seasonal markets). Only applies when no
+      // market-category filter is active. Traders with no category access at
+      // all continue to appear.
+      let matchesHiddenDefault = true;
+      if (marketCategoryFilter.length === 0 && traderCategoryIds.length > 0) {
+        const hiddenCategoryIds = new Set(
+          marketCategories.filter(c => c.hideFromTraderMatrixByDefault).map(c => c.id)
+        );
+        if (hiddenCategoryIds.size > 0) {
+          matchesHiddenDefault = traderCategoryIds.some(id => !hiddenCategoryIds.has(id));
+        }
+      }
+
+      return matchesSearch && matchesCategory && matchesSubTag && matchesMarketCategory && matchesHiddenDefault;
     }),
-    [traders, search, subTagFilter, categoryFilter, marketCategoryFilter, traderCategoryAccessMap, getEffectiveTagsForTrader]
+    [traders, search, subTagFilter, categoryFilter, marketCategoryFilter, traderCategoryAccessMap, getEffectiveTagsForTrader, marketCategories]
   );
 
   const getStatusBadge = (status: Trader['status']) => {

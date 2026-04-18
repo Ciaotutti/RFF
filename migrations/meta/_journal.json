@@ -78,6 +78,13 @@
       "when": 1775839519094,
       "tag": "0010_cynical_shadow_king",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1776485700000,
+      "tag": "0011_hide_seasonal_market_categories",
+      "breakpoints": true
     }
   ]
 }
