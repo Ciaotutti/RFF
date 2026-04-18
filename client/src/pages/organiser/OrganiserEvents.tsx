@@ -1400,16 +1400,6 @@ export default function OrganiserEvents() {
               );
             });
             })()}
-
-            <Button 
-              variant="outline" 
-              className="w-full py-3 border-dashed border-2 border-muted-foreground/20 hover:border-primary/50 hover:bg-muted/10 transition-all"
-              onClick={() => setIsCreateOpen(true)}
-              data-testid="button-add-new-market"
-            >
-              <Plus className="mr-2 h-4 w-4" />
-              Add New Market Location
-            </Button>
           </div>
         )}
 
