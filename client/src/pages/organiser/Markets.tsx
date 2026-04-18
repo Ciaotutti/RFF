@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Plus, MapPin, Loader2, Pencil, Lock, Unlock, X, Store, ChevronRight, Upload, FileText, Trash2, AlertTriangle, Phone, ChevronDown, Wifi, Droplets, Truck } from "lucide-react";
+import { Plus, MapPin, Loader2, Pencil, Lock, Unlock, X, Store, ChevronRight, Upload, FileText, Trash2, AlertTriangle, Phone, ChevronDown, Wifi, Droplets, Truck, Layers } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
@@ -452,6 +453,15 @@ export default function Markets() {
   const [editingMarket, setEditingMarket] = useState<MarketCategory | null>(null);
   const [togglingLockId, setTogglingLockId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<MarketCategory>>({});
+  const [editVenueBaseline, setEditVenueBaseline] = useState<VenueFields>({ ...EMPTY_VENUE_FIELDS });
+  const [overridePrompt, setOverridePrompt] = useState<{
+    categoryId: string;
+    categoryName: string;
+    changedFields: (keyof VenueFields)[];
+    overridesByField: Record<string, { id: string; name: string; date: string; endDate: string | null; isPast: boolean; overrideValue: string }[]>;
+    selectedMarketIds: Set<string>;
+    newValues: VenueFields;
+  } | null>(null);
   const [createEmergencyContacts, setCreateEmergencyContacts] = useState<Array<{ name: string; role: string; phone: string }>>([]);
   const [createKeyLocations, setCreateKeyLocations] = useState(DEFAULT_KEY_LOCATIONS.map(l => ({ ...l })));
   const [createQuickReference, setCreateQuickReference] = useState({ ...DEFAULT_QUICK_REFERENCE });
@@ -502,11 +512,76 @@ export default function Markets() {
       await throwIfFetchFailed(res, "Failed to update market");
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: async (savedCategory: MarketCategory) => {
       queryClient.invalidateQueries({ queryKey: ["/api/market-categories"] });
+      const newValues: VenueFields = {
+        wifiName: (editForm.wifiName as string) || "",
+        wifiPassword: (editForm.wifiPassword as string) || "",
+        wasteFacilities: (editForm.wasteFacilities as string) || "",
+        waterFacilities: (editForm.waterFacilities as string) || "",
+        loadingBays: (editForm.loadingBays as string) || "",
+      };
+      const changedFields = (Object.keys(EMPTY_VENUE_FIELDS) as (keyof VenueFields)[])
+        .filter(f => newValues[f] !== editVenueBaseline[f]);
+
       setEditingMarket(null);
       setEditForm({});
-      toast({ title: "Market Updated", description: "Market details have been updated." });
+
+      if (changedFields.length === 0) {
+        toast({ title: "Market Updated", description: "Market details have been updated." });
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/market-categories/${savedCategory.id}/venue-overrides?fields=${changedFields.join(",")}`);
+        if (!res.ok) throw new Error("failed to fetch overrides");
+        const data = await res.json() as { overridesByField: Record<string, { id: string; name: string; date: string; endDate: string | null; isPast: boolean; overrideValue: string }[]> };
+        const totalOverrides = changedFields.reduce((acc, f) => acc + (data.overridesByField[f]?.length || 0), 0);
+        if (totalOverrides === 0) {
+          toast({ title: "Market Updated", description: "No events override these venue fields — they all inherit your changes." });
+          return;
+        }
+        const upcomingIds = new Set<string>();
+        for (const f of changedFields) {
+          for (const ev of (data.overridesByField[f] || [])) {
+            if (!ev.isPast) upcomingIds.add(ev.id);
+          }
+        }
+        setOverridePrompt({
+          categoryId: savedCategory.id,
+          categoryName: savedCategory.name,
+          changedFields,
+          overridesByField: data.overridesByField,
+          selectedMarketIds: upcomingIds,
+          newValues,
+        });
+      } catch {
+        toast({ title: "Market Updated", description: "Market details have been updated, but we couldn't check for event overrides." });
+      }
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const clearOverridesMutation = useMutation({
+    mutationFn: async ({ categoryId, fields, marketIds }: { categoryId: string; fields: string[]; marketIds: string[] }) => {
+      const res = await fetch(`/api/market-categories/${categoryId}/clear-venue-overrides`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fields, marketIds }),
+      });
+      await throwIfFetchFailed(res, "Failed to apply venue values");
+      return res.json() as Promise<{ updatedCount: number; updatedMarketIds: string[] }>;
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/market-categories"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/markets"] });
+      toast({
+        title: "Venue values applied",
+        description: `${data.updatedCount} event(s) now inherit the venue defaults.`,
+      });
+      setOverridePrompt(null);
     },
     onError: (error: Error) => {
       toast({ title: "Error", description: error.message, variant: "destructive" });
@@ -562,6 +637,13 @@ export default function Markets() {
 
   const startEdit = (market: MarketCategory) => {
     setEditingMarket(market);
+    setEditVenueBaseline({
+      wifiName: market.wifiName || "",
+      wifiPassword: market.wifiPassword || "",
+      wasteFacilities: market.wasteFacilities || "",
+      waterFacilities: market.waterFacilities || "",
+      loadingBays: market.loadingBays || "",
+    });
     setEditForm({
       name: market.name,
       location: market.location || "",
@@ -938,6 +1020,166 @@ export default function Markets() {
                 </>
               ) : (
                 "Save Changes"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!overridePrompt} onOpenChange={(open) => { if (!open) setOverridePrompt(null); }}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" data-testid="dialog-venue-overrides">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Layers className="h-5 w-5 text-primary" />
+              Apply venue changes to events?
+            </DialogTitle>
+            <DialogDescription>
+              Some events under "{overridePrompt?.categoryName}" have their own values for the venue fields you just changed. Pick which events should fall back to the new venue defaults — anything you leave unchecked keeps its current override.
+            </DialogDescription>
+          </DialogHeader>
+
+          {overridePrompt && (() => {
+            const allOverridingIds = new Set<string>();
+            for (const f of overridePrompt.changedFields) {
+              for (const ev of (overridePrompt.overridesByField[f] || [])) {
+                allOverridingIds.add(ev.id);
+              }
+            }
+            const allIdsArr = Array.from(allOverridingIds);
+            const allChecked = allIdsArr.length > 0 && allIdsArr.every(id => overridePrompt.selectedMarketIds.has(id));
+            const noneChecked = allIdsArr.every(id => !overridePrompt.selectedMarketIds.has(id));
+            const fieldLabels: Record<keyof VenueFields, string> = {
+              wifiName: "Wi-Fi Name",
+              wifiPassword: "Wi-Fi Password",
+              wasteFacilities: "Waste Facilities",
+              waterFacilities: "Water Facilities",
+              loadingBays: "Loading Bays",
+            };
+
+            const toggle = (id: string) => {
+              const next = new Set(overridePrompt.selectedMarketIds);
+              if (next.has(id)) next.delete(id);
+              else next.add(id);
+              setOverridePrompt({ ...overridePrompt, selectedMarketIds: next });
+            };
+            const setAll = (on: boolean) => {
+              setOverridePrompt({
+                ...overridePrompt,
+                selectedMarketIds: on ? new Set(allIdsArr) : new Set(),
+              });
+            };
+
+            return (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between rounded-md border bg-muted/50 p-3">
+                  <span className="text-sm font-medium">{allIdsArr.length} event(s) override these fields</span>
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setAll(true)}
+                      disabled={allChecked}
+                      data-testid="button-select-all-overrides"
+                    >
+                      Select all
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setAll(false)}
+                      disabled={noneChecked}
+                      data-testid="button-clear-all-overrides"
+                    >
+                      Clear all
+                    </Button>
+                  </div>
+                </div>
+
+                {overridePrompt.changedFields.map((field) => {
+                  const events = overridePrompt.overridesByField[field] || [];
+                  if (events.length === 0) return null;
+                  const newDisplay = field === "wifiPassword"
+                    ? (overridePrompt.newValues[field] ? "••••••" : "(empty)")
+                    : (overridePrompt.newValues[field] || "(empty)");
+                  return (
+                    <div key={field} className="space-y-2">
+                      <div>
+                        <Label className="text-sm font-semibold">{fieldLabels[field]}</Label>
+                        <p className="text-xs text-muted-foreground">
+                          New venue value: <span className="font-medium text-foreground">{newDisplay}</span>
+                        </p>
+                      </div>
+                      <div className="border rounded-md divide-y">
+                        {events.map((ev) => {
+                          const checked = overridePrompt.selectedMarketIds.has(ev.id);
+                          const overrideDisplay = field === "wifiPassword" ? "••••••" : ev.overrideValue;
+                          return (
+                            <label
+                              key={`${field}-${ev.id}`}
+                              className="flex items-start gap-3 p-3 hover-elevate cursor-pointer"
+                              data-testid={`row-override-${field}-${ev.id}`}
+                            >
+                              <Checkbox
+                                checked={checked}
+                                onCheckedChange={() => toggle(ev.id)}
+                                className="mt-0.5"
+                                data-testid={`checkbox-override-${field}-${ev.id}`}
+                              />
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="text-sm font-medium">{ev.name}</span>
+                                  <Badge variant={ev.isPast ? "outline" : "secondary"} className="text-xs">
+                                    {ev.date}{ev.endDate && ev.endDate !== ev.date ? ` – ${ev.endDate}` : ""}
+                                  </Badge>
+                                  {ev.isPast && <span className="text-xs text-muted-foreground">past</span>}
+                                </div>
+                                <p className="text-xs text-muted-foreground mt-1 break-words">
+                                  Current override: <span className="font-mono">{overrideDisplay}</span>
+                                </p>
+                              </div>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+
+                <p className="text-xs text-muted-foreground">
+                  Selected events will have their override removed for these fields and will inherit the new venue values. Other fields and unselected events keep their existing values.
+                </p>
+              </div>
+            );
+          })()}
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setOverridePrompt(null)}
+              data-testid="button-skip-overrides"
+            >
+              Keep all overrides
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                if (!overridePrompt) return;
+                clearOverridesMutation.mutate({
+                  categoryId: overridePrompt.categoryId,
+                  fields: overridePrompt.changedFields,
+                  marketIds: Array.from(overridePrompt.selectedMarketIds),
+                });
+              }}
+              disabled={!overridePrompt || overridePrompt.selectedMarketIds.size === 0 || clearOverridesMutation.isPending}
+              data-testid="button-apply-overrides"
+            >
+              {clearOverridesMutation.isPending ? (
+                <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Applying...</>
+              ) : (
+                `Apply to ${overridePrompt?.selectedMarketIds.size ?? 0} event(s)`
               )}
             </Button>
           </DialogFooter>

@@ -95,6 +95,22 @@ export async function bulkUpdateMarketsInSeries(
   return decryptMarketWifiList(result);
 }
 
+export async function clearVenueFieldsOnMarkets(
+  categoryId: string,
+  marketIds: string[],
+  fields: ("wifiName" | "wifiPassword" | "wasteFacilities" | "waterFacilities" | "loadingBays")[]
+): Promise<Market[]> {
+  if (marketIds.length === 0 || fields.length === 0) return [];
+  const update: Record<string, null> = {};
+  for (const f of fields) update[f] = null;
+  const result = await db()
+    .update(markets)
+    .set({ ...update, updatedAt: new Date() })
+    .where(sql`${markets.categoryId} = ${categoryId} AND ${markets.id} = ANY(${marketIds}::varchar[])`)
+    .returning();
+  return decryptMarketWifiList(result);
+}
+
 export async function deleteMarketCategory(id: string): Promise<boolean> {
   const result = await db().delete(marketCategories).where(eq(marketCategories.id, id)).returning();
   cache.invalidate(CACHE_KEYS.ALL_MARKET_CATEGORIES);

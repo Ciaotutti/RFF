@@ -118,6 +118,97 @@ export function registerMarketRoutes(app: Express): void {
     }
   });
 
+  // List events under this category that currently override one of the venue-level
+  // fields. Used by the "apply venue value to events that override it" prompt
+  // shown after saving a venue field on the category.
+  app.get("/api/market-categories/:id/venue-overrides", requireStaff, validateParams(idParamsSchema), async (req, res) => {
+    try {
+      const fieldsParam = typeof req.query.fields === "string" ? req.query.fields : "";
+      const requested = fieldsParam.split(",").map(s => s.trim()).filter(Boolean);
+      const fields = requested.filter((f): f is VenueFieldName => (VENUE_FIELD_NAMES as readonly string[]).includes(f));
+      if (fields.length === 0) {
+        return res.status(400).json({ error: "At least one valid field must be requested" });
+      }
+
+      const category = await storage.getMarketCategoryById(req.params.id);
+      if (!category) return res.status(404).json({ error: "Market category not found" });
+
+      const categoryMarkets = await storage.getMarketsByCategoryId(req.params.id);
+      const today = new Date().toISOString().slice(0, 10);
+
+      const overridesByField: Record<string, { id: string; name: string; date: string; endDate: string | null; isPast: boolean; overrideValue: string }[]> = {};
+      for (const field of fields) {
+        overridesByField[field] = [];
+        for (const m of categoryMarkets) {
+          const value = m[field];
+          if (value && value !== "") {
+            overridesByField[field].push({
+              id: m.id,
+              name: m.name,
+              date: m.date,
+              endDate: m.endDate,
+              isPast: m.date < today,
+              overrideValue: value,
+            });
+          }
+        }
+        overridesByField[field].sort((a, b) => a.date.localeCompare(b.date));
+      }
+
+      res.json({
+        categoryId: category.id,
+        categoryDefaults: {
+          wifiName: category.wifiName,
+          wifiPassword: category.wifiPassword,
+          wasteFacilities: category.wasteFacilities,
+          waterFacilities: category.waterFacilities,
+          loadingBays: category.loadingBays,
+        },
+        overridesByField,
+      });
+    } catch (error) {
+      console.error("Error fetching venue overrides:", error);
+      res.status(500).json({ error: "Failed to fetch venue overrides" });
+    }
+  });
+
+  // Clear the chosen venue-level fields on a selected list of events under this
+  // category, so those events fall back to the category's venue default.
+  // Existing per-event overrides on fields the organiser did NOT pick are
+  // preserved untouched.
+  const clearOverridesSchema = z.object({
+    fields: z.array(z.enum(VENUE_FIELD_NAMES)).min(1),
+    marketIds: z.array(z.string().uuid()).min(1).max(500),
+  });
+
+  app.post("/api/market-categories/:id/clear-venue-overrides", requireStaff, validateParams(idParamsSchema), async (req, res) => {
+    try {
+      const { fields, marketIds } = clearOverridesSchema.parse(req.body);
+      const category = await storage.getMarketCategoryById(req.params.id);
+      if (!category) return res.status(404).json({ error: "Market category not found" });
+
+      const updated = await storage.clearVenueFieldsOnMarkets(req.params.id, marketIds, fields);
+
+      await logActivity({
+        actionType: "market_updated",
+        description: `Cleared venue overrides (${fields.join(", ")}) on ${updated.length} event(s) under "${category.name}" so they inherit the venue default`,
+        targetType: "market_category",
+        targetId: category.id,
+        targetName: category.name,
+      });
+
+      for (const m of updated) {
+        io.to("staff").emit("market:updated", { marketId: m.id });
+      }
+
+      res.json({ updatedCount: updated.length, updatedMarketIds: updated.map(m => m.id) });
+    } catch (error: any) {
+      console.error("Error clearing venue overrides:", error);
+      if (error.name === "ZodError") return res.status(400).json({ error: "Invalid data", details: error.errors });
+      res.status(500).json({ error: "Failed to clear venue overrides" });
+    }
+  });
+
   app.post("/api/market-categories/:id/upload-document", requireStaff, validateParams(idParamsSchema), uploadLimiter, uploadSemaphoreMiddleware, upload.single('file'), async (req, res) => {
     try {
       if (!req.file) {

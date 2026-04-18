@@ -95,6 +95,7 @@ export interface IStorage {
   createMarket(market: InsertMarket): Promise<Market>;
   updateMarket(id: string, market: Partial<InsertMarket>): Promise<Market | undefined>;
   bulkUpdateMarketsInSeries(seriesId: string, marketIds: string[], data: Partial<InsertMarket>): Promise<Market[]>;
+  clearVenueFieldsOnMarkets(categoryId: string, marketIds: string[], fields: ("wifiName" | "wifiPassword" | "wasteFacilities" | "waterFacilities" | "loadingBays")[]): Promise<Market[]>;
   deleteMarket(id: string): Promise<boolean>;
   
   // Trader category access operations
@@ -460,6 +461,7 @@ export class DatabaseStorage implements IStorage {
   getMarketsByCategoryId = marketStorage.getMarketsByCategoryId;
   getMarketsBySeriesId = marketStorage.getMarketsBySeriesId;
   bulkUpdateMarketsInSeries = marketStorage.bulkUpdateMarketsInSeries;
+  clearVenueFieldsOnMarkets = marketStorage.clearVenueFieldsOnMarkets;
   createMarket = marketStorage.createMarket;
   updateMarket = marketStorage.updateMarket;
   deleteMarket = marketStorage.deleteMarket;
