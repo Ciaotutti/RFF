@@ -523,6 +523,12 @@ function SiteChecklistInner() {
 
   const isMultiDay = marketDays.length > 1;
 
+  const isFinalDay = useMemo(() => {
+    if (marketDays.length === 0) return true;
+    const lastDay = format(marketDays[marketDays.length - 1], "yyyy-MM-dd");
+    return selectedDay === lastDay;
+  }, [marketDays, selectedDay]);
+
   const isCurrentDay = useMemo(() => {
     if (!selectedDay) return false;
     const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
@@ -1278,6 +1284,7 @@ function SiteChecklistInner() {
           </Collapsible>
         )}
 
+        {!isFinalDay && (
         <ChecklistSection
           title="Closing Checks"
           description="Complete all end-of-day tasks before leaving the site"
@@ -1308,7 +1315,9 @@ function SiteChecklistInner() {
           summaryContent={closingSummary}
           icon={Moon}
         />
+        )}
 
+        {isFinalDay && (
         <ChecklistSection
           title="Pack Down Checks"
           description="Complete pack down tasks for site takedown"
@@ -1337,6 +1346,7 @@ function SiteChecklistInner() {
           }}
           icon={Package}
         />
+        )}
       </div>
     </MarketManagerLayout>
   );
