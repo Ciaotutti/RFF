@@ -466,30 +466,42 @@ export default function OrganiserDashboard() {
                         {day.dayNumber}
                       </span>
                       <div className={`flex gap-0.5 ${isCalendarExpanded ? 'absolute -bottom-1 left-1/2 transform -translate-x-1/2' : 'mt-0.5'}`}>
-                        {day.hasMarket && (
-                          <div className={`${isCalendarExpanded ? 'w-2 h-2' : 'w-1.5 h-1.5'} rounded-full ${
+                        {day.markets.slice(0, 3).map((m, i) => (
+                          <div key={`m-${m.id ?? i}`} className={`${isCalendarExpanded ? 'w-2 h-2' : 'w-1.5 h-1.5'} rounded-full ${
                             day.isToday ? 'bg-white' : 'bg-primary'
                           }`}></div>
-                        )}
-                        {day.hasCalendarEvent && (
-                          <div className={`${isCalendarExpanded ? 'w-2 h-2' : 'w-1.5 h-1.5'} rounded-full ${
+                        ))}
+                        {day.calendarEvents.slice(0, 3).map((ev, i) => (
+                          <div key={`e-${ev.id ?? i}`} className={`${isCalendarExpanded ? 'w-2 h-2' : 'w-1.5 h-1.5'} rounded-full ${
                             day.isToday ? 'bg-amber-200' : 'bg-amber-500'
                           }`}></div>
-                        )}
+                        ))}
                       </div>
-                      {isCalendarExpanded && day.hasMarket && (
-                        <span className={`text-[10px] mt-2 text-center truncate w-full ${
-                          day.isToday ? 'text-white/90' : 'text-primary'
-                        }`}>
-                          {day.markets[0]?.name}
-                        </span>
-                      )}
-                      {isCalendarExpanded && !day.hasMarket && day.hasCalendarEvent && (
-                        <span className={`text-[10px] mt-2 text-center truncate w-full ${
-                          day.isToday ? 'text-white/90' : 'text-amber-600'
-                        }`}>
-                          {day.calendarEvents[0]?.title}
-                        </span>
+                      {isCalendarExpanded && hasAny && (
+                        <div className="mt-2 w-full flex flex-col gap-0.5">
+                          {day.markets.map((m, i) => (
+                            <span
+                              key={`m-${m.id ?? i}`}
+                              title={m.name}
+                              className={`text-[10px] text-center truncate w-full ${
+                                day.isToday ? 'text-white/90' : 'text-primary'
+                              }`}
+                            >
+                              {m.name}
+                            </span>
+                          ))}
+                          {day.calendarEvents.map((ev, i) => (
+                            <span
+                              key={`e-${ev.id ?? i}`}
+                              title={ev.title}
+                              className={`text-[10px] text-center truncate w-full ${
+                                day.isToday ? 'text-amber-100' : 'text-amber-600'
+                              }`}
+                            >
+                              {ev.title}
+                            </span>
+                          ))}
+                        </div>
                       )}
                     </div>
                   );
@@ -541,30 +553,42 @@ export default function OrganiserDashboard() {
                           {day.dayNumber}
                         </span>
                         <div className="flex gap-0.5 mt-px">
-                          {day.hasMarket && (
-                            <div className={`rounded-full ${isCalendarExpanded ? 'w-1.5 h-1.5 mt-1' : 'w-1 h-1'} ${
+                          {day.markets.slice(0, 3).map((m, i) => (
+                            <div key={`m-${m.id ?? i}`} className={`rounded-full ${isCalendarExpanded ? 'w-1.5 h-1.5 mt-1' : 'w-1 h-1'} ${
                               day.isToday ? 'bg-white' : 'bg-primary'
                             }`}></div>
-                          )}
-                          {day.hasCalendarEvent && (
-                            <div className={`rounded-full ${isCalendarExpanded ? 'w-1.5 h-1.5 mt-1' : 'w-1 h-1'} ${
+                          ))}
+                          {day.calendarEvents.slice(0, 3).map((ev, i) => (
+                            <div key={`e-${ev.id ?? i}`} className={`rounded-full ${isCalendarExpanded ? 'w-1.5 h-1.5 mt-1' : 'w-1 h-1'} ${
                               day.isToday ? 'bg-amber-200' : 'bg-amber-500'
                             }`}></div>
-                          )}
+                          ))}
                         </div>
-                        {isCalendarExpanded && day.hasMarket && (
-                          <span className={`text-[8px] mt-1 text-center truncate w-full ${
-                            day.isToday ? 'text-white/90' : 'text-primary'
-                          }`}>
-                            {day.markets[0]?.name}
-                          </span>
-                        )}
-                        {isCalendarExpanded && !day.hasMarket && day.hasCalendarEvent && (
-                          <span className={`text-[8px] mt-1 text-center truncate w-full ${
-                            day.isToday ? 'text-white/90' : 'text-amber-600'
-                          }`}>
-                            {day.calendarEvents[0]?.title}
-                          </span>
+                        {isCalendarExpanded && hasAny && (
+                          <div className="mt-1 w-full flex flex-col gap-px">
+                            {day.markets.map((m, i) => (
+                              <span
+                                key={`m-${m.id ?? i}`}
+                                title={m.name}
+                                className={`text-[8px] leading-tight text-center truncate w-full ${
+                                  day.isToday ? 'text-white/90' : 'text-primary'
+                                }`}
+                              >
+                                {m.name}
+                              </span>
+                            ))}
+                            {day.calendarEvents.map((ev, i) => (
+                              <span
+                                key={`e-${ev.id ?? i}`}
+                                title={ev.title}
+                                className={`text-[8px] leading-tight text-center truncate w-full ${
+                                  day.isToday ? 'text-amber-100' : 'text-amber-600'
+                                }`}
+                              >
+                                {ev.title}
+                              </span>
+                            ))}
+                          </div>
                         )}
                       </div>
                     );
