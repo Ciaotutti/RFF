@@ -325,6 +325,12 @@ export const marketCategories = pgTable("market_categories", {
   emergencyContacts: jsonb("emergency_contacts").$type<{ name: string; role: string; phone: string }[]>(),
   keyLocations: jsonb("key_locations").$type<{ name: string; location: string }[]>(),
   quickReference: jsonb("quick_reference").$type<{ assemblyPoint: string; evacuationSignal: string; allClearSignal: string }>(),
+  // Venue-level info inherited by every event under this category (per-event override allowed)
+  wifiName: text("wifi_name"),
+  wifiPassword: text("wifi_password"), // encrypted at rest using enc:v1: prefix
+  wasteFacilities: text("waste_facilities"),
+  waterFacilities: text("water_facilities"),
+  loadingBays: text("loading_bays"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -340,6 +346,11 @@ export const insertMarketCategorySchema = createInsertSchema(marketCategories, {
   codeOfConductFileName: z.string().max(500).optional(),
   floorplanUrl: z.string().max(2048).optional(),
   floorplanFileName: z.string().max(500).optional(),
+  wifiName: z.string().max(200).optional().nullable(),
+  wifiPassword: z.string().max(200).optional().nullable(),
+  wasteFacilities: z.string().max(1000).optional().nullable(),
+  waterFacilities: z.string().max(1000).optional().nullable(),
+  loadingBays: z.string().max(1000).optional().nullable(),
 }).omit({
   id: true,
   createdAt: true,
@@ -408,12 +419,15 @@ export const markets = pgTable("markets", {
   keyContactDetails: text("key_contact_details"),
   wifiName: text("wifi_name"),
   wifiPassword: text("wifi_password"),
+  // Shared id for events created together via Repeat / Create Series
+  seriesId: varchar("series_id"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 }, (table) => [
   index("markets_category_id_idx").on(table.categoryId),
   index("markets_organiser_id_idx").on(table.organiserId),
   index("markets_status_idx").on(table.status),
+  index("markets_series_id_idx").on(table.seriesId),
 ]);
 
 export const insertMarketSchema = createInsertSchema(markets, {
@@ -426,12 +440,13 @@ export const insertMarketSchema = createInsertSchema(markets, {
   endTime: z.string().regex(/^\d{1,2}:\d{2}$/, "Time must be HH:MM format"),
   capacity: z.string().max(20),
   cancellationReason: z.string().max(2000).optional(),
-  wasteFacilities: z.string().max(1000).optional(),
-  waterFacilities: z.string().max(1000).optional(),
-  loadingBays: z.string().max(1000).optional(),
-  keyContactDetails: z.string().max(2000).optional(),
-  wifiName: z.string().max(200).optional(),
-  wifiPassword: z.string().max(200).optional(),
+  wasteFacilities: z.string().max(1000).optional().nullable(),
+  waterFacilities: z.string().max(1000).optional().nullable(),
+  loadingBays: z.string().max(1000).optional().nullable(),
+  keyContactDetails: z.string().max(2000).optional().nullable(),
+  wifiName: z.string().max(200).optional().nullable(),
+  wifiPassword: z.string().max(200).optional().nullable(),
+  seriesId: z.string().max(100).optional().nullable(),
 }).omit({
   id: true,
   createdAt: true,

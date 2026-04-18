@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Plus, MapPin, Loader2, Pencil, Lock, Unlock, X, Store, ChevronRight, Upload, FileText, Trash2, AlertTriangle, Phone, ChevronDown } from "lucide-react";
+import { Plus, MapPin, Loader2, Pencil, Lock, Unlock, X, Store, ChevronRight, Upload, FileText, Trash2, AlertTriangle, Phone, ChevronDown, Wifi, Droplets, Truck } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
@@ -350,6 +350,102 @@ function EmergencyContactsSection({
   );
 }
 
+type VenueFields = {
+  wifiName: string;
+  wifiPassword: string;
+  wasteFacilities: string;
+  waterFacilities: string;
+  loadingBays: string;
+};
+
+const EMPTY_VENUE_FIELDS: VenueFields = {
+  wifiName: "",
+  wifiPassword: "",
+  wasteFacilities: "",
+  waterFacilities: "",
+  loadingBays: "",
+};
+
+function VenueFieldsSection({
+  values,
+  onChange,
+  defaultOpen = false,
+}: {
+  values: VenueFields;
+  onChange: (v: VenueFields) => void;
+  defaultOpen?: boolean;
+}) {
+  const [isOpen, setIsOpen] = useState(defaultOpen);
+  return (
+    <Collapsible open={isOpen} onOpenChange={setIsOpen}>
+      <CollapsibleTrigger asChild>
+        <Button type="button" variant="outline" className="w-full justify-between" data-testid="button-toggle-venue">
+          <span className="flex items-center gap-2">
+            <Truck className="h-4 w-4 text-muted-foreground" />
+            Venue Info (inherited by every event)
+          </span>
+          <ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="space-y-4 pt-4">
+        <p className="text-xs text-muted-foreground">
+          These details apply to every event under this market. Individual events can still override them when needed.
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="space-y-1">
+            <Label className="text-sm flex items-center gap-1"><Wifi className="h-3 w-3" /> Wi-Fi Name</Label>
+            <Input
+              value={values.wifiName}
+              onChange={(e) => onChange({ ...values, wifiName: e.target.value })}
+              placeholder="Network name"
+              data-testid="input-venue-wifi-name"
+            />
+          </div>
+          <div className="space-y-1">
+            <Label className="text-sm">Wi-Fi Password</Label>
+            <Input
+              value={values.wifiPassword}
+              onChange={(e) => onChange({ ...values, wifiPassword: e.target.value })}
+              placeholder="Stored encrypted"
+              data-testid="input-venue-wifi-password"
+            />
+          </div>
+        </div>
+        <div className="space-y-1">
+          <Label className="text-sm flex items-center gap-1"><Droplets className="h-3 w-3" /> Waste Facilities</Label>
+          <Textarea
+            rows={2}
+            value={values.wasteFacilities}
+            onChange={(e) => onChange({ ...values, wasteFacilities: e.target.value })}
+            placeholder="Bins, collection times, recycling notes..."
+            data-testid="input-venue-waste"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-sm flex items-center gap-1"><Droplets className="h-3 w-3" /> Water Facilities</Label>
+          <Textarea
+            rows={2}
+            value={values.waterFacilities}
+            onChange={(e) => onChange({ ...values, waterFacilities: e.target.value })}
+            placeholder="Tap locations, potable supply, hose access..."
+            data-testid="input-venue-water"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-sm flex items-center gap-1"><Truck className="h-3 w-3" /> Loading Bays</Label>
+          <Textarea
+            rows={2}
+            value={values.loadingBays}
+            onChange={(e) => onChange({ ...values, loadingBays: e.target.value })}
+            placeholder="Loading bay locations, access times, vehicle restrictions..."
+            data-testid="input-venue-loading"
+          />
+        </div>
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}
+
 export default function Markets() {
   const [, setLocation] = useLocation();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -359,6 +455,7 @@ export default function Markets() {
   const [createEmergencyContacts, setCreateEmergencyContacts] = useState<Array<{ name: string; role: string; phone: string }>>([]);
   const [createKeyLocations, setCreateKeyLocations] = useState(DEFAULT_KEY_LOCATIONS.map(l => ({ ...l })));
   const [createQuickReference, setCreateQuickReference] = useState({ ...DEFAULT_QUICK_REFERENCE });
+  const [createVenueFields, setCreateVenueFields] = useState<VenueFields>({ ...EMPTY_VENUE_FIELDS });
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -387,6 +484,7 @@ export default function Markets() {
       setCreateEmergencyContacts([]);
       setCreateKeyLocations(DEFAULT_KEY_LOCATIONS.map(l => ({ ...l })));
       setCreateQuickReference({ ...DEFAULT_QUICK_REFERENCE });
+      setCreateVenueFields({ ...EMPTY_VENUE_FIELDS });
       toast({ title: "Market Created", description: "New market has been added successfully." });
     },
     onError: (error: Error) => {
@@ -454,7 +552,12 @@ export default function Markets() {
       emergencyContacts: createEmergencyContacts,
       keyLocations: createKeyLocations,
       quickReference: createQuickReference,
-    });
+      wifiName: createVenueFields.wifiName || null,
+      wifiPassword: createVenueFields.wifiPassword || null,
+      wasteFacilities: createVenueFields.wasteFacilities || null,
+      waterFacilities: createVenueFields.waterFacilities || null,
+      loadingBays: createVenueFields.loadingBays || null,
+    } as Partial<MarketCategory>);
   };
 
   const startEdit = (market: MarketCategory) => {
@@ -467,6 +570,11 @@ export default function Markets() {
       emergencyContacts: market.emergencyContacts || [],
       keyLocations: market.keyLocations || DEFAULT_KEY_LOCATIONS.map(l => ({ ...l })),
       quickReference: market.quickReference || { ...DEFAULT_QUICK_REFERENCE },
+      wifiName: market.wifiName || "",
+      wifiPassword: market.wifiPassword || "",
+      wasteFacilities: market.wasteFacilities || "",
+      waterFacilities: market.waterFacilities || "",
+      loadingBays: market.loadingBays || "",
     });
   };
 
@@ -551,6 +659,10 @@ export default function Markets() {
                   onChangeContacts={setCreateEmergencyContacts}
                   onChangeLocations={setCreateKeyLocations}
                   onChangeQuickRef={setCreateQuickReference}
+                />
+                <VenueFieldsSection
+                  values={createVenueFields}
+                  onChange={setCreateVenueFields}
                 />
                 <DialogFooter>
                   <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)}>
@@ -762,6 +874,17 @@ export default function Markets() {
               onChangeContacts={(contacts) => setEditForm({ ...editForm, emergencyContacts: contacts })}
               onChangeLocations={(locations) => setEditForm({ ...editForm, keyLocations: locations })}
               onChangeQuickRef={(ref) => setEditForm({ ...editForm, quickReference: ref })}
+              defaultOpen
+            />
+            <VenueFieldsSection
+              values={{
+                wifiName: (editForm.wifiName as string) || "",
+                wifiPassword: (editForm.wifiPassword as string) || "",
+                wasteFacilities: (editForm.wasteFacilities as string) || "",
+                waterFacilities: (editForm.waterFacilities as string) || "",
+                loadingBays: (editForm.loadingBays as string) || "",
+              }}
+              onChange={(v) => setEditForm({ ...editForm, ...v })}
               defaultOpen
             />
             {editingMarket && (

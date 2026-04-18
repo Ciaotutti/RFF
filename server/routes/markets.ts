@@ -16,9 +16,42 @@ import {
   idAndDocumentTypeParamsSchema
 } from "../validation";
 import { uploadFromDisk, deleteObject, UploadValidationError } from "../objectStorage";
-import { isTraderRole, withAutoStatus, logActivity, upload, paginationSchema, uploadSemaphoreMiddleware } from "./shared";
+import { isTraderRole, withAutoStatus, logActivity, upload, paginationSchema, uploadSemaphoreMiddleware, createInvitationWithSideEffects } from "./shared";
 import { logSecurityEventFromRequest } from "../security-audit";
 import { sanitizeLogValue } from "../utils/sanitizeLog";
+import { randomUUID } from "crypto";
+
+const VENUE_FIELD_NAMES = ["wifiName", "wifiPassword", "wasteFacilities", "waterFacilities", "loadingBays"] as const;
+type VenueFieldName = typeof VENUE_FIELD_NAMES[number];
+
+/**
+ * Resolve venue-level fields by falling back to the category default when the
+ * per-event override is empty. Also returns a `sources` map describing whether
+ * each field came from the event override or the category default — used by the
+ * UI to render "inherited from venue" badges and the "Override / Revert" UI.
+ */
+type VenueBearer = Partial<Record<VenueFieldName, string | null | undefined>>;
+
+function resolveVenueFields(market: VenueBearer, category: VenueBearer | null | undefined) {
+  const values: Record<VenueFieldName, string | null> = {
+    wifiName: null, wifiPassword: null, wasteFacilities: null, waterFacilities: null, loadingBays: null,
+  };
+  const sources: Record<VenueFieldName, "event" | "category" | "none"> = {
+    wifiName: "none", wifiPassword: "none", wasteFacilities: "none", waterFacilities: "none", loadingBays: "none",
+  };
+  for (const field of VENUE_FIELD_NAMES) {
+    const eventValue = market[field];
+    const categoryValue = category ? category[field] : null;
+    if (eventValue && eventValue !== "") {
+      values[field] = eventValue;
+      sources[field] = "event";
+    } else if (categoryValue && categoryValue !== "") {
+      values[field] = categoryValue;
+      sources[field] = "category";
+    }
+  }
+  return { values, sources };
+}
 
 export function registerMarketRoutes(app: Express): void {
   app.get("/api/market-categories", requiresAuth, async (_req, res) => {
@@ -270,8 +303,11 @@ export function registerMarketRoutes(app: Express): void {
       if (market.categoryId) {
         category = await storage.getMarketCategoryById(market.categoryId);
       }
+      const resolved = resolveVenueFields(market, category);
       res.json({
         ...withAutoStatus(market),
+        ...resolved.values,
+        venueFieldSources: resolved.sources,
         categoryDetails: category ? {
           marketManualUrl: category.marketManualUrl,
           marketManualFileName: category.marketManualFileName,
@@ -279,6 +315,11 @@ export function registerMarketRoutes(app: Express): void {
           codeOfConductFileName: category.codeOfConductFileName,
           floorplanUrl: category.floorplanUrl,
           floorplanFileName: category.floorplanFileName,
+          wifiName: category.wifiName,
+          wifiPassword: category.wifiPassword,
+          wasteFacilities: category.wasteFacilities,
+          waterFacilities: category.waterFacilities,
+          loadingBays: category.loadingBays,
         } : null,
       });
     } catch (error) {
@@ -422,6 +463,14 @@ export function registerMarketRoutes(app: Express): void {
       const sourceInvitations = await storage.getInvitationsByMarketId(sourceMarketId);
       const acceptedInvitations = sourceInvitations.filter(inv => inv.status === 'accepted');
 
+      // All events created in this single bulk-series call share a series id, including
+      // the source event itself. If the source already has a series id, reuse it so
+      // repeated "Repeat" calls keep extending the same series.
+      const seriesId = sourceMarket.seriesId || randomUUID();
+      if (!sourceMarket.seriesId) {
+        await storage.updateMarket(sourceMarket.id, { seriesId });
+      }
+
       const results: {
         index: number;
         success: boolean;
@@ -452,6 +501,7 @@ export function registerMarketRoutes(app: Express): void {
             keyContactDetails: sourceMarket.keyContactDetails || undefined,
             wifiName: sourceMarket.wifiName || undefined,
             wifiPassword: sourceMarket.wifiPassword || undefined,
+            seriesId,
           }));
 
           const newMarket = await storage.createMarket(marketData);
@@ -554,6 +604,167 @@ export function registerMarketRoutes(app: Express): void {
       console.error("Error updating market:", error);
       if (error.name === "ZodError") return res.status(400).json({ error: "Invalid data", details: error.errors });
       res.status(500).json({ error: "Failed to update market" });
+    }
+  });
+
+  // List the other events in the same series (siblings of :id), split by upcoming/past.
+  // Used by the "Apply to other events?" prompt to let the user choose which to update.
+  app.get("/api/markets/:id/series-peers", requireStaff, validateParams(idParamsSchema), async (req, res) => {
+    try {
+      const market = await storage.getMarketById(req.params.id);
+      if (!market) return res.status(404).json({ error: "Market not found" });
+      if (!market.seriesId) return res.json({ seriesId: null, upcoming: [], past: [] });
+
+      const siblings = (await storage.getMarketsBySeriesId(market.seriesId)).filter(m => m.id !== market.id);
+      const today = new Date().toISOString().slice(0, 10);
+      const upcoming = siblings.filter(m => m.date >= today).map(m => ({
+        id: m.id, name: m.name, date: m.date, endDate: m.endDate, status: withAutoStatus(m).status,
+      }));
+      const past = siblings.filter(m => m.date < today).map(m => ({
+        id: m.id, name: m.name, date: m.date, endDate: m.endDate, status: withAutoStatus(m).status,
+      }));
+      res.json({ seriesId: market.seriesId, upcoming, past });
+    } catch (error) {
+      console.error("Error fetching series peers:", error);
+      res.status(500).json({ error: "Failed to fetch series peers" });
+    }
+  });
+
+  // Apply selected per-event field changes to chosen sibling events in the same series.
+  // The caller picks which events to update (upcoming usually default-checked, past unchecked).
+  // Only whitelisted per-event fields are applied — venue-level fields (wifi/facilities/loading)
+  // belong on the category and are not part of this endpoint.
+  const applyToSeriesSchema = z.object({
+    targetMarketIds: z.array(z.string().uuid()).min(1).max(500),
+    fields: z.object({
+      name: z.string().max(200).optional(),
+      description: z.string().max(5000).optional(),
+      location: z.string().max(500).optional(),
+      startTime: z.string().regex(/^\d{1,2}:\d{2}$/).optional(),
+      endTime: z.string().regex(/^\d{1,2}:\d{2}$/).optional(),
+      capacity: z.string().max(20).optional(),
+      keyContactDetails: z.string().max(2000).optional(),
+      // Cancellation can also be replicated across the series. Only "cancelled" is
+      // allowed here — un-cancelling is intentionally per-event to avoid surprises.
+      status: z.literal("cancelled").optional(),
+      cancellationReason: z.string().max(2000).optional(),
+    }).refine(obj => Object.keys(obj).length > 0, { message: "At least one field must be provided" }),
+  });
+
+  app.post("/api/markets/:id/apply-to-series", requireStaff, validateParams(idParamsSchema), async (req, res) => {
+    try {
+      const { targetMarketIds, fields } = applyToSeriesSchema.parse(req.body);
+      const sourceMarket = await storage.getMarketById(req.params.id);
+      if (!sourceMarket) return res.status(404).json({ error: "Market not found" });
+      if (!sourceMarket.seriesId) {
+        return res.status(400).json({ error: "Source market is not part of a series" });
+      }
+
+      const cleanFields = sanitizeObject(fields);
+      const isCancellation = cleanFields.status === "cancelled";
+      const updated = await storage.bulkUpdateMarketsInSeries(sourceMarket.seriesId, targetMarketIds, cleanFields);
+
+      // For cancellations, log a per-event activity entry that mirrors the dedicated
+      // /api/markets/:id/cancel route's market_cancelled action so each cancelled
+      // event shows up correctly in audit trails. Trader-facing cancellation
+      // messages are intentionally still authored on the source event only.
+      if (isCancellation) {
+        for (const m of updated) {
+          await logActivity({
+            actionType: 'market_cancelled',
+            description: `Market "${m.name}" cancelled${cleanFields.cancellationReason ? `: ${cleanFields.cancellationReason}` : ''} (via apply-to-series from "${sourceMarket.name}")`,
+            targetType: 'market',
+            targetId: m.id,
+            targetName: m.name,
+          });
+        }
+      } else {
+        await logActivity({
+          actionType: 'market_updated',
+          description: `Applied changes to ${updated.length} other event(s) in series of "${sourceMarket.name}"`,
+          targetType: 'market',
+          targetId: sourceMarket.id,
+          targetName: sourceMarket.name,
+        });
+      }
+
+      for (const m of updated) {
+        io.to("staff").emit("market:updated", { marketId: m.id });
+      }
+
+      res.json({ updatedCount: updated.length, updatedMarketIds: updated.map(m => m.id) });
+    } catch (error: any) {
+      console.error("Error applying changes to series:", error);
+      if (error.name === "ZodError") return res.status(400).json({ error: "Invalid data", details: error.errors });
+      res.status(500).json({ error: "Failed to apply changes to series" });
+    }
+  });
+
+  // Copy a trader booking (invitation) from the source event to selected sibling
+  // events in the same series. Reuses storage.createInvitation so the trader gets
+  // the same notification + activity log they'd receive from a normal booking.
+  // Skips peers where the trader is already booked.
+  const copyInvitationToSeriesSchema = z.object({
+    traderId: z.string().uuid(),
+    stallNumber: z.string().max(50).optional(),
+    targetMarketIds: z.array(z.string().uuid()).min(1).max(500),
+    skipNotifications: z.boolean().optional(),
+  });
+
+  app.post("/api/markets/:id/copy-invitation-to-series", requireStaff, validateParams(idParamsSchema), async (req, res) => {
+    try {
+      const { traderId, stallNumber, targetMarketIds, skipNotifications } = copyInvitationToSeriesSchema.parse(req.body);
+      const sourceMarket = await storage.getMarketById(req.params.id);
+      if (!sourceMarket) return res.status(404).json({ error: "Market not found" });
+      if (!sourceMarket.seriesId) {
+        return res.status(400).json({ error: "Source market is not part of a series" });
+      }
+
+      // Restrict targets to peers in the same series.
+      const peers = await storage.getMarketsBySeriesId(sourceMarket.seriesId);
+      const peerIdSet = new Set(peers.map(p => p.id));
+      const validTargetIds = targetMarketIds.filter(id => peerIdSet.has(id) && id !== sourceMarket.id);
+
+      const trader = await storage.getTraderById(traderId);
+      if (!trader) return res.status(404).json({ error: "Trader not found" });
+
+      const created: { marketId: string; invitationId: string }[] = [];
+      const skipped: { marketId: string; reason: string }[] = [];
+
+      for (const marketId of validTargetIds) {
+        const existing = await storage.getInvitationsByMarketId(marketId);
+        if (existing.some(inv => inv.traderId === traderId)) {
+          skipped.push({ marketId, reason: "already booked" });
+          continue;
+        }
+
+        // Reuse the same booking pathway as POST /api/invitations so expired-doc
+        // checks, conversation threads, notifications, and socket emits stay in sync.
+        const result = await createInvitationWithSideEffects(
+          io,
+          { traderId, marketId, stallNumber: stallNumber?.trim() || undefined },
+          { skipNotifications: skipNotifications === true },
+        );
+        if (!result.ok) {
+          skipped.push({ marketId, reason: result.error });
+          continue;
+        }
+        created.push({ marketId, invitationId: result.invitation.id });
+      }
+
+      await logActivity({
+        actionType: "invitation_sent",
+        description: `Copied "${trader.businessName}" booking from "${sourceMarket.name}" to ${created.length} other event(s) in the series`,
+        targetType: "market",
+        targetId: sourceMarket.id,
+        targetName: sourceMarket.name,
+      });
+
+      res.json({ createdCount: created.length, skippedCount: skipped.length, created, skipped });
+    } catch (error: any) {
+      console.error("Error copying invitation to series:", error);
+      if (error.name === "ZodError") return res.status(400).json({ error: "Invalid data", details: error.errors });
+      res.status(500).json({ error: "Failed to copy invitation across series" });
     }
   });
 

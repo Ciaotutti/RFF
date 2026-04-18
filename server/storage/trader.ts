@@ -193,6 +193,11 @@ export async function getCategoriesForTrader(traderId: string): Promise<MarketCa
     emergencyContacts: marketCategories.emergencyContacts,
     keyLocations: marketCategories.keyLocations,
     quickReference: marketCategories.quickReference,
+    wifiName: marketCategories.wifiName,
+    wifiPassword: marketCategories.wifiPassword,
+    wasteFacilities: marketCategories.wasteFacilities,
+    waterFacilities: marketCategories.waterFacilities,
+    loadingBays: marketCategories.loadingBays,
     createdAt: marketCategories.createdAt,
     updatedAt: marketCategories.updatedAt,
   })
@@ -224,6 +229,7 @@ export async function getMarketsForTrader(traderId: string): Promise<Market[]> {
     keyContactDetails: markets.keyContactDetails,
     wifiName: markets.wifiName,
     wifiPassword: markets.wifiPassword,
+    seriesId: markets.seriesId,
     createdAt: markets.createdAt,
     updatedAt: markets.updatedAt,
   })
@@ -256,6 +262,7 @@ export async function getAcceptedMarketsForTrader(traderId: string): Promise<Mar
     keyContactDetails: markets.keyContactDetails,
     wifiName: markets.wifiName,
     wifiPassword: markets.wifiPassword,
+    seriesId: markets.seriesId,
     createdAt: markets.createdAt,
     updatedAt: markets.updatedAt,
   })

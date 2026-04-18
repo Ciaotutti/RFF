@@ -17,6 +17,7 @@ import { useToast } from "@/hooks/use-toast";
 import type { Market, MarketCategory, DailySummary, CalendarEvent } from "@shared/schema";
 import { DatePicker } from "@/components/ui/date-picker";
 import EventDialogs from "./events/EventDialogs";
+import { ApplyToSeriesDialog } from "@/components/ApplyToSeriesDialog";
 
 interface BulkSeriesResult {
   index: number;
@@ -173,6 +174,9 @@ export default function OrganiserEvents() {
   const [seriesEndDate, setSeriesEndDate] = useState("");
   const [seriesProgress, setSeriesProgress] = useState<{ current: number; total: number; succeeded: number; failed: number } | null>(null);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  const [seriesPromptOpen, setSeriesPromptOpen] = useState(false);
+  const [seriesPromptMarketId, setSeriesPromptMarketId] = useState<string | null>(null);
+  const [seriesPromptFields, setSeriesPromptFields] = useState<Record<string, string | null | undefined>>({});
   const [marketToCancel, setMarketToCancel] = useState<Market | null>(null);
   const [cancelStep, setCancelStep] = useState<1 | 2 | 3 | 4>(1);
   const [cancelPassword, setCancelPassword] = useState("");
@@ -906,6 +910,15 @@ export default function OrganiserEvents() {
             ? `${updatedMarket.name} has been cancelled and traders have been notified.`
             : `${updatedMarket.name} has been cancelled.`,
         });
+        // If this event is part of a series, offer to cancel the rest of the series too.
+        if (updatedMarket.seriesId) {
+          setSeriesPromptMarketId(updatedMarket.id);
+          setSeriesPromptFields({
+            status: "cancelled",
+            ...(cancelReason ? { cancellationReason: cancelReason } : {}),
+          });
+          setSeriesPromptOpen(true);
+        }
       } else {
         await throwIfFetchFailed(response, 'Failed to cancel event');
       }
@@ -1535,6 +1548,15 @@ export default function OrganiserEvents() {
           handleFloorplanDelete={handleFloorplanDelete}
           getCategoryForMarket={getCategoryForMarket}
         />
+        {seriesPromptMarketId && (
+          <ApplyToSeriesDialog
+            open={seriesPromptOpen}
+            onOpenChange={setSeriesPromptOpen}
+            sourceMarketId={seriesPromptMarketId}
+            changedFields={seriesPromptFields}
+            fieldLabels={{ status: "cancellation", cancellationReason: "cancellation reason" }}
+          />
+        )}
       </div>
     </OrganiserLayout>
   );

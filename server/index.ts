@@ -482,6 +482,13 @@ import { startDailySummaryAutoSubmitScheduler, stopDailySummaryAutoSubmitSchedul
       }
 
       try {
+        const { migrateSeriesAndVenueFields } = await import("./migrations/seriesAndVenueMigration");
+        await migrateSeriesAndVenueFields();
+      } catch (err) {
+        console.error("[migration] Series + venue field migration failed:", err);
+      }
+
+      try {
         await migrateUploadsToObjectStorage(defaultDb);
       } catch (err) {
         console.error("[migration] File upload migration failed:", err);

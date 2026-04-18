@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import { safeUrl } from "@/lib/safeUrl";
 import { useRoute } from "wouter";
 import OrganiserLayout from "@/components/OrganiserLayout";
@@ -41,6 +41,8 @@ import {
 import { Link } from "wouter";
 import type { Market, TraderListItem, TraderMarketInvitation, MarketDocument } from "@shared/schema";
 import { MARKET_DOCUMENT_TYPE_LABELS, type MarketDocumentType } from "@shared/schema";
+import { ApplyToSeriesDialog } from "@/components/ApplyToSeriesDialog";
+import { CopyInvitationsToSeriesDialog, type InvitationToCopy } from "@/components/CopyInvitationsToSeriesDialog";
 
 const FALLBACK_CATEGORY_OPTIONS = [
   "Craft", "Produce", "Bakery", "Drinks", "Hot Food", "Street Food", "Desserts", "Other"
@@ -99,6 +101,134 @@ const emptyFilters: TraderFilters = {
   gasUsage: null,
 };
 
+// GET /api/markets/:id enriches the market with two extra non-schema fields:
+//   venueFieldSources – which side (event / category / none) provided each venue value
+//   categoryDetails   – the resolved venue defaults from the category, used for badges
+type EnrichedMarket = Market & {
+  venueFieldSources?: Record<string, "event" | "category" | "none">;
+  categoryDetails?: {
+    wifiName?: string | null;
+    wifiPassword?: string | null;
+    wasteFacilities?: string | null;
+    waterFacilities?: string | null;
+    loadingBays?: string | null;
+  } | null;
+};
+
+/**
+ * Renders a venue-level field (wifi, facilities, loading bays). When the event has no override,
+ * shows the inherited category value with a "From venue" badge and an "Override for this event"
+ * action. When the event has its own value, shows the input plus a "Revert to venue default" link
+ * (when a category value exists). Saves to PATCH /api/markets/:id and reports the updated market.
+ */
+function VenueOverrideField({
+  label,
+  field,
+  eventValue,
+  categoryValue,
+  source,
+  multiline,
+  marketId,
+  onSaved,
+  icon,
+}: {
+  label: string;
+  field: string;
+  eventValue: string | null | undefined;
+  categoryValue: string | null | undefined;
+  source: "event" | "category" | "none" | undefined;
+  multiline?: boolean;
+  marketId: string;
+  onSaved: (updated: EnrichedMarket) => void;
+  icon?: React.ReactNode;
+}) {
+  const { toast } = useToast();
+  const [overriding, setOverriding] = useState<boolean>(source === "event");
+  const [draft, setDraft] = useState<string>(eventValue || "");
+
+  useEffect(() => {
+    setOverriding(source === "event");
+    setDraft(eventValue || "");
+  }, [source, eventValue, marketId]);
+
+  const patch = async (newValue: string | null, successMsg: string) => {
+    const res = await fetch(`/api/markets/${marketId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ [field]: newValue }),
+    });
+    if (!res.ok) {
+      toast({ title: `Failed to update ${label}`, variant: "destructive" });
+      return;
+    }
+    // Re-fetch to pick up resolved values + sources
+    const refresh = await fetch(`/api/markets/${marketId}`);
+    if (refresh.ok) onSaved(await refresh.json());
+    toast({ title: successMsg });
+  };
+
+  const Field = multiline ? Textarea : Input;
+  const inheritedDisplay = (categoryValue && categoryValue !== "")
+    ? categoryValue
+    : "Not set on the venue";
+
+  if (!overriding) {
+    return (
+      <div className="space-y-1">
+        <div className="flex items-center justify-between gap-2">
+          <Label className="flex items-center gap-1">{icon}{label}</Label>
+          <Badge variant="secondary" className="text-xs" data-testid={`badge-inherited-${field}`}>From venue</Badge>
+        </div>
+        <div className="text-sm rounded-md border bg-muted/40 px-3 py-2 whitespace-pre-line min-h-[2.25rem]" data-testid={`text-inherited-${field}`}>
+          {inheritedDisplay}
+        </div>
+        <button
+          type="button"
+          className="text-xs text-primary hover:underline"
+          onClick={() => { setOverriding(true); setDraft(""); }}
+          data-testid={`button-override-${field}`}
+        >
+          Override for this event only
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center justify-between gap-2">
+        <Label className="flex items-center gap-1">{icon}{label}</Label>
+        <Badge variant="outline" className="text-xs">Event override</Badge>
+      </div>
+      <Field
+        value={draft}
+        onChange={(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setDraft(e.target.value)}
+        placeholder={categoryValue ? `Venue default: ${categoryValue}` : `Set ${label.toLowerCase()}`}
+        data-testid={`input-override-${field}`}
+        onBlur={async () => {
+          const newVal = draft.trim() ? draft : null;
+          if ((newVal || "") === (eventValue || "")) return;
+          await patch(newVal, `${label} updated for this event`);
+        }}
+      />
+      {categoryValue && (
+        <button
+          type="button"
+          className="text-xs text-muted-foreground hover:text-foreground hover:underline"
+          onClick={async () => {
+            await patch(null, `${label} reverted to venue default`);
+            setOverriding(false);
+            setDraft("");
+          }}
+          data-testid={`button-revert-${field}`}
+        >
+          Revert to venue default
+        </button>
+      )}
+    </div>
+  );
+}
+
 export default function ManageMarket() {
   const [match, params] = useRoute("/organiser/market/:id");
   const id = params?.id;
@@ -127,6 +257,40 @@ export default function ManageMarket() {
   const [showFilters, setShowFilters] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadDocType, setUploadDocType] = useState<MarketDocumentType>("general");
+
+  // Series-aware "Apply to other events?" prompt state
+  const [seriesPromptOpen, setSeriesPromptOpen] = useState(false);
+  const [seriesPromptFields, setSeriesPromptFields] = useState<Record<string, string | null | undefined>>({});
+  const [seriesPromptLabels, setSeriesPromptLabels] = useState<Record<string, string>>({});
+  const [seriesBookingsPromptOpen, setSeriesBookingsPromptOpen] = useState(false);
+  const [seriesBookingsToCopy, setSeriesBookingsToCopy] = useState<InvitationToCopy[]>([]);
+
+  const enrichedMarket = market as EnrichedMarket | null;
+  const venueSources: Record<string, "event" | "category" | "none"> = enrichedMarket?.venueFieldSources || {};
+  const categoryDetails = enrichedMarket?.categoryDetails ?? null;
+
+  // PATCH /api/markets/:id only returns plain market columns; it does NOT compute
+  // venueFieldSources or categoryDetails. Always refetch after a save so the
+  // inheritance UI keeps its enriched context.
+  async function refetchMarket(): Promise<EnrichedMarket | null> {
+    const r = await fetch(`/api/markets/${id}`);
+    if (!r.ok) return null;
+    const data = (await r.json()) as EnrichedMarket;
+    setMarket(data);
+    return data;
+  }
+
+  function maybeAskSeries(
+    fields: Record<string, string | null | undefined>,
+    labels: Record<string, string>,
+  ) {
+    if (!enrichedMarket?.seriesId) return;
+    const cleaned = Object.fromEntries(Object.entries(fields).filter(([_, v]) => v !== undefined));
+    if (Object.keys(cleaned).length === 0) return;
+    setSeriesPromptFields(cleaned);
+    setSeriesPromptLabels(labels);
+    setSeriesPromptOpen(true);
+  }
 
   useEffect(() => {
     if (id) {
@@ -299,11 +463,23 @@ export default function ManageMarket() {
         title: "Traders Invited",
         description: `${selectedTraders.length} trader(s) have been invited to this market.`
       });
-      
+
+      // Capture who we just invited so we can offer the series prompt.
+      const justInvited: InvitationToCopy[] = selectedTraders.map(traderId => ({
+        traderId,
+        stallNumber: stallNumbers[traderId] || undefined,
+      }));
+
       setSelectedTraders([]);
       setStallNumbers({});
       setInviteOpen(false);
       fetchData();
+
+      // If this event is part of a series, offer to copy the same booking to other events.
+      if (enrichedMarket?.seriesId && justInvited.length > 0) {
+        setSeriesBookingsToCopy(justInvited);
+        setSeriesBookingsPromptOpen(true);
+      }
     } catch (error) {
       toast({
         title: "Error",
@@ -346,18 +522,29 @@ export default function ManageMarket() {
 
       if (response.ok) {
         const updatedMarket = await response.json();
-        setMarket(updatedMarket);
-        setMarketName(updatedMarket.name || "");
-        setMarketDate(updatedMarket.date || "");
-        setMarketEndDate(updatedMarket.endDate || "");
-        setMarketStartTime(updatedMarket.startTime || "");
-        setMarketEndTime(updatedMarket.endTime || "");
+        const previous = enrichedMarket;
+        // Refetch so we keep enriched venueFieldSources/categoryDetails alongside the new fields.
+        const refreshed = (await refetchMarket()) ?? updatedMarket;
+        setMarketName(refreshed.name || "");
+        setMarketDate(refreshed.date || "");
+        setMarketEndDate(refreshed.endDate || "");
+        setMarketStartTime(refreshed.startTime || "");
+        setMarketEndTime(refreshed.endTime || "");
         setMarketLocation(updatedMarket.location || "");
         setMarketDescription(updatedMarket.description || "");
         toast({
           title: "Changes Saved",
           description: "Market information has been updated."
         });
+        // Series-aware prompt: only include fields that actually changed against the previous market.
+        const changed: Record<string, string | null | undefined> = {};
+        const labels: Record<string, string> = {};
+        if (previous && previous.name !== updatedMarket.name) { changed.name = updatedMarket.name; labels.name = "name"; }
+        if (previous && previous.description !== updatedMarket.description) { changed.description = updatedMarket.description || ""; labels.description = "description"; }
+        if (previous && previous.location !== updatedMarket.location) { changed.location = updatedMarket.location; labels.location = "location"; }
+        if (previous && previous.startTime !== updatedMarket.startTime) { changed.startTime = updatedMarket.startTime; labels.startTime = "start time"; }
+        if (previous && previous.endTime !== updatedMarket.endTime) { changed.endTime = updatedMarket.endTime; labels.endTime = "end time"; }
+        maybeAskSeries(changed, labels);
       } else {
         throw new Error('Failed to save market info');
       }
@@ -520,10 +707,11 @@ export default function ManageMarket() {
                             }).then(res => {
                               if (!res.ok) throw new Error("Failed to update");
                               return res.json();
-                            }).then(updated => {
-                              setMarket(updated);
-                              setCapacityValue(String(updated.capacity || ''));
+                            }).then(async updated => {
+                              const refreshed = (await refetchMarket()) ?? updated;
+                              setCapacityValue(String(refreshed.capacity || ''));
                               toast({ title: "Capacity updated" });
+                              maybeAskSeries({ capacity: val }, { capacity: "capacity" });
                             }).catch(() => {
                               toast({ title: "Failed to update capacity", variant: "destructive" });
                             });
@@ -554,53 +742,39 @@ export default function ManageMarket() {
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2"><Droplets className="h-4 w-4" /> Facilities</CardTitle>
+                  <CardDescription>Inherited from the venue. Override only if this event differs.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="space-y-2">
-                    <Label>Waste Facilities</Label>
-                    <Textarea
-                      defaultValue={market.wasteFacilities || ''}
-                      placeholder="Describe waste disposal arrangements..."
-                      data-testid="input-manage-waste"
-                      onBlur={(e) => {
-                        fetch(`/api/markets/${id}`, {
-                          method: 'PATCH',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ wasteFacilities: e.target.value || null })
-                        });
-                      }}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Water Facilities</Label>
-                    <Textarea
-                      defaultValue={market.waterFacilities || ''}
-                      placeholder="Describe water supply arrangements..."
-                      data-testid="input-manage-water"
-                      onBlur={(e) => {
-                        fetch(`/api/markets/${id}`, {
-                          method: 'PATCH',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ waterFacilities: e.target.value || null })
-                        });
-                      }}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Loading Bays</Label>
-                    <Textarea
-                      defaultValue={market.loadingBays || ''}
-                      placeholder="Describe loading bay locations and access..."
-                      data-testid="input-manage-loading"
-                      onBlur={(e) => {
-                        fetch(`/api/markets/${id}`, {
-                          method: 'PATCH',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ loadingBays: e.target.value || null })
-                        });
-                      }}
-                    />
-                  </div>
+                  <VenueOverrideField
+                    label="Waste Facilities"
+                    field="wasteFacilities"
+                    eventValue={market.wasteFacilities}
+                    categoryValue={categoryDetails?.wasteFacilities}
+                    source={venueSources.wasteFacilities}
+                    multiline
+                    marketId={id!}
+                    onSaved={(updated) => setMarket(updated)}
+                  />
+                  <VenueOverrideField
+                    label="Water Facilities"
+                    field="waterFacilities"
+                    eventValue={market.waterFacilities}
+                    categoryValue={categoryDetails?.waterFacilities}
+                    source={venueSources.waterFacilities}
+                    multiline
+                    marketId={id!}
+                    onSaved={(updated) => setMarket(updated)}
+                  />
+                  <VenueOverrideField
+                    label="Loading Bays"
+                    field="loadingBays"
+                    eventValue={market.loadingBays}
+                    categoryValue={categoryDetails?.loadingBays}
+                    source={venueSources.loadingBays}
+                    multiline
+                    marketId={id!}
+                    onSaved={(updated) => setMarket(updated)}
+                  />
                 </CardContent>
               </Card>
 
@@ -616,49 +790,63 @@ export default function ManageMarket() {
                       placeholder="Names, phone numbers, roles..."
                       data-testid="input-manage-contacts"
                       onBlur={(e) => {
+                        const val = e.target.value || null;
+                        if (val === (market.keyContactDetails || null)) return;
                         fetch(`/api/markets/${id}`, {
                           method: 'PATCH',
                           headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ keyContactDetails: e.target.value || null })
+                          body: JSON.stringify({ keyContactDetails: val })
+                        }).then(r => r.ok ? r.json() : null).then(async updated => {
+                          if (updated) {
+                            await refetchMarket();
+                            maybeAskSeries({ keyContactDetails: val }, { keyContactDetails: "key contact details" });
+                          }
                         });
                       }}
                     />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label className="flex items-center gap-1"><Wifi className="h-3 w-3" /> Wi-Fi Name</Label>
-                      <Input
-                        defaultValue={market.wifiName || ''}
-                        placeholder="Network name"
-                        data-testid="input-manage-wifi-name"
-                        onBlur={(e) => {
-                          fetch(`/api/markets/${id}`, {
-                            method: 'PATCH',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ wifiName: e.target.value || null })
-                          });
-                        }}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Wi-Fi Password</Label>
-                      <Input
-                        defaultValue={market.wifiPassword || ''}
-                        placeholder="Network password"
-                        data-testid="input-manage-wifi-password"
-                        onBlur={(e) => {
-                          fetch(`/api/markets/${id}`, {
-                            method: 'PATCH',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ wifiPassword: e.target.value || null })
-                          });
-                        }}
-                      />
-                    </div>
+                    <VenueOverrideField
+                      label="Wi-Fi Name"
+                      field="wifiName"
+                      eventValue={market.wifiName}
+                      categoryValue={categoryDetails?.wifiName}
+                      source={venueSources.wifiName}
+                      marketId={id!}
+                      onSaved={(updated) => setMarket(updated)}
+                      icon={<Wifi className="h-3 w-3" />}
+                    />
+                    <VenueOverrideField
+                      label="Wi-Fi Password"
+                      field="wifiPassword"
+                      eventValue={market.wifiPassword}
+                      categoryValue={categoryDetails?.wifiPassword}
+                      source={venueSources.wifiPassword}
+                      marketId={id!}
+                      onSaved={(updated) => setMarket(updated)}
+                    />
                   </div>
                 </CardContent>
               </Card>
             </div>
+
+            {enrichedMarket && enrichedMarket.seriesId && (
+              <>
+                <ApplyToSeriesDialog
+                  open={seriesPromptOpen}
+                  onOpenChange={setSeriesPromptOpen}
+                  sourceMarketId={market.id}
+                  changedFields={seriesPromptFields}
+                  fieldLabels={seriesPromptLabels}
+                />
+                <CopyInvitationsToSeriesDialog
+                  open={seriesBookingsPromptOpen}
+                  onOpenChange={setSeriesBookingsPromptOpen}
+                  sourceMarketId={market.id}
+                  invitations={seriesBookingsToCopy}
+                />
+              </>
+            )}
 
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">

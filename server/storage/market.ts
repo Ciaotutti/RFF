@@ -23,35 +23,76 @@ function decryptMarketWifiList(marketsList: Market[]): Market[] {
   return marketsList.map(decryptMarketWifi);
 }
 
+function decryptCategoryWifi(category: MarketCategory): MarketCategory {
+  if (category.wifiPassword) {
+    const decrypted = decryptWifiPassword(category.wifiPassword);
+    return { ...category, wifiPassword: decrypted };
+  }
+  return category;
+}
+
 function db() { return getDb(); }
 
 export async function getAllMarketCategories(): Promise<MarketCategory[]> {
   const cached = cache.get<MarketCategory[]>(CACHE_KEYS.ALL_MARKET_CATEGORIES);
   if (cached) return cached;
   const result = await db().select().from(marketCategories).orderBy(marketCategories.name);
-  cache.set(CACHE_KEYS.ALL_MARKET_CATEGORIES, result, CACHE_TTL.ALL_MARKET_CATEGORIES);
-  return result;
+  const decrypted = result.map(decryptCategoryWifi);
+  cache.set(CACHE_KEYS.ALL_MARKET_CATEGORIES, decrypted, CACHE_TTL.ALL_MARKET_CATEGORIES);
+  return decrypted;
 }
 
 export async function getMarketCategoryById(id: string): Promise<MarketCategory | undefined> {
   const [category] = await db().select().from(marketCategories).where(eq(marketCategories.id, id));
-  return category || undefined;
+  return category ? decryptCategoryWifi(category) : undefined;
 }
 
 export async function createMarketCategory(category: InsertMarketCategory): Promise<MarketCategory> {
-  const [newCategory] = await db().insert(marketCategories).values(category).returning();
+  const data: InsertMarketCategory = { ...category };
+  if (typeof data.wifiPassword === "string" && data.wifiPassword.length > 0) {
+    data.wifiPassword = encryptWifiPassword(data.wifiPassword);
+  }
+  const [newCategory] = await db().insert(marketCategories).values(data).returning();
   cache.invalidate(CACHE_KEYS.ALL_MARKET_CATEGORIES);
-  return newCategory;
+  return decryptCategoryWifi(newCategory);
 }
 
-export async function updateMarketCategory(id: string, category: Partial<InsertMarketCategory> & Record<string, unknown>): Promise<MarketCategory | undefined> {
+export async function updateMarketCategory(id: string, category: Partial<InsertMarketCategory>): Promise<MarketCategory | undefined> {
+  const data: Partial<InsertMarketCategory> = { ...category };
+  if (typeof data.wifiPassword === "string" && data.wifiPassword.length > 0) {
+    data.wifiPassword = encryptWifiPassword(data.wifiPassword);
+  }
   const [updated] = await db()
     .update(marketCategories)
-    .set({ ...category, updatedAt: new Date() })
+    .set({ ...data, updatedAt: new Date() })
     .where(eq(marketCategories.id, id))
     .returning();
   cache.invalidate(CACHE_KEYS.ALL_MARKET_CATEGORIES);
-  return updated || undefined;
+  return updated ? decryptCategoryWifi(updated) : undefined;
+}
+
+// Series helpers
+export async function getMarketsBySeriesId(seriesId: string): Promise<Market[]> {
+  const result = await db().select().from(markets).where(eq(markets.seriesId, seriesId)).orderBy(markets.date);
+  return decryptMarketWifiList(result);
+}
+
+export async function bulkUpdateMarketsInSeries(
+  seriesId: string,
+  marketIds: string[],
+  data: Partial<InsertMarket>
+): Promise<Market[]> {
+  if (marketIds.length === 0) return [];
+  const update: Partial<InsertMarket> = { ...data };
+  if (typeof update.wifiPassword === "string" && update.wifiPassword.length > 0) {
+    update.wifiPassword = encryptWifiPassword(update.wifiPassword);
+  }
+  const result = await db()
+    .update(markets)
+    .set({ ...update, updatedAt: new Date() })
+    .where(sql`${markets.seriesId} = ${seriesId} AND ${markets.id} = ANY(${marketIds}::varchar[])`)
+    .returning();
+  return decryptMarketWifiList(result);
 }
 
 export async function deleteMarketCategory(id: string): Promise<boolean> {

@@ -8,7 +8,8 @@ import path from "path";
 import os from "os";
 import fs from "fs";
 import { ALLOWED_MIME_TYPES } from "../validation";
-import type { InsertActivityLog } from "@shared/schema";
+import type { InsertActivityLog, InsertTraderMarketInvitation, TraderMarketInvitation } from "@shared/schema";
+import type { Server as SocketIOServer } from "socket.io";
 
 export const paginationSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(100),
@@ -87,6 +88,87 @@ export const documentConfirmSchema = z.object({
   hygieneRating: optionalStringField,
   engineerName: optionalStringField,
 });
+
+/**
+ * Shared booking/invitation creation pathway used by both POST /api/invitations
+ * and POST /api/markets/:id/copy-invitation-to-series. Centralises the
+ * expired-document check, status normalisation, conversation thread + trader
+ * notification, and the staff/trader socket emits so all entry points behave
+ * identically.
+ *
+ * Returns null when the trader cannot be booked (e.g. expired documents or
+ * trader/market not found) along with an HTTP-shaped error the caller can
+ * forward, or a record describing the resulting invitation.
+ */
+export async function createInvitationWithSideEffects(
+  io: SocketIOServer,
+  input: InsertTraderMarketInvitation,
+  options: { skipNotifications?: boolean } = {},
+): Promise<
+  | { ok: true; invitation: TraderMarketInvitation }
+  | { ok: false; status: number; error: string }
+> {
+  const skipNotifications = options.skipNotifications === true;
+  const stallNumber = input.stallNumber?.trim() || undefined;
+
+  const { hasExpired, expiredDocs } = await hasExpiredDocuments(input.traderId);
+  if (hasExpired) {
+    return {
+      ok: false,
+      status: 400,
+      error: `Cannot book trader - expired documents: ${expiredDocs.join(", ")}. The trader must upload renewed documents before they can be booked.`,
+    };
+  }
+
+  const invitationStatus: "pending" | "accepted" | "declined" =
+    skipNotifications
+      ? ((input.status as "pending" | "accepted" | "declined" | undefined) ?? "pending")
+      : "accepted";
+  const invitation = await storage.createInvitation({
+    ...input,
+    stallNumber,
+    status: invitationStatus,
+    respondedAt: invitationStatus === "accepted" ? new Date() : undefined,
+  });
+
+  if (!skipNotifications) {
+    const market = await storage.getMarketById(invitation.marketId);
+    if (market) {
+      const stallInfo = invitation.stallNumber ? ` You have been assigned stall ${invitation.stallNumber}.` : "";
+      const subject = `Market Booking Confirmed - ${market.name}`;
+      const msgContent = `You have been booked to trade at ${market.name} on ${market.date}.${stallInfo} You can log in to your trader portal to view and manage your booking.`;
+      const thread = await storage.createConversationThread({ traderId: invitation.traderId, subject });
+      await storage.createConversationMessage({
+        threadId: thread.id,
+        senderType: "organiser",
+        senderName: null,
+        content: msgContent,
+      });
+      await storage.updateThreadLastMessage(thread.id);
+      await storage.incrementThreadUnread(thread.id, "trader");
+      await storage.createTraderNotification({
+        traderId: invitation.traderId,
+        type: "market_invitation",
+        title: "Market Booking Confirmed",
+        content: `You've been booked to trade at ${market.name} on ${market.date}.${stallInfo}`,
+        relatedId: invitation.marketId,
+        isRead: false,
+      });
+      io.to(`trader_${invitation.traderId}`).emit("conversation:updated", { threadId: thread.id, traderId: invitation.traderId });
+    }
+  }
+
+  io.to("staff").emit("invitation:created", { marketId: invitation.marketId, traderId: invitation.traderId });
+  if (!skipNotifications) {
+    io.to(`trader_${invitation.traderId}`).emit("invitation:created", {
+      marketId: invitation.marketId,
+      traderId: invitation.traderId,
+      alsoInvalidate: ["notifications:trader"],
+    });
+  }
+
+  return { ok: true, invitation };
+}
 
 export async function logActivity(data: Omit<InsertActivityLog, 'actorType'> & { actorType?: string }) {
   try {
