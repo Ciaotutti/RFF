@@ -448,23 +448,23 @@ export default function ProfileSection() {
                 <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
                   Contact {index + 1} {index === 0 ? '(Primary)' : ''}
                 </p>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap gap-x-6 gap-y-2">
                   {contact.name && (
-                    <div className="min-w-0 flex items-center gap-2">
-                      <User className="h-4 w-4 text-muted-foreground shrink-0" />
-                      <span className="min-w-0 flex-1 text-sm font-medium truncate">{contact.name}</span>
+                    <div className="flex items-start gap-2 min-w-0">
+                      <User className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+                      <span className="text-sm font-medium break-words">{contact.name}</span>
                     </div>
                   )}
                   {contact.email && (
-                    <div className="min-w-0 flex items-center gap-2">
-                      <Mail className="h-4 w-4 text-muted-foreground shrink-0" />
-                      <a href={`mailto:${contact.email}`} className="min-w-0 flex-1 text-sm font-medium text-primary hover:underline truncate">{contact.email}</a>
+                    <div className="flex items-start gap-2 min-w-0">
+                      <Mail className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+                      <a href={`mailto:${contact.email}`} className="text-sm font-medium text-primary hover:underline break-all">{contact.email}</a>
                     </div>
                   )}
                   {contact.phone && (
-                    <div className="min-w-0 flex items-center gap-2">
-                      <Phone className="h-4 w-4 text-muted-foreground shrink-0" />
-                      <a href={`tel:${contact.phone}`} className="min-w-0 flex-1 text-sm font-medium text-primary hover:underline truncate">{contact.phone}</a>
+                    <div className="flex items-start gap-2 min-w-0">
+                      <Phone className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+                      <a href={`tel:${contact.phone}`} className="text-sm font-medium text-primary hover:underline break-all">{contact.phone}</a>
                     </div>
                   )}
                 </div>
