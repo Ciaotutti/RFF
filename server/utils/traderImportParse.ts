@@ -13,13 +13,16 @@ const EMAIL_RE = /[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/g;
 const PHONE_CHAR_RE = /[+0-9 ()\-]/;
 
 /**
- * Splits a raw cell value into candidate tokens for either email or phone
- * extraction. Handles the wide variety of separators we've seen in the wild:
- * `;`, `,`, `/`, `:`, `|`, whitespace, newlines, " and ".
+ * Splits a raw cell value into candidate tokens for phone extraction.
+ * Handles the wide variety of separators we've seen in the wild: `;`, `,`,
+ * `/`, `:`, `|`, newlines, " and ", " or ". Crucially we do NOT split on
+ * plain spaces, because UK phone numbers are routinely written with internal
+ * spaces (e.g. "07912 345 678", "+44 7912 345 678", "(020) 7946 0958") and
+ * splitting them would leave each fragment too short to validate.
  */
 function splitTokens(raw: string): string[] {
   return raw
-    .split(/(?:\band\b|\bor\b|[;,/|:\s\n\r])+/gi)
+    .split(/\s*(?:\band\b|\bor\b|[;,/|:\n\r])\s*/gi)
     .map(s => s.trim())
     .filter(Boolean);
 }
