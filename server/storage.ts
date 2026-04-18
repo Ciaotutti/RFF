@@ -735,6 +735,9 @@ export class DatabaseStorage implements IStorage {
   getBombChecksByMarketId = operationsStorage.getBombChecksByMarketId;
   createBombCheck = operationsStorage.createBombCheck;
 
+  // Manager activity feed
+  getManagerActivity = operationsStorage.getManagerActivity;
+
   // Equipment operations
   getEquipmentByMarketId = operationsStorage.getEquipmentByMarketId;
   createEquipment = operationsStorage.createEquipment;

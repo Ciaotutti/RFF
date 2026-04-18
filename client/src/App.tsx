@@ -42,6 +42,7 @@ import Staffing from "@/pages/organiser/Staffing";
 import Planner from "@/pages/organiser/Planner";
 import DailySummaries from "@/pages/organiser/DailySummaries";
 import ChecklistHistory from "@/pages/organiser/ChecklistHistory";
+import ManagerActivity from "@/pages/organiser/ManagerActivity";
 import Checklists from "@/pages/organiser/Checklists";
 import TraderScorecards from "@/pages/organiser/TraderScorecards";
 import TraderScorecardDetail from "@/pages/organiser/TraderScorecardDetail";
@@ -173,6 +174,7 @@ function Router() {
       <Route path="/organiser/staffing">{() => <ProtectedRoute path="/organiser/staffing" component={Staffing} allowedRoles={["organiser"]} />}</Route>
       <Route path="/organiser/daily-summaries">{() => <ProtectedRoute path="/organiser/daily-summaries" component={DailySummaries} allowedRoles={["organiser"]} />}</Route>
       <Route path="/organiser/checklist-history">{() => <ProtectedRoute path="/organiser/checklist-history" component={ChecklistHistory} allowedRoles={["organiser"]} />}</Route>
+      <Route path="/organiser/manager-activity">{() => <ProtectedRoute path="/organiser/manager-activity" component={ManagerActivity} allowedRoles={["organiser"]} />}</Route>
       <Route path="/organiser/checklists">{() => <ProtectedRoute path="/organiser/checklists" component={Checklists} allowedRoles={["organiser"]} />}</Route>
       <Route path="/organiser/scorecards">{() => <ProtectedRoute path="/organiser/scorecards" component={TraderScorecards} allowedRoles={["organiser"]} />}</Route>
       <Route path="/organiser/scorecards/:id">{(params) => <ProtectedRoute path="/organiser/scorecards/:id" component={TraderScorecardDetail} allowedRoles={["organiser"]} {...params} />}</Route>

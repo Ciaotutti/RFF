@@ -15,6 +15,7 @@ import {
   History,
   Home,
   CalendarRange,
+  Activity,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import OrganiserNotifications from "@/components/OrganiserNotifications";
@@ -78,6 +79,7 @@ export default function OrganiserLayout({ children }: LayoutProps) {
       { icon: FileText, label: "Approvals", href: "/organiser/approvals" },
       { icon: ClipboardCheck, label: "Daily Summaries", href: "/organiser/daily-summaries" },
       { icon: History, label: "Checklist History", href: "/organiser/checklist-history" },
+      { icon: Activity, label: "Manager Activity", href: "/organiser/manager-activity" },
       { icon: ClipboardCheck, label: "Checklists", href: "/organiser/checklists" },
       { icon: Star, label: "Scorecards", href: "/organiser/scorecards" },
       { icon: UserPlus, label: "Staffing", href: "/organiser/staffing" },

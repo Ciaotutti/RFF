@@ -17,6 +17,7 @@ import { registerHsChecklistRoutes } from "./routes/hs-checklist";
 import { registerSiteChecksTemplateRoutes } from "./routes/site-checks-template";
 import { registerTraderImportRoutes } from "./routes/trader-import";
 import { registerPlannerRoutes } from "./routes/planner";
+import { registerManagerActivityRoutes } from "./routes/manager-activity";
 
 export async function registerRoutes(_httpServer: Server, app: Express) {
   registerAuthRoutes(app);
@@ -36,4 +37,5 @@ export async function registerRoutes(_httpServer: Server, app: Express) {
   registerHsChecklistRoutes(app);
   registerSiteChecksTemplateRoutes(app);
   registerPlannerRoutes(app);
+  registerManagerActivityRoutes(app);
 }
