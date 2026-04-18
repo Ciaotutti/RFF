@@ -136,6 +136,25 @@ export function registerMarketManagerRoutes(app: Express): void {
       }));
       const entry = await storage.createDiaryEntry(validatedData);
       io.to(`market_${req.params.marketId}`).to("staff").emit("diary:created", { marketId: req.params.marketId });
+      try {
+        const market = await storage.getMarketById(req.params.marketId);
+        const marketName = market?.name || 'Unknown market';
+        const isIncident = entry.category === 'incident';
+        const isHighSeverity = entry.severity === 'high' || entry.severity === 'critical';
+        const baseTitle = entry.title || entry.content.split('\n')[0].slice(0, 60);
+        const titlePrefix = isIncident && isHighSeverity ? 'Incident: ' : 'Site Diary: ';
+        const title = `${titlePrefix}${baseTitle} - ${marketName}`.slice(0, 500);
+        const snippet = entry.content.length > 200 ? entry.content.slice(0, 200) + '…' : entry.content;
+        await storage.createOrganiserNotification({
+          type: 'system',
+          title,
+          content: snippet,
+          relatedId: req.params.marketId,
+        });
+        io.to('staff').emit('notifications:updated', { type: 'organiser' });
+      } catch (notifError) {
+        console.error('Error creating diary notification:', notifError);
+      }
       res.status(201).json(entry);
     } catch (error) {
       if (error instanceof UploadValidationError) {

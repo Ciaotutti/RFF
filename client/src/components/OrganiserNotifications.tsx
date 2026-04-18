@@ -30,7 +30,12 @@ export default function OrganiserNotifications() {
     buttonTestId: "button-notifications",
     onClickNotification: (notification, navigate) => {
       if (notification.type === 'system' && notification.relatedId) {
-        navigate(`/market-manager/${notification.relatedId}/issues`);
+        const isDiary = notification.title.startsWith('Site Diary:') || notification.title.startsWith('Incident:');
+        if (isDiary) {
+          navigate(`/market-manager/${notification.relatedId}/diary`);
+        } else {
+          navigate(`/market-manager/${notification.relatedId}/issues`);
+        }
       } else if (notification.type === 'application') {
         if (notification.traderId) {
           navigate(`/organiser/interest-requests`);
