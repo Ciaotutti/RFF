@@ -293,6 +293,7 @@ export interface IStorage {
   // Cross-table email uniqueness check
   isEmailInUse(email: string): Promise<{ inUse: boolean; usedBy?: string }>;
   checkEmailsInUse(emails: string[]): Promise<Set<string>>;
+  getTradersByEmails(emails: string[]): Promise<Trader[]>;
 
   // Market document operations
   getMarketDocuments(marketId: string): Promise<MarketDocument[]>;
@@ -661,6 +662,7 @@ export class DatabaseStorage implements IStorage {
   // Cross-table email uniqueness check
   isEmailInUse = systemStorage.isEmailInUse;
   checkEmailsInUse = systemStorage.checkEmailsInUse;
+  getTradersByEmails = traderStorage.getTradersByEmails;
 
   // Market document operations
   getMarketDocuments = marketStorage.getMarketDocuments;

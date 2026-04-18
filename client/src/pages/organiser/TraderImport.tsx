@@ -20,6 +20,7 @@ import {
   FileCheck,
   Mail,
   MapPin,
+  Download,
 } from "lucide-react";
 import {
   Dialog,
@@ -34,6 +35,14 @@ import type { MarketCategory } from "@shared/schema";
 // Set to true to restore the "Send Invites to All" prompt on the import summary screen.
 const BULK_INVITE_ENABLED = false;
 
+function csvEscape(value: string): string {
+  const s = value ?? "";
+  if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  return s;
+}
+
+type Disposition = "create" | "create_review" | "match_existing" | "cannot_process";
+
 interface ParsedTrader {
   businessName: string;
   contactName: string;
@@ -43,16 +52,23 @@ interface ParsedTrader {
   extraEmails: string[];
   extraPhones: string[];
   extras: Record<string, string>;
-  _isDuplicate?: boolean;
+  needsReviewFields?: Record<string, string>;
+  // Filled in after the prepare step:
+  disposition?: Disposition;
+  reasons?: string[];
+  matchedTraderId?: string;
+  matchedTraderName?: string;
 }
 
 interface ImportSummary {
   created: number;
-  skipped: number;
+  createdReview: number;
+  matchedExisting: number;
+  cannotProcess: number;
   errors: number;
-  createdTraders: { id: string; name: string }[];
-  createdNames: string[];
-  skippedNames: string[];
+  createdTraders: { id: string; name: string; needsReview: boolean }[];
+  matchedTraders: { id: string; name: string; grantedCategoryIds: string[] }[];
+  cannotProcessRows: { name: string; reasons: string[] }[];
   errorNames: string[];
 }
 
@@ -73,7 +89,6 @@ export default function TraderImport() {
   const [isParsing, setIsParsing] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [parsedRows, setParsedRows] = useState<ParsedTrader[]>([]);
-  const [duplicateEmails, setDuplicateEmails] = useState<Set<string>>(new Set());
   const [summary, setSummary] = useState<ImportSummary | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [parseWarnings, setParseWarnings] = useState<string[]>([]);
@@ -135,17 +150,30 @@ export default function TraderImport() {
         return;
       }
 
-      const emailSet = new Set<string>();
-      const dupEmails = new Set<string>();
-      for (const t of traders) {
-        const em = t.email.toLowerCase().trim();
-        if (em && emailSet.has(em)) {
-          dupEmails.add(em);
+      // Ask the server to categorise the rows so we can show a preview
+      // (will-create / will-update / cannot-process) before any writes happen.
+      let categorised: ParsedTrader[] = traders;
+      try {
+        const prepRes = await fetch("/api/traders/import/prepare", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ traders }),
+        });
+        if (prepRes.ok) {
+          const prep = await prepRes.json();
+          const prepRows: Array<ParsedTrader & { index: number }> = prep.rows || [];
+          // Merge the disposition info onto the parsed rows by index.
+          categorised = traders.map((t, i) => {
+            const p = prepRows.find(r => r.index === i);
+            return p ? { ...t, ...p } : t;
+          });
         }
-        if (em) emailSet.add(em);
+      } catch (e) {
+        // Non-fatal — the bulk endpoint will categorise again on submit.
+        console.warn("Prepare step failed, continuing without preview categorisation", e);
       }
-      setDuplicateEmails(dupEmails);
-      setParsedRows(traders);
+
+      setParsedRows(categorised);
       setParseWarnings(data.warnings || []);
       setExtraColumns(data.extraColumns || []);
       setStep("review");
@@ -181,12 +209,43 @@ export default function TraderImport() {
     });
   };
 
-  const isDuplicateEmail = (email: string) => {
-    return duplicateEmails.has(email.toLowerCase().trim());
+  // Counts derived from the server's prepare-step categorisation. Rows we
+  // can't process at all are still shown but excluded from the "ready" count.
+  const dispositionCounts = {
+    create: parsedRows.filter(r => r.disposition === "create").length,
+    createReview: parsedRows.filter(r => r.disposition === "create_review").length,
+    matchExisting: parsedRows.filter(r => r.disposition === "match_existing").length,
+    cannotProcess: parsedRows.filter(r => r.disposition === "cannot_process").length,
   };
+  const writableRows = parsedRows.filter(r => r.disposition !== "cannot_process");
 
-  const validRows = parsedRows.filter(r => r.email.trim() && !isDuplicateEmail(r.email));
-  const duplicateRows = parsedRows.filter(r => isDuplicateEmail(r.email));
+  const downloadPreviewCsv = () => {
+    const csvEscape = (s: unknown) => `"${String(s ?? "").replace(/"/g, '""')}"`;
+    const headers = ["Row", "Disposition", "Business Name", "Contact", "Email", "Phone", "Category", "Reasons"];
+    const lines: string[] = [headers.join(",")];
+    parsedRows.forEach((r, i) => {
+      const reasons = (r.reasons || []).join("; ");
+      lines.push([
+        i + 1,
+        r.disposition || "create",
+        csvEscape(r.businessName),
+        csvEscape(r.contactName),
+        csvEscape(r.email),
+        csvEscape(r.phone),
+        csvEscape(r.category),
+        csvEscape(reasons),
+      ].join(","));
+    });
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `trader-import-preview-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
 
   const handleConfirmImport = () => {
     setConfirmOpen(false);
@@ -198,7 +257,9 @@ export default function TraderImport() {
     setMarketAccessOpen(false);
     setIsImporting(true);
     try {
-      const importData = validRows.map(r => ({
+      // Send every row to the server; it categorises again and creates /
+      // grants access / skips as appropriate.
+      const importData = parsedRows.map(r => ({
         businessName: r.businessName,
         contactName: r.contactName,
         email: r.email,
@@ -206,6 +267,7 @@ export default function TraderImport() {
         category: r.category,
         extraEmails: r.extraEmails || [],
         extraPhones: r.extraPhones || [],
+        needsReviewFields: r.needsReviewFields || {},
       }));
       const res = await fetch("/api/traders/import/bulk", {
         method: "POST",
@@ -232,7 +294,6 @@ export default function TraderImport() {
   const resetAll = () => {
     setStep("upload");
     setParsedRows([]);
-    setDuplicateEmails(new Set());
     setSummary(null);
     setParseWarnings([]);
     setInviteSummary(null);
@@ -355,29 +416,44 @@ export default function TraderImport() {
                 <Badge variant="secondary" className="bg-blue-100 text-blue-700 text-sm px-3 py-1" data-testid="badge-total-parsed">
                   {parsedRows.length} rows parsed
                 </Badge>
-                {duplicateRows.length > 0 && (
-                  <Badge variant="destructive" className="text-sm px-3 py-1" data-testid="badge-duplicate-count">
-                    {duplicateRows.length} duplicate{duplicateRows.length !== 1 ? "s" : ""} (will be skipped)
+                {dispositionCounts.create > 0 && (
+                  <Badge className="bg-emerald-100 text-emerald-700 text-sm px-3 py-1" data-testid="badge-create-count">
+                    {dispositionCounts.create} new
                   </Badge>
                 )}
-                <Badge className="bg-emerald-100 text-emerald-700 text-sm px-3 py-1" data-testid="badge-valid-count">
-                  {validRows.length} ready to import
-                </Badge>
+                {dispositionCounts.createReview > 0 && (
+                  <Badge className="bg-amber-100 text-amber-700 text-sm px-3 py-1" data-testid="badge-review-count">
+                    {dispositionCounts.createReview} new (needs review)
+                  </Badge>
+                )}
+                {dispositionCounts.matchExisting > 0 && (
+                  <Badge className="bg-blue-100 text-blue-700 text-sm px-3 py-1" data-testid="badge-match-count">
+                    {dispositionCounts.matchExisting} existing (grant access)
+                  </Badge>
+                )}
+                {dispositionCounts.cannotProcess > 0 && (
+                  <Badge variant="destructive" className="text-sm px-3 py-1" data-testid="badge-cannot-process-count">
+                    {dispositionCounts.cannotProcess} can't process
+                  </Badge>
+                )}
               </div>
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" onClick={resetAll} data-testid="button-reset-upload">
                   <X className="h-4 w-4 mr-1.5" /> Start Over
                 </Button>
+                <Button variant="outline" size="sm" onClick={downloadPreviewCsv} data-testid="button-download-preview">
+                  <Download className="h-4 w-4 mr-1.5" /> Download Preview
+                </Button>
                 <Button
                   size="sm"
                   onClick={() => setConfirmOpen(true)}
-                  disabled={validRows.length === 0 || isImporting}
+                  disabled={writableRows.length === 0 || isImporting}
                   data-testid="button-confirm-import"
                 >
                   {isImporting ? (
                     <><Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> Importing...</>
                   ) : (
-                    <><FileCheck className="h-4 w-4 mr-1.5" /> Import {validRows.length} Trader{validRows.length !== 1 ? "s" : ""}</>
+                    <><FileCheck className="h-4 w-4 mr-1.5" /> Review &amp; Import {writableRows.length} Row{writableRows.length !== 1 ? "s" : ""}</>
                   )}
                 </Button>
               </div>
@@ -396,14 +472,13 @@ export default function TraderImport() {
               </div>
             )}
 
-            {duplicateRows.length > 0 && (
-              <div className="bg-red-50 border border-red-200 rounded-lg p-3 flex gap-2 text-sm text-red-700">
+            {dispositionCounts.matchExisting > 0 && (
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 flex gap-2 text-sm text-blue-700">
                 <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-medium">Duplicate emails detected</p>
-                  <p className="text-red-600 mt-0.5">
-                    These rows have emails already registered in the system. They are highlighted below and will be skipped on import.
-                    Remove the rows or correct the email addresses.
+                  <p className="font-medium">Existing traders matched</p>
+                  <p className="text-blue-600 mt-0.5">
+                    {dispositionCounts.matchExisting} row{dispositionCounts.matchExisting !== 1 ? 's' : ''} match existing traders by email — instead of creating duplicates we'll grant them access to the selected market categories.
                   </p>
                 </div>
               </div>
@@ -415,6 +490,7 @@ export default function TraderImport() {
                   <thead>
                     <tr className="bg-gray-50 border-b">
                       <th className="px-3 py-2 text-left font-medium text-muted-foreground w-8">#</th>
+                      <th className="px-3 py-2 text-left font-medium text-muted-foreground">Status</th>
                       <th className="px-3 py-2 text-left font-medium text-muted-foreground">Business Name</th>
                       <th className="px-3 py-2 text-left font-medium text-muted-foreground">Contact Name</th>
                       <th className="px-3 py-2 text-left font-medium text-muted-foreground">Email</th>
@@ -428,18 +504,63 @@ export default function TraderImport() {
                       <th className="px-3 py-2 w-10"></th>
                     </tr>
                   </thead>
-                  <tbody>
-                    {parsedRows.map((row, i) => {
-                      const isDup = isDuplicateEmail(row.email);
+                  {(["create", "create_review", "match_existing", "cannot_process"] as const).map(group => {
+                    const groupRows = parsedRows
+                      .map((row, originalIndex) => ({ row, originalIndex }))
+                      .filter(({ row }) => (row.disposition || "create") === group);
+                    if (groupRows.length === 0) return null;
+                    const groupMeta: Record<string, { label: string; bg: string; text: string }> = {
+                      create: { label: "Will be created", bg: "bg-emerald-50", text: "text-emerald-800" },
+                      create_review: { label: "Will be created — needs review", bg: "bg-amber-50", text: "text-amber-800" },
+                      match_existing: { label: "Match existing trader — grant category access", bg: "bg-blue-50", text: "text-blue-800" },
+                      cannot_process: { label: "Cannot process — will be skipped", bg: "bg-red-50", text: "text-red-800" },
+                    };
+                    const meta = groupMeta[group];
+                    return (
+                      <tbody key={group} data-testid={`import-group-${group}`}>
+                        <tr className={`${meta.bg} border-b border-t`}>
+                          <td colSpan={7 + extraColumns.length + 1} className={`px-3 py-1.5 text-xs font-semibold uppercase tracking-wide ${meta.text}`}>
+                            {meta.label} ({groupRows.length})
+                          </td>
+                        </tr>
+                        {groupRows.map(({ row, originalIndex: i }) => {
+                      const isMatch = row.disposition === "match_existing";
+                      const isCannot = row.disposition === "cannot_process";
+                      const isReview = row.disposition === "create_review";
                       const hasExtraEmails = row.extraEmails && row.extraEmails.length > 0;
                       const hasExtraPhones = row.extraPhones && row.extraPhones.length > 0;
+                      const rowBg = isCannot ? "bg-red-50/50 hover:bg-red-100"
+                        : isMatch ? "bg-blue-50/30 hover:bg-blue-100/50"
+                        : isReview ? "bg-amber-50/30 hover:bg-amber-100/50"
+                        : "hover:bg-gray-50";
                       return (
                         <tr
                           key={i}
-                          className={`border-b last:border-b-0 ${isDup ? "bg-red-50 hover:bg-red-100" : "hover:bg-gray-50"}`}
+                          className={`border-b last:border-b-0 ${rowBg}`}
                           data-testid={`import-row-${i}`}
                         >
                           <td className="px-3 py-1.5 text-muted-foreground text-xs">{i + 1}</td>
+                          <td className="px-3 py-1.5">
+                            <div className="flex flex-col gap-0.5 max-w-[180px]">
+                              <Badge
+                                variant="outline"
+                                className={`text-[10px] px-1.5 py-0 w-fit ${
+                                  isCannot ? "bg-red-100 text-red-700 border-red-200"
+                                  : isMatch ? "bg-blue-100 text-blue-700 border-blue-200"
+                                  : isReview ? "bg-amber-100 text-amber-700 border-amber-200"
+                                  : "bg-emerald-100 text-emerald-700 border-emerald-200"
+                                }`}
+                                data-testid={`badge-disposition-${i}`}
+                              >
+                                {isCannot ? "Skip" : isMatch ? "Existing" : isReview ? "Review" : "New"}
+                              </Badge>
+                              {row.reasons && row.reasons.length > 0 && (
+                                <span className="text-[10px] text-muted-foreground" data-testid={`text-reasons-${i}`}>
+                                  {row.reasons.join("; ")}
+                                </span>
+                              )}
+                            </div>
+                          </td>
                           <td className="px-3 py-1.5">
                             <Input
                               value={row.businessName}
@@ -464,13 +585,13 @@ export default function TraderImport() {
                                 <Input
                                   value={row.email}
                                   onChange={(e) => updateField(i, "email", e.target.value)}
-                                  className={`h-7 text-sm min-w-[160px] ${isDup ? "border-red-400 focus-visible:ring-red-400" : ""}`}
+                                  className={`h-7 text-sm min-w-[160px] ${isMatch ? "border-blue-400 focus-visible:ring-blue-400" : ""}`}
                                   placeholder="Email"
                                   type="email"
                                   data-testid={`input-email-${i}`}
                                 />
-                                {isDup && (
-                                  <AlertTriangle className="h-4 w-4 text-red-500 shrink-0" />
+                                {isMatch && (
+                                  <AlertTriangle className="h-4 w-4 text-blue-500 shrink-0" />
                                 )}
                               </div>
                               {hasExtraEmails && (
@@ -530,7 +651,9 @@ export default function TraderImport() {
                         </tr>
                       );
                     })}
-                  </tbody>
+                      </tbody>
+                    );
+                  })}
                 </table>
               </div>
               {parsedRows.length === 0 && (
@@ -543,7 +666,7 @@ export default function TraderImport() {
         )}
 
         {step === "summary" && summary && (
-          <div className="bg-white border rounded-lg p-8 shadow-sm max-w-lg mx-auto space-y-6">
+          <div className="bg-white border rounded-lg p-8 shadow-sm max-w-2xl mx-auto space-y-6">
             <div className="text-center space-y-2">
               <div className="h-16 w-16 rounded-full bg-emerald-100 flex items-center justify-center mx-auto">
                 <CheckCircle2 className="h-8 w-8 text-emerald-600" />
@@ -553,13 +676,25 @@ export default function TraderImport() {
 
             <div className="space-y-3">
               <div className="flex items-center justify-between p-3 rounded-lg bg-emerald-50 border border-emerald-200" data-testid="summary-created">
-                <span className="text-sm font-medium text-emerald-700">Traders imported</span>
+                <span className="text-sm font-medium text-emerald-700">New traders created</span>
                 <Badge className="bg-emerald-600 text-white text-sm px-3">{summary.created}</Badge>
               </div>
-              {summary.skipped > 0 && (
-                <div className="flex items-center justify-between p-3 rounded-lg bg-amber-50 border border-amber-200" data-testid="summary-skipped">
-                  <span className="text-sm font-medium text-amber-700">Skipped (duplicates)</span>
-                  <Badge className="bg-amber-500 text-white text-sm px-3">{summary.skipped}</Badge>
+              {summary.createdReview > 0 && (
+                <div className="flex items-center justify-between p-3 rounded-lg bg-amber-50 border border-amber-200" data-testid="summary-review">
+                  <span className="text-sm font-medium text-amber-700">Created &mdash; needs review</span>
+                  <Badge className="bg-amber-500 text-white text-sm px-3">{summary.createdReview}</Badge>
+                </div>
+              )}
+              {summary.matchedExisting > 0 && (
+                <div className="flex items-center justify-between p-3 rounded-lg bg-blue-50 border border-blue-200" data-testid="summary-matched">
+                  <span className="text-sm font-medium text-blue-700">Existing traders &mdash; access granted</span>
+                  <Badge className="bg-blue-600 text-white text-sm px-3">{summary.matchedExisting}</Badge>
+                </div>
+              )}
+              {summary.cannotProcess > 0 && (
+                <div className="flex items-center justify-between p-3 rounded-lg bg-red-50 border border-red-200" data-testid="summary-cannot-process">
+                  <span className="text-sm font-medium text-red-700">Could not be processed</span>
+                  <Badge variant="destructive" className="text-sm px-3">{summary.cannotProcess}</Badge>
                 </div>
               )}
               {summary.errors > 0 && (
@@ -570,14 +705,88 @@ export default function TraderImport() {
               )}
             </div>
 
-            {summary.skippedNames.length > 0 && (
-              <div className="text-sm text-muted-foreground">
-                <p className="font-medium text-foreground mb-1">Skipped traders:</p>
-                <ul className="list-disc list-inside space-y-0.5">
-                  {summary.skippedNames.map((name, i) => <li key={i}>{name}</li>)}
+            {summary.createdTraders && summary.createdTraders.length > 0 && (
+              <div data-testid="summary-section-created">
+                <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 mb-2">Created traders ({summary.createdTraders.length})</p>
+                <ul className="text-sm border rounded-md divide-y">
+                  {summary.createdTraders.map((t, i) => (
+                    <li key={t.id || i} className="px-3 py-2 flex items-center justify-between gap-2">
+                      <Link href={`/organiser/traders/${t.id}`} className="text-primary hover:underline truncate" data-testid={`link-created-${i}`}>
+                        {t.name}
+                      </Link>
+                      {t.needsReview && (
+                        <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 text-[10px] px-1.5 py-0">
+                          Needs review
+                        </Badge>
+                      )}
+                    </li>
+                  ))}
                 </ul>
               </div>
             )}
+
+            {summary.matchedTraders && summary.matchedTraders.length > 0 && (
+              <div data-testid="summary-section-matched">
+                <p className="text-xs font-semibold uppercase tracking-wide text-blue-700 mb-2">Existing traders &mdash; access granted ({summary.matchedTraders.length})</p>
+                <ul className="text-sm border rounded-md divide-y">
+                  {summary.matchedTraders.map((t, i) => (
+                    <li key={t.id || i} className="px-3 py-2 flex items-center justify-between gap-2">
+                      {t.id && !t.id.startsWith('inbatch-') ? (
+                        <Link href={`/organiser/traders/${t.id}`} className="text-primary hover:underline truncate" data-testid={`link-matched-${i}`}>
+                          {t.name}
+                        </Link>
+                      ) : (
+                        <span className="truncate" data-testid={`text-matched-${i}`}>{t.name}</span>
+                      )}
+                      <span className="text-xs text-muted-foreground">
+                        {t.grantedCategoryIds.length > 0
+                          ? `+${t.grantedCategoryIds.length} categor${t.grantedCategoryIds.length === 1 ? 'y' : 'ies'}`
+                          : 'no new access'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {summary.cannotProcessRows && summary.cannotProcessRows.length > 0 && (
+              <div data-testid="summary-section-cannot-process">
+                <p className="text-xs font-semibold uppercase tracking-wide text-red-700 mb-2">Could not be processed ({summary.cannotProcessRows.length})</p>
+                <ul className="text-sm border rounded-md divide-y">
+                  {summary.cannotProcessRows.map((r, i) => (
+                    <li key={i} className="px-3 py-2 flex flex-col">
+                      <span className="font-medium truncate">{r.name}</span>
+                      {r.reasons.length > 0 && (
+                        <span className="text-xs text-muted-foreground">{r.reasons.join('; ')}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <div className="flex justify-center">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const lines: string[] = ["category,name,detail"];
+                  for (const t of summary.createdTraders) lines.push(`created,${csvEscape(t.name)},${t.needsReview ? 'needs review' : ''}`);
+                  for (const t of summary.matchedTraders) lines.push(`matched_existing,${csvEscape(t.name)},granted ${t.grantedCategoryIds.length} categor${t.grantedCategoryIds.length === 1 ? 'y' : 'ies'}`);
+                  for (const r of summary.cannotProcessRows) lines.push(`cannot_process,${csvEscape(r.name)},${csvEscape(r.reasons.join('; '))}`);
+                  const blob = new Blob([lines.join("\n")], { type: 'text/csv' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `trader-import-summary-${new Date().toISOString().slice(0,10)}.csv`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+                data-testid="button-download-summary-csv"
+              >
+                Download summary as CSV
+              </Button>
+            </div>
 
             {!inviteSummary ? (
               <>
@@ -640,10 +849,13 @@ export default function TraderImport() {
           <DialogHeader>
             <DialogTitle data-testid="confirm-import-title">Confirm Import</DialogTitle>
             <DialogDescription>
-              You are about to import <strong>{validRows.length}</strong> trader{validRows.length !== 1 ? "s" : ""}.
-              {duplicateRows.length > 0 && ` ${duplicateRows.length} duplicate row${duplicateRows.length !== 1 ? "s" : ""} will be skipped.`}
+              You are about to process <strong>{writableRows.length}</strong> row{writableRows.length !== 1 ? "s" : ""}:
+              {dispositionCounts.create > 0 && ` ${dispositionCounts.create} new`}
+              {dispositionCounts.createReview > 0 && `, ${dispositionCounts.createReview} new (needs review)`}
+              {dispositionCounts.matchExisting > 0 && `, ${dispositionCounts.matchExisting} existing trader${dispositionCounts.matchExisting !== 1 ? 's' : ''} (grant access)`}
+              {dispositionCounts.cannotProcess > 0 && `. ${dispositionCounts.cannotProcess} unprocessable row${dispositionCounts.cannotProcess !== 1 ? 's' : ''} will be skipped.`}
               <br /><br />
-              All imported traders will be created as <strong>Active</strong>. They must be added to a market before they can be invited.
+              New traders are created as <strong>Active</strong>. They must be added to a market before they can be invited.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2 sm:gap-0">
@@ -651,7 +863,7 @@ export default function TraderImport() {
               Cancel
             </Button>
             <Button onClick={handleConfirmImport} data-testid="button-confirm-import-dialog">
-              Import {validRows.length} Trader{validRows.length !== 1 ? "s" : ""}
+              Continue ({writableRows.length} row{writableRows.length !== 1 ? "s" : ""})
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -665,7 +877,7 @@ export default function TraderImport() {
               Which markets should these traders have access to?
             </DialogTitle>
             <DialogDescription>
-              Select one or more market categories to grant access to all {validRows.length} imported trader{validRows.length !== 1 ? "s" : ""}. You can skip this step if you prefer to set market access later.
+              Select one or more market categories to grant access for all {writableRows.length} imported trader{writableRows.length !== 1 ? "s" : ""}. You can skip this step if you prefer to set market access later.
             </DialogDescription>
           </DialogHeader>
 

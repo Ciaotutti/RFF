@@ -536,6 +536,15 @@ export default function OrganiserTraders() {
                       {trader.category}
                     </Badge>
                     {getStatusBadge(trader.status)}
+                    {trader.needsReviewFields && Object.keys(trader.needsReviewFields).length > 0 && (
+                      <Badge
+                        className="bg-amber-100 text-amber-800 border-amber-200 text-[10px] px-1.5 py-0 shrink-0"
+                        title={`Needs review: ${Object.keys(trader.needsReviewFields).join(', ')}`}
+                        data-testid={`badge-needs-review-${trader.id}`}
+                      >
+                        Needs review
+                      </Badge>
+                    )}
                     <div className="shrink-0" title="Compliance Status">{getComplianceIcon(trader)}</div>
                   </div>
 

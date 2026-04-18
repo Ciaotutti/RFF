@@ -51,6 +51,7 @@ export async function getAllTradersForList(limit?: number, offset?: number): Pro
     qualityStandards: traders.qualityStandards,
     waterRequired: traders.waterRequired,
     gasUsage: traders.gasUsage,
+    needsReviewFields: traders.needsReviewFields,
   }).from(traders).orderBy(traders.businessName);
   if (limit !== undefined && offset !== undefined) {
     return await base.limit(limit).offset(offset);
@@ -75,6 +76,12 @@ export async function getTradersByIds(ids: string[]): Promise<Trader[]> {
 export async function getTraderByEmail(email: string): Promise<Trader | undefined> {
   const [trader] = await db().select().from(traders).where(eq(traders.email, email.toLowerCase()));
   return trader || undefined;
+}
+
+export async function getTradersByEmails(emails: string[]): Promise<Trader[]> {
+  if (emails.length === 0) return [];
+  const normalised = Array.from(new Set(emails.map(e => e.toLowerCase())));
+  return await db().select().from(traders).where(inArray(traders.email, normalised));
 }
 
 export async function getTraderByAuth0UserId(auth0UserId: string): Promise<Trader | undefined> {

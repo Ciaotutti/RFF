@@ -7,7 +7,7 @@ import { useState, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft, Mail, FileText, Loader2, Calendar, Plus,
-  Tag, Pencil
+  Tag, Pencil, AlertTriangle
 } from "lucide-react";
 import { Link, useRoute } from "wouter";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
@@ -1014,6 +1014,17 @@ export default function OrganiserTraderDetail() {
                 <div className="flex items-center gap-3 flex-wrap">
                   <h1 className="text-2xl font-serif font-bold">{trader.businessName}</h1>
                   <Badge>{trader.status}</Badge>
+                  {trader.needsReviewFields && Object.keys(trader.needsReviewFields).length > 0 && (
+                    <Badge
+                      variant="outline"
+                      className="bg-amber-50 text-amber-800 border-amber-300"
+                      title={`Imported with issues: ${Object.entries(trader.needsReviewFields).map(([k, v]) => `${k} = "${v}"`).join("; ")}`}
+                      data-testid="badge-needs-review"
+                    >
+                      <AlertTriangle className="h-3 w-3 mr-1" />
+                      Needs review
+                    </Badge>
+                  )}
                   <div className="hidden lg:flex items-center gap-4 ml-4" data-testid="inline-stats-desktop">
                     <div className="flex items-center gap-1.5" data-testid="inline-stat-category">
                       {trader.primaryTag ? (

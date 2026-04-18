@@ -62,7 +62,11 @@ export const traders = pgTable("traders", {
   encryptedInviteToken: text("encrypted_invite_token"),
   inviteExpiresAt: timestamp("invite_expires_at"),
   inviteStatus: text("invite_status").notNull().default("not_invited"), // 'not_invited' | 'pending' | 'accepted'
-  
+
+  // Map of field name -> original raw value, for fields that needed manual review
+  // after a tolerant Excel/Word import (e.g. unparseable email/phone).
+  needsReviewFields: jsonb("needs_review_fields").$type<Record<string, string>>(),
+
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 }, (table) => [
@@ -126,11 +130,12 @@ export const insertTraderSchema = createInsertSchema(traders, {
   inviteToken: true,
   inviteExpiresAt: true,
   inviteStatus: true,
+  needsReviewFields: true,
 });
 
 export type InsertTrader = z.infer<typeof insertTraderSchema>;
 export type Trader = typeof traders.$inferSelect;
-export type TraderListItem = Pick<Trader, 'id' | 'businessName' | 'contactName' | 'email' | 'status' | 'category' | 'primaryTag' | 'dietaryOptions' | 'powerRequirements' | 'stallSize' | 'qualityStandards' | 'waterRequired' | 'gasUsage'>;
+export type TraderListItem = Pick<Trader, 'id' | 'businessName' | 'contactName' | 'email' | 'status' | 'category' | 'primaryTag' | 'dietaryOptions' | 'powerRequirements' | 'stallSize' | 'qualityStandards' | 'waterRequired' | 'gasUsage' | 'needsReviewFields'>;
 
 // Official compliance document types
 export const DOCUMENT_TYPES = [

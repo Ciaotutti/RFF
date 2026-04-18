@@ -1,0 +1,41 @@
+BEGIN;
+
+-- Future Real Food Market Kings Cross (28 dates: 21 Apr – 27 Oct 2026)
+-- Future Christchurch Food Festival (1 date: 23 May 2026)
+DELETE FROM markets
+WHERE id IN (
+  '91850d1b-a299-4897-a850-327f0a0fbb4a', -- Christchurch 23 May (REMOVE this line if keeping)
+  '483a1065-f3dd-4465-9c4e-3c9c1be51aab', -- Kings Cross 21 Apr
+  'da82f2d6-0e39-49bc-b3eb-681c58bd0283', -- Kings Cross 28 Apr
+  '7ae413e0-6604-465b-b7cc-ce5584a1b474', -- Kings Cross 5 May
+  'be912df9-7b7c-45e1-899f-9594480576f2', -- Kings Cross 12 May
+  'e5bab99b-d3c1-4c59-a56e-131e2a9d7493', -- Kings Cross 19 May
+  'c7990b5c-fef0-486b-a2c5-db605a316433', -- Kings Cross 26 May
+  '2aa3f719-db2d-4025-918e-e9df446b9399', -- Kings Cross 2 Jun
+  '2d835d46-cb86-4b42-b768-b4fd3b7ae23b', -- Kings Cross 9 Jun
+  '68e9527f-1694-472c-af6b-3621df576b65', -- Kings Cross 16 Jun
+  '8d62f9ea-06dc-4505-aac0-897b907feade', -- Kings Cross 23 Jun
+  '49c09586-1967-4b2d-9c2f-1641a130e98e', -- Kings Cross 30 Jun
+  '358f885c-3052-4cae-9c15-7554cfb2deb7', -- Kings Cross 7 Jul
+  '4b10661b-ea86-4ae9-85eb-ede9776a9590', -- Kings Cross 14 Jul
+  '1d43ed70-0dbe-421c-aca2-34e38ecaee1b', -- Kings Cross 21 Jul
+  '0801d789-5b4e-46f1-8a57-33e55c15d60d', -- Kings Cross 28 Jul
+  'bc7bd9b4-f077-4307-b387-53f81423db6a', -- Kings Cross 4 Aug
+  'c87bb185-4c97-4a20-9ba4-dccb6eb474a9', -- Kings Cross 11 Aug
+  '47b48b4b-1eff-4ec3-b089-ff89c364fbce', -- Kings Cross 18 Aug
+  '9c33eb92-60b2-4443-83d4-3d8c2b3e5650', -- Kings Cross 25 Aug
+  'e7a56f29-b3e5-4378-adc3-81eeba8f4627', -- Kings Cross 1 Sep
+  '2e05c8c7-c4f1-4eab-b328-3a3a01e49772', -- Kings Cross 8 Sep
+  '6be4c5fd-d2a7-41d2-9977-9af6cc692cf5', -- Kings Cross 15 Sep
+  'b65f4c91-1cfc-4981-96d8-acced905b461', -- Kings Cross 22 Sep
+  'ece81643-e1c1-4748-93be-058ddf174bde', -- Kings Cross 29 Sep
+  '86ada935-1cca-468d-bd76-32eadb0d8fc4', -- Kings Cross 6 Oct
+  'f8130725-110d-471f-a8df-9292cb4784b7', -- Kings Cross 13 Oct
+  'f354baba-f7a4-480f-931a-fc6767e112ba', -- Kings Cross 20 Oct
+  '2daf95a5-8c2e-4ace-a036-f80fc7f87107'  -- Kings Cross 27 Oct
+);
+
+-- Verify counts before commit
+SELECT COUNT(*) AS remaining_future_markets FROM markets WHERE date >= CURRENT_DATE;
+
+COMMIT;

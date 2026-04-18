@@ -8,6 +8,8 @@ import { sendTraderInviteEmail } from "../resend";
 import { logActivity } from "./shared";
 import multer from "multer";
 import type { PrimaryTag } from "@shared/tagConstants";
+import type { InsertTrader } from "@shared/schema";
+import { extractEmails, extractPhones } from "../utils/traderImportParse";
 
 function inferPrimaryTag(category: string): PrimaryTag | null {
   if (!category) return null;
@@ -100,6 +102,56 @@ interface ParsedTraderRow {
   extraEmails: string[];
   extraPhones: string[];
   extras: Record<string, string>;
+  // Map of field name -> original raw value, for fields the parser couldn't
+  // confidently interpret (e.g. malformed email, junk phone). The frontend
+  // shows these in the preview as "needs review" and the import writes them
+  // onto the trader record so they show up in the organiser views.
+  needsReviewFields: Record<string, string>;
+}
+
+/**
+ * Build a ParsedTraderRow from the mapped fields a single source row resolved
+ * to. Uses the liberal email/phone parsers so messy values still produce a
+ * trader (the bad value is preserved as needs-review).
+ */
+function buildParsedRow(
+  mapped: Partial<Pick<ParsedTraderRow, "businessName" | "contactName" | "email" | "phone" | "category">>,
+  extras: Record<string, string>,
+): ParsedTraderRow | null {
+  const rawEmail = mapped.email || "";
+  const rawPhone = mapped.phone || "";
+  const rawBusiness = (mapped.businessName || "").trim();
+  const rawContact = (mapped.contactName || "").trim();
+
+  const emails = extractEmails(rawEmail);
+  const phones = extractPhones(rawPhone);
+
+  // Truly empty rows (no values in any column at all) are still dropped here
+  // so a blank trailing row in a spreadsheet doesn't appear as "cannot
+  // process". Anything with at least one non-empty value — including
+  // category-only or junk rows — is kept and will be classified by the
+  // server's prepare step so the organiser sees it in the preview/summary.
+  const anyValue = rawBusiness || rawContact || rawEmail.trim() || rawPhone.trim() ||
+    (mapped.category || "").trim() || Object.values(extras).some(v => (v || "").trim());
+  if (!anyValue) {
+    return null;
+  }
+
+  const needsReviewFields: Record<string, string> = {};
+  if (emails.needsReview) needsReviewFields.email = rawEmail.trim();
+  if (phones.needsReview) needsReviewFields.phone = rawPhone.trim();
+
+  return {
+    businessName: rawBusiness,
+    contactName: rawContact,
+    email: emails.primary,
+    phone: phones.primary,
+    category: (mapped.category || "").trim(),
+    extraEmails: emails.extras,
+    extraPhones: phones.extras,
+    extras,
+    needsReviewFields,
+  };
 }
 
 function normaliseKey(raw: string): string {
@@ -172,24 +224,8 @@ function extractRowsFromTable(rows: Array<string[]>): ExtractResult {
       }
     });
 
-    if (mapped.businessName || mapped.email) {
-      const rawEmail = mapped.email || "";
-      const rawPhone = mapped.phone || "";
-
-      const emailParts = rawEmail.split(/[;\n\r]+/).map(e => e.trim()).filter(Boolean);
-      const phoneParts = rawPhone.split(/[;\n\r]+/).map(p => p.trim()).filter(Boolean);
-
-      result.push({
-        businessName: mapped.businessName || "",
-        contactName: mapped.contactName || "",
-        email: emailParts[0] || "",
-        phone: phoneParts[0] || "",
-        category: mapped.category || "",
-        extraEmails: emailParts.slice(1),
-        extraPhones: phoneParts.slice(1),
-        extras,
-      });
-    }
+    const built = buildParsedRow(mapped, extras);
+    if (built) result.push(built);
   }
 
   return { rows: result, extraColumns: Array.from(extraColumnSet) };
@@ -203,22 +239,9 @@ function extractRowsFromText(lines: string[]): ExtractResult {
   let hasContent = false;
 
   const flush = () => {
-    if (hasContent && (currentMapped.businessName || currentMapped.email)) {
-      const rawEmail = currentMapped.email || "";
-      const rawPhone = currentMapped.phone || "";
-      const emailParts = rawEmail.split(/[;\n\r]+/).map(e => e.trim()).filter(Boolean);
-      const phoneParts = rawPhone.split(/[;\n\r]+/).map(p => p.trim()).filter(Boolean);
-
-      result.push({
-        businessName: currentMapped.businessName || "",
-        contactName: currentMapped.contactName || "",
-        email: emailParts[0] || "",
-        phone: phoneParts[0] || "",
-        category: currentMapped.category || "",
-        extraEmails: emailParts.slice(1),
-        extraPhones: phoneParts.slice(1),
-        extras: currentExtras,
-      });
+    if (hasContent) {
+      const built = buildParsedRow(currentMapped, currentExtras);
+      if (built) result.push(built);
     }
     currentMapped = {};
     currentExtras = {};
@@ -364,14 +387,203 @@ export function registerTraderImportRoutes(app: Express): void {
     }
   });
 
-  const bulkImportRowSchema = z.object({
-    businessName: z.string().min(1).max(500),
-    contactName: z.string().max(500).default(""),
-    email: zodEmail,
-    phone: zodPhone.or(z.literal("")).default(""),
-    category: z.string().max(200).default("General"),
-    extraEmails: z.array(zodEmail).default([]),
-    extraPhones: z.array(zodPhone.or(z.literal(""))).default([]),
+  // ---------------------------------------------------------------------------
+  // Tolerant import flow: prepare (categorise) + bulk (write).
+  // ---------------------------------------------------------------------------
+
+  // Liberal row schema — every field is optional so a malformed row still
+  // comes through and gets categorised server-side.
+  const liberalRowSchema = z.object({
+    businessName: z.string().max(500).optional().default(""),
+    contactName: z.string().max(500).optional().default(""),
+    email: z.string().max(500).optional().default(""),
+    phone: z.string().max(500).optional().default(""),
+    category: z.string().max(200).optional().default(""),
+    extraEmails: z.array(z.string().max(500)).optional().default([]),
+    extraPhones: z.array(z.string().max(500)).optional().default([]),
+    needsReviewFields: z.record(z.string()).optional().default({}),
+  });
+  type LiberalRow = z.infer<typeof liberalRowSchema>;
+  type Disposition = "create" | "create_review" | "match_existing" | "cannot_process";
+
+  interface CategorisedRow {
+    index: number;
+    businessName: string;
+    contactName: string;
+    email: string;
+    phone: string;
+    category: string;
+    extraEmails: string[];
+    extraPhones: string[];
+    needsReviewFields: Record<string, string>;
+    disposition: Disposition;
+    reasons: string[];
+    matchedTraderId?: string;
+    matchedTraderName?: string;
+  }
+
+  async function categoriseRows(rawRows: unknown[]): Promise<{
+    rows: CategorisedRow[];
+    existingByEmail: Map<string, { id: string; name: string }>;
+  }> {
+    const parsedRows: LiberalRow[] = rawRows.map(r => {
+      const result = liberalRowSchema.safeParse(r);
+      const base = result.success ? result.data : liberalRowSchema.parse({});
+      // Re-run liberal extraction so that bulk-write payloads stay normalised
+      // even if the client edited the email/phone field into a multi-value
+      // string (e.g. "a@x.com, b@x.com" or "0712 345 / 0799 999").
+      const emails = extractEmails(base.email);
+      const phones = extractPhones(base.phone);
+      return {
+        ...base,
+        email: emails.primary || base.email,
+        phone: phones.primary || base.phone,
+        extraEmails: Array.from(new Set([...(base.extraEmails || []), ...emails.extras])),
+        extraPhones: Array.from(new Set([...(base.extraPhones || []), ...phones.extras])),
+      };
+    });
+
+    const candidateEmails = parsedRows
+      .map(r => r.email.trim().toLowerCase())
+      .filter(e => e && /.+@.+\..+/.test(e));
+    const existing = await storage.getTradersByEmails(candidateEmails);
+    const existingByEmail = new Map<string, { id: string; name: string }>();
+    for (const t of existing) {
+      existingByEmail.set(t.email.toLowerCase(), { id: t.id, name: t.businessName || t.email });
+    }
+
+    // Map of in-batch email -> first index in this upload that introduces it.
+    // Used so duplicate rows within the same upload are reported as
+    // match_existing (pointing at the earlier row) instead of being silently
+    // skipped or dropped from the summary.
+    const inBatchFirstIndex = new Map<string, number>();
+    const inBatchFirstName = new Map<string, string>();
+
+    const rows: CategorisedRow[] = parsedRows.map((row, index) => {
+      const email = row.email.trim().toLowerCase();
+      const needsReview = { ...(row.needsReviewFields || {}) };
+      const reasons: string[] = [];
+      const hasBusinessName = !!row.businessName.trim();
+      const hasContactName = !!row.contactName.trim();
+      const hasPhone = !!row.phone.trim();
+      const validEmail = !!email && /.+@.+\..+/.test(email);
+      const hasAnyIdentifier = hasBusinessName || hasContactName || hasPhone || validEmail || !!row.email.trim();
+
+      if (validEmail && existingByEmail.has(email)) {
+        const match = existingByEmail.get(email)!;
+        return {
+          index,
+          businessName: row.businessName.trim() || match.name,
+          contactName: row.contactName.trim(),
+          email,
+          phone: row.phone.trim(),
+          category: row.category.trim(),
+          extraEmails: row.extraEmails.filter(Boolean),
+          extraPhones: row.extraPhones.filter(Boolean),
+          needsReviewFields: needsReview,
+          disposition: "match_existing",
+          reasons: ["Matches an existing trader — will grant category access"],
+          matchedTraderId: match.id,
+          matchedTraderName: match.name,
+        };
+      }
+
+      // Only "cannot process" when we have no identifying information at all.
+      if (!hasAnyIdentifier) {
+        return {
+          index,
+          businessName: "",
+          contactName: "",
+          email: "",
+          phone: "",
+          category: row.category.trim(),
+          extraEmails: row.extraEmails.filter(Boolean),
+          extraPhones: row.extraPhones.filter(Boolean),
+          needsReviewFields: needsReview,
+          disposition: "cannot_process",
+          reasons: ["Row is empty"],
+        };
+      }
+
+      if (validEmail && inBatchFirstIndex.has(email)) {
+        const firstIdx = inBatchFirstIndex.get(email)!;
+        const firstName = inBatchFirstName.get(email)!;
+        return {
+          index,
+          businessName: row.businessName.trim() || firstName,
+          contactName: row.contactName.trim(),
+          email,
+          phone: row.phone.trim(),
+          category: row.category.trim(),
+          extraEmails: row.extraEmails.filter(Boolean),
+          extraPhones: row.extraPhones.filter(Boolean),
+          needsReviewFields: needsReview,
+          disposition: "match_existing",
+          reasons: [`Duplicate of row ${firstIdx + 1} in this upload`],
+          matchedTraderName: firstName,
+        };
+      }
+
+      // Build the working values for a create/create_review row.
+      const businessName = hasBusinessName
+        ? row.businessName.trim()
+        : (validEmail ? email : (hasContactName ? row.contactName.trim() : row.phone.trim()));
+
+      if (validEmail) {
+        inBatchFirstIndex.set(email, index);
+        inBatchFirstName.set(email, businessName);
+      }
+
+      if (!hasBusinessName) needsReview.businessName = "(missing)";
+      if (!validEmail) needsReview.email = row.email.trim() || "(missing)";
+      if (!hasPhone) {
+        // phone isn't required, don't flag for review
+      }
+
+      const willReview = Object.keys(needsReview).length > 0;
+      if (willReview) {
+        if (needsReview.email) reasons.push("Email needs review");
+        if (needsReview.phone) reasons.push("Phone needs review");
+        if (needsReview.businessName) reasons.push("Business name missing");
+      }
+
+      return {
+        index,
+        businessName,
+        contactName: row.contactName.trim(),
+        email: validEmail ? email : "",
+        phone: row.phone.trim(),
+        category: row.category.trim(),
+        extraEmails: row.extraEmails.filter(Boolean),
+        extraPhones: row.extraPhones.filter(Boolean),
+        needsReviewFields: needsReview,
+        disposition: willReview ? "create_review" : "create",
+        reasons,
+      };
+    });
+
+    return { rows, existingByEmail };
+  }
+
+  app.post("/api/traders/import/prepare", requireOrganiser, async (req, res) => {
+    try {
+      const body = z.object({ traders: z.array(z.any()).min(1).max(500) }).parse(req.body);
+      const { rows } = await categoriseRows(body.traders);
+      const summary = {
+        total: rows.length,
+        toCreate: rows.filter(r => r.disposition === "create").length,
+        toCreateReview: rows.filter(r => r.disposition === "create_review").length,
+        toMatchExisting: rows.filter(r => r.disposition === "match_existing").length,
+        cannotProcess: rows.filter(r => r.disposition === "cannot_process").length,
+      };
+      res.json({ rows, summary });
+    } catch (error: any) {
+      console.error("Error preparing trader import:", error);
+      if (error.name === "ZodError") {
+        return res.status(400).json({ error: "Invalid prepare payload", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to prepare import" });
+    }
   });
 
   const bulkImportSchema = z.object({
@@ -382,96 +594,121 @@ export function registerTraderImportRoutes(app: Express): void {
   app.post("/api/traders/import/bulk", requireOrganiser, async (req, res) => {
     try {
       const parsed = bulkImportSchema.parse(req.body);
-      const rawRows = parsed.traders;
-      const marketCategoryIds = [...new Set(parsed.marketCategoryIds)];
+      const marketCategoryIds = Array.from(new Set(parsed.marketCategoryIds));
+      const { rows: categorised, existingByEmail } = await categoriseRows(parsed.traders);
 
-      const created: { id: string; name: string }[] = [];
-      const skippedDuplicates: string[] = [];
+      const created: { id: string; name: string; needsReview: boolean }[] = [];
+      const matched: { id: string; name: string; grantedCategoryIds: string[] }[] = [];
+      const cannotProcess: { name: string; reasons: string[] }[] = [];
       const errors: string[] = [];
-      const validationErrors: string[] = [];
 
-      const validRows: { row: z.infer<typeof bulkImportRowSchema>; email: string }[] = [];
-      for (const rawRow of rawRows) {
-        const rowResult = bulkImportRowSchema.safeParse(rawRow);
-        if (!rowResult.success) {
-          const name = typeof rawRow?.businessName === 'string' ? rawRow.businessName : (typeof rawRow?.email === 'string' ? rawRow.email : 'Unknown');
-          validationErrors.push(name);
-          continue;
+      const tradersToCreate: { row: CategorisedRow; data: InsertTrader }[] = [];
+      for (const row of categorised) {
+        if (row.disposition !== "create" && row.disposition !== "create_review") continue;
+        const categoryText = sanitizeString(row.category || "General");
+        const inferredTag = inferPrimaryTag(categoryText);
+        const sanitisedNeedsReview: Record<string, string> = {};
+        for (const [k, v] of Object.entries(row.needsReviewFields)) {
+          sanitisedNeedsReview[k] = sanitizeString(v).slice(0, 500);
         }
-        validRows.push({ row: rowResult.data, email: rowResult.data.email.toLowerCase().trim() });
+        const data: InsertTrader = {
+          businessName: sanitizeString(row.businessName),
+          contactName: sanitizeString(row.contactName || row.businessName),
+          email: row.email || `needs-review+${row.index}-${Date.now()}@import.local`,
+          phone: sanitizeString(row.phone || ""),
+          category: categoryText,
+          primaryTag: inferredTag || undefined,
+          status: "active",
+          inviteStatus: "accepted",
+          markets: [],
+          contactNames: row.contactName ? [sanitizeString(row.contactName)] : [],
+          emails: row.extraEmails.map(e => sanitizeString(e)).filter(Boolean),
+          phones: row.extraPhones.map(p => sanitizeString(p)).filter(Boolean),
+          dietaryOptions: [],
+          qualityStandards: [],
+          needsReviewFields: Object.keys(sanitisedNeedsReview).length > 0 ? sanitisedNeedsReview : undefined,
+        };
+        tradersToCreate.push({ row, data });
       }
 
-      if (validRows.length > 0) {
-        const allEmails = validRows.map(v => v.email);
-        const usedEmails = await storage.checkEmailsInUse(allEmails);
-
-        const tradersToCreate: { data: Parameters<typeof storage.createTrader>[0]; name: string }[] = [];
-        for (const { row, email } of validRows) {
-          if (usedEmails.has(email)) {
-            skippedDuplicates.push(row.businessName || email);
-            continue;
-          }
-          usedEmails.add(email);
-
-          const categoryText = sanitizeString(row.category || "General");
-          const inferredTag = inferPrimaryTag(categoryText);
-
-          tradersToCreate.push({
-            data: {
-              businessName: sanitizeString(row.businessName),
-              contactName: sanitizeString(row.contactName || row.businessName),
-              email,
-              phone: sanitizeString(row.phone || ""),
-              category: categoryText,
-              primaryTag: inferredTag || undefined,
-              status: "active",
-              inviteStatus: "accepted",
-              markets: [],
-              contactNames: row.contactName ? [sanitizeString(row.contactName)] : [],
-              emails: (row.extraEmails || []).map(e => e.trim()).filter(Boolean),
-              phones: (row.extraPhones || []).map(p => p.trim()).filter(Boolean),
-              dietaryOptions: [],
-              qualityStandards: [],
-            },
-            name: row.businessName || email,
-          });
-        }
-
-        if (tradersToCreate.length > 0) {
-          try {
-            const createdTraders = await storage.bulkCreateTraders(tradersToCreate.map(t => t.data));
-            for (let i = 0; i < createdTraders.length; i++) {
-              created.push({ id: createdTraders[i].id, name: tradersToCreate[i].name });
-            }
-
-            if (marketCategoryIds.length > 0 && createdTraders.length > 0) {
-              try {
-                for (const trader of createdTraders) {
-                  for (const categoryId of marketCategoryIds) {
-                    await storage.createCategoryAccess({
-                      traderId: trader.id,
-                      categoryId,
-                    });
-                  }
+      if (tradersToCreate.length > 0) {
+        try {
+          const createdTraders = await storage.bulkCreateTraders(tradersToCreate.map(t => t.data));
+          for (let i = 0; i < createdTraders.length; i++) {
+            const r = tradersToCreate[i].row;
+            created.push({
+              id: createdTraders[i].id,
+              name: r.businessName || createdTraders[i].email,
+              needsReview: r.disposition === "create_review",
+            });
+            if (marketCategoryIds.length > 0) {
+              for (const categoryId of marketCategoryIds) {
+                try {
+                  await storage.createCategoryAccess({ traderId: createdTraders[i].id, categoryId });
+                } catch (accessErr) {
+                  console.error("Error granting category access to imported trader:", accessErr);
                 }
-              } catch (accessErr) {
-                console.error("Error creating category access for imported traders:", accessErr);
               }
             }
-          } catch (bulkErr) {
-            console.error("Error bulk creating traders:", bulkErr);
-            for (const t of tradersToCreate) {
-              errors.push(t.name);
+          }
+        } catch (bulkErr) {
+          console.error("Error bulk creating traders:", bulkErr);
+          for (const t of tradersToCreate) errors.push(t.row.businessName || t.data.email);
+        }
+      }
+
+      // Track which in-batch new traders were created so duplicate rows
+      // pointing at them get a real id in the summary.
+      const inBatchCreatedByEmail = new Map<string, { id: string; name: string }>();
+      for (const c of created) {
+        const original = tradersToCreate.find(t => t.row.businessName === c.name || t.data.email === c.name);
+        if (original?.data.email) inBatchCreatedByEmail.set(original.data.email.toLowerCase(), c);
+      }
+
+      for (const row of categorised) {
+        if (row.disposition !== "match_existing") continue;
+        const existing = existingByEmail.get(row.email);
+        if (existing) {
+          const granted: string[] = [];
+          if (marketCategoryIds.length > 0) {
+            const currentAccess = await storage.getCategoryAccessByTraderId(existing.id).catch(() => [] as { categoryId: string }[]);
+            const currentSet = new Set(currentAccess.map(a => a.categoryId));
+            for (const categoryId of marketCategoryIds) {
+              if (currentSet.has(categoryId)) continue;
+              try {
+                await storage.createCategoryAccess({ traderId: existing.id, categoryId });
+                granted.push(categoryId);
+              } catch (err) {
+                console.error("Error granting category access to existing trader:", err);
+              }
             }
           }
+          matched.push({ id: existing.id, name: existing.name, grantedCategoryIds: granted });
+        } else {
+          // In-batch duplicate: still report it in the summary so the preview
+          // and final result are consistent. Point at the trader created from
+          // the original (earlier) row when available.
+          const inBatchOriginal = row.email ? inBatchCreatedByEmail.get(row.email) : undefined;
+          matched.push({
+            id: inBatchOriginal?.id || `inbatch-${row.index}`,
+            name: row.matchedTraderName || row.businessName || row.email || `Row ${row.index + 1}`,
+            grantedCategoryIds: [],
+          });
+        }
+      }
+
+      for (const row of categorised) {
+        if (row.disposition === "cannot_process") {
+          cannotProcess.push({
+            name: row.businessName || row.email || `Row ${row.index + 1}`,
+            reasons: row.reasons,
+          });
         }
       }
 
       if (created.length > 0) {
         const names = created.map(c => c.name);
-        const preview = names.length <= 3
-          ? names.join(", ")
-          : `${names.slice(0, 3).join(", ")} and ${names.length - 3} more`;
+        const preview = names.length <= 3 ? names.join(", ") : `${names.slice(0, 3).join(", ")} and ${names.length - 3} more`;
         await logActivity({
           actionType: "traders_imported",
           description: `${created.length} trader${created.length !== 1 ? "s" : ""} imported via spreadsheet: ${preview}`,
@@ -483,14 +720,14 @@ export function registerTraderImportRoutes(app: Express): void {
 
       res.json({
         created: created.length,
-        skipped: skippedDuplicates.length,
+        createdReview: created.filter(c => c.needsReview).length,
+        matchedExisting: matched.length,
+        cannotProcess: cannotProcess.length,
         errors: errors.length,
-        validationErrors: validationErrors.length,
         createdTraders: created,
-        createdNames: created.map(c => c.name),
-        skippedNames: skippedDuplicates,
+        matchedTraders: matched,
+        cannotProcessRows: cannotProcess,
         errorNames: errors,
-        validationErrorNames: validationErrors,
       });
     } catch (error: any) {
       console.error("Error bulk importing traders:", error);

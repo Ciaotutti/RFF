@@ -255,6 +255,18 @@ export default function ManageMarket() {
   const [marketDescription, setMarketDescription] = useState<string>("");
   const [filters, setFilters] = useState<TraderFilters>({ ...emptyFilters });
   const [showFilters, setShowFilters] = useState(false);
+  // Trader IDs that have explicit access to this market's category. The
+  // invite dialog scopes to these by default to stop the organiser from
+  // accidentally inviting traders from other markets' categories. The toggle
+  // below lets them broaden the list when they really do want to invite
+  // someone outside the category.
+  const [categoryAccessTraderIds, setCategoryAccessTraderIds] = useState<Set<string> | null>(null);
+  const [showAllTradersInInvite, setShowAllTradersInInvite] = useState(false);
+  // Map of trader id -> sorted list of category names this trader has access
+  // to. Used to surface the actual categories on each row in the invite
+  // dialog (in addition to the simple "in / outside this market's category"
+  // status badge).
+  const [categoryAccessByTrader, setCategoryAccessByTrader] = useState<Record<string, string[]>>({});
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadDocType, setUploadDocType] = useState<MarketDocumentType>("general");
 
@@ -308,18 +320,20 @@ export default function ManageMarket() {
         fetch(`/api/invitations/market/${id}`),
         fetch(`/api/markets/${id}/documents`)
       ]);
-      
+
+      let marketData: Market | null = null;
       if (marketRes.ok) {
-        const marketData = await marketRes.json();
-        setMarket(marketData);
-        setCapacityValue(String(marketData.capacity || ''));
-        setMarketName(marketData.name || "");
-        setMarketDate(marketData.date || "");
-        setMarketEndDate(marketData.endDate || "");
-        setMarketStartTime(marketData.startTime || "");
-        setMarketEndTime(marketData.endTime || "");
-        setMarketLocation(marketData.location || "");
-        setMarketDescription(marketData.description || "");
+        const m: Market = await marketRes.json();
+        marketData = m;
+        setMarket(m);
+        setCapacityValue(String(m.capacity || ''));
+        setMarketName(m.name || "");
+        setMarketDate(m.date || "");
+        setMarketEndDate(m.endDate || "");
+        setMarketStartTime(m.startTime || "");
+        setMarketEndTime(m.endTime || "");
+        setMarketLocation(m.location || "");
+        setMarketDescription(m.description || "");
       }
       if (tradersRes.ok) {
         const tradersData = await tradersRes.json();
@@ -332,6 +346,50 @@ export default function ManageMarket() {
       if (docsRes.ok) {
         const docsData = await docsRes.json();
         setMarketDocs(docsData);
+      }
+
+      // Load the category-access list for this market's category so the
+      // Invite Traders dialog can scope by default. If the market has no
+      // category we leave the set as `null` (meaning "no scoping available").
+      // Reset to null first so navigating between markets in the same
+      // component lifecycle doesn't leak stale scope data.
+      setCategoryAccessTraderIds(null);
+      setCategoryAccessByTrader({});
+      const categoryId = marketData?.categoryId;
+      if (categoryId) {
+        try {
+          const accessRes = await fetch(`/api/category-access/category/${categoryId}`, { credentials: 'include' });
+          if (accessRes.ok) {
+            const accessRows: { traderId: string }[] = await accessRes.json();
+            setCategoryAccessTraderIds(new Set(accessRows.map(a => a.traderId)));
+          }
+        } catch (err) {
+          console.warn('Failed to load category access for invite scoping', err);
+        }
+      }
+      // Build a per-trader category-name list so each row in the invite
+      // dialog can show which categories the trader actually has access to,
+      // not just whether they're in this market's category.
+      try {
+        const [allAccessRes, allCatsRes] = await Promise.all([
+          fetch('/api/category-access', { credentials: 'include' }),
+          fetch('/api/market-categories', { credentials: 'include' }),
+        ]);
+        if (allAccessRes.ok && allCatsRes.ok) {
+          const allAccess: { traderId: string; categoryId: string }[] = await allAccessRes.json();
+          const allCats: { id: string; name: string }[] = await allCatsRes.json();
+          const nameById = new Map(allCats.map(c => [c.id, c.name]));
+          const byTrader: Record<string, string[]> = {};
+          for (const a of allAccess) {
+            const name = nameById.get(a.categoryId);
+            if (!name) continue;
+            (byTrader[a.traderId] ||= []).push(name);
+          }
+          for (const t of Object.keys(byTrader)) byTrader[t].sort();
+          setCategoryAccessByTrader(byTrader);
+        }
+      } catch (err) {
+        console.warn('Failed to load per-trader category access', err);
       }
     } catch (error) {
       console.error("Error fetching data:", error);
@@ -403,7 +461,19 @@ export default function ManageMarket() {
     (filters.waterRequired !== null ? 1 : 0) + 
     (filters.gasUsage !== null ? 1 : 0);
 
-  const availableTraders = useMemo(() => uninvitedTraders.filter(trader => {
+  // Scope by market-category access unless the organiser opted to broaden.
+  const scopedUninvitedTraders = useMemo(() => {
+    if (showAllTradersInInvite) return uninvitedTraders;
+    if (!categoryAccessTraderIds) return uninvitedTraders;
+    return uninvitedTraders.filter(t => categoryAccessTraderIds.has(t.id));
+  }, [uninvitedTraders, categoryAccessTraderIds, showAllTradersInInvite]);
+
+  const hiddenByScopeCount = useMemo(() => {
+    if (showAllTradersInInvite || !categoryAccessTraderIds) return 0;
+    return uninvitedTraders.length - scopedUninvitedTraders.length;
+  }, [uninvitedTraders, scopedUninvitedTraders, categoryAccessTraderIds, showAllTradersInInvite]);
+
+  const availableTraders = useMemo(() => scopedUninvitedTraders.filter(trader => {
     if (filters.categories.length > 0) {
       if (!filters.categories.some(c => trader.category?.toLowerCase() === c.toLowerCase())) return false;
     }
@@ -426,7 +496,7 @@ export default function ManageMarket() {
       if ((trader.gasUsage ?? false) !== filters.gasUsage) return false;
     }
     return true;
-  }), [uninvitedTraders, filters]);
+  }), [scopedUninvitedTraders, filters]);
 
   const toggleArrayFilter = (key: keyof Pick<TraderFilters, 'categories' | 'dietaryOptions' | 'powerRequirements' | 'stallSizes' | 'qualityStandards'>, value: string) => {
     setFilters(prev => ({
@@ -947,7 +1017,12 @@ export default function ManageMarket() {
                   <Button variant="outline" size="sm">Download List</Button>
                   <Dialog open={inviteOpen} onOpenChange={(open) => {
                       setInviteOpen(open);
-                      if (!open) {
+                      if (open) {
+                        // Always reopen scoped to this market's category so a
+                        // previous broaden toggle doesn't bleed across markets
+                        // (or repeated dialog opens on the same market).
+                        setShowAllTradersInInvite(false);
+                      } else {
                         setFilters({ ...emptyFilters });
                         setShowFilters(false);
                         setSelectedTraders([]);
@@ -1124,10 +1199,34 @@ export default function ManageMarket() {
 
                         {activeFilterCount > 0 && (
                           <p className="text-xs text-muted-foreground mt-2">
-                            Showing {availableTraders.length} of {uninvitedTraders.length} available traders
+                            Showing {availableTraders.length} of {scopedUninvitedTraders.length} available traders
                           </p>
                         )}
                       </div>
+
+                      {categoryAccessTraderIds && (
+                        <div className="flex items-center justify-between gap-3 px-3 py-2 rounded-md bg-amber-50 border border-amber-200" data-testid="invite-scope-banner">
+                          <div className="text-xs text-amber-800">
+                            {showAllTradersInInvite ? (
+                              <span>Showing <strong>all {uninvitedTraders.length}</strong> uninvited trader{uninvitedTraders.length !== 1 ? 's' : ''} (across every market category).</span>
+                            ) : (
+                              <span>
+                                Showing <strong>{scopedUninvitedTraders.length}</strong> trader{scopedUninvitedTraders.length !== 1 ? 's' : ''} with access to this market's category
+                                {hiddenByScopeCount > 0 ? ` (${hiddenByScopeCount} hidden)` : ''}.
+                              </span>
+                            )}
+                          </div>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-xs h-7 shrink-0"
+                            onClick={() => setShowAllTradersInInvite(v => !v)}
+                            data-testid="button-toggle-invite-scope"
+                          >
+                            {showAllTradersInInvite ? 'Scope to category' : 'Show all traders'}
+                          </Button>
+                        </div>
+                      )}
 
                       <div className="max-h-[300px] overflow-y-auto space-y-2 py-2">
                         {availableTraders.length === 0 ? (
@@ -1157,7 +1256,30 @@ export default function ManageMarket() {
                                 <h4 className="font-semibold text-sm">{trader.businessName}</h4>
                                 <p className="text-xs text-muted-foreground">{trader.category}</p>
                               </div>
-                              <div className="flex flex-wrap gap-1 max-w-[150px] justify-end">
+                              <div className="flex flex-wrap gap-1 max-w-[220px] justify-end">
+                                {categoryAccessTraderIds && (
+                                  categoryAccessTraderIds.has(trader.id) ? (
+                                    <Badge className="text-[10px] px-1.5 py-0 bg-emerald-100 text-emerald-700 border-emerald-200" data-testid={`badge-in-category-${trader.id}`}>
+                                      In category
+                                    </Badge>
+                                  ) : (
+                                    <Badge variant="outline" className="text-[10px] px-1.5 py-0 bg-amber-50 text-amber-700 border-amber-200" data-testid={`badge-other-category-${trader.id}`}>
+                                      Other category
+                                    </Badge>
+                                  )
+                                )}
+                                {categoryAccessByTrader[trader.id]?.length ? (
+                                  <Badge
+                                    variant="outline"
+                                    className="text-[10px] px-1.5 py-0 bg-slate-50 text-slate-700 border-slate-200"
+                                    title={`Has access to: ${categoryAccessByTrader[trader.id].join(', ')}`}
+                                    data-testid={`badge-access-categories-${trader.id}`}
+                                  >
+                                    {categoryAccessByTrader[trader.id].length === 1
+                                      ? categoryAccessByTrader[trader.id][0]
+                                      : `${categoryAccessByTrader[trader.id][0]} +${categoryAccessByTrader[trader.id].length - 1}`}
+                                  </Badge>
+                                ) : null}
                                 {trader.dietaryOptions && trader.dietaryOptions.length > 0 && (
                                   <Badge variant="outline" className="text-[10px] px-1.5 py-0">{trader.dietaryOptions[0]}{trader.dietaryOptions.length > 1 ? ` +${trader.dietaryOptions.length - 1}` : ''}</Badge>
                                 )}
