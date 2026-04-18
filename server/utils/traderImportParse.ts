@@ -19,9 +19,24 @@ const PHONE_CHAR_RE = /[+0-9 ()\-]/;
  */
 function splitTokens(raw: string): string[] {
   return raw
-    .split(/(?:\band\b|[;,/|:\s\n\r])+/gi)
+    .split(/(?:\band\b|\bor\b|[;,/|:\s\n\r])+/gi)
     .map(s => s.trim())
     .filter(Boolean);
+}
+
+/**
+ * UK phone numbers stored in Excel as numeric values lose their leading 0.
+ * If the value is exactly 10 digits and starts with 7, 1, or 2 we restore
+ * the leading 0. This is only safe to apply when we know the original cell
+ * was numeric (rather than a text value that happens to be 10 digits) — see
+ * the Excel reader in `server/routes/trader-import.ts` for where it is
+ * invoked. Exported so the Excel reader can call it column-aware.
+ */
+export function restoreLeadingZeroForNumericPhone(value: string): string {
+  if (/^\d{10}$/.test(value) && /^[712]/.test(value)) {
+    return "0" + value;
+  }
+  return value;
 }
 
 export interface ExtractedEmails {

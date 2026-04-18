@@ -6,6 +6,9 @@ export interface ParsedTrader {
   email: string;
   phone: string;
   category: string;
+  stallSize?: string;
+  powerRequirements?: string;
+  description?: string;
   extraEmails: string[];
   extraPhones: string[];
   extras: Record<string, string>;

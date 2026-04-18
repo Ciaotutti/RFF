@@ -144,7 +144,7 @@ export default function TraderImport() {
 
   const downloadPreviewCsv = () => {
     const csvEscape = (s: unknown) => `"${String(s ?? "").replace(/"/g, '""')}"`;
-    const headers = ["Row", "Disposition", "Business Name", "Contact", "Email", "Phone", "Category", "Reasons"];
+    const headers = ["Row", "Disposition", "Business Name", "Contact", "Email", "Phone", "Category", "Stall Size", "Power", "Description", "Reasons"];
     const lines: string[] = [headers.join(",")];
     parsedRows.forEach((r, i) => {
       const reasons = (r.reasons || []).join("; ");
@@ -156,6 +156,9 @@ export default function TraderImport() {
         csvEscape(r.email),
         csvEscape(r.phone),
         csvEscape(r.category),
+        csvEscape(r.stallSize || ""),
+        csvEscape(r.powerRequirements || ""),
+        csvEscape(r.description || ""),
         csvEscape(reasons),
       ].join(","));
     });
@@ -188,6 +191,9 @@ export default function TraderImport() {
         email: r.email,
         phone: r.phone,
         category: r.category,
+        stallSize: r.stallSize || "",
+        powerRequirements: r.powerRequirements || "",
+        description: r.description || "",
         extraEmails: r.extraEmails || [],
         extraPhones: r.extraPhones || [],
         needsReviewFields: r.needsReviewFields || {},

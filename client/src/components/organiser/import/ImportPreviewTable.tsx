@@ -32,6 +32,9 @@ export function ImportPreviewTable({
               <th className="px-3 py-2 text-left font-medium text-muted-foreground">Email</th>
               <th className="px-3 py-2 text-left font-medium text-muted-foreground">Phone</th>
               <th className="px-3 py-2 text-left font-medium text-muted-foreground">Category</th>
+              <th className="px-3 py-2 text-left font-medium text-muted-foreground">Stall Size</th>
+              <th className="px-3 py-2 text-left font-medium text-muted-foreground">Power</th>
+              <th className="px-3 py-2 text-left font-medium text-muted-foreground">Description</th>
               {extraColumns.map(col => (
                 <th key={col} className="px-3 py-2 text-left font-medium text-muted-foreground">
                   {col}
@@ -55,7 +58,7 @@ export function ImportPreviewTable({
             return (
               <tbody key={group} data-testid={`import-group-${group}`}>
                 <tr className={`${meta.bg} border-b border-t`}>
-                  <td colSpan={7 + extraColumns.length + 1} className={`px-3 py-1.5 text-xs font-semibold uppercase tracking-wide ${meta.text}`}>
+                  <td colSpan={10 + extraColumns.length + 1} className={`px-3 py-1.5 text-xs font-semibold uppercase tracking-wide ${meta.text}`}>
                     {meta.label} ({groupRows.length})
                   </td>
                 </tr>
@@ -164,6 +167,33 @@ export function ImportPreviewTable({
                           className="h-7 text-sm min-w-[100px]"
                           placeholder="Category"
                           data-testid={`input-category-${i}`}
+                        />
+                      </td>
+                      <td className="px-3 py-1.5">
+                        <Input
+                          value={row.stallSize || ""}
+                          onChange={(e) => updateField(i, "stallSize", e.target.value)}
+                          className="h-7 text-sm min-w-[90px]"
+                          placeholder="Stall size"
+                          data-testid={`input-stall-size-${i}`}
+                        />
+                      </td>
+                      <td className="px-3 py-1.5">
+                        <Input
+                          value={row.powerRequirements || ""}
+                          onChange={(e) => updateField(i, "powerRequirements", e.target.value)}
+                          className="h-7 text-sm min-w-[90px]"
+                          placeholder="Power"
+                          data-testid={`input-power-${i}`}
+                        />
+                      </td>
+                      <td className="px-3 py-1.5">
+                        <Input
+                          value={row.description || ""}
+                          onChange={(e) => updateField(i, "description", e.target.value)}
+                          className="h-7 text-sm min-w-[160px]"
+                          placeholder="Description"
+                          data-testid={`input-description-${i}`}
                         />
                       </td>
                       {extraColumns.map(col => (

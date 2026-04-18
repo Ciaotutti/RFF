@@ -9,7 +9,7 @@ import { logActivity } from "./shared";
 import multer from "multer";
 import type { PrimaryTag } from "@shared/tagConstants";
 import type { InsertTrader } from "@shared/schema";
-import { extractEmails, extractPhones } from "../utils/traderImportParse";
+import { extractEmails, extractPhones, restoreLeadingZeroForNumericPhone } from "../utils/traderImportParse";
 
 function inferPrimaryTag(category: string): PrimaryTag | null {
   if (!category) return null;
@@ -99,6 +99,9 @@ interface ParsedTraderRow {
   email: string;
   phone: string;
   category: string;
+  stallSize: string;
+  powerRequirements: string;
+  description: string;
   extraEmails: string[];
   extraPhones: string[];
   extras: Record<string, string>;
@@ -115,13 +118,16 @@ interface ParsedTraderRow {
  * trader (the bad value is preserved as needs-review).
  */
 function buildParsedRow(
-  mapped: Partial<Pick<ParsedTraderRow, "businessName" | "contactName" | "email" | "phone" | "category">>,
+  mapped: Partial<Pick<ParsedTraderRow, "businessName" | "contactName" | "email" | "phone" | "category" | "stallSize" | "powerRequirements" | "description">>,
   extras: Record<string, string>,
 ): ParsedTraderRow | null {
   const rawEmail = mapped.email || "";
   const rawPhone = mapped.phone || "";
   const rawBusiness = (mapped.businessName || "").trim();
   const rawContact = (mapped.contactName || "").trim();
+  const rawStallSize = (mapped.stallSize || "").trim();
+  const rawPower = (mapped.powerRequirements || "").trim();
+  const rawDescription = (mapped.description || "").trim();
 
   const emails = extractEmails(rawEmail);
   const phones = extractPhones(rawPhone);
@@ -132,7 +138,8 @@ function buildParsedRow(
   // category-only or junk rows — is kept and will be classified by the
   // server's prepare step so the organiser sees it in the preview/summary.
   const anyValue = rawBusiness || rawContact || rawEmail.trim() || rawPhone.trim() ||
-    (mapped.category || "").trim() || Object.values(extras).some(v => (v || "").trim());
+    (mapped.category || "").trim() || rawStallSize || rawPower || rawDescription ||
+    Object.values(extras).some(v => (v || "").trim());
   if (!anyValue) {
     return null;
   }
@@ -147,6 +154,9 @@ function buildParsedRow(
     email: emails.primary,
     phone: phones.primary,
     category: (mapped.category || "").trim(),
+    stallSize: rawStallSize,
+    powerRequirements: rawPower,
+    description: rawDescription,
     extraEmails: emails.extras,
     extraPhones: phones.extras,
     extras,
@@ -186,6 +196,26 @@ const KEY_MAP: Record<string, keyof ParsedTraderRow> = {
   tradetype: "category",
   businesstype: "category",
   foodtype: "category",
+  businessmodel: "category",
+  model: "category",
+  producertype: "category",
+  stall: "stallSize",
+  stallsize: "stallSize",
+  pitchsize: "stallSize",
+  standsize: "stallSize",
+  space: "stallSize",
+  power: "powerRequirements",
+  powerrequirement: "powerRequirements",
+  powerrequirements: "powerRequirements",
+  electricity: "powerRequirements",
+  kw: "powerRequirements",
+  description: "description",
+  productdescription: "description",
+  descriptionofproduct: "description",
+  descriptionofproductservice: "description",
+  products: "description",
+  productservice: "description",
+  offering: "description",
 };
 
 function mapKey(raw: string): keyof ParsedTraderRow | null {
@@ -209,7 +239,7 @@ function extractRowsFromTable(rows: Array<string[]>): ExtractResult {
     const cells = rows[i];
     if (cells.every(c => !c.trim())) continue;
 
-    const mapped: Partial<Pick<ParsedTraderRow, "businessName" | "contactName" | "email" | "phone" | "category">> = {};
+    const mapped: Partial<Pick<ParsedTraderRow, "businessName" | "contactName" | "email" | "phone" | "category" | "stallSize" | "powerRequirements" | "description">> = {};
     const extras: Record<string, string> = {};
 
     headers.forEach((header, idx) => {
@@ -234,7 +264,7 @@ function extractRowsFromTable(rows: Array<string[]>): ExtractResult {
 function extractRowsFromText(lines: string[]): ExtractResult {
   const result: ParsedTraderRow[] = [];
   const extraColumnSet = new Set<string>();
-  let currentMapped: Partial<Pick<ParsedTraderRow, "businessName" | "contactName" | "email" | "phone" | "category">> = {};
+  let currentMapped: Partial<Pick<ParsedTraderRow, "businessName" | "contactName" | "email" | "phone" | "category" | "stallSize" | "powerRequirements" | "description">> = {};
   let currentExtras: Record<string, string> = {};
   let hasContent = false;
 
@@ -303,26 +333,63 @@ export function registerTraderImportRoutes(app: Express): void {
           return res.status(400).json({ error: "No worksheets found in the Excel file" });
         }
 
-        const tableRows: string[][] = [];
+        // We track whether each cell originated from a numeric Excel value
+        // so we can apply the UK leading-0 restoration only to phone columns
+        // that came in as numbers (Excel strips leading zeros from numeric
+        // cells). Text-typed cells are passed through untouched even if they
+        // happen to be 10 digits long.
+        const typedRows: Array<Array<{ text: string; isNumber: boolean }>> = [];
         let rowCount = 0;
         worksheet.eachRow((row) => {
-          const cells: string[] = [];
+          const cells: Array<{ text: string; isNumber: boolean }> = [];
           row.eachCell({ includeEmpty: true }, (cell) => {
             let val = "";
             const cv = cell.value;
+            let isNumber = false;
             if (cv && typeof cv === "object" && "richText" in cv) {
               val = (cv as { richText: Array<{ text: string }> }).richText
                 .map((rt) => rt.text)
                 .join("\n");
+            } else if (typeof cv === "number") {
+              isNumber = true;
+              // Use the raw numeric value rather than the formatted text so
+              // any thousand separators applied by a cell format don't leak
+              // through (e.g. "7,912,345,678").
+              val = String(cv);
             } else {
               val = cell.text !== undefined ? String(cell.text) : "";
             }
             val = val.trim();
-            cells.push(val);
+            cells.push({ text: val, isNumber });
           });
-          tableRows.push(cells);
+          typedRows.push(cells);
           rowCount++;
         });
+
+        // Restore the leading 0 on phone-mapped columns whose cells were
+        // numeric. We only touch cells in columns whose header maps to
+        // `phone`, so numeric values in other columns (e.g. category codes)
+        // are left alone.
+        if (typedRows.length >= 2) {
+          const headers = typedRows[0].map(c => c.text);
+          const phoneColumnIndexes = new Set<number>();
+          headers.forEach((h, idx) => {
+            if (mapKey(h) === "phone") phoneColumnIndexes.add(idx);
+          });
+          if (phoneColumnIndexes.size > 0) {
+            const phoneIdxArr = Array.from(phoneColumnIndexes);
+            for (let i = 1; i < typedRows.length; i++) {
+              for (const idx of phoneIdxArr) {
+                const c = typedRows[i][idx];
+                if (c?.isNumber) {
+                  c.text = restoreLeadingZeroForNumericPhone(c.text);
+                }
+              }
+            }
+          }
+        }
+
+        const tableRows: string[][] = typedRows.map(row => row.map(c => c.text));
 
         if (rowCount > 50) {
           await yieldToEventLoop();
@@ -399,6 +466,9 @@ export function registerTraderImportRoutes(app: Express): void {
     email: z.string().max(500).optional().default(""),
     phone: z.string().max(500).optional().default(""),
     category: z.string().max(200).optional().default(""),
+    stallSize: z.string().max(200).optional().default(""),
+    powerRequirements: z.string().max(200).optional().default(""),
+    description: z.string().max(2000).optional().default(""),
     extraEmails: z.array(z.string().max(500)).optional().default([]),
     extraPhones: z.array(z.string().max(500)).optional().default([]),
     needsReviewFields: z.record(z.string()).optional().default({}),
@@ -413,6 +483,9 @@ export function registerTraderImportRoutes(app: Express): void {
     email: string;
     phone: string;
     category: string;
+    stallSize: string;
+    powerRequirements: string;
+    description: string;
     extraEmails: string[];
     extraPhones: string[];
     needsReviewFields: Record<string, string>;
@@ -469,6 +542,10 @@ export function registerTraderImportRoutes(app: Express): void {
       const validEmail = !!email && /.+@.+\..+/.test(email);
       const hasAnyIdentifier = hasBusinessName || hasContactName || hasPhone || validEmail || !!row.email.trim();
 
+      const stallSize = (row.stallSize || "").trim();
+      const powerRequirements = (row.powerRequirements || "").trim();
+      const description = (row.description || "").trim();
+
       if (validEmail && existingByEmail.has(email)) {
         const match = existingByEmail.get(email)!;
         return {
@@ -478,6 +555,9 @@ export function registerTraderImportRoutes(app: Express): void {
           email,
           phone: row.phone.trim(),
           category: row.category.trim(),
+          stallSize,
+          powerRequirements,
+          description,
           extraEmails: row.extraEmails.filter(Boolean),
           extraPhones: row.extraPhones.filter(Boolean),
           needsReviewFields: needsReview,
@@ -497,6 +577,9 @@ export function registerTraderImportRoutes(app: Express): void {
           email: "",
           phone: "",
           category: row.category.trim(),
+          stallSize,
+          powerRequirements,
+          description,
           extraEmails: row.extraEmails.filter(Boolean),
           extraPhones: row.extraPhones.filter(Boolean),
           needsReviewFields: needsReview,
@@ -515,6 +598,9 @@ export function registerTraderImportRoutes(app: Express): void {
           email,
           phone: row.phone.trim(),
           category: row.category.trim(),
+          stallSize,
+          powerRequirements,
+          description,
           extraEmails: row.extraEmails.filter(Boolean),
           extraPhones: row.extraPhones.filter(Boolean),
           needsReviewFields: needsReview,
@@ -554,6 +640,9 @@ export function registerTraderImportRoutes(app: Express): void {
         email: validEmail ? email : "",
         phone: row.phone.trim(),
         category: row.category.trim(),
+        stallSize,
+        powerRequirements,
+        description,
         extraEmails: row.extraEmails.filter(Boolean),
         extraPhones: row.extraPhones.filter(Boolean),
         needsReviewFields: needsReview,
@@ -626,6 +715,14 @@ export function registerTraderImportRoutes(app: Express): void {
           phones: row.extraPhones.map(p => sanitizeString(p)).filter(Boolean),
           dietaryOptions: [],
           qualityStandards: [],
+          // The schema constrains stallSize/powerRequirements to a few enum
+          // values for the trader-facing form, but the DB column is plain
+          // text and spreadsheet values are free-form (e.g. "3m x 3m",
+          // "16A"). Cast to bypass the enum check so the raw value lands
+          // in the column and the organiser can curate it later.
+          stallSize: (row.stallSize ? sanitizeString(row.stallSize).slice(0, 200) : undefined) as InsertTrader["stallSize"],
+          powerRequirements: (row.powerRequirements ? sanitizeString(row.powerRequirements).slice(0, 200) : undefined) as InsertTrader["powerRequirements"],
+          description: row.description ? sanitizeString(row.description).slice(0, 2000) : undefined,
           needsReviewFields: Object.keys(sanitisedNeedsReview).length > 0 ? sanitisedNeedsReview : undefined,
         };
         tradersToCreate.push({ row, data });
@@ -682,6 +779,29 @@ export function registerTraderImportRoutes(app: Express): void {
                 console.error("Error granting category access to existing trader:", err);
               }
             }
+          }
+          // Fill in any newly-imported operational fields (stall size,
+          // power requirements, description) on the existing trader if those
+          // are currently empty — never overwrite curated data.
+          try {
+            const updates: Partial<InsertTrader> = {};
+            const fullTrader = await storage.getTraderById(existing.id);
+            if (fullTrader) {
+              if (row.stallSize && !fullTrader.stallSize) {
+                updates.stallSize = sanitizeString(row.stallSize).slice(0, 200) as InsertTrader["stallSize"];
+              }
+              if (row.powerRequirements && !fullTrader.powerRequirements) {
+                updates.powerRequirements = sanitizeString(row.powerRequirements).slice(0, 200) as InsertTrader["powerRequirements"];
+              }
+              if (row.description && !fullTrader.description) {
+                updates.description = sanitizeString(row.description).slice(0, 2000);
+              }
+              if (Object.keys(updates).length > 0) {
+                await storage.updateTrader(existing.id, updates);
+              }
+            }
+          } catch (updateErr) {
+            console.error("Error backfilling fields on matched trader:", updateErr);
           }
           matched.push({ id: existing.id, name: existing.name, grantedCategoryIds: granted });
         } else {
