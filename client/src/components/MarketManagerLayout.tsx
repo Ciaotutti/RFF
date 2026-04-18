@@ -129,7 +129,8 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
     return <AppLayout config={config}>{cancelledContent}</AppLayout>;
   }
 
-  const showShiftGate = !shiftLoading && !isSignedIn && !isShiftPage;
+  const isOrganiser = user?.role === "organiser";
+  const showShiftGate = !isOrganiser && !shiftLoading && !isSignedIn && !isShiftPage;
 
   return (
     <AppLayout config={config}>
