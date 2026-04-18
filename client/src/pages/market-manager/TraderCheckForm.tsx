@@ -280,6 +280,7 @@ function TraderCheckFormInner() {
   const mergedRef = useRef(false);
   const [visualCheckConfirmed, setVisualCheckConfirmed] = useState(false);
   const [visualCheckNotes, setVisualCheckNotes] = useState("");
+  const [forceFullCheck, setForceFullCheck] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [showValidationWarning, setShowValidationWarning] = useState(false);
   const [unansweredItems, setUnansweredItems] = useState<CheckItem[]>([]);
@@ -297,9 +298,10 @@ function TraderCheckFormInner() {
         collapsedCategories,
         visualCheckConfirmed,
         visualCheckNotes,
+        forceFullCheck,
       }));
     } catch {}
-  }, [draftKey, checkItems, collapsedCategories, visualCheckConfirmed, visualCheckNotes]);
+  }, [draftKey, checkItems, collapsedCategories, visualCheckConfirmed, visualCheckNotes, forceFullCheck]);
 
   const clearDraft = useCallback(() => {
     try {
@@ -355,11 +357,16 @@ function TraderCheckFormInner() {
         localStorage.removeItem(draftKey);
         return null;
       }
+      if (parsed.forceFullCheck !== undefined && typeof parsed.forceFullCheck !== "boolean") {
+        localStorage.removeItem(draftKey);
+        return null;
+      }
       return parsed as {
         checkItems: CheckItem[];
         collapsedCategories: Record<string, boolean>;
         visualCheckConfirmed: boolean;
         visualCheckNotes: string;
+        forceFullCheck?: boolean;
       };
     } catch {
       try { localStorage.removeItem(draftKey); } catch {}
@@ -458,8 +465,9 @@ function TraderCheckFormInner() {
     },
   });
 
-  const isVisualCheck = fullCheckStatus?.hasFullCheck === true &&
-    existingCheck?.checkType !== "full" &&
+  const hasPriorFullCheck = fullCheckStatus?.hasFullCheck === true;
+  const isVisualCheck = hasPriorFullCheck &&
+    !forceFullCheck &&
     !(existingCheck?.checkType === "full" && existingCheck?.status === "submitted");
 
   useEffect(() => {
@@ -467,6 +475,7 @@ function TraderCheckFormInner() {
     setLoaded(false);
     setTemplateLoaded(false);
     setCollapsedCategories({});
+    setForceFullCheck(false);
     mergedRef.current = false;
     userHasEditedRef.current = false;
   }, [traderId, dateParam]);
@@ -476,12 +485,16 @@ function TraderCheckFormInner() {
     if (checklistTemplateData === undefined) return;
     if (existingCheck === undefined) return;
     if (trader === undefined) return;
+    if (fullCheckStatus === undefined) return;
 
     mergedRef.current = true;
 
     let resolvedItems: CheckItem[];
 
     if (existingCheck) {
+      if (existingCheck.checkType === "full" && fullCheckStatus?.hasFullCheck) {
+        setForceFullCheck(true);
+      }
       if (existingCheck.checkType === "visual") {
         setVisualCheckConfirmed(existingCheck.status === "submitted");
         setVisualCheckNotes(existingCheck.visualCheckNotes || "");
@@ -501,6 +514,9 @@ function TraderCheckFormInner() {
         resolvedItems = draft.checkItems;
         setVisualCheckConfirmed(draft.visualCheckConfirmed ?? false);
         setVisualCheckNotes(draft.visualCheckNotes ?? "");
+        if (draft.forceFullCheck === true) {
+          setForceFullCheck(true);
+        }
       } else {
         const apiTemplate = checklistTemplateData.template;
         resolvedItems = buildInitialCheckItems(apiTemplate && apiTemplate.length > 0 ? apiTemplate : undefined);
@@ -556,7 +572,7 @@ function TraderCheckFormInner() {
 
     setLoaded(true);
     setTemplateLoaded(true);
-  }, [existingCheck, checklistTemplateData, trader, loadDraft]);
+  }, [existingCheck, checklistTemplateData, trader, fullCheckStatus, loadDraft]);
 
   const saveMutation = useMutation({
     mutationFn: async (status: "draft" | "submitted") => {
@@ -962,6 +978,24 @@ function TraderCheckFormInner() {
           onEscalate={handleEscalateIssue}
           isPending={issueActionMutation.isPending}
         />
+
+        {hasPriorFullCheck && !isFormLocked && (
+          <Card className="border-blue-200 bg-blue-50/40" data-testid="card-check-type-toggle">
+            <CardContent className="py-3 flex items-center justify-between gap-3">
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold">Perform a full H&S check today</p>
+                <p className="text-xs text-muted-foreground">
+                  Default is a visual check. Switch on for a full audit (e.g. surprise H&S inspection).
+                </p>
+              </div>
+              <Switch
+                checked={forceFullCheck}
+                onCheckedChange={setForceFullCheck}
+                data-testid="switch-full-check"
+              />
+            </CardContent>
+          </Card>
+        )}
 
         {isVisualCheck ? (
           <>
