@@ -36,6 +36,7 @@ interface MarketWithCategory extends Market {
     marketManualFileName: string | null;
     codeOfConductUrl: string | null;
     codeOfConductFileName: string | null;
+    siteContacts?: string | null;
   } | null;
 }
 
@@ -156,7 +157,8 @@ export default function MarketDetails() {
 
   const hasDocuments = market.categoryDetails?.marketManualUrl || market.categoryDetails?.codeOfConductUrl || marketDocs.length > 0;
   const hasFacilities = market.wasteFacilities || market.waterFacilities || market.loadingBays;
-  const hasContact = market.keyContactDetails;
+  const contactDetails = market.keyContactDetails || market.categoryDetails?.siteContacts || null;
+  const hasContact = !!contactDetails;
   const hasWifi = market.wifiName || market.wifiPassword;
 
   return (
@@ -235,7 +237,7 @@ export default function MarketDetails() {
               <CardTitle className="flex items-center gap-2"><Phone className="h-5 w-5 text-primary" /> Key Contacts</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-sm whitespace-pre-wrap" data-testid="text-contacts">{market.keyContactDetails}</p>
+              <p className="text-sm whitespace-pre-wrap" data-testid="text-contacts">{contactDetails}</p>
             </CardContent>
           </Card>
         )}

@@ -411,6 +411,7 @@ export function registerMarketRoutes(app: Express): void {
           wasteFacilities: category.wasteFacilities,
           waterFacilities: category.waterFacilities,
           loadingBays: category.loadingBays,
+          siteContacts: category.siteContacts,
         } : null,
       });
     } catch (error) {
