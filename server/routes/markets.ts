@@ -755,6 +755,23 @@ export function registerMarketRoutes(app: Express): void {
       const isCancellation = cleanFields.status === "cancelled";
       const updated = await storage.bulkUpdateMarketsInSeries(sourceMarket.seriesId, targetMarketIds, cleanFields);
 
+      // Audit-log the bulk change so we can trace who applied which fields to
+      // which sibling events. The endpoint can update venue info as well as
+      // broader event fields (name, times, status, etc.), so the event type is
+      // deliberately field-agnostic for clean downstream filtering.
+      const auditFieldSummary = Object.entries(cleanFields)
+        .map(([name, value]) => `${name}=${sanitizeLogValue(String(value ?? ""))}`)
+        .join(", ");
+      for (const m of updated) {
+        logSecurityEventFromRequest(
+          req,
+          "market_fields_applied_to_series",
+          `Applied series-wide change from market ${sanitizeLogValue(sourceMarket.id)} ("${sanitizeLogValue(sourceMarket.name)}"): ${auditFieldSummary}`,
+          "market",
+          m.id,
+        );
+      }
+
       // For cancellations, log a per-event activity entry that mirrors the dedicated
       // /api/markets/:id/cancel route's market_cancelled action so each cancelled
       // event shows up correctly in audit trails. Trader-facing cancellation
