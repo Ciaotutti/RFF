@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useState, useEffect, useRef } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft, Mail, FileText, Loader2, Calendar, Plus,
   Tag, Pencil
@@ -18,7 +19,8 @@ import { PRIMARY_TAGS, PRIMARY_TAG_LABELS, SUB_CATEGORIES_BY_PRIMARY, type Prima
 
 import TraderDetailContext from "./trader-detail/TraderDetailContext";
 import type { IssueLogEntry, ScorecardSummaryData } from "./trader-detail/TraderDetailContext";
-import { DOCUMENT_TYPE_LABELS, DOCUMENT_TYPES } from "./trader-detail/constants";
+import { DOCUMENT_TYPE_LABELS } from "./trader-detail/constants";
+import type { DocumentTypeDefinition } from "@shared/schema";
 import ProfileSection from "./trader-detail/ProfileSection";
 import ScorecardSection from "./trader-detail/ScorecardSection";
 import DocumentsSection from "./trader-detail/DocumentsSection";
@@ -650,11 +652,21 @@ export default function OrganiserTraderDetail() {
     return complianceDocuments.filter(d => d.documentType === docType);
   };
 
+  const { data: documentTypeDefs = [] } = useQuery<DocumentTypeDefinition[]>({
+    queryKey: ['/api/document-types'],
+    queryFn: async () => {
+      const res = await fetch('/api/document-types');
+      if (!res.ok) throw new Error('Failed to fetch document types');
+      return res.json();
+    },
+  });
+  const activeCatalogueKeys = documentTypeDefs.filter(d => d.active).map(d => d.key);
+  const catalogueKeySet = new Set(documentTypeDefs.map(d => d.key));
   const customDocumentTypes = complianceDocuments
-    .filter(doc => !DOCUMENT_TYPES.includes(doc.documentType as any))
+    .filter(doc => !catalogueKeySet.has(doc.documentType))
     .map(doc => doc.documentType)
     .filter((type, index, self) => self.indexOf(type) === index);
-  const allDocumentTypes = [...DOCUMENT_TYPES, ...customDocumentTypes];
+  const allDocumentTypes = [...activeCatalogueKeys, ...customDocumentTypes];
 
   const getHeadingStatus = (docs: ComplianceDocument[]): 'approved' | 'pending' | 'rejected' | 'missing' => {
     if (docs.length === 0) return 'missing';

@@ -171,6 +171,66 @@ export const DOCUMENT_TYPE_DESCRIPTIONS: Record<DocumentType, string> = {
   pat_certificate: 'Portable Appliance Testing certificate for electrical equipment'
 };
 
+// Document type definitions table - configurable catalogue of required document types
+export const documentTypeDefinitions = pgTable("document_type_definitions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  key: text("key").notNull().unique(),
+  label: text("label").notNull(),
+  description: text("description").notNull().default(""),
+  expiryRequired: boolean("expiry_required").notNull().default(false),
+  active: boolean("active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (table) => [
+  index("document_type_definitions_active_idx").on(table.active),
+  index("document_type_definitions_sort_order_idx").on(table.sortOrder),
+]);
+
+export const insertDocumentTypeDefinitionSchema = createInsertSchema(documentTypeDefinitions, {
+  key: z.string().min(1).max(100).regex(/^[a-z0-9_]+$/, "Key must contain only lowercase letters, numbers, and underscores"),
+  label: z.string().min(1).max(200),
+  description: z.string().max(2000).optional(),
+  expiryRequired: z.boolean().optional(),
+  active: z.boolean().optional(),
+  sortOrder: z.number().int().optional(),
+}).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertDocumentTypeDefinition = z.infer<typeof insertDocumentTypeDefinitionSchema>;
+export type DocumentTypeDefinition = typeof documentTypeDefinitions.$inferSelect;
+
+// Per-trader custom document categories registry — tracks custom keys a trader
+// has explicitly registered (so upload validation can accept their first upload
+// for that key without permitting arbitrary unknown keys via the API).
+export const traderCustomDocumentCategories = pgTable("trader_custom_document_categories", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  traderId: varchar("trader_id").notNull(),
+  key: text("key").notNull(),
+  label: text("label").notNull(),
+  description: text("description").notNull().default(""),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => [
+  index("trader_custom_doc_categories_trader_idx").on(table.traderId),
+  index("trader_custom_doc_categories_trader_key_unique").on(table.traderId, table.key),
+]);
+
+export const insertTraderCustomDocumentCategorySchema = createInsertSchema(traderCustomDocumentCategories, {
+  traderId: z.string().min(1),
+  key: z.string().min(1).max(100).regex(/^[a-z0-9_]+$/, "Key must contain only lowercase letters, numbers, and underscores"),
+  label: z.string().min(1).max(200),
+  description: z.string().max(2000).optional(),
+}).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertTraderCustomDocumentCategory = z.infer<typeof insertTraderCustomDocumentCategorySchema>;
+export type TraderCustomDocumentCategory = typeof traderCustomDocumentCategories.$inferSelect;
+
 // Compliance documents table
 export const complianceDocuments = pgTable("compliance_documents", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -220,7 +280,7 @@ export const complianceDocuments = pgTable("compliance_documents", {
 
 export const insertComplianceDocumentSchema = createInsertSchema(complianceDocuments, {
   traderId: z.string().max(100),
-  documentType: z.enum(DOCUMENT_TYPES),
+  documentType: z.string().min(1).max(100).regex(/^[a-z0-9_]+$/, "Document type must contain only lowercase letters, numbers, and underscores"),
   fileName: z.string().max(500),
   fileUrl: z.string().max(2048),
   expiryDate: z.string().max(50).optional(),

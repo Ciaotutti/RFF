@@ -1,13 +1,73 @@
 import {
-  complianceDocuments, traders,
+  complianceDocuments, traders, documentTypeDefinitions, traderCustomDocumentCategories,
   type ComplianceDocument, type InsertComplianceDocument,
+  type DocumentTypeDefinition, type InsertDocumentTypeDefinition,
+  type TraderCustomDocumentCategory, type InsertTraderCustomDocumentCategory,
   type Trader,
 } from "@shared/schema";
 import { getDb } from "../db";
-import { eq, and, sql, desc, isNotNull, lte, gte } from "drizzle-orm";
+import { eq, and, sql, desc, isNotNull, lte, gte, asc } from "drizzle-orm";
 import { cache, CACHE_KEYS, CACHE_TTL } from "../cache";
 
 function db() { return getDb(); }
+
+// Document type definition operations
+export async function getAllDocumentTypeDefinitions(): Promise<DocumentTypeDefinition[]> {
+  return await db().select().from(documentTypeDefinitions)
+    .orderBy(asc(documentTypeDefinitions.sortOrder), asc(documentTypeDefinitions.label));
+}
+
+export async function getActiveDocumentTypeDefinitions(): Promise<DocumentTypeDefinition[]> {
+  return await db().select().from(documentTypeDefinitions)
+    .where(eq(documentTypeDefinitions.active, true))
+    .orderBy(asc(documentTypeDefinitions.sortOrder), asc(documentTypeDefinitions.label));
+}
+
+export async function getDocumentTypeDefinitionById(id: string): Promise<DocumentTypeDefinition | undefined> {
+  const [row] = await db().select().from(documentTypeDefinitions).where(eq(documentTypeDefinitions.id, id));
+  return row || undefined;
+}
+
+export async function getDocumentTypeDefinitionByKey(key: string): Promise<DocumentTypeDefinition | undefined> {
+  const [row] = await db().select().from(documentTypeDefinitions).where(eq(documentTypeDefinitions.key, key));
+  return row || undefined;
+}
+
+export async function createDocumentTypeDefinition(data: InsertDocumentTypeDefinition): Promise<DocumentTypeDefinition> {
+  const [created] = await db().insert(documentTypeDefinitions).values(data).returning();
+  return created;
+}
+
+export async function updateDocumentTypeDefinition(id: string, data: Partial<InsertDocumentTypeDefinition>): Promise<DocumentTypeDefinition | undefined> {
+  const [updated] = await db().update(documentTypeDefinitions)
+    .set({ ...data, updatedAt: new Date() })
+    .where(eq(documentTypeDefinitions.id, id))
+    .returning();
+  return updated || undefined;
+}
+
+// Per-trader custom document category operations
+export async function getTraderCustomDocumentCategories(traderId: string): Promise<TraderCustomDocumentCategory[]> {
+  return await db().select().from(traderCustomDocumentCategories)
+    .where(eq(traderCustomDocumentCategories.traderId, traderId))
+    .orderBy(asc(traderCustomDocumentCategories.label));
+}
+
+export async function getTraderCustomDocumentCategoryByKey(traderId: string, key: string): Promise<TraderCustomDocumentCategory | undefined> {
+  const [row] = await db().select().from(traderCustomDocumentCategories)
+    .where(and(eq(traderCustomDocumentCategories.traderId, traderId), eq(traderCustomDocumentCategories.key, key)));
+  return row || undefined;
+}
+
+export async function createTraderCustomDocumentCategory(data: InsertTraderCustomDocumentCategory): Promise<TraderCustomDocumentCategory> {
+  const [created] = await db().insert(traderCustomDocumentCategories).values(data).returning();
+  return created;
+}
+
+export async function deleteTraderCustomDocumentCategory(id: string): Promise<boolean> {
+  const result = await db().delete(traderCustomDocumentCategories).where(eq(traderCustomDocumentCategories.id, id)).returning();
+  return result.length > 0;
+}
 
 export async function getDocumentsByTraderId(traderId: string): Promise<ComplianceDocument[]> {
   return await db().select().from(complianceDocuments)

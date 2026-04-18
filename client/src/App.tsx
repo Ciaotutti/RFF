@@ -38,6 +38,7 @@ import Waitlist from "@/pages/organiser/Waitlist";
 import BulkMessaging from "@/pages/organiser/BulkMessaging";
 import OrganiserInterestRequests from "@/pages/organiser/OrganiserInterestRequests";
 import OrganiserApprovals from "@/pages/organiser/OrganiserApprovals";
+import OrganiserDocumentTypes from "@/pages/organiser/OrganiserDocumentTypes";
 import Staffing from "@/pages/organiser/Staffing";
 import Planner from "@/pages/organiser/Planner";
 import DailySummaries from "@/pages/organiser/DailySummaries";
@@ -166,6 +167,7 @@ function Router() {
       <Route path="/organiser/events">{() => <ProtectedRoute path="/organiser/events" component={OrganiserEvents} allowedRoles={["organiser"]} />}</Route>
       <Route path="/organiser/market/:id">{(params) => <ProtectedRoute path="/organiser/market/:id" component={ManageMarket} allowedRoles={["organiser"]} {...params} />}</Route>
       <Route path="/organiser/approvals">{() => <ProtectedRoute path="/organiser/approvals" component={OrganiserApprovals} allowedRoles={["organiser"]} />}</Route>
+      <Route path="/organiser/document-types">{() => <ProtectedRoute path="/organiser/document-types" component={OrganiserDocumentTypes} allowedRoles={["organiser"]} />}</Route>
       <Route path="/organiser/stall-map">{() => <ProtectedRoute path="/organiser/stall-map" component={StallMapSelection} allowedRoles={["organiser"]} />}</Route>
       <Route path="/organiser/stall-map/:categoryId">{(params) => <ProtectedRoute path="/organiser/stall-map/:categoryId" component={StallMap} allowedRoles={["organiser"]} {...params} />}</Route>
       <Route path="/organiser/waitlist">{() => <ProtectedRoute path="/organiser/waitlist" component={Waitlist} allowedRoles={["organiser"]} />}</Route>

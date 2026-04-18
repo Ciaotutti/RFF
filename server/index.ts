@@ -529,6 +529,15 @@ import { startDailySummaryAutoSubmitScheduler, stopDailySummaryAutoSubmitSchedul
         console.error("[seed] Market seeding failed:", err);
       }
 
+      try {
+        const { ensureDocumentTypeDefinitionsTable, seedDocumentTypeDefinitions } = await import("./migrations/seedDocumentTypes");
+        await ensureDocumentTypeDefinitionsTable();
+        await seedDocumentTypeDefinitions();
+        log("[seed] Document type definitions ensured");
+      } catch (err) {
+        console.error("[seed] Document type definitions seeding failed:", err);
+      }
+
       startupComplete = true;
       log("[startup] All startup tasks complete, server fully ready");
 

@@ -9,6 +9,7 @@ import { registerTraderStaffRoutes } from "./routes/trader-staff";
 import { registerMessagingRoutes } from "./routes/messaging";
 import { registerApplicationRoutes } from "./routes/applications";
 import { registerDocumentRoutes } from "./routes/documents";
+import { registerDocumentTypeRoutes } from "./routes/document-types";
 import { registerMarketManagerRoutes } from "./routes/market-manager";
 import { registerStaffMemberRoutes } from "./routes/staff-members";
 import { registerScorecardRoutes } from "./routes/scorecard";
@@ -30,6 +31,7 @@ export async function registerRoutes(_httpServer: Server, app: Express) {
   registerMessagingRoutes(app);
   registerApplicationRoutes(app);
   registerDocumentRoutes(app);
+  registerDocumentTypeRoutes(app);
   registerMarketManagerRoutes(app);
   registerStaffMemberRoutes(app);
   registerScorecardRoutes(app);

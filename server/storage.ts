@@ -18,6 +18,8 @@ import type {
   OrganiserNotification, InsertOrganiserNotification,
   TraderNotification, InsertTraderNotification,
   ComplianceDocument, InsertComplianceDocument,
+  DocumentTypeDefinition, InsertDocumentTypeDefinition,
+  TraderCustomDocumentCategory, InsertTraderCustomDocumentCategory,
   TraderInterestRequest, InsertTraderInterestRequest,
   TraderStaff, InsertTraderStaff,
   StaffInduction, InsertStaffInduction,
@@ -200,6 +202,20 @@ export interface IStorage {
   getAllComplianceDocuments(limit?: number, offset?: number): Promise<ComplianceDocument[]>;
   getExpiringDocuments(withinDays: number): Promise<ComplianceDocument[]>;
   getComplianceMap(): Promise<Record<string, { hasExpired: boolean; expiredCount: number; approvedCount: number; totalCount: number }>>;
+
+  // Document type definition operations
+  getAllDocumentTypeDefinitions(): Promise<DocumentTypeDefinition[]>;
+  getActiveDocumentTypeDefinitions(): Promise<DocumentTypeDefinition[]>;
+  getDocumentTypeDefinitionById(id: string): Promise<DocumentTypeDefinition | undefined>;
+  getDocumentTypeDefinitionByKey(key: string): Promise<DocumentTypeDefinition | undefined>;
+  createDocumentTypeDefinition(data: InsertDocumentTypeDefinition): Promise<DocumentTypeDefinition>;
+  updateDocumentTypeDefinition(id: string, data: Partial<InsertDocumentTypeDefinition>): Promise<DocumentTypeDefinition | undefined>;
+
+  // Per-trader custom document category operations
+  getTraderCustomDocumentCategories(traderId: string): Promise<TraderCustomDocumentCategory[]>;
+  getTraderCustomDocumentCategoryByKey(traderId: string, key: string): Promise<TraderCustomDocumentCategory | undefined>;
+  createTraderCustomDocumentCategory(data: InsertTraderCustomDocumentCategory): Promise<TraderCustomDocumentCategory>;
+  deleteTraderCustomDocumentCategory(id: string): Promise<boolean>;
   
   // Trader interest request operations
   getAllInterestRequests(limit?: number, offset?: number): Promise<TraderInterestRequest[]>;
@@ -553,6 +569,18 @@ export class DatabaseStorage implements IStorage {
   getAllExpiredDocuments = complianceStorage.getAllExpiredDocuments;
   getDocumentStats = complianceStorage.getDocumentStats;
   reviewDocument = complianceStorage.reviewDocument;
+
+  // Document type definition operations
+  getAllDocumentTypeDefinitions = complianceStorage.getAllDocumentTypeDefinitions;
+  getActiveDocumentTypeDefinitions = complianceStorage.getActiveDocumentTypeDefinitions;
+  getDocumentTypeDefinitionById = complianceStorage.getDocumentTypeDefinitionById;
+  getDocumentTypeDefinitionByKey = complianceStorage.getDocumentTypeDefinitionByKey;
+  createDocumentTypeDefinition = complianceStorage.createDocumentTypeDefinition;
+  updateDocumentTypeDefinition = complianceStorage.updateDocumentTypeDefinition;
+  getTraderCustomDocumentCategories = complianceStorage.getTraderCustomDocumentCategories;
+  getTraderCustomDocumentCategoryByKey = complianceStorage.getTraderCustomDocumentCategoryByKey;
+  createTraderCustomDocumentCategory = complianceStorage.createTraderCustomDocumentCategory;
+  deleteTraderCustomDocumentCategory = complianceStorage.deleteTraderCustomDocumentCategory;
 
   // Interest request operations
   getAllInterestRequests = systemStorage.getAllInterestRequests;

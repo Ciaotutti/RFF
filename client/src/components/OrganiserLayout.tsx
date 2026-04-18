@@ -16,6 +16,7 @@ import {
   Home,
   CalendarRange,
   Activity,
+  FileCog,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import OrganiserNotifications from "@/components/OrganiserNotifications";
@@ -77,6 +78,7 @@ export default function OrganiserLayout({ children }: LayoutProps) {
       { icon: Inbox, label: "Interest Requests", href: "/organiser/interest-requests" },
       { icon: MessageSquare, label: "Messaging", href: "/organiser/messaging", badge: unreadMessageCount > 0 ? unreadMessageCount : undefined },
       { icon: FileText, label: "Approvals", href: "/organiser/approvals" },
+      { icon: FileCog, label: "Document Types", href: "/organiser/document-types" },
       { icon: ClipboardCheck, label: "Daily Summaries", href: "/organiser/daily-summaries" },
       { icon: History, label: "Checklist History", href: "/organiser/checklist-history" },
       { icon: Activity, label: "Manager Activity", href: "/organiser/manager-activity" },

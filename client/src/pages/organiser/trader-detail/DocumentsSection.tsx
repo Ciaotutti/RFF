@@ -3,9 +3,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CheckCircle2, XCircle, AlertTriangle, ExternalLink, Download, Clock, Upload } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { useTraderDetail } from "./TraderDetailContext";
-import { DOCUMENT_TYPE_LABELS, DOCUMENT_TYPES } from "./constants";
-import type { ComplianceDocument } from "@shared/schema";
+import type { ComplianceDocument, DocumentTypeDefinition } from "@shared/schema";
 
 function getHeadingStatus(docs: ComplianceDocument[]): 'approved' | 'pending' | 'rejected' | 'missing' {
   if (docs.length === 0) return 'missing';
@@ -33,12 +33,30 @@ export default function DocumentsSection() {
     openReviewDialog, openUploadDialog, reviewingDocId,
   } = useTraderDetail();
 
+  const { data: documentTypeDefs = [] } = useQuery<DocumentTypeDefinition[]>({
+    queryKey: ['/api/document-types'],
+    queryFn: async () => {
+      const res = await fetch('/api/document-types');
+      if (!res.ok) throw new Error('Failed to fetch document types');
+      return res.json();
+    },
+  });
+
+  const activeKeys = documentTypeDefs.filter(d => d.active).sort((a, b) => a.sortOrder - b.sortOrder).map(d => d.key);
+  const archivedKeySet = new Set(documentTypeDefs.filter(d => !d.active).map(d => d.key));
+  const labelMap = new Map(documentTypeDefs.map(d => [d.key, d.label]));
+  const catalogueKeySet = new Set(documentTypeDefs.map(d => d.key));
+
   const customDocumentTypes = complianceDocuments
-    .filter(d => !DOCUMENT_TYPES.includes(d.documentType as any))
+    .filter(d => !catalogueKeySet.has(d.documentType))
     .map(d => d.documentType)
     .filter((v, i, a) => a.indexOf(v) === i);
 
-  const allDocumentTypes = [...DOCUMENT_TYPES, ...customDocumentTypes];
+  const archivedTypesWithHistory = Array.from(new Set(
+    complianceDocuments.map(d => d.documentType).filter(t => archivedKeySet.has(t))
+  ));
+
+  const allDocumentTypes = [...activeKeys, ...customDocumentTypes];
 
   const headingIcon = (status: string) => {
     if (status === 'approved') return <CheckCircle2 className="h-5 w-5 text-green-600 shrink-0 mt-0.5" />;
@@ -86,13 +104,13 @@ export default function DocumentsSection() {
           <CardDescription>Review and approve or reject uploaded documents</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          {allDocumentTypes.map((docType) => {
+          {[...allDocumentTypes.map(t => ({ docType: t, readOnly: false })), ...archivedTypesWithHistory.map(t => ({ docType: t, readOnly: true }))].map(({ docType, readOnly }) => {
             const docs = getDocumentsByType(docType);
             const status = getHeadingStatus(docs);
-            const docLabel = DOCUMENT_TYPE_LABELS[docType] || docType.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+            const docLabel = labelMap.get(docType) || docType.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 
             return (
-              <div key={docType} className="border rounded-lg p-3">
+              <div key={docType} className={`border rounded-lg p-3 ${readOnly ? 'opacity-70 bg-muted/20' : ''}`} data-testid={`section-doc-${docType}`}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-start gap-2 min-w-0 flex-1">
                     {headingIcon(status)}
@@ -103,15 +121,20 @@ export default function DocumentsSection() {
                       )}
                     </div>
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8 shrink-0"
-                    onClick={() => openUploadDialog(docType, false)}
-                    data-testid={`button-upload-doc-${docType}`}
-                  >
-                    <Upload className="h-4 w-4" />
-                  </Button>
+                  {!readOnly && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 shrink-0"
+                      onClick={() => openUploadDialog(docType, false)}
+                      data-testid={`button-upload-doc-${docType}`}
+                    >
+                      <Upload className="h-4 w-4" />
+                    </Button>
+                  )}
+                  {readOnly && (
+                    <span className="text-[10px] uppercase tracking-wide text-muted-foreground shrink-0 mt-1.5">Archived</span>
+                  )}
                 </div>
 
                 {docs.length > 0 && (

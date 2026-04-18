@@ -20,41 +20,23 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import DocumentReviewDialog from "@/components/DocumentReviewDialog";
 
-const DOCUMENT_TYPE_LABELS: Record<string, string> = {
-  insurance: 'Insurance',
-  food_hygiene_certificate: 'Food Hygiene Certificate',
-  haccp: 'HACCP',
-  risk_assessment: 'Risk Assessment',
-  fire_risk_assessment: 'Fire Risk Assessment',
-  food_business_registration: 'Food Business Registration',
-  food_hygiene_rating: 'Food Hygiene Rating',
-  gas_safety_certificate: 'Gas Safety Certificate',
-  pat_certificate: 'PAT Certificate'
-};
+interface DocumentTypeDefinition {
+  id: string;
+  key: string;
+  label: string;
+  description: string;
+  expiryRequired: boolean;
+  active: boolean;
+  sortOrder: number;
+}
 
-const DOCUMENT_TYPE_DESCRIPTIONS: Record<string, string> = {
-  insurance: 'Public Liability Insurance - minimum coverage of £5m required',
-  food_hygiene_certificate: 'Level 2 or higher food hygiene certification',
-  haccp: 'Hazard Analysis and Critical Control Points documentation',
-  risk_assessment: 'Risk assessment for your stall setup and operations',
-  fire_risk_assessment: 'Fire safety risk assessment for your trading setup',
-  food_business_registration: 'Food Business Registration with local authority',
-  food_hygiene_rating: 'Current food hygiene rating certificate',
-  gas_safety_certificate: 'Required for any gas equipment (LPG)',
-  pat_certificate: 'Portable Appliance Testing certificate for electrical equipment'
-};
-
-const DOCUMENT_TYPES = [
-  'insurance',
-  'food_hygiene_certificate',
-  'haccp',
-  'risk_assessment',
-  'fire_risk_assessment',
-  'food_business_registration',
-  'food_hygiene_rating',
-  'gas_safety_certificate',
-  'pat_certificate'
-] as const;
+interface TraderCustomCategory {
+  id: string;
+  traderId: string;
+  key: string;
+  label: string;
+  description: string;
+}
 
 interface ComplianceDocument {
   id: string;
@@ -92,6 +74,7 @@ interface DocItemProps {
   isDeleting: boolean;
   label: string;
   description: string;
+  readOnly?: boolean;
 }
 
 function getExpiryStyle(expiryDate: string | null | undefined): { bg: string; textClass: string; label: string } | null {
@@ -114,7 +97,7 @@ function getHeadingStatus(docs: ComplianceDocument[]): 'approved' | 'pending' | 
   return 'rejected';
 }
 
-function DocItem({ documentType, documents: docs, onUpload, onDelete, onReview, isDeleting, label, description }: DocItemProps) {
+function DocItem({ documentType, documents: docs, onUpload, onDelete, onReview, isDeleting, label, description, readOnly = false }: DocItemProps) {
   const status = getHeadingStatus(docs);
 
   const getStatusColor = (s: string) => {
@@ -166,17 +149,22 @@ function DocItem({ documentType, documents: docs, onUpload, onDelete, onReview, 
               </Badge>
             </div>
             <p className="text-sm text-muted-foreground">{description}</p>
+            {readOnly && (
+              <p className="text-xs text-muted-foreground mt-1 italic">This document type has been retired and is shown here for historical reference only.</p>
+            )}
           </div>
         </div>
-        <Button 
-          onClick={() => onUpload(documentType)} 
-          variant={status === 'approved' ? "outline" : "default"}
-          data-testid={`upload-document-${documentType}`}
-          className="shrink-0"
-        >
-          <Upload className="h-4 w-4 mr-2" />
-          {docs.length > 0 ? 'Add' : 'Upload'}
-        </Button>
+        {!readOnly && (
+          <Button
+            onClick={() => onUpload(documentType)}
+            variant={status === 'approved' ? "outline" : "default"}
+            data-testid={`upload-document-${documentType}`}
+            className="shrink-0"
+          >
+            <Upload className="h-4 w-4 mr-2" />
+            {docs.length > 0 ? 'Add' : 'Upload'}
+          </Button>
+        )}
       </div>
 
       {docs.length > 0 && (
@@ -252,16 +240,18 @@ function DocItem({ documentType, documents: docs, onUpload, onDelete, onReview, 
                       </Button>
                     </>
                   )}
-                  <Button 
-                    variant="ghost" 
-                    size="icon"
-                    onClick={() => onDelete(doc.id)}
-                    disabled={isDeleting}
-                    className="text-destructive hover:text-destructive hover:bg-destructive/10 h-8 w-8"
-                    data-testid={`delete-document-${doc.id}`}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                  {!readOnly && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => onDelete(doc.id)}
+                      disabled={isDeleting}
+                      className="text-destructive hover:text-destructive hover:bg-destructive/10 h-8 w-8"
+                      data-testid={`delete-document-${doc.id}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  )}
                 </div>
               </div>
             );
@@ -281,7 +271,6 @@ export default function Documents() {
   const [addCategoryDialogOpen, setAddCategoryDialogOpen] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
   const [newCategoryDescription, setNewCategoryDescription] = useState("");
-  const [localCustomTypes, setLocalCustomTypes] = useState<Array<{ type: string; label: string; description: string }>>([]);
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
   const [reviewDocument, setReviewDocument] = useState<ComplianceDocument | null>(null);
 
@@ -317,6 +306,46 @@ export default function Documents() {
     enabled: !!traderId
   });
 
+  const { data: documentTypeDefs = [], isLoading: docTypesLoading } = useQuery<DocumentTypeDefinition[]>({
+    queryKey: ['/api/document-types'],
+    queryFn: async () => {
+      const res = await fetch('/api/document-types');
+      if (!res.ok) throw new Error('Failed to fetch document types');
+      return res.json();
+    }
+  });
+
+  const { data: customCategories = [] } = useQuery<TraderCustomCategory[]>({
+    queryKey: ['/api/document-types/custom', traderId],
+    queryFn: async () => {
+      if (!traderId) return [];
+      const res = await fetch(`/api/document-types/custom/${traderId}`);
+      if (!res.ok) throw new Error('Failed to fetch custom categories');
+      return res.json();
+    },
+    enabled: !!traderId,
+  });
+
+  const createCustomCategoryMutation = useMutation({
+    mutationFn: async (data: { key: string; label: string; description: string }) => {
+      const res = await fetch('/api/document-types/custom', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...data, traderId }),
+      });
+      await throwIfFetchFailed(res, 'Failed to add category');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/document-types/custom', traderId] });
+    },
+  });
+
+  const activeDocumentTypeDefs = documentTypeDefs.filter(d => d.active).sort((a, b) => a.sortOrder - b.sortOrder);
+  const activeDocumentTypeKeys = activeDocumentTypeDefs.map(d => d.key);
+  const documentTypeMap = new Map(documentTypeDefs.map(d => [d.key, d]));
+  const archivedKeySet = new Set(documentTypeDefs.filter(d => !d.active).map(d => d.key));
+
   const deleteMutation = useMutation({
     mutationFn: async (docId: string) => {
       const res = await fetch(`/api/documents/${docId}`, {
@@ -344,17 +373,30 @@ export default function Documents() {
     return documents.filter(d => d.documentType === docType);
   };
 
-  // Derive custom document types from uploaded documents that aren't in the preset list
+  // Derive custom document types from uploaded documents that aren't in the catalogue at all
   const derivedCustomTypes = documents
-    .filter(doc => !DOCUMENT_TYPES.includes(doc.documentType as any))
+    .filter(doc => !documentTypeMap.has(doc.documentType))
     .map(doc => doc.documentType)
     .filter((type, index, self) => self.indexOf(type) === index); // unique only
 
-  // Combine local custom types with derived ones
+  // Archived global types this trader still has historical documents for (read-only)
+  const archivedTypesWithHistory = Array.from(new Set(
+    documents
+      .map(d => d.documentType)
+      .filter(t => archivedKeySet.has(t))
+  ));
+
+  // Combine registered custom categories from the server with any derived ones
+  // (legacy uploads whose key doesn't match either catalogue or registry).
+  const registeredCustomTypes = customCategories.map(c => ({
+    type: c.key,
+    label: c.label,
+    description: c.description || `Custom document: ${c.label}`,
+  }));
   const customDocumentTypes = [
-    ...localCustomTypes,
+    ...registeredCustomTypes,
     ...derivedCustomTypes
-      .filter(type => !localCustomTypes.some(c => c.type === type))
+      .filter(type => !registeredCustomTypes.some(c => c.type === type))
       .map(type => ({
         type,
         label: type.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
@@ -363,22 +405,20 @@ export default function Documents() {
   ];
 
   const getDocumentLabel = (docType: string): string => {
-    if (DOCUMENT_TYPE_LABELS[docType]) {
-      return DOCUMENT_TYPE_LABELS[docType];
-    }
+    const def = documentTypeMap.get(docType);
+    if (def) return def.label;
     const custom = customDocumentTypes.find(c => c.type === docType);
     return custom?.label || docType.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
   };
 
   const getDocumentDescription = (docType: string): string => {
-    if (DOCUMENT_TYPE_DESCRIPTIONS[docType]) {
-      return DOCUMENT_TYPE_DESCRIPTIONS[docType];
-    }
+    const def = documentTypeMap.get(docType);
+    if (def) return def.description;
     const custom = customDocumentTypes.find(c => c.type === docType);
     return custom?.description || `Custom document: ${docType.replace(/_/g, ' ')}`;
   };
 
-  const allDocumentTypes = [...DOCUMENT_TYPES, ...customDocumentTypes.map(c => c.type)];
+  const allDocumentTypes = [...activeDocumentTypeKeys, ...customDocumentTypes.map(c => c.type)];
 
   const getComplianceStats = () => {
     const total = allDocumentTypes.length;
@@ -394,7 +434,7 @@ export default function Documents() {
     return { total, uploaded: documents.length, approved, pending, rejected, missing };
   };
 
-  const handleAddCategory = () => {
+  const handleAddCategory = async () => {
     if (!newCategoryName.trim()) {
       toast({
         title: "Missing Name",
@@ -403,10 +443,18 @@ export default function Documents() {
       });
       return;
     }
-    
+
     const typeKey = newCategoryName.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
-    
-    if (DOCUMENT_TYPES.includes(typeKey as any) || customDocumentTypes.some(c => c.type === typeKey)) {
+    if (!typeKey) {
+      toast({
+        title: "Invalid Name",
+        description: "Please use letters or numbers in the category name.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (documentTypeMap.has(typeKey) || customDocumentTypes.some(c => c.type === typeKey)) {
       toast({
         title: "Category Exists",
         description: "A document category with this name already exists.",
@@ -414,26 +462,32 @@ export default function Documents() {
       });
       return;
     }
-    
-    setLocalCustomTypes(prev => [...prev, {
-      type: typeKey,
-      label: newCategoryName.trim(),
-      description: newCategoryDescription.trim() || `Custom document: ${newCategoryName.trim()}`
-    }]);
-    
-    toast({
-      title: "Category Added",
-      description: `"${newCategoryName}" has been added as a document category.`,
-    });
-    
-    setNewCategoryName("");
-    setNewCategoryDescription("");
-    setAddCategoryDialogOpen(false);
+
+    try {
+      await createCustomCategoryMutation.mutateAsync({
+        key: typeKey,
+        label: newCategoryName.trim(),
+        description: newCategoryDescription.trim(),
+      });
+      toast({
+        title: "Category Added",
+        description: `"${newCategoryName}" has been added as a document category.`,
+      });
+      setNewCategoryName("");
+      setNewCategoryDescription("");
+      setAddCategoryDialogOpen(false);
+    } catch (error: any) {
+      toast({
+        title: "Failed to add category",
+        description: error?.message || "Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
   const stats = getComplianceStats();
 
-  if (traderLoading || isLoading) {
+  if (traderLoading || isLoading || docTypesLoading) {
     return (
       <Layout>
         <div className="max-w-4xl mx-auto flex items-center justify-center min-h-[400px]">
@@ -517,17 +571,17 @@ export default function Documents() {
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
-            {DOCUMENT_TYPES.map((docType) => (
-              <DocItem 
-                key={docType}
-                documentType={docType}
-                documents={getDocumentsByType(docType)}
+            {activeDocumentTypeDefs.map((def) => (
+              <DocItem
+                key={def.key}
+                documentType={def.key}
+                documents={getDocumentsByType(def.key)}
                 onUpload={handleUploadClick}
                 onDelete={(id) => deleteMutation.mutate(id)}
                 onReview={handleReviewDocument}
                 isDeleting={deleteMutation.isPending}
-                label={DOCUMENT_TYPE_LABELS[docType]}
-                description={DOCUMENT_TYPE_DESCRIPTIONS[docType]}
+                label={def.label}
+                description={def.description}
               />
             ))}
             {customDocumentTypes.map((custom) => (
@@ -543,6 +597,30 @@ export default function Documents() {
                 description={custom.description}
               />
             ))}
+            {archivedTypesWithHistory.length > 0 && (
+              <div className="pt-4 mt-2 border-t">
+                <h3 className="text-sm font-semibold text-muted-foreground mb-3" data-testid="heading-archived-history">Archived (historical)</h3>
+                <div className="space-y-4">
+                  {archivedTypesWithHistory.map((docType) => {
+                    const def = documentTypeMap.get(docType);
+                    return (
+                      <DocItem
+                        key={docType}
+                        documentType={docType}
+                        documents={getDocumentsByType(docType)}
+                        onUpload={handleUploadClick}
+                        onDelete={(id) => deleteMutation.mutate(id)}
+                        onReview={handleReviewDocument}
+                        isDeleting={deleteMutation.isPending}
+                        label={def?.label || docType}
+                        description={def?.description || ''}
+                        readOnly
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>

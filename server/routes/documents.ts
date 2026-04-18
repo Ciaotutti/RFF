@@ -8,12 +8,48 @@ import { z } from "zod";
 import { sanitizeString, sanitizeObject, validateParams, idParamsSchema, traderIdParamsSchema, zodUUID } from "../validation";
 import { uploadFromDisk, deleteObject, UploadValidationError } from "../objectStorage";
 import { parseDocument, isDocumentExpiringSoon, isDocumentExpired } from "../services/documentParser";
+
+const KEY_FORMAT = /^[a-z0-9_]{1,100}$/;
+
+/**
+ * Validates a document type key for a new upload. Allowed cases:
+ *  - Active global catalogue key
+ *  - Custom key already used by an existing document for this trader
+ *  - Brand-new custom key that matches the format and does not collide with an
+ *    archived global key
+ * Rejects: archived global keys, keys with invalid format, empty.
+ */
+async function validateDocumentTypeKey(
+  documentType: string,
+  traderId: string,
+): Promise<{ ok: true } | { ok: false; reason: string }> {
+  if (!documentType || !KEY_FORMAT.test(documentType)) {
+    return { ok: false, reason: "Document type key must be lowercase letters, numbers and underscores (max 100 chars)" };
+  }
+  const def = await storage.getDocumentTypeDefinitionByKey(documentType);
+  if (def) {
+    if (!def.active) {
+      return { ok: false, reason: `Document type "${documentType}" has been archived and can no longer be uploaded` };
+    }
+    return { ok: true };
+  }
+  // Not in the global catalogue — must be an explicitly registered per-trader custom key.
+  const custom = await storage.getTraderCustomDocumentCategoryByKey(traderId, documentType);
+  if (custom) return { ok: true };
+  return { ok: false, reason: `Document type "${documentType}" is not registered. Add it as a custom category before uploading.` };
+}
 import { isTraderRole, denyAccess, logActivity, documentConfirmSchema, upload, uploadSemaphoreMiddleware } from "./shared";
 import { logSecurityEventFromRequest } from "../security-audit";
 
 export function registerDocumentRoutes(app: Express): void {
   app.get("/api/documents/types", requiresAuth, async (_req, res) => {
-    res.json(DOCUMENT_TYPES);
+    try {
+      const defs = await storage.getActiveDocumentTypeDefinitions();
+      res.json(defs.map(d => d.key));
+    } catch (error) {
+      console.error("Error fetching document types:", error);
+      res.json(DOCUMENT_TYPES);
+    }
   });
 
   app.get("/api/documents/pending", requireStaff, async (_req, res) => {
@@ -88,7 +124,7 @@ export function registerDocumentRoutes(app: Express): void {
 
       const uploadDocSchema = z.object({
         traderId: zodUUID,
-        documentType: z.enum(DOCUMENT_TYPES),
+        documentType: z.string().min(1).max(100).regex(/^[a-z0-9_]+$/, "Document type must contain only lowercase letters, numbers, and underscores"),
         expiryDate: z.string().max(50).optional(),
       });
       const parseResult = uploadDocSchema.safeParse(req.body);
@@ -96,6 +132,11 @@ export function registerDocumentRoutes(app: Express): void {
         return res.status(400).json({ error: "Invalid upload data", details: parseResult.error.issues.map(i => ({ field: i.path.join('.'), message: i.message })) });
       }
       const { traderId, documentType, expiryDate } = parseResult.data;
+
+      const typeCheck = await validateDocumentTypeKey(documentType, traderId);
+      if (!typeCheck.ok) {
+        return res.status(400).json({ error: typeCheck.reason });
+      }
       
       if (isTraderRole(req) && traderId !== req.session.user!.entityId) {
         return denyAccess(res);
@@ -179,7 +220,12 @@ export function registerDocumentRoutes(app: Express): void {
       }
       
       if (isTraderRole(req) && validatedData.traderId !== req.session.user!.entityId) return denyAccess(res);
-      
+
+      const typeCheck = await validateDocumentTypeKey(validatedData.documentType, validatedData.traderId);
+      if (!typeCheck.ok) {
+        return res.status(400).json({ error: typeCheck.reason });
+      }
+
       const trader = await storage.getTraderById(validatedData.traderId);
       if (!trader) {
         return res.status(404).json({ error: "Trader not found" });
