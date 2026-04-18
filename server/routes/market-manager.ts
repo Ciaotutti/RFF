@@ -155,6 +155,24 @@ export function registerMarketManagerRoutes(app: Express): void {
       } catch (notifError) {
         console.error('Error creating diary notification:', notifError);
       }
+      if (entry.category === "incident") {
+        (async () => {
+          try {
+            const market = await storage.getMarketById(req.params.marketId);
+            const marketName = market?.name || "Market";
+            const entryTitle = entry.title || "Incident";
+            const title = `Incident at ${marketName}: ${entryTitle}`;
+            const excerpt = (entry.content || "").trim().replace(/\s+/g, " ").slice(0, 140);
+            const severityPart = entry.severity ? `[Severity: ${entry.severity}] ` : "";
+            const body = `${severityPart}${excerpt}`;
+            const url = `/market-manager/${req.params.marketId}/diary`;
+            const { sendPushToAllStaff } = await import("../services/pushNotifications");
+            await sendPushToAllStaff(title, body, url);
+          } catch (pushError) {
+            console.error("[push] Failed to send incident push notification:", pushError);
+          }
+        })();
+      }
       res.status(201).json(entry);
     } catch (error) {
       if (error instanceof UploadValidationError) {
