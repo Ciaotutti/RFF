@@ -507,12 +507,21 @@ export function registerTraderImportRoutes(app: Express): void {
       // string (e.g. "a@x.com, b@x.com" or "0712 345 / 0799 999").
       const emails = extractEmails(base.email);
       const phones = extractPhones(base.phone);
+      // Backstop the leading-0 restoration on the bulk-save path so values
+      // coming from the preview (or a client that bypassed it entirely) are
+      // corrected one more time before being written to the database. The
+      // helper is a no-op for anything that isn't a bare 10-digit UK number
+      // starting with 7/1/2.
+      const phonePrimary = restoreLeadingZeroForNumericPhone(phones.primary || base.phone);
+      const phoneExtras = Array.from(new Set(
+        [...(base.extraPhones || []), ...phones.extras].map(p => restoreLeadingZeroForNumericPhone(p))
+      ));
       return {
         ...base,
         email: emails.primary || base.email,
-        phone: phones.primary || base.phone,
+        phone: phonePrimary,
         extraEmails: Array.from(new Set([...(base.extraEmails || []), ...emails.extras])),
-        extraPhones: Array.from(new Set([...(base.extraPhones || []), ...phones.extras])),
+        extraPhones: phoneExtras,
       };
     });
 

@@ -28,12 +28,16 @@ function splitTokens(raw: string): string[] {
 }
 
 /**
- * UK phone numbers stored in Excel as numeric values lose their leading 0.
- * If the value is exactly 10 digits and starts with 7, 1, or 2 we restore
- * the leading 0. This is only safe to apply when we know the original cell
- * was numeric (rather than a text value that happens to be 10 digits) — see
- * the Excel reader in `server/routes/trader-import.ts` for where it is
- * invoked. Exported so the Excel reader can call it column-aware.
+ * UK phone numbers commonly arrive missing their leading 0 — Excel strips
+ * it when the cell is numeric, and spreadsheets exported from other systems
+ * sometimes deliver the same shape as text. If the value is exactly 10
+ * digits and starts with 7, 1, or 2 we restore the leading 0. The 10-digit
+ * + 7/1/2 guard keeps any other format (already-prefixed numbers, +44
+ * internationals, anything with spaces/punctuation, non-UK shapes) untouched.
+ *
+ * Exported so the Excel reader can call it column-aware on numeric cells
+ * before tokenisation; the same restoration is also applied inside
+ * `extractPhones` so text cells get the same treatment.
  */
 export function restoreLeadingZeroForNumericPhone(value: string): string {
   if (/^\d{10}$/.test(value) && /^[712]/.test(value)) {
@@ -99,7 +103,10 @@ export function extractPhones(raw: string | null | undefined): ExtractedPhones {
     const cleaned = t.replace(/^(?:tel|phone|mob|mobile|t)[.:]?/i, "").trim();
     const digits = cleaned.replace(/\D/g, "");
     if (digits.length >= 7 && /^[+0-9 ()\-]+$/.test(cleaned)) {
-      valid.push(cleaned);
+      // Restore leading 0 on UK 10-digit values regardless of whether the
+      // source cell was numeric or text. The helper itself enforces the
+      // strict 10-digit + 7/1/2 guard so anything else is left as-is.
+      valid.push(restoreLeadingZeroForNumericPhone(cleaned));
     }
   }
 
