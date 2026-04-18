@@ -227,6 +227,49 @@ export function InviteTradersDialog({
           </div>
         )}
 
+        {availableTraders.length > 0 && (() => {
+          const visibleIds = availableTraders.map(t => t.id);
+          const visibleSelectedCount = visibleIds.filter(id => selectedTraders.includes(id)).length;
+          const allVisibleSelected = visibleSelectedCount === visibleIds.length;
+          const someVisibleSelected = visibleSelectedCount > 0 && !allVisibleSelected;
+          const checkedValue: boolean | "indeterminate" = allVisibleSelected
+            ? true
+            : someVisibleSelected
+              ? "indeterminate"
+              : false;
+          const setVisibleSelection = (shouldSelect: boolean) => {
+            if (shouldSelect) {
+              setSelectedTraders(prev => Array.from(new Set([...prev, ...visibleIds])));
+            } else {
+              const visibleSet = new Set(visibleIds);
+              setSelectedTraders(prev => prev.filter(id => !visibleSet.has(id)));
+              setStallNumbers(prev => {
+                const next = { ...prev };
+                visibleIds.forEach(id => { delete next[id]; });
+                return next;
+              });
+            }
+          };
+          return (
+            <div
+              className="flex items-center gap-3 px-3 py-2 border-b"
+              data-testid="row-select-all-traders"
+            >
+              <Checkbox
+                checked={checkedValue}
+                onCheckedChange={(next) => setVisibleSelection(next === true)}
+                data-testid="checkbox-select-all-traders"
+              />
+              <Label
+                className="text-sm font-medium cursor-pointer"
+                onClick={() => setVisibleSelection(!allVisibleSelected)}
+              >
+                Select all ({visibleSelectedCount} of {visibleIds.length} selected)
+              </Label>
+            </div>
+          );
+        })()}
+
         <div className="max-h-[300px] overflow-y-auto space-y-2 py-2">
           {availableTraders.length === 0 ? (
             <p className="text-center text-muted-foreground py-4">
