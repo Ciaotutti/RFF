@@ -1297,9 +1297,14 @@ export default function OrganiserEvents() {
           </Card>
         ) : (
           <div className="space-y-3">
-            {monthSections.map((section) => {
+            {(() => {
+              const firstCurrentIdx = monthSections.findIndex(s => s.monthKey >= currentMonthKey);
+              const firstPastIdx = monthSections.findIndex(s => s.monthKey < currentMonthKey);
+              return monthSections.map((section, idx) => {
               const isPastMonth = section.monthKey < currentMonthKey;
               const isCurrentMonth = section.monthKey === currentMonthKey;
+              const showCurrentHeading = idx === firstCurrentIdx;
+              const showPastHeading = idx === firstPastIdx;
               const badgeClass = isCurrentMonth
                 ? 'bg-emerald-100 text-emerald-700 border-emerald-300'
                 : isPastMonth
@@ -1308,7 +1313,24 @@ export default function OrganiserEvents() {
               const SectionIcon = isCurrentMonth ? Radio : isPastMonth ? History : CalendarIcon;
 
               return (
-                <div key={section.monthKey}>
+                <React.Fragment key={section.monthKey}>
+                  {showCurrentHeading && (
+                    <h3
+                      className="text-xs font-semibold uppercase tracking-wider text-muted-foreground pt-2 pb-1"
+                      data-testid="heading-current-upcoming"
+                    >
+                      Current &amp; Upcoming
+                    </h3>
+                  )}
+                  {showPastHeading && (
+                    <h3
+                      className={`text-xs font-semibold uppercase tracking-wider text-muted-foreground pb-1 ${firstCurrentIdx !== -1 ? 'pt-4' : 'pt-2'}`}
+                      data-testid="heading-past"
+                    >
+                      Past
+                    </h3>
+                  )}
+                  <div>
                   <button
                     type="button"
                     className="w-full flex items-center justify-center gap-2 py-3 px-5 rounded-full border border-border/50 bg-card/60 backdrop-blur-sm hover:bg-card/90 hover:shadow-sm transition-all text-sm font-medium text-foreground/80 hover:text-foreground"
@@ -1373,9 +1395,11 @@ export default function OrganiserEvents() {
                       })}
                     </div>
                   )}
-                </div>
+                  </div>
+                </React.Fragment>
               );
-            })}
+            });
+            })()}
 
             <Button 
               variant="outline" 
