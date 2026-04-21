@@ -2,10 +2,22 @@ import { safeUrl } from "@/lib/safeUrl";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CheckCircle2, XCircle, AlertTriangle, ExternalLink, Download, Clock, Upload } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { CheckCircle2, XCircle, AlertTriangle, ExternalLink, Download, Clock, Upload, Plus } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useToast } from "@/hooks/use-toast";
+import { throwIfFetchFailed } from "@/lib/queryClient";
 import { useTraderDetail } from "./TraderDetailContext";
-import type { ComplianceDocument, DocumentTypeDefinition } from "@shared/schema";
+import type { ComplianceDocument, DocumentTypeDefinition, TraderCustomDocumentCategory } from "@shared/schema";
 
 function getHeadingStatus(docs: ComplianceDocument[]): 'approved' | 'pending' | 'rejected' | 'missing' {
   if (docs.length === 0) return 'missing';
@@ -29,9 +41,16 @@ function getDocExpiryStyle(expiryDate: string | null | undefined) {
 
 export default function DocumentsSection() {
   const {
+    traderId,
     complianceDocuments, stats, getDocumentsByType,
     openReviewDialog, openUploadDialog, reviewingDocId,
   } = useTraderDetail();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const [addCategoryDialogOpen, setAddCategoryDialogOpen] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [newCategoryDescription, setNewCategoryDescription] = useState("");
 
   const { data: documentTypeDefs = [] } = useQuery<DocumentTypeDefinition[]>({
     queryKey: ['/api/document-types'],
@@ -42,15 +61,46 @@ export default function DocumentsSection() {
     },
   });
 
+  const { data: customCategories = [] } = useQuery<TraderCustomDocumentCategory[]>({
+    queryKey: ['/api/document-types/custom', traderId],
+    queryFn: async () => {
+      const res = await fetch(`/api/document-types/custom/${traderId}`);
+      if (!res.ok) throw new Error('Failed to fetch custom categories');
+      return res.json();
+    },
+    enabled: !!traderId,
+  });
+
+  const createCustomCategoryMutation = useMutation({
+    mutationFn: async (data: { key: string; label: string; description: string }) => {
+      const res = await fetch('/api/document-types/custom', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...data, traderId }),
+      });
+      await throwIfFetchFailed(res, 'Failed to add document type');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/document-types/custom', traderId] });
+    },
+  });
+
   const activeKeys = documentTypeDefs.filter(d => d.active).sort((a, b) => a.sortOrder - b.sortOrder).map(d => d.key);
   const archivedKeySet = new Set(documentTypeDefs.filter(d => !d.active).map(d => d.key));
   const labelMap = new Map(documentTypeDefs.map(d => [d.key, d.label]));
   const catalogueKeySet = new Set(documentTypeDefs.map(d => d.key));
 
-  const customDocumentTypes = complianceDocuments
-    .filter(d => !catalogueKeySet.has(d.documentType))
+  const customLabelMap = new Map(customCategories.map(c => [c.key, c.label]));
+  const registeredCustomKeys = customCategories.map(c => c.key);
+
+  const derivedCustomKeys = complianceDocuments
+    .filter(d => !catalogueKeySet.has(d.documentType) && !customLabelMap.has(d.documentType))
     .map(d => d.documentType)
     .filter((v, i, a) => a.indexOf(v) === i);
+
+  const customDocumentTypes = [...registeredCustomKeys, ...derivedCustomKeys];
+  const customKeySet = new Set(customDocumentTypes);
 
   const archivedTypesWithHistory = Array.from(new Set(
     complianceDocuments.map(d => d.documentType).filter(t => archivedKeySet.has(t))
@@ -63,6 +113,40 @@ export default function DocumentsSection() {
     if (status === 'rejected') return <XCircle className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />;
     if (status === 'pending') return <Clock className="h-5 w-5 text-blue-600 shrink-0 mt-0.5" />;
     return <AlertTriangle className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />;
+  };
+
+  const handleAddCategory = async () => {
+    if (!newCategoryName.trim()) {
+      toast({ title: "Missing name", description: "Please enter a name for the document type.", variant: "destructive" });
+      return;
+    }
+    const typeKey = newCategoryName.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
+    if (!typeKey) {
+      toast({ title: "Invalid name", description: "Please use letters or numbers in the name.", variant: "destructive" });
+      return;
+    }
+    if (catalogueKeySet.has(typeKey) || customKeySet.has(typeKey)) {
+      toast({ title: "Type exists", description: "A document type with this name already exists for this trader.", variant: "destructive" });
+      return;
+    }
+    try {
+      await createCustomCategoryMutation.mutateAsync({
+        key: typeKey,
+        label: newCategoryName.trim(),
+        description: newCategoryDescription.trim(),
+      });
+      toast({ title: "Document type added", description: `"${newCategoryName}" is now required for this trader.` });
+      setNewCategoryName("");
+      setNewCategoryDescription("");
+      setAddCategoryDialogOpen(false);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Please try again.";
+      toast({
+        title: "Failed to add document type",
+        description: message,
+        variant: "destructive",
+      });
+    }
   };
 
   return (
@@ -100,14 +184,28 @@ export default function DocumentsSection() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Required Documents</CardTitle>
-          <CardDescription>Review and approve or reject uploaded documents</CardDescription>
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <CardTitle>Required Documents</CardTitle>
+              <CardDescription>Review and approve or reject uploaded documents</CardDescription>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setAddCategoryDialogOpen(true)}
+              data-testid="button-add-trader-document-type"
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Add document type
+            </Button>
+          </div>
         </CardHeader>
         <CardContent className="space-y-3">
           {[...allDocumentTypes.map(t => ({ docType: t, readOnly: false })), ...archivedTypesWithHistory.map(t => ({ docType: t, readOnly: true }))].map(({ docType, readOnly }) => {
             const docs = getDocumentsByType(docType);
             const status = getHeadingStatus(docs);
-            const docLabel = labelMap.get(docType) || docType.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+            const docLabel = labelMap.get(docType) || customLabelMap.get(docType) || docType.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+            const isCustom = customKeySet.has(docType);
 
             return (
               <div key={docType} className={`border rounded-lg p-3 ${readOnly ? 'opacity-70 bg-muted/20' : ''}`} data-testid={`section-doc-${docType}`}>
@@ -115,7 +213,14 @@ export default function DocumentsSection() {
                   <div className="flex items-start gap-2 min-w-0 flex-1">
                     {headingIcon(status)}
                     <div className="min-w-0">
-                      <p className="text-sm font-medium">{docLabel}</p>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="text-sm font-medium">{docLabel}</p>
+                        {isCustom && !readOnly && (
+                          <Badge variant="outline" className="text-[10px] py-0 px-1.5 h-4" data-testid={`badge-trader-specific-${docType}`}>
+                            Trader-specific
+                          </Badge>
+                        )}
+                      </div>
                       {docs.length === 0 && (
                         <p className="text-xs text-amber-600 mt-1">Not uploaded</p>
                       )}
@@ -225,6 +330,51 @@ export default function DocumentsSection() {
           })}
         </CardContent>
       </Card>
+
+      <Dialog open={addCategoryDialogOpen} onOpenChange={setAddCategoryDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add document type for this trader</DialogTitle>
+            <DialogDescription>
+              Create an extra document type that only applies to this trader. It will appear on their Documents page too.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 mt-4">
+            <div>
+              <Label htmlFor="organiser-categoryName">Name</Label>
+              <Input
+                id="organiser-categoryName"
+                placeholder="e.g., Health & Safety Training"
+                value={newCategoryName}
+                onChange={(e) => setNewCategoryName(e.target.value)}
+                data-testid="input-trader-category-name"
+              />
+            </div>
+            <div>
+              <Label htmlFor="organiser-categoryDescription">Description (optional)</Label>
+              <Input
+                id="organiser-categoryDescription"
+                placeholder="Brief description of this document type"
+                value={newCategoryDescription}
+                onChange={(e) => setNewCategoryDescription(e.target.value)}
+                data-testid="input-trader-category-description"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setAddCategoryDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={handleAddCategory}
+                disabled={!newCategoryName.trim() || createCustomCategoryMutation.isPending}
+                data-testid="button-submit-trader-category"
+              >
+                Add document type
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
