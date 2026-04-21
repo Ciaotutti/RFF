@@ -1,6 +1,5 @@
 import {
-  marketPlannerWeeks, marketPlannerDays, marketPlannerSettings, marketPlannerNotes,
-  type MarketPlannerWeek, type InsertMarketPlannerWeek,
+  marketPlannerDays, marketPlannerSettings, marketPlannerNotes,
   type MarketPlannerDay, type InsertMarketPlannerDay,
   type MarketPlannerSettings, type PlannerCustomColumn,
   type MarketPlannerNote, type InsertMarketPlannerNote,
@@ -9,41 +8,6 @@ import { getDb } from "../db";
 import { eq, and, desc } from "drizzle-orm";
 
 function db() { return getDb(); }
-
-export async function getPlannerWeeks(categoryId: string, year: number): Promise<MarketPlannerWeek[]> {
-  return db()
-    .select()
-    .from(marketPlannerWeeks)
-    .where(and(eq(marketPlannerWeeks.categoryId, categoryId), eq(marketPlannerWeeks.year, year)))
-    .orderBy(marketPlannerWeeks.weekStart);
-}
-
-export async function upsertPlannerWeek(data: InsertMarketPlannerWeek): Promise<MarketPlannerWeek> {
-  const [result] = await db()
-    .insert(marketPlannerWeeks)
-    .values(data)
-    .onConflictDoUpdate({
-      target: [marketPlannerWeeks.categoryId, marketPlannerWeeks.weekStart],
-      set: {
-        externalEvents: data.externalEvents,
-        marketEvents: data.marketEvents,
-        notes1: data.notes1,
-        notes2: data.notes2,
-        notTrading: data.notTrading,
-        customColumnData: data.customColumnData,
-      },
-    })
-    .returning();
-  return result;
-}
-
-export async function bulkUpsertPlannerWeeks(weeks: InsertMarketPlannerWeek[]): Promise<MarketPlannerWeek[]> {
-  const results: MarketPlannerWeek[] = [];
-  for (const week of weeks) {
-    results.push(await upsertPlannerWeek(week));
-  }
-  return results;
-}
 
 export async function getPlannerDays(categoryId: string, year: number): Promise<MarketPlannerDay[]> {
   return db()

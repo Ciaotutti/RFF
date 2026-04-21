@@ -2002,41 +2002,6 @@ export type InsertSecurityAuditLog = z.infer<typeof insertSecurityAuditLogSchema
 export type SecurityAuditLog = typeof securityAuditLogs.$inferSelect;
 
 // Market Planner tables
-export const marketPlannerWeeks = pgTable("market_planner_weeks", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  categoryId: varchar("category_id").notNull().references(() => marketCategories.id, { onDelete: "cascade" }),
-  year: integer("year").notNull(),
-  weekStart: text("week_start").notNull(),
-  weekEnd: text("week_end").notNull(),
-  externalEvents: text("external_events").default(""),
-  marketEvents: text("market_events").default(""),
-  notes1: text("notes1").default(""),
-  notes2: text("notes2").default(""),
-  notTrading: text("not_trading").default(""),
-  customColumnData: jsonb("custom_column_data").$type<Record<string, string>>().default(sql`'{}'::jsonb`),
-}, (table) => [
-  index("market_planner_weeks_category_year_idx").on(table.categoryId, table.year),
-  uniqueIndex("market_planner_weeks_category_week_idx").on(table.categoryId, table.weekStart),
-]);
-
-export const insertMarketPlannerWeekSchema = createInsertSchema(marketPlannerWeeks, {
-  categoryId: z.string().min(1),
-  year: z.number().int().min(2020).max(2050),
-  weekStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  weekEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  externalEvents: z.string().max(2000).optional(),
-  marketEvents: z.string().max(2000).optional(),
-  notes1: z.string().max(2000).optional(),
-  notes2: z.string().max(2000).optional(),
-  notTrading: z.string().max(2000).optional(),
-  customColumnData: z.record(z.string(), z.string().max(2000)).optional(),
-}).omit({
-  id: true,
-});
-
-export type InsertMarketPlannerWeek = z.infer<typeof insertMarketPlannerWeekSchema>;
-export type MarketPlannerWeek = typeof marketPlannerWeeks.$inferSelect;
-
 export const marketPlannerDays = pgTable("market_planner_days", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   categoryId: varchar("category_id").notNull().references(() => marketCategories.id, { onDelete: "cascade" }),
