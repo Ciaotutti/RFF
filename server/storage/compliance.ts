@@ -202,12 +202,14 @@ export async function getDocumentStats(): Promise<{ pending: number; expired: nu
   return stats;
 }
 
-export async function reviewDocument(id: string, status: string, reviewNotes?: string): Promise<ComplianceDocument | undefined> {
+export async function reviewDocument(id: string, status: string, reviewNotes?: string, reviewer?: { id: string; name: string }): Promise<ComplianceDocument | undefined> {
   const [updated] = await db().update(complianceDocuments)
     .set({
       status,
       reviewNotes: reviewNotes || null,
-      reviewedAt: new Date()
+      reviewedAt: new Date(),
+      reviewedByUserId: reviewer?.id ?? null,
+      reviewedByName: reviewer?.name ?? null,
     })
     .where(eq(complianceDocuments.id, id))
     .returning();

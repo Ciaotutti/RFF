@@ -247,7 +247,11 @@ export const complianceDocuments = pgTable("compliance_documents", {
   status: text("status").notNull().default("pending"), // 'pending' | 'approved' | 'rejected'
   reviewNotes: text("review_notes"), // Feedback from organiser when approving/rejecting
   uploadedAt: timestamp("uploaded_at").notNull().defaultNow(),
+  uploadedByUserId: text("uploaded_by_user_id"), // staff member id or trader id of uploader
+  uploadedByName: text("uploaded_by_name"), // display name of uploader at time of upload
   reviewedAt: timestamp("reviewed_at"),
+  reviewedByUserId: text("reviewed_by_user_id"), // staff member id who approved/rejected
+  reviewedByName: text("reviewed_by_name"), // display name of reviewer at time of review
   
   // AI-extracted fields
   aiExtractionStatus: text("ai_extraction_status").default("pending"), // 'pending' | 'processing' | 'completed' | 'failed'
@@ -300,6 +304,10 @@ export const insertComplianceDocumentSchema = createInsertSchema(complianceDocum
   engineerName: z.string().max(200).optional(),
   issueDate: z.string().max(50).optional(),
   extractedBusinessName: z.string().max(200).optional(),
+  uploadedByUserId: z.string().max(100).optional(),
+  uploadedByName: z.string().max(200).optional(),
+  reviewedByUserId: z.string().max(100).optional(),
+  reviewedByName: z.string().max(200).optional(),
 }).omit({
   id: true,
   uploadedAt: true,
@@ -308,6 +316,10 @@ export const insertComplianceDocumentSchema = createInsertSchema(complianceDocum
   expiryDate: true,
   status: true,
   reviewNotes: true,
+  uploadedByUserId: true,
+  uploadedByName: true,
+  reviewedByUserId: true,
+  reviewedByName: true,
 });
 
 export type InsertComplianceDocument = z.infer<typeof insertComplianceDocumentSchema>;

@@ -313,6 +313,19 @@ export default function DocumentsSection() {
                                 <span className="text-xs text-muted-foreground truncate max-w-[150px]">{doc.fileName}</span>
                               )}
                             </div>
+                            {(doc.uploadedByName || doc.reviewedByName) && (
+                              <p className="text-xs text-muted-foreground mt-1" data-testid={`text-doc-attribution-${doc.id}`}>
+                                {doc.uploadedByName && (
+                                  <span data-testid={`text-doc-uploader-${doc.id}`}>Uploaded by {doc.uploadedByName}</span>
+                                )}
+                                {doc.uploadedByName && doc.reviewedByName && <span> · </span>}
+                                {doc.reviewedByName && (
+                                  <span data-testid={`text-doc-reviewer-${doc.id}`}>
+                                    {doc.status === 'approved' ? 'Approved' : doc.status === 'rejected' ? 'Rejected' : 'Reviewed'} by {doc.reviewedByName}
+                                  </span>
+                                )}
+                              </p>
+                            )}
                             {doc.reviewNotes && (
                               <p className="text-xs text-muted-foreground mt-1 italic">Note: {doc.reviewNotes}</p>
                             )}

@@ -148,9 +148,12 @@ export function registerDocumentRoutes(app: Express): void {
       }
 
       const userRole = req.session.user?.role;
-      const isOrganiserUpload = userRole === 'organiser';
-      const isExpired = expiryDate ? new Date(expiryDate) <= new Date() : false;
-      const docStatus = isOrganiserUpload && !isExpired ? 'approved' : 'pending';
+      const isStaffUpload = userRole === 'organiser' || userRole === 'market_manager';
+      const fallbackStaffLabel = userRole === 'organiser' ? 'Organiser' : 'Market Manager';
+      const uploaderName = isStaffUpload
+        ? (req.session.user?.name || fallbackStaffLabel)
+        : trader.businessName;
+      const uploaderUserId = req.session.user?.entityId;
 
       const fileUrl = await uploadFromDisk(req.file.path!, req.file.originalname, req.file.mimetype);
       const fileName = req.file.originalname;
@@ -161,43 +164,35 @@ export function registerDocumentRoutes(app: Express): void {
         fileName,
         fileUrl,
         expiryDate: expiryDate || undefined,
-        status: docStatus
+        status: 'pending',
+        uploadedByUserId: uploaderUserId,
+        uploadedByName: uploaderName,
       });
 
-      if (isOrganiserUpload) {
-        const docLabel = documentType.replace(/_/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase());
-        await logActivity({
-          actionType: 'document_uploaded',
-          description: `Organiser uploaded and approved ${docLabel} for ${trader.businessName}`,
-          actorType: 'staff',
-          actorName: req.session.user?.name || 'Organiser',
-          targetType: 'document',
-          targetId: document.id,
-          targetName: docLabel,
-        });
-      } else {
-        const uploaderLabel = userRole === 'market_manager' ? (req.session.user?.name || 'Market Manager') : trader.businessName;
-        const actorType = userRole === 'market_manager' ? 'staff' : 'trader';
-        await storage.createOrganiserNotification({
-          type: 'document',
-          title: 'New Document Uploaded',
-          content: `${uploaderLabel} has uploaded a new ${documentType.replace(/_/g, ' ')} document for ${trader.businessName} for review.`,
-          traderId,
-          traderName: trader.businessName,
-          relatedId: document.id
-        });
+      const docLabel = documentType.replace(/_/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase());
+      const actorType = isStaffUpload ? 'staff' : 'trader';
+      const notificationContent = isStaffUpload
+        ? `${uploaderName} uploaded a new ${documentType.replace(/_/g, ' ')} for ${trader.businessName} — awaiting review.`
+        : `${uploaderName} has uploaded a new ${documentType.replace(/_/g, ' ')} document for ${trader.businessName} for review.`;
 
-        const docLabel = documentType.replace(/_/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase());
-        await logActivity({
-          actionType: 'document_uploaded',
-          description: `${uploaderLabel} uploaded ${docLabel} document for ${trader.businessName}`,
-          actorType,
-          actorName: uploaderLabel,
-          targetType: 'document',
-          targetId: document.id,
-          targetName: docLabel,
-        });
-      }
+      await storage.createOrganiserNotification({
+        type: 'document',
+        title: 'New Document Uploaded',
+        content: notificationContent,
+        traderId,
+        traderName: trader.businessName,
+        relatedId: document.id
+      });
+
+      await logActivity({
+        actionType: 'document_uploaded',
+        description: `${uploaderName} uploaded ${docLabel} document for ${trader.businessName}`,
+        actorType,
+        actorName: uploaderName,
+        targetType: 'document',
+        targetId: document.id,
+        targetName: docLabel,
+      });
 
       io.to(`trader_${traderId}`).to('staff').emit('document:created', { traderId, documentId: document.id, alsoInvalidate: ['notifications:organiser'] });
 
@@ -231,12 +226,28 @@ export function registerDocumentRoutes(app: Express): void {
         return res.status(404).json({ error: "Trader not found" });
       }
       
-      const document = await storage.createDocument(validatedData);
+      const userRole = req.session.user?.role;
+      const isStaffUpload = userRole === 'organiser' || userRole === 'market_manager';
+      const fallbackStaffLabel = userRole === 'organiser' ? 'Organiser' : 'Market Manager';
+      const uploaderName = isStaffUpload
+        ? (req.session.user?.name || fallbackStaffLabel)
+        : trader.businessName;
+      const uploaderUserId = req.session.user?.entityId;
+
+      const document = await storage.createDocument({
+        ...validatedData,
+        status: 'pending',
+        uploadedByUserId: uploaderUserId,
+        uploadedByName: uploaderName,
+      });
       
+      const notificationContent = isStaffUpload
+        ? `${uploaderName} uploaded a new ${validatedData.documentType.replace(/_/g, ' ')} for ${trader.businessName} — awaiting review.`
+        : `${trader.businessName} has uploaded a new ${validatedData.documentType.replace(/_/g, ' ')} document for review.`;
       await storage.createOrganiserNotification({
         type: 'document',
         title: 'New Document Uploaded',
-        content: `${trader.businessName} has uploaded a new ${validatedData.documentType.replace(/_/g, ' ')} document for review.`,
+        content: notificationContent,
         traderId: validatedData.traderId,
         traderName: trader.businessName,
         relatedId: document.id
@@ -256,9 +267,16 @@ export function registerDocumentRoutes(app: Express): void {
         if (!existing || existing.traderId !== req.session.user!.entityId) return denyAccess(res);
       }
       const validatedData = sanitizeObject(insertComplianceDocumentSchema.partial().parse(req.body));
+      // Audit fields must never be set via PATCH — they are only written by the
+      // upload and review routes. Strip for all callers (trader and staff).
+      delete (validatedData as any).uploadedByUserId;
+      delete (validatedData as any).uploadedByName;
+      delete (validatedData as any).reviewedByUserId;
+      delete (validatedData as any).reviewedByName;
       if (isTraderRole(req)) {
         delete (validatedData as any).traderId;
         delete (validatedData as any).status;
+        delete (validatedData as any).reviewNotes;
       }
       const document = await storage.updateDocument(req.params.id, validatedData);
       if (!document) {
@@ -317,7 +335,10 @@ export function registerDocumentRoutes(app: Express): void {
         return res.status(400).json({ error: "Cannot approve an expired document. The trader must upload a new, valid document before it can be approved." });
       }
       
-      const document = await storage.reviewDocument(req.params.id, status, reviewNotes);
+      const reviewerId = req.session.user?.entityId;
+      const reviewerName = req.session.user?.name || (req.session.user?.role === 'organiser' ? 'Organiser' : 'Market Manager');
+      const reviewer = reviewerId ? { id: reviewerId, name: reviewerName } : undefined;
+      const document = await storage.reviewDocument(req.params.id, status, reviewNotes, reviewer);
       if (!document) {
         return res.status(404).json({ error: "Document not found" });
       }

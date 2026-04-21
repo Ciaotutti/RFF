@@ -634,7 +634,7 @@ export default function OrganiserTraderDetail() {
         setComplianceDocuments(prev => [...prev, uploadedDoc]);
         toast({
           title: "Document Uploaded",
-          description: `${DOCUMENT_TYPE_LABELS[uploadDocType] || uploadDocType.replace(/_/g, ' ')} has been uploaded and approved.`,
+          description: `${DOCUMENT_TYPE_LABELS[uploadDocType] || uploadDocType.replace(/_/g, ' ')} uploaded — awaiting organiser review.`,
         });
         setUploadDialogOpen(false);
       } else {

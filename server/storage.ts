@@ -201,7 +201,7 @@ export interface IStorage {
   getAllPendingDocuments(): Promise<(ComplianceDocument & { trader: Trader })[]>;
   getAllExpiredDocuments(): Promise<(ComplianceDocument & { trader: Trader })[]>;
   getDocumentStats(): Promise<{ pending: number; expired: number; approved: number }>;
-  reviewDocument(id: string, status: string, reviewNotes?: string): Promise<ComplianceDocument | undefined>;
+  reviewDocument(id: string, status: string, reviewNotes?: string, reviewer?: { id: string; name: string }): Promise<ComplianceDocument | undefined>;
   getAllComplianceDocuments(limit?: number, offset?: number): Promise<ComplianceDocument[]>;
   getExpiringDocuments(withinDays: number): Promise<ComplianceDocument[]>;
   getComplianceMap(): Promise<Record<string, { hasExpired: boolean; expiredCount: number; approvedCount: number; totalCount: number }>>;

@@ -25,6 +25,7 @@ import { backfillCheckInDates } from "./migrations/backfillCheckInDates";
 import { backfillChecklistDates } from "./migrations/backfillChecklistDates";
 import { cleanDuplicateCheckIns } from "./migrations/cleanDuplicateCheckIns";
 import { ensurePlannerTables } from "./migrations/add-planner-tables";
+import { ensureDocumentReviewFields } from "./migrations/add-document-review-fields";
 import { db as defaultDb } from "./db";
 
 registerRlsProvider(getRlsDb);
@@ -518,6 +519,14 @@ import { startDailySummaryAutoSubmitScheduler, stopDailySummaryAutoSubmitSchedul
         log("[migration] Planner tables ensured");
       } catch (err) {
         console.error("[migration] Planner tables migration failed:", err);
+      }
+
+      try {
+        const { pool: docReviewPool } = await import("./db");
+        await ensureDocumentReviewFields(docReviewPool);
+        log("[migration] Document review fields ensured");
+      } catch (err) {
+        console.error("[migration] Document review fields migration failed:", err);
       }
 
       try {
