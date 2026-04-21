@@ -1128,12 +1128,10 @@ export const organiserNotifications = pgTable("organiser_notifications", {
   traderId: varchar("trader_id").references(() => traders.id, { onDelete: "cascade" }),
   traderName: text("trader_name"),
   relatedId: varchar("related_id"), // ID of related entity (application, document, etc.)
-  isRead: boolean("is_read").notNull().default(false),
-  readAt: timestamp("read_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (table) => [
-  index("organiser_notifications_is_read_idx").on(table.isRead),
   index("organiser_notifications_trader_id_idx").on(table.traderId),
+  index("organiser_notifications_created_at_idx").on(table.createdAt),
 ]);
 
 export const insertOrganiserNotificationSchema = createInsertSchema(organiserNotifications, {
@@ -1148,11 +1146,42 @@ export const insertOrganiserNotificationSchema = createInsertSchema(organiserNot
 
 export type InsertOrganiserNotification = z.infer<typeof insertOrganiserNotificationSchema>;
 export type OrganiserNotification = typeof organiserNotifications.$inferSelect;
+export type OrganiserNotificationWithRead = OrganiserNotification & {
+  isRead: boolean;
+  readAt: Date | null;
+};
 
-export const organiserNotificationsRelations = relations(organiserNotifications, ({ one }) => ({
+export const organiserNotificationRecipients = pgTable("organiser_notification_recipients", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  notificationId: varchar("notification_id").notNull().references(() => organiserNotifications.id, { onDelete: "cascade" }),
+  staffMemberId: varchar("staff_member_id").notNull().references(() => staffMembers.id, { onDelete: "cascade" }),
+  isRead: boolean("is_read").notNull().default(false),
+  readAt: timestamp("read_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("organiser_notif_recipients_notif_staff_uidx").on(table.notificationId, table.staffMemberId),
+  index("organiser_notif_recipients_staff_unread_idx").on(table.staffMemberId, table.isRead),
+]);
+
+export type OrganiserNotificationRecipient = typeof organiserNotificationRecipients.$inferSelect;
+export type InsertOrganiserNotificationRecipient = typeof organiserNotificationRecipients.$inferInsert;
+
+export const organiserNotificationsRelations = relations(organiserNotifications, ({ one, many }) => ({
   trader: one(traders, {
     fields: [organiserNotifications.traderId],
     references: [traders.id],
+  }),
+  recipients: many(organiserNotificationRecipients),
+}));
+
+export const organiserNotificationRecipientsRelations = relations(organiserNotificationRecipients, ({ one }) => ({
+  notification: one(organiserNotifications, {
+    fields: [organiserNotificationRecipients.notificationId],
+    references: [organiserNotifications.id],
+  }),
+  staffMember: one(staffMembers, {
+    fields: [organiserNotificationRecipients.staffMemberId],
+    references: [staffMembers.id],
   }),
 }));
 

@@ -1,55 +1,148 @@
 import {
-  organiserNotifications, traderNotifications, pushSubscriptions,
+  organiserNotifications, organiserNotificationRecipients, staffMembers,
+  traderNotifications, pushSubscriptions,
   type OrganiserNotification, type InsertOrganiserNotification,
+  type OrganiserNotificationWithRead,
   type TraderNotification, type InsertTraderNotification,
   type PushSubscription, type InsertPushSubscription,
 } from "@shared/schema";
 import { getDb } from "../db";
-import { eq, and, sql, desc } from "drizzle-orm";
+import { eq, and, or, sql, desc } from "drizzle-orm";
 import { cache, CACHE_KEYS, CACHE_TTL } from "../cache";
 
 function db() { return getDb(); }
 
-export async function getAllOrganiserNotifications(limit?: number, offset?: number): Promise<OrganiserNotification[]> {
-  const base = db().select().from(organiserNotifications).orderBy(desc(organiserNotifications.createdAt));
+const COUNT_KEY_PREFIX = `${CACHE_KEYS.ORGANISER_NOTIFICATION_COUNT}:`;
+const MSG_COUNT_KEY_PREFIX = `${CACHE_KEYS.ORGANISER_UNREAD_MESSAGE_COUNT}:`;
+
+const NOTIFICATION_LIST_COLUMNS = {
+  id: organiserNotifications.id,
+  type: organiserNotifications.type,
+  title: organiserNotifications.title,
+  content: organiserNotifications.content,
+  traderId: organiserNotifications.traderId,
+  traderName: organiserNotifications.traderName,
+  relatedId: organiserNotifications.relatedId,
+  createdAt: organiserNotifications.createdAt,
+  isRead: organiserNotificationRecipients.isRead,
+  readAt: organiserNotificationRecipients.readAt,
+} as const;
+
+function invalidateCountCaches() {
+  cache.invalidatePrefix(COUNT_KEY_PREFIX);
+  cache.invalidatePrefix(MSG_COUNT_KEY_PREFIX);
+}
+
+function activeStaffWhere() {
+  return and(
+    or(
+      eq(staffMembers.role, 'organiser'),
+      eq(staffMembers.role, 'market_manager'),
+    ),
+    eq(staffMembers.inviteStatus, 'accepted'),
+  );
+}
+
+function listQueryFor(staffMemberId: string) {
+  return db()
+    .select(NOTIFICATION_LIST_COLUMNS)
+    .from(organiserNotifications)
+    .innerJoin(
+      organiserNotificationRecipients,
+      and(
+        eq(organiserNotificationRecipients.notificationId, organiserNotifications.id),
+        eq(organiserNotificationRecipients.staffMemberId, staffMemberId),
+      ),
+    )
+    .orderBy(desc(organiserNotifications.createdAt));
+}
+
+export async function getAllOrganiserNotifications(
+  staffMemberId: string,
+  limit?: number,
+  offset?: number,
+): Promise<OrganiserNotificationWithRead[]> {
+  const base = listQueryFor(staffMemberId);
   if (limit !== undefined && offset !== undefined) return await base.limit(limit).offset(offset);
   if (limit !== undefined) return await base.limit(limit);
   if (offset !== undefined) return await base.offset(offset);
   return await base;
 }
 
-export async function getUnreadOrganiserNotifications(): Promise<OrganiserNotification[]> {
-  return await db().select().from(organiserNotifications)
-    .where(eq(organiserNotifications.isRead, false))
+export async function getUnreadOrganiserNotifications(
+  staffMemberId: string,
+): Promise<OrganiserNotificationWithRead[]> {
+  return await db()
+    .select(NOTIFICATION_LIST_COLUMNS)
+    .from(organiserNotifications)
+    .innerJoin(
+      organiserNotificationRecipients,
+      and(
+        eq(organiserNotificationRecipients.notificationId, organiserNotifications.id),
+        eq(organiserNotificationRecipients.staffMemberId, staffMemberId),
+      ),
+    )
+    .where(eq(organiserNotificationRecipients.isRead, false))
     .orderBy(desc(organiserNotifications.createdAt));
 }
 
-export async function getOrganiserNotificationCount(): Promise<number> {
-  const cached = cache.get<number>(CACHE_KEYS.ORGANISER_NOTIFICATION_COUNT);
+export async function getOrganiserNotificationCount(staffMemberId: string): Promise<number> {
+  const cacheKey = `${COUNT_KEY_PREFIX}${staffMemberId}`;
+  const cached = cache.get<number>(cacheKey);
   if (cached !== undefined) return cached;
-  const result = await db().select({ count: sql<number>`count(*)` })
-    .from(organiserNotifications)
-    .where(eq(organiserNotifications.isRead, false));
+  const result = await db()
+    .select({ count: sql<number>`count(*)` })
+    .from(organiserNotificationRecipients)
+    .where(and(
+      eq(organiserNotificationRecipients.staffMemberId, staffMemberId),
+      eq(organiserNotificationRecipients.isRead, false),
+    ));
   const count = Number(result[0]?.count || 0);
-  cache.set(CACHE_KEYS.ORGANISER_NOTIFICATION_COUNT, count, CACHE_TTL.ORGANISER_NOTIFICATION_COUNT);
+  cache.set(cacheKey, count, CACHE_TTL.ORGANISER_NOTIFICATION_COUNT);
   return count;
 }
 
-export async function getOrganiserUnreadMessageCount(): Promise<number> {
-  const cached = cache.get<number>(CACHE_KEYS.ORGANISER_UNREAD_MESSAGE_COUNT);
+export async function getOrganiserUnreadMessageCount(staffMemberId: string): Promise<number> {
+  const cacheKey = `${MSG_COUNT_KEY_PREFIX}${staffMemberId}`;
+  const cached = cache.get<number>(cacheKey);
   if (cached !== undefined) return cached;
-  const result = await db().select({ count: sql<number>`count(*)` })
-    .from(organiserNotifications)
-    .where(and(eq(organiserNotifications.isRead, false), eq(organiserNotifications.type, 'message')));
+  const result = await db()
+    .select({ count: sql<number>`count(*)` })
+    .from(organiserNotificationRecipients)
+    .innerJoin(
+      organiserNotifications,
+      eq(organiserNotifications.id, organiserNotificationRecipients.notificationId),
+    )
+    .where(and(
+      eq(organiserNotificationRecipients.staffMemberId, staffMemberId),
+      eq(organiserNotificationRecipients.isRead, false),
+      eq(organiserNotifications.type, 'message'),
+    ));
   const count = Number(result[0]?.count || 0);
-  cache.set(CACHE_KEYS.ORGANISER_UNREAD_MESSAGE_COUNT, count, CACHE_TTL.ORGANISER_UNREAD_MESSAGE_COUNT);
+  cache.set(cacheKey, count, CACHE_TTL.ORGANISER_UNREAD_MESSAGE_COUNT);
   return count;
 }
 
 export async function createOrganiserNotification(notification: InsertOrganiserNotification): Promise<OrganiserNotification> {
-  const [created] = await db().insert(organiserNotifications).values(notification).returning();
-  cache.invalidate(CACHE_KEYS.ORGANISER_NOTIFICATION_COUNT);
-  cache.invalidate(CACHE_KEYS.ORGANISER_UNREAD_MESSAGE_COUNT);
+  const created = await db().transaction(async (tx) => {
+    const [row] = await tx.insert(organiserNotifications).values(notification).returning();
+    const staff = await tx
+      .select({ id: staffMembers.id })
+      .from(staffMembers)
+      .where(activeStaffWhere());
+    if (staff.length > 0) {
+      await tx.insert(organiserNotificationRecipients).values(
+        staff.map((s) => ({
+          notificationId: row.id,
+          staffMemberId: s.id,
+          isRead: false,
+          readAt: null,
+        })),
+      );
+    }
+    return row;
+  });
+  invalidateCountCaches();
   const shouldPush = notification.type === 'message' || created.title === 'New Trader Registration';
   if (shouldPush) {
     import('../services/pushNotifications').then(({ sendPushToAllStaff }) => {
@@ -63,22 +156,44 @@ export async function createOrganiserNotification(notification: InsertOrganiserN
   return created;
 }
 
-export async function markOrganiserNotificationAsRead(id: string): Promise<OrganiserNotification | undefined> {
-  const [updated] = await db().update(organiserNotifications)
+export async function markOrganiserNotificationAsRead(
+  staffMemberId: string,
+  id: string,
+): Promise<OrganiserNotificationWithRead | undefined> {
+  await db().update(organiserNotificationRecipients)
     .set({ isRead: true, readAt: new Date() })
-    .where(eq(organiserNotifications.id, id))
-    .returning();
-  cache.invalidate(CACHE_KEYS.ORGANISER_NOTIFICATION_COUNT);
-  cache.invalidate(CACHE_KEYS.ORGANISER_UNREAD_MESSAGE_COUNT);
-  return updated || undefined;
+    .where(and(
+      eq(organiserNotificationRecipients.notificationId, id),
+      eq(organiserNotificationRecipients.staffMemberId, staffMemberId),
+    ));
+  invalidateCountCaches();
+  const [row] = await buildListQuery(staffMemberId).where(eq(organiserNotifications.id, id)).limit(1);
+  return row ? rowToWithRead(row) : undefined;
 }
 
-export async function markAllOrganiserNotificationsAsRead(): Promise<void> {
-  await db().update(organiserNotifications)
+export async function markAllOrganiserNotificationsAsRead(staffMemberId: string): Promise<void> {
+  await db().update(organiserNotificationRecipients)
     .set({ isRead: true, readAt: new Date() })
-    .where(eq(organiserNotifications.isRead, false));
-  cache.invalidate(CACHE_KEYS.ORGANISER_NOTIFICATION_COUNT);
-  cache.invalidate(CACHE_KEYS.ORGANISER_UNREAD_MESSAGE_COUNT);
+    .where(and(
+      eq(organiserNotificationRecipients.staffMemberId, staffMemberId),
+      eq(organiserNotificationRecipients.isRead, false),
+    ));
+  invalidateCountCaches();
+}
+
+export async function backfillOrganiserNotificationRecipients(): Promise<{ created: number }> {
+  const result = await db().execute(sql`
+    INSERT INTO organiser_notification_recipients (notification_id, staff_member_id, is_read, read_at)
+    SELECT n.id, s.id, TRUE, NOW()
+    FROM organiser_notifications n
+    CROSS JOIN staff_members s
+    WHERE s.role IN ('organiser', 'market_manager')
+      AND s.invite_status = 'accepted'
+    ON CONFLICT (notification_id, staff_member_id) DO NOTHING
+  `);
+  const created = Number((result as { rowCount?: number }).rowCount ?? 0);
+  if (created > 0) invalidateCountCaches();
+  return { created };
 }
 
 export async function getTraderNotifications(traderId: string): Promise<TraderNotification[]> {

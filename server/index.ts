@@ -530,11 +530,30 @@ import { startDailySummaryAutoSubmitScheduler, stopDailySummaryAutoSubmitSchedul
       }
 
       try {
+        const { pool: notifPool } = await import("./db");
+        const { ensureOrganiserNotificationRecipientsTable } = await import("./migrations/add-organiser-notification-recipients");
+        await ensureOrganiserNotificationRecipientsTable(notifPool);
+        log("[migration] Organiser notification recipients table ensured");
+      } catch (err) {
+        console.error("[migration] Organiser notification recipients table migration failed:", err);
+      }
+
+      try {
         const { storage } = await import("./storage");
         await storage.markAllTraderMessagesAsRead();
         log("[migration] Marked all old-style trader messages as read");
       } catch (err) {
         console.error("[migration] Trader messages cleanup failed:", err);
+      }
+
+      try {
+        const { storage } = await import("./storage");
+        const result = await storage.backfillOrganiserNotificationRecipients();
+        if (result.created > 0) {
+          log(`[migration] Backfilled ${result.created} organiser notification recipient row(s) (marked as already read)`);
+        }
+      } catch (err) {
+        console.error("[migration] Organiser notification recipient backfill failed:", err);
       }
 
       try {

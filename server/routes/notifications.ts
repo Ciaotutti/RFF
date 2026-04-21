@@ -84,8 +84,9 @@ export function registerNotificationRoutes(app: Express): void {
 
   app.get("/api/organiser-notifications", requireStaff, async (req, res) => {
     try {
+      const staffId = req.session.user!.entityId!;
       const { limit, offset } = paginationSchema.parse(req.query);
-      const notifications = await storage.getAllOrganiserNotifications(limit, offset);
+      const notifications = await storage.getAllOrganiserNotifications(staffId, limit, offset);
       res.json(notifications);
     } catch (error) {
       console.error("Error fetching organiser notifications:", error);
@@ -95,7 +96,8 @@ export function registerNotificationRoutes(app: Express): void {
 
   app.get("/api/organiser-notifications/unread", requireStaff, async (req, res) => {
     try {
-      const notifications = await storage.getUnreadOrganiserNotifications();
+      const staffId = req.session.user!.entityId!;
+      const notifications = await storage.getUnreadOrganiserNotifications(staffId);
       res.json(notifications);
     } catch (error) {
       console.error("Error fetching unread notifications:", error);
@@ -105,7 +107,8 @@ export function registerNotificationRoutes(app: Express): void {
 
   app.get("/api/organiser-notifications/count", requireStaff, async (req, res) => {
     try {
-      const count = await storage.getOrganiserNotificationCount();
+      const staffId = req.session.user!.entityId!;
+      const count = await storage.getOrganiserNotificationCount(staffId);
       res.json({ count });
     } catch (error) {
       console.error("Error fetching notification count:", error);
@@ -115,7 +118,8 @@ export function registerNotificationRoutes(app: Express): void {
 
   app.get("/api/organiser-notifications/message-count", requireStaff, async (req, res) => {
     try {
-      const count = await storage.getOrganiserUnreadMessageCount();
+      const staffId = req.session.user!.entityId!;
+      const count = await storage.getOrganiserUnreadMessageCount(staffId);
       res.json({ count });
     } catch (error) {
       console.error("Error fetching unread message count:", error);
@@ -137,7 +141,8 @@ export function registerNotificationRoutes(app: Express): void {
 
   app.patch("/api/organiser-notifications/:id/read", requireStaff, validateParams(idParamsSchema), async (req, res) => {
     try {
-      const notification = await storage.markOrganiserNotificationAsRead(req.params.id);
+      const staffId = req.session.user!.entityId!;
+      const notification = await storage.markOrganiserNotificationAsRead(staffId, req.params.id);
       if (!notification) {
         return res.status(404).json({ error: "Notification not found" });
       }
@@ -148,9 +153,10 @@ export function registerNotificationRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/organiser-notifications/mark-all-read", requireStaff, async (_req, res) => {
+  app.post("/api/organiser-notifications/mark-all-read", requireStaff, async (req, res) => {
     try {
-      await storage.markAllOrganiserNotificationsAsRead();
+      const staffId = req.session.user!.entityId!;
+      await storage.markAllOrganiserNotificationsAsRead(staffId);
       res.json({ success: true });
     } catch (error) {
       console.error("Error marking all notifications as read:", error);

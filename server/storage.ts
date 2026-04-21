@@ -15,7 +15,7 @@ import type {
   MarketPhoto, InsertMarketPhoto,
   MarketChecklist, InsertMarketChecklist,
   DailySummary, InsertDailySummary,
-  OrganiserNotification, InsertOrganiserNotification,
+  OrganiserNotification, InsertOrganiserNotification, OrganiserNotificationWithRead,
   TraderNotification, InsertTraderNotification,
   ComplianceDocument, InsertComplianceDocument,
   DocumentTypeDefinition, InsertDocumentTypeDefinition,
@@ -175,13 +175,14 @@ export interface IStorage {
   ensureExpectedCheckInsForTraders(traderIds: string[]): Promise<void>;
   
   // Organiser notification operations
-  getAllOrganiserNotifications(limit?: number, offset?: number): Promise<OrganiserNotification[]>;
-  getUnreadOrganiserNotifications(): Promise<OrganiserNotification[]>;
-  getOrganiserNotificationCount(): Promise<number>;
-  getOrganiserUnreadMessageCount(): Promise<number>;
+  getAllOrganiserNotifications(staffMemberId: string, limit?: number, offset?: number): Promise<OrganiserNotificationWithRead[]>;
+  getUnreadOrganiserNotifications(staffMemberId: string): Promise<OrganiserNotificationWithRead[]>;
+  getOrganiserNotificationCount(staffMemberId: string): Promise<number>;
+  getOrganiserUnreadMessageCount(staffMemberId: string): Promise<number>;
   createOrganiserNotification(notification: InsertOrganiserNotification): Promise<OrganiserNotification>;
-  markOrganiserNotificationAsRead(id: string): Promise<OrganiserNotification | undefined>;
-  markAllOrganiserNotificationsAsRead(): Promise<void>;
+  markOrganiserNotificationAsRead(staffMemberId: string, id: string): Promise<OrganiserNotificationWithRead | undefined>;
+  markAllOrganiserNotificationsAsRead(staffMemberId: string): Promise<void>;
+  backfillOrganiserNotificationRecipients(): Promise<{ created: number }>;
   
   // Trader notification operations
   getTraderNotifications(traderId: string): Promise<TraderNotification[]>;
@@ -554,6 +555,7 @@ export class DatabaseStorage implements IStorage {
   createOrganiserNotification = notificationStorage.createOrganiserNotification;
   markOrganiserNotificationAsRead = notificationStorage.markOrganiserNotificationAsRead;
   markAllOrganiserNotificationsAsRead = notificationStorage.markAllOrganiserNotificationsAsRead;
+  backfillOrganiserNotificationRecipients = notificationStorage.backfillOrganiserNotificationRecipients;
 
   // Trader notification operations
   getTraderNotifications = notificationStorage.getTraderNotifications;
