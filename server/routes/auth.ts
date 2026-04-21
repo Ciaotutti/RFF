@@ -3,7 +3,7 @@ import { storage } from "../storage";
 import { requiresAuth, requireOrganiser, requireStaff, verifyAuth0Credentials } from "../auth";
 import { authLimiter, reauthLimiter } from "../rateLimit";
 import { insertStaffMemberSchema } from "@shared/schema";
-import { createAuth0User, getAuth0UserByEmail, extractAuth0ErrorMessage } from "../auth0Management";
+import { createAuth0User, extractAuth0ErrorMessage } from "../auth0Management";
 import { z } from "zod";
 import { sanitizeString, sanitizeObject } from "../validation";
 import { hashToken } from "../utils/tokenHash";
@@ -52,12 +52,7 @@ export function registerAuthRoutes(app: Express): void {
         const message = auth0Error?.message || auth0Error?.error_description || auth0Error?.body?.message || "Failed to create account";
         const statusCode = auth0Error?.statusCode || 0;
         if (statusCode === 409 || message.includes("already exists") || message.includes("The user already exists")) {
-          const existing = await getAuth0UserByEmail(email);
-          if (existing) {
-            auth0UserId = existing.user_id;
-          } else {
-            return res.status(400).json({ error: "Setup could not be completed. Please try again or contact support." });
-          }
+          return res.status(400).json({ error: "An account with this email address already exists. Setup could not be completed. Please contact support." });
         } else {
           const friendlyMessage = extractAuth0ErrorMessage(auth0Error) || "Setup could not be completed. Please try again or contact support.";
           return res.status(400).json({ error: friendlyMessage });

@@ -8,7 +8,7 @@ import { z } from "zod";
 import { sanitizeObject, validateParams, idParamsSchema, tokenParamsSchema } from "../validation";
 import { hashToken, encryptToken, decryptToken } from "../utils/tokenHash";
 import { sendStaffInviteEmail, sendTraderInviteEmail } from "../resend";
-import { createAuth0User, getAuth0UserByEmail, extractAuth0ErrorMessage, deleteAuth0User, updateAuth0UserPassword } from "../auth0Management";
+import { createAuth0User, extractAuth0ErrorMessage, deleteAuth0User } from "../auth0Management";
 import { logActivity } from "./shared";
 
 function stripSensitiveStaffFields(staff: any) {
@@ -296,19 +296,7 @@ export function registerStaffMemberRoutes(app: Express): void {
         console.error("Failed to create Auth0 user:", auth0Error);
         const message = auth0Error?.message || "Failed to create account";
         if (message.includes("already exists")) {
-          try {
-            const existing = await getAuth0UserByEmail(staff.email);
-            if (existing) {
-              await updateAuth0UserPassword(existing.user_id, password);
-              auth0UserId = existing.user_id;
-            } else {
-              return res.status(409).json({ error: "An account with this email already exists but could not be found. Please contact support." });
-            }
-          } catch (retryError: any) {
-            console.error("Failed to update existing Auth0 user's password:", retryError);
-            const friendlyMessage = extractAuth0ErrorMessage(retryError) || "Failed to set your password. It may not meet the required complexity rules. Please try a stronger password.";
-            return res.status(400).json({ error: friendlyMessage });
-          }
+          return res.status(409).json({ error: "An account with this email address already exists. Please sign in with your existing credentials or contact support." });
         } else {
           const friendlyMessage = extractAuth0ErrorMessage(auth0Error) || "Failed to create your account. Please try again.";
           return res.status(400).json({ error: friendlyMessage });
@@ -388,24 +376,7 @@ export function registerStaffMemberRoutes(app: Express): void {
         console.error("Failed to create Auth0 user for trader:", auth0Error);
         const message = auth0Error?.message || "Failed to create account";
         if (message.includes("already exists")) {
-          try {
-            const existing = await getAuth0UserByEmail(trader.email);
-            if (existing) {
-              await deleteAuth0User(existing.user_id);
-              const retryResult = await createAuth0User({
-                email: trader.email,
-                password,
-                name: trader.contactName,
-              });
-              auth0UserId = retryResult.user_id;
-            } else {
-              return res.status(409).json({ error: "An account with this email already exists but could not be found. Please contact support." });
-            }
-          } catch (retryError: any) {
-            console.error("Failed to recreate Auth0 user after deleting existing account:", retryError);
-            const friendlyMessage = extractAuth0ErrorMessage(retryError) || "Failed to create your account. Please try again.";
-            return res.status(400).json({ error: friendlyMessage });
-          }
+          return res.status(409).json({ error: "An account with this email address already exists. Please sign in with your existing credentials or contact support." });
         } else {
           const friendlyMessage = extractAuth0ErrorMessage(auth0Error) || "Failed to create your account. Please try again.";
           return res.status(400).json({ error: friendlyMessage });
