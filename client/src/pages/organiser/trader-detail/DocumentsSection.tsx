@@ -2,7 +2,17 @@ import { safeUrl } from "@/lib/safeUrl";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CheckCircle2, XCircle, AlertTriangle, ExternalLink, Download, Clock, Upload, Plus } from "lucide-react";
+import { CheckCircle2, XCircle, AlertTriangle, ExternalLink, Download, Clock, Upload, Plus, Trash2 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -51,6 +61,7 @@ export default function DocumentsSection() {
   const [addCategoryDialogOpen, setAddCategoryDialogOpen] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
   const [newCategoryDescription, setNewCategoryDescription] = useState("");
+  const [removeTarget, setRemoveTarget] = useState<{ id: string; label: string } | null>(null);
 
   const { data: documentTypeDefs = [] } = useQuery<DocumentTypeDefinition[]>({
     queryKey: ['/api/document-types'],
@@ -86,12 +97,24 @@ export default function DocumentsSection() {
     },
   });
 
+  const deleteCustomCategoryMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/document-types/custom/${id}`, { method: 'DELETE' });
+      await throwIfFetchFailed(res, 'Failed to remove document type');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/document-types/custom', traderId] });
+    },
+  });
+
   const activeKeys = documentTypeDefs.filter(d => d.active).sort((a, b) => a.sortOrder - b.sortOrder).map(d => d.key);
   const archivedKeySet = new Set(documentTypeDefs.filter(d => !d.active).map(d => d.key));
   const labelMap = new Map(documentTypeDefs.map(d => [d.key, d.label]));
   const catalogueKeySet = new Set(documentTypeDefs.map(d => d.key));
 
   const customLabelMap = new Map(customCategories.map(c => [c.key, c.label]));
+  const customKeyToIdMap = new Map(customCategories.map(c => [c.key, c.id]));
   const registeredCustomKeys = customCategories.map(c => c.key);
 
   const derivedCustomKeys = complianceDocuments
@@ -113,6 +136,18 @@ export default function DocumentsSection() {
     if (status === 'rejected') return <XCircle className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />;
     if (status === 'pending') return <Clock className="h-5 w-5 text-blue-600 shrink-0 mt-0.5" />;
     return <AlertTriangle className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />;
+  };
+
+  const handleConfirmRemove = async () => {
+    if (!removeTarget) return;
+    try {
+      await deleteCustomCategoryMutation.mutateAsync(removeTarget.id);
+      toast({ title: "Document type removed", description: `"${removeTarget.label}" no longer applies to this trader.` });
+      setRemoveTarget(null);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Please try again.";
+      toast({ title: "Couldn't remove document type", description: message, variant: "destructive" });
+    }
   };
 
   const handleAddCategory = async () => {
@@ -227,15 +262,29 @@ export default function DocumentsSection() {
                     </div>
                   </div>
                   {!readOnly && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 shrink-0"
-                      onClick={() => openUploadDialog(docType, false)}
-                      data-testid={`button-upload-doc-${docType}`}
-                    >
-                      <Upload className="h-4 w-4" />
-                    </Button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8"
+                        onClick={() => openUploadDialog(docType, false)}
+                        data-testid={`button-upload-doc-${docType}`}
+                      >
+                        <Upload className="h-4 w-4" />
+                      </Button>
+                      {isCustom && customKeyToIdMap.has(docType) && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                          title="Remove this document type"
+                          onClick={() => setRemoveTarget({ id: customKeyToIdMap.get(docType)!, label: docLabel })}
+                          data-testid={`button-remove-trader-document-type-${docType}`}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
                   )}
                   {readOnly && (
                     <span className="text-[10px] uppercase tracking-wide text-muted-foreground shrink-0 mt-1.5">Archived</span>
@@ -375,6 +424,27 @@ export default function DocumentsSection() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={!!removeTarget} onOpenChange={(open) => !open && setRemoveTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove this document type?</AlertDialogTitle>
+            <AlertDialogDescription>
+              "{removeTarget?.label}" will no longer be required for this trader and will disappear from their Documents page. If any documents have already been uploaded under it, the removal will be blocked so you don't lose history.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-remove-trader-document-type">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); handleConfirmRemove(); }}
+              disabled={deleteCustomCategoryMutation.isPending}
+              data-testid="button-confirm-remove-trader-document-type"
+            >
+              Remove
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

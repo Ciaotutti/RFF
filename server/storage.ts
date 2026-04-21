@@ -216,6 +216,7 @@ export interface IStorage {
 
   // Per-trader custom document category operations
   getTraderCustomDocumentCategories(traderId: string): Promise<TraderCustomDocumentCategory[]>;
+  getTraderCustomDocumentCategoryById(id: string): Promise<TraderCustomDocumentCategory | undefined>;
   getTraderCustomDocumentCategoryByKey(traderId: string, key: string): Promise<TraderCustomDocumentCategory | undefined>;
   createTraderCustomDocumentCategory(data: InsertTraderCustomDocumentCategory): Promise<TraderCustomDocumentCategory>;
   deleteTraderCustomDocumentCategory(id: string): Promise<boolean>;
@@ -585,6 +586,7 @@ export class DatabaseStorage implements IStorage {
   createDocumentTypeDefinition = complianceStorage.createDocumentTypeDefinition;
   updateDocumentTypeDefinition = complianceStorage.updateDocumentTypeDefinition;
   getTraderCustomDocumentCategories = complianceStorage.getTraderCustomDocumentCategories;
+  getTraderCustomDocumentCategoryById = complianceStorage.getTraderCustomDocumentCategoryById;
   getTraderCustomDocumentCategoryByKey = complianceStorage.getTraderCustomDocumentCategoryByKey;
   createTraderCustomDocumentCategory = complianceStorage.createTraderCustomDocumentCategory;
   deleteTraderCustomDocumentCategory = complianceStorage.deleteTraderCustomDocumentCategory;

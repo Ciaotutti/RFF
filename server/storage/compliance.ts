@@ -53,6 +53,12 @@ export async function getTraderCustomDocumentCategories(traderId: string): Promi
     .orderBy(asc(traderCustomDocumentCategories.label));
 }
 
+export async function getTraderCustomDocumentCategoryById(id: string): Promise<TraderCustomDocumentCategory | undefined> {
+  const [row] = await db().select().from(traderCustomDocumentCategories)
+    .where(eq(traderCustomDocumentCategories.id, id));
+  return row || undefined;
+}
+
 export async function getTraderCustomDocumentCategoryByKey(traderId: string, key: string): Promise<TraderCustomDocumentCategory | undefined> {
   const [row] = await db().select().from(traderCustomDocumentCategories)
     .where(and(eq(traderCustomDocumentCategories.traderId, traderId), eq(traderCustomDocumentCategories.key, key)));

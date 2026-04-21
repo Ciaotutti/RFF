@@ -131,6 +131,32 @@ export function registerDocumentTypeRoutes(app: Express): void {
     }
   });
 
+  // Remove a per-trader custom document category. Blocks if any documents
+  // have already been uploaded under this category for the trader.
+  app.delete("/api/document-types/custom/:id", requireOrganiser, validateParams(idParamsSchema), async (req, res) => {
+    try {
+      const category = await storage.getTraderCustomDocumentCategoryById(req.params.id);
+      if (!category) {
+        return res.status(404).json({ error: "Document type not found" });
+      }
+      const traderDocs = await storage.getDocumentsByTraderId(category.traderId);
+      const inUse = traderDocs.filter(d => d.documentType === category.key).length;
+      if (inUse > 0) {
+        return res.status(409).json({
+          error: `Can't remove this document type — the trader has ${inUse} document${inUse === 1 ? '' : 's'} uploaded under it. Delete those uploads first.`,
+        });
+      }
+      const removed = await storage.deleteTraderCustomDocumentCategory(req.params.id);
+      if (!removed) {
+        return res.status(404).json({ error: "Document type not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting custom document category:", error);
+      res.status(500).json({ error: "Failed to remove document type" });
+    }
+  });
+
   // Reorder — accepts an ordered list of ids
   app.post("/api/document-types/reorder", requireOrganiser, async (req, res) => {
     try {
