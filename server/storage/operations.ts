@@ -566,7 +566,7 @@ export async function getManagerActivity(
         id: `shift-in-${r.id}`,
         actionType: "shift_sign_in",
         actionLabel: "Signed in",
-        managerName: r.personName,
+        managerName: r.personName?.trim() || "Market Manager",
         marketId: r.marketId,
         marketName: marketMap.get(r.marketId) || null,
         timestamp: inTs,
@@ -578,7 +578,7 @@ export async function getManagerActivity(
           id: `shift-out-${r.id}`,
           actionType: "shift_sign_out",
           actionLabel: "Signed out",
-          managerName: r.personName,
+          managerName: r.personName?.trim() || "Market Manager",
           marketId: r.marketId,
           marketName: marketMap.get(r.marketId) || null,
           timestamp: outTs,
@@ -596,14 +596,14 @@ export async function getManagerActivity(
     if (endDate) conds.push(lte(traderChecks.submittedAt, endDate));
     const rows = await db().select().from(traderChecks).where(and(...conds));
     for (const r of rows) {
-      if (!r.submittedAt || !r.submittedBy) continue;
+      if (!r.submittedAt) continue;
       const traderName = traderMap.get(r.traderId) || "trader";
       const isVisual = r.checkType === "visual";
       entries.push({
         id: `trader-check-${r.id}`,
         actionType: isVisual ? "visual_check" : "trader_check",
         actionLabel: isVisual ? "Visual check" : "Trader checklist",
-        managerName: r.submittedBy,
+        managerName: r.submittedBy?.trim() || "Market Manager",
         marketId: r.marketId,
         marketName: marketMap.get(r.marketId) || null,
         timestamp: r.submittedAt.toISOString(),
@@ -618,20 +618,21 @@ export async function getManagerActivity(
 
   // Site diary entries
   {
-    const conds: SQL[] = [isNotNull(siteDiaryEntries.author)];
+    const conds: SQL[] = [];
     if (filters.marketId) conds.push(eq(siteDiaryEntries.marketId, filters.marketId));
     if (startDate) conds.push(gte(siteDiaryEntries.createdAt, startDate));
     if (endDate) conds.push(lte(siteDiaryEntries.createdAt, endDate));
-    const rows = await db().select().from(siteDiaryEntries).where(and(...conds));
+    const rows = conds.length
+      ? await db().select().from(siteDiaryEntries).where(and(...conds))
+      : await db().select().from(siteDiaryEntries);
     for (const r of rows) {
-      if (!r.author) continue;
       const isIncident = r.category === "incident";
       const titleText = r.title || snippet(r.content, 60);
       entries.push({
         id: `diary-${r.id}`,
         actionType: isIncident ? "incident" : "site_diary",
         actionLabel: isIncident ? "Incident logged" : "Site diary entry",
-        managerName: r.author,
+        managerName: r.author?.trim() || "Market Manager",
         marketId: r.marketId,
         marketName: marketMap.get(r.marketId) || null,
         timestamp: r.createdAt.toISOString(),
@@ -644,18 +645,18 @@ export async function getManagerActivity(
 
   // Market checklists (opening/closing/packdown)
   {
-    const conds: SQL[] = [isNotNull(marketChecklists.completedAt), isNotNull(marketChecklists.completedBy)];
+    const conds: SQL[] = [isNotNull(marketChecklists.completedAt)];
     if (filters.marketId) conds.push(eq(marketChecklists.marketId, filters.marketId));
     if (startDate) conds.push(gte(marketChecklists.completedAt, startDate));
     if (endDate) conds.push(lte(marketChecklists.completedAt, endDate));
     const rows = await db().select().from(marketChecklists).where(and(...conds));
     for (const r of rows) {
-      if (!r.completedAt || !r.completedBy) continue;
+      if (!r.completedAt) continue;
       entries.push({
         id: `checklist-${r.id}`,
         actionType: `checklist_${r.type}`,
         actionLabel: `${r.type.charAt(0).toUpperCase()}${r.type.slice(1)} checklist`,
-        managerName: r.completedBy,
+        managerName: r.completedBy?.trim() || "Market Manager",
         marketId: r.marketId,
         marketName: marketMap.get(r.marketId) || null,
         timestamp: r.completedAt.toISOString(),
@@ -664,20 +665,21 @@ export async function getManagerActivity(
     }
   }
 
-  // Bomb checks (must have a checkedBy)
+  // Bomb checks
   {
-    const conds: SQL[] = [isNotNull(bombChecks.checkedBy)];
+    const conds: SQL[] = [];
     if (filters.marketId) conds.push(eq(bombChecks.marketId, filters.marketId));
     if (startDate) conds.push(gte(bombChecks.checkedAt, startDate));
     if (endDate) conds.push(lte(bombChecks.checkedAt, endDate));
-    const rows = await db().select().from(bombChecks).where(and(...conds));
+    const rows = conds.length
+      ? await db().select().from(bombChecks).where(and(...conds))
+      : await db().select().from(bombChecks);
     for (const r of rows) {
-      if (!r.checkedBy) continue;
       entries.push({
         id: `bomb-${r.id}`,
         actionType: "bomb_check",
         actionLabel: "Bomb check",
-        managerName: r.checkedBy,
+        managerName: r.checkedBy?.trim() || "Market Manager",
         marketId: r.marketId,
         marketName: marketMap.get(r.marketId) || null,
         timestamp: r.checkedAt.toISOString(),

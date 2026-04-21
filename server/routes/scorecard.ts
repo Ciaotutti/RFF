@@ -316,7 +316,12 @@ export function registerScorecardRoutes(app: Express): void {
         console.error("Trader check validation failed:", JSON.stringify(parsed.error.errors, null, 2));
         return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
       }
-      const { checkItems, checkType, visualCheckNotes, status, submittedBy } = parsed.data;
+      const { checkItems, checkType, visualCheckNotes, status } = parsed.data;
+      const sessionUserName = req.session?.user?.name || req.session?.user?.email;
+      const providedSubmittedBy = typeof parsed.data.submittedBy === "string" ? parsed.data.submittedBy.trim() : "";
+      const submittedBy = (providedSubmittedBy && providedSubmittedBy !== "Market Manager")
+        ? providedSubmittedBy
+        : (sessionUserName || providedSubmittedBy || undefined);
       const checkDate = parsed.data.checkDate || new Date().toISOString().split("T")[0];
       const today = new Date().toISOString().split("T")[0];
       if (checkDate !== today) {
@@ -406,7 +411,12 @@ export function registerScorecardRoutes(app: Express): void {
       if (!parsed.success) {
         return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
       }
-      const { status, resolvedBy, notes } = parsed.data;
+      const { status, notes } = parsed.data;
+      const sessionUserNameIssue = req.session?.user?.name || req.session?.user?.email;
+      const providedResolvedBy = typeof parsed.data.resolvedBy === "string" ? parsed.data.resolvedBy.trim() : "";
+      const resolvedBy = (providedResolvedBy && providedResolvedBy !== "Market Manager")
+        ? providedResolvedBy
+        : (sessionUserNameIssue || providedResolvedBy || undefined);
       const existingIssue = await storage.getTraderCheckIssueById(req.params.issueId);
       if (!existingIssue) {
         return res.status(404).json({ error: "Issue not found" });

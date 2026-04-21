@@ -31,6 +31,17 @@ function getTodayDateString(): string {
   return new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
 }
 
+const GENERIC_MANAGER_LABEL = "Market Manager";
+
+function resolveManagerName(req: { session?: { user?: { name?: string; email?: string } } }, provided: unknown): string | undefined {
+  const sessionName = req.session?.user?.name || req.session?.user?.email;
+  if (typeof provided === "string") {
+    const trimmed = provided.trim();
+    if (trimmed && trimmed !== GENERIC_MANAGER_LABEL) return trimmed;
+  }
+  return sessionName || (typeof provided === "string" && provided.trim() ? provided.trim() : undefined);
+}
+
 export function registerMarketManagerRoutes(app: Express): void {
   app.get("/api/markets/:marketId/check-ins", requireStaff, validateParams(marketIdParamsSchema), validateQuery(dateQuerySchema), async (req, res) => {
     try {
@@ -129,6 +140,8 @@ export function registerMarketManagerRoutes(app: Express): void {
       }
       if (body.severity === '') body.severity = null;
       if (body.location === '') body.location = null;
+      const resolvedAuthor = resolveManagerName(req, body.author);
+      if (resolvedAuthor) body.author = resolvedAuthor;
       const validatedData = sanitizeObject(insertSiteDiaryEntrySchema.parse({
         ...body,
         marketId: req.params.marketId,
@@ -211,6 +224,10 @@ export function registerMarketManagerRoutes(app: Express): void {
       }
       if (bodyData.severity === '') bodyData.severity = null;
       if (bodyData.location === '') bodyData.location = null;
+      if (bodyData.author !== undefined) {
+        const resolvedAuthor = resolveManagerName(req, bodyData.author);
+        if (resolvedAuthor) bodyData.author = resolvedAuthor;
+      }
       const parsed = insertSiteDiaryEntrySchema.partial().parse(bodyData);
       const validatedData = sanitizeObject({ ...parsed, ...(photoUrl !== undefined ? { photoUrl } : {}) });
       const entry = await storage.updateDiaryEntry(req.params.id, req.params.marketId, validatedData);
@@ -290,6 +307,10 @@ export function registerMarketManagerRoutes(app: Express): void {
       if (body.checkDate !== today) {
         return res.status(403).json({ error: "Checklists can only be created for today's date" });
       }
+      if (body.completedAt) {
+        const resolvedCompletedBy = resolveManagerName(req, body.completedBy);
+        if (resolvedCompletedBy) body.completedBy = resolvedCompletedBy;
+      }
       const validatedData = insertMarketChecklistSchema.parse(body);
       const checklist = await storage.createChecklist(validatedData);
       io.to(`market_${req.params.marketId}`).to("staff").emit("checklist:created", { marketId: req.params.marketId });
@@ -314,7 +335,12 @@ export function registerMarketManagerRoutes(app: Express): void {
       if (effectiveDate !== today) {
         return res.status(403).json({ error: "Checklists can only be modified on the current day" });
       }
-      const validatedData = sanitizeObject(insertMarketChecklistSchema.partial().parse(req.body));
+      const incoming = { ...req.body };
+      if (incoming.completedAt) {
+        const resolvedCompletedBy = resolveManagerName(req, incoming.completedBy);
+        if (resolvedCompletedBy) incoming.completedBy = resolvedCompletedBy;
+      }
+      const validatedData = sanitizeObject(insertMarketChecklistSchema.partial().parse(incoming));
       if (!existing.checkDate) {
         validatedData.checkDate = today;
       }
@@ -356,8 +382,11 @@ export function registerMarketManagerRoutes(app: Express): void {
 
   app.post("/api/markets/:marketId/daily-summary", requireStaff, validateParams(marketIdParamsSchema), async (req, res) => {
     try {
+      const dailyBody = { ...req.body };
+      const resolvedSubmittedBy = resolveManagerName(req, dailyBody.submittedBy);
+      if (resolvedSubmittedBy) dailyBody.submittedBy = resolvedSubmittedBy;
       const validatedData = insertDailySummarySchema.parse({
-        ...req.body,
+        ...dailyBody,
         marketId: req.params.marketId
       });
       const summary = await storage.createDailySummary(validatedData);
@@ -372,7 +401,12 @@ export function registerMarketManagerRoutes(app: Express): void {
 
   app.patch("/api/daily-summaries/:id", requireStaff, validateParams(idParamsSchema), async (req, res) => {
     try {
-      const validatedData = sanitizeObject(insertDailySummarySchema.partial().parse(req.body));
+      const dailyPatchBody = { ...req.body };
+      if (dailyPatchBody.submittedBy !== undefined) {
+        const resolvedSubmittedBy = resolveManagerName(req, dailyPatchBody.submittedBy);
+        if (resolvedSubmittedBy) dailyPatchBody.submittedBy = resolvedSubmittedBy;
+      }
+      const validatedData = sanitizeObject(insertDailySummarySchema.partial().parse(dailyPatchBody));
       const summary = await storage.updateDailySummary(req.params.id, validatedData);
       if (!summary) {
         return res.status(404).json({ error: "Daily summary not found" });
@@ -401,8 +435,11 @@ export function registerMarketManagerRoutes(app: Express): void {
 
   app.post("/api/markets/:marketId/bomb-checks", requireStaff, validateParams(marketIdParamsSchema), validateBody(bombCheckBodySchema), async (req, res) => {
     try {
+      const bombBody = { ...req.body };
+      const resolvedCheckedBy = resolveManagerName(req, bombBody.checkedBy);
+      if (resolvedCheckedBy) bombBody.checkedBy = resolvedCheckedBy;
       const validatedData = sanitizeObject(insertBombCheckSchema.parse({
-        ...req.body,
+        ...bombBody,
         marketId: req.params.marketId,
       }));
       const check = await storage.createBombCheck(validatedData);

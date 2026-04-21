@@ -47,6 +47,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import { apiRequest } from "@/lib/queryClient";
 import { cn } from "@/lib/utils";
 import type { SiteDiaryEntry } from "@shared/schema";
@@ -86,6 +87,7 @@ const allPriorities: DiaryPriority[] = ["low", "medium", "high"];
 
 export default function SiteDiary() {
   const { toast } = useToast();
+  const { user } = useAuth();
   const { marketId } = useParams<{ marketId: string }>();
   const queryClient = useQueryClient();
 
@@ -248,7 +250,7 @@ export default function SiteDiary() {
         content: newEntry.content,
         category: newEntry.category,
         priority: newEntry.priority,
-        author: "Market Manager",
+        author: user?.name || user?.email || "Market Manager",
       };
       if (newEntry.category === "incident") {
         data.severity = newEntry.severity;

@@ -25,6 +25,7 @@ import {
 import { useParams, useLocation, useSearch } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import type { Trader, TraderCheck, TraderCheckIssue } from "@shared/schema";
 import { ChecklistErrorBoundary } from "@/components/ChecklistErrorBoundary";
 
@@ -267,6 +268,8 @@ function TraderCheckFormInner() {
   const [, navigate] = useLocation();
   const searchString = useSearch();
   const { toast } = useToast();
+  const { user } = useAuth();
+  const managerName = user?.name || user?.email || "Market Manager";
   const queryClient = useQueryClient();
 
   const searchParams = new URLSearchParams(searchString);
@@ -586,14 +589,14 @@ function TraderCheckFormInner() {
               visualCheckNotes,
               checkDate: dateParam,
               status,
-              submittedBy: "Market Manager",
+              submittedBy: managerName,
             }
           : {
               checkItems,
               checkType: "full" as const,
               checkDate: dateParam,
               status,
-              submittedBy: "Market Manager",
+              submittedBy: managerName,
             };
         const res = await fetch(`/api/markets/${marketId}/trader-checks/${traderId}`, {
           method: "POST",
@@ -639,7 +642,7 @@ function TraderCheckFormInner() {
       status: "resolved" | "escalated";
       notes: string;
     }) => {
-      const body: Record<string, string> = { status, resolvedBy: "Market Manager" };
+      const body: Record<string, string> = { status, resolvedBy: managerName };
       if (notes) {
         body.notes = notes;
       }
