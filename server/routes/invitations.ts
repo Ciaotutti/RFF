@@ -80,6 +80,7 @@ export function registerInvitationRoutes(app: Express): void {
       if (isTraderRole(req)) {
         delete (validatedData as any).traderId;
         delete (validatedData as any).marketId;
+        delete (validatedData as any).status;
       }
       const invitation = await storage.updateInvitation(req.params.id, validatedData);
       if (!invitation) {

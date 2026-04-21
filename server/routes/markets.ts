@@ -53,11 +53,36 @@ function resolveVenueFields(market: VenueBearer, category: VenueBearer | null | 
   return { values, sources };
 }
 
+async function getTraderAccessibleCategoryIds(traderId: string): Promise<Set<string>> {
+  const [invitations, categoryAccess, allMarkets] = await Promise.all([
+    storage.getInvitationsByTraderId(traderId),
+    storage.getCategoryAccessByTraderId(traderId),
+    storage.getAllMarkets(),
+  ]);
+  const acceptedMarketIds = new Set(
+    invitations.filter(inv => inv.status === 'accepted').map(inv => inv.marketId)
+  );
+  const ids = new Set<string>(categoryAccess.map(ca => ca.categoryId));
+  for (const m of allMarkets) {
+    if (m.categoryId && acceptedMarketIds.has(m.id)) {
+      ids.add(m.categoryId);
+    }
+  }
+  return ids;
+}
+
 export function registerMarketRoutes(app: Express): void {
-  app.get("/api/market-categories", requiresAuth, async (_req, res) => {
+  app.get("/api/market-categories", requiresAuth, async (req, res) => {
     try {
       const categories = await storage.getAllMarketCategories();
-      res.json(categories);
+      if (isTraderRole(req)) {
+        const traderId = req.session.user!.entityId!;
+        const accessibleIds = await getTraderAccessibleCategoryIds(traderId);
+        const filtered = categories.filter(c => accessibleIds.has(c.id));
+        res.json(filtered.map(({ wifiPassword, siteContacts, ...safe }) => safe));
+      } else {
+        res.json(categories);
+      }
     } catch (error) {
       console.error("Error fetching market categories:", error);
       res.status(500).json({ error: "Failed to fetch market categories" });
@@ -70,7 +95,17 @@ export function registerMarketRoutes(app: Express): void {
       if (!category) {
         return res.status(404).json({ error: "Market category not found" });
       }
-      res.json(category);
+      if (isTraderRole(req)) {
+        const traderId = req.session.user!.entityId!;
+        const accessibleIds = await getTraderAccessibleCategoryIds(traderId);
+        if (!accessibleIds.has(category.id)) {
+          return res.status(403).json({ error: "Access denied" });
+        }
+        const { wifiPassword, siteContacts, ...safe } = category;
+        res.json(safe);
+      } else {
+        res.json(category);
+      }
     } catch (error) {
       console.error("Error fetching market category:", error);
       res.status(500).json({ error: "Failed to fetch market category" });
@@ -376,6 +411,23 @@ export function registerMarketRoutes(app: Express): void {
   app.get("/api/markets", requiresAuth, async (req, res) => {
     try {
       const { limit, offset } = paginationSchema.parse(req.query);
+      if (isTraderRole(req)) {
+        const traderId = req.session.user!.entityId!;
+        const [invitations, categoryAccess] = await Promise.all([
+          storage.getInvitationsByTraderId(traderId),
+          storage.getCategoryAccessByTraderId(traderId),
+        ]);
+        const acceptedMarketIds = new Set(
+          invitations.filter(inv => inv.status === 'accepted').map(inv => inv.marketId)
+        );
+        const accessibleCategoryIds = new Set(categoryAccess.map(ca => ca.categoryId));
+        const allMarkets = await storage.getAllMarkets();
+        const filtered = allMarkets.filter(m =>
+          acceptedMarketIds.has(m.id) ||
+          (m.categoryId != null && accessibleCategoryIds.has(m.categoryId))
+        );
+        return res.json(filtered.map(withAutoStatus));
+      }
       const allMarkets = await storage.getAllMarkets(limit, offset);
       res.json(allMarkets.map(withAutoStatus));
     } catch (error) {
@@ -389,6 +441,21 @@ export function registerMarketRoutes(app: Express): void {
       const market = await storage.getMarketById(req.params.id);
       if (!market) {
         return res.status(404).json({ error: "Market not found" });
+      }
+      if (isTraderRole(req)) {
+        const traderId = req.session.user!.entityId!;
+        const [invitations, categoryAccess] = await Promise.all([
+          storage.getInvitationsByTraderId(traderId),
+          storage.getCategoryAccessByTraderId(traderId),
+        ]);
+        const hasAcceptedInvitation = invitations.some(
+          inv => inv.marketId === req.params.id && inv.status === 'accepted'
+        );
+        const hasCategoryAccess = market.categoryId != null &&
+          categoryAccess.some(ca => ca.categoryId === market.categoryId);
+        if (!hasAcceptedInvitation && !hasCategoryAccess) {
+          return res.status(403).json({ error: "Access denied" });
+        }
       }
       let category = null;
       if (market.categoryId) {
@@ -1065,10 +1132,17 @@ export function registerMarketRoutes(app: Express): void {
     }
   });
 
-  app.get("/api/categories", requiresAuth, async (_req, res) => {
+  app.get("/api/categories", requiresAuth, async (req, res) => {
     try {
       const categories = await storage.getAllMarketCategories();
-      res.json(categories);
+      if (isTraderRole(req)) {
+        const traderId = req.session.user!.entityId!;
+        const accessibleIds = await getTraderAccessibleCategoryIds(traderId);
+        const filtered = categories.filter(c => accessibleIds.has(c.id));
+        res.json(filtered.map(({ wifiPassword, siteContacts, ...safe }) => safe));
+      } else {
+        res.json(categories);
+      }
     } catch (error) {
       console.error("Error fetching categories:", error);
       res.status(500).json({ error: "Failed to fetch categories" });
@@ -1081,7 +1155,17 @@ export function registerMarketRoutes(app: Express): void {
       if (!category) {
         return res.status(404).json({ error: "Category not found" });
       }
-      res.json(category);
+      if (isTraderRole(req)) {
+        const traderId = req.session.user!.entityId!;
+        const accessibleIds = await getTraderAccessibleCategoryIds(traderId);
+        if (!accessibleIds.has(category.id)) {
+          return res.status(403).json({ error: "Access denied" });
+        }
+        const { wifiPassword, siteContacts, ...safe } = category;
+        res.json(safe);
+      } else {
+        res.json(category);
+      }
     } catch (error) {
       console.error("Error fetching category:", error);
       res.status(500).json({ error: "Failed to fetch category" });
