@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { Loader2, Plus, Trash2, Grid3X3, CalendarDays, GripVertical, Pencil } from "lucide-react";
+import { Loader2, Plus, Trash2, GripVertical, Pencil, ChevronRight, ChevronDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from "@/components/ui/textarea";
 import type { MarketCategory, MarketPlannerDay, MarketPlannerSettings, PlannerCustomColumn, MarketPlannerNote } from "@shared/schema";
@@ -225,72 +225,6 @@ function DayRow({ day, customColumns, onUpdate }: DayRowProps) {
   );
 }
 
-function CalendarView({ days, customColumns }: { days: MarketPlannerDay[]; customColumns: PlannerCustomColumn[] }) {
-  const daysByMonth: Record<number, MarketPlannerDay[]> = {};
-  days.forEach(day => {
-    const month = getMonthFromDate(day.date);
-    if (!daysByMonth[month]) daysByMonth[month] = [];
-    daysByMonth[month].push(day);
-  });
-
-  return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="calendar-view">
-      {Object.entries(daysByMonth).sort(([a], [b]) => Number(a) - Number(b)).map(([month, monthDays]) => {
-        const populated = monthDays.filter(day => {
-          const colData = (day.customColumnData || {}) as Record<string, string>;
-          const hasCustom = customColumns.some(c => colData[c.id]?.trim());
-          return day.externalEvents || day.marketEvents || day.notes1 || day.notes2 || day.notTrading || day.ll1 || day.ll2 || hasCustom;
-        });
-        return (
-          <Card key={month} data-testid={`calendar-month-${month}`}>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-semibold">{MONTH_NAMES[Number(month)]}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              {populated.length === 0 && (
-                <div className="text-muted-foreground italic text-xs">No details</div>
-              )}
-              {populated.map(day => {
-                const bankHoliday = getBankHolidayForDate(day.date);
-                const colData = (day.customColumnData || {}) as Record<string, string>;
-                const customEntries = customColumns
-                  .filter(c => colData[c.id]?.trim())
-                  .map(c => ({ name: c.name, value: colData[c.id] }));
-                const hasNotTrading = !!(day.notTrading && day.notTrading.trim());
-
-                return (
-                  <div
-                    key={day.date}
-                    className={`p-2 rounded border text-xs ${bankHoliday ? "border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-700" : "border-border"} ${hasNotTrading ? "border-red-200 bg-red-50/50 dark:bg-red-950/20 dark:border-red-800" : ""}`}
-                    data-testid={`calendar-day-${day.date}`}
-                  >
-                    <div className="font-medium flex items-center gap-1 mb-1">
-                      {formatDayLabel(day.date)}
-                      {bankHoliday && <Badge variant="outline" className="text-[9px] px-1 py-0 bg-amber-100 dark:bg-amber-900">{bankHoliday}</Badge>}
-                    </div>
-                    <div className="space-y-0.5 text-muted-foreground">
-                      {day.externalEvents && <div><span className="font-medium text-foreground">External:</span> {day.externalEvents}</div>}
-                      {day.marketEvents && <div><span className="font-medium text-foreground">Market:</span> {day.marketEvents}</div>}
-                      {day.notes1 && <div><span className="font-medium text-foreground">Note 1:</span> {day.notes1}</div>}
-                      {day.notes2 && <div><span className="font-medium text-foreground">Note 2:</span> {day.notes2}</div>}
-                      {hasNotTrading && <div><span className="font-medium text-red-600">Not Trading:</span> {day.notTrading}</div>}
-                      {day.ll1 && <div><span className="font-medium text-foreground">L&amp;L:</span> {day.ll1}</div>}
-                      {day.ll2 && <div><span className="font-medium text-foreground">L&amp;L:</span> {day.ll2}</div>}
-                      {customEntries.map(e => (
-                        <div key={e.name}><span className="font-medium text-foreground">{e.name}:</span> {e.value}</div>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
-            </CardContent>
-          </Card>
-        );
-      })}
-    </div>
-  );
-}
-
 interface DraggableColumnHeaderProps {
   column: PlannerCustomColumn;
   index: number;
@@ -347,7 +281,7 @@ type PlannerSettingsResponse = MarketPlannerSettings | { categoryId: string; gue
 export default function Planner() {
   const [selectedCategory, setSelectedCategory] = useState<string>("");
   const [selectedYear, setSelectedYear] = useState<string>(new Date().getFullYear().toString());
-  const [viewMode, setViewMode] = useState<"grid" | "calendar">("grid");
+  const [expandedMonths, setExpandedMonths] = useState<Record<number, boolean>>({});
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [addColumnDialogOpen, setAddColumnDialogOpen] = useState(false);
   const [newColumnName, setNewColumnName] = useState("");
@@ -371,6 +305,14 @@ export default function Planner() {
       setSelectedCategory(categories[0].id);
     }
   }, [categories, selectedCategory]);
+
+  useEffect(() => {
+    setExpandedMonths({});
+  }, [selectedCategory, selectedYear]);
+
+  const toggleMonth = useCallback((month: number) => {
+    setExpandedMonths(prev => ({ ...prev, [month]: !prev[month] }));
+  }, []);
 
   const { data: days = [], isLoading: daysLoading } = useQuery<MarketPlannerDay[]>({
     queryKey: ["/api/planner/days", selectedCategory, selectedYear],
@@ -649,26 +591,6 @@ export default function Planner() {
                 ))}
               </SelectContent>
             </Select>
-            <div className="flex border rounded-md overflow-hidden">
-              <Button
-                variant={viewMode === "grid" ? "default" : "ghost"}
-                size="sm"
-                onClick={() => setViewMode("grid")}
-                className="rounded-none"
-                data-testid="button-view-grid"
-              >
-                <Grid3X3 className="h-4 w-4 mr-1" /> Grid
-              </Button>
-              <Button
-                variant={viewMode === "calendar" ? "default" : "ghost"}
-                size="sm"
-                onClick={() => setViewMode("calendar")}
-                className="rounded-none"
-                data-testid="button-view-calendar"
-              >
-                <CalendarDays className="h-4 w-4 mr-1" /> Calendar
-              </Button>
-            </div>
           </div>
         </div>
 
@@ -678,7 +600,7 @@ export default function Planner() {
           </div>
         )}
 
-        {!categoriesLoading && !daysLoading && selectedCategory && viewMode === "grid" && (
+        {!categoriesLoading && !daysLoading && selectedCategory && (
           <div className="border rounded-lg overflow-auto" data-testid="grid-view">
             <table className="w-full text-sm">
               <thead>
@@ -721,30 +643,46 @@ export default function Planner() {
               <tbody>
                 {Object.entries(daysByMonth)
                   .sort(([a], [b]) => Number(a) - Number(b))
-                  .map(([month, monthDays]) => (
-                    <React.Fragment key={month}>
-                      <tr className="bg-primary/10" data-testid={`month-header-${month}`}>
-                        <td colSpan={totalColumns + 1} className="px-3 py-1.5 text-xs font-bold text-primary uppercase tracking-wide">
-                          {MONTH_NAMES[Number(month)]}
-                        </td>
-                      </tr>
-                      {monthDays.map(day => (
-                        <DayRow
-                          key={day.date}
-                          day={day}
-                          customColumns={customColumns}
-                          onUpdate={(updates) => handleDayUpdate(day, updates)}
-                        />
-                      ))}
-                    </React.Fragment>
-                  ))}
+                  .map(([month, monthDays]) => {
+                    const monthNum = Number(month);
+                    const isExpanded = !!expandedMonths[monthNum];
+                    return (
+                      <React.Fragment key={month}>
+                        <tr
+                          className="bg-primary/10 cursor-pointer hover:bg-primary/20"
+                          data-testid={`month-header-${month}`}
+                          onClick={() => toggleMonth(monthNum)}
+                        >
+                          <td colSpan={totalColumns + 1} className="px-3 py-1.5 text-xs font-bold text-primary uppercase tracking-wide">
+                            <button
+                              type="button"
+                              className="flex items-center gap-1.5 w-full text-left"
+                              aria-expanded={isExpanded}
+                              data-testid={`button-toggle-month-${month}`}
+                            >
+                              {isExpanded ? (
+                                <ChevronDown className="h-3.5 w-3.5" />
+                              ) : (
+                                <ChevronRight className="h-3.5 w-3.5" />
+                              )}
+                              {MONTH_NAMES[monthNum]}
+                            </button>
+                          </td>
+                        </tr>
+                        {isExpanded && monthDays.map(day => (
+                          <DayRow
+                            key={day.date}
+                            day={day}
+                            customColumns={customColumns}
+                            onUpdate={(updates) => handleDayUpdate(day, updates)}
+                          />
+                        ))}
+                      </React.Fragment>
+                    );
+                  })}
               </tbody>
             </table>
           </div>
-        )}
-
-        {!categoriesLoading && !daysLoading && selectedCategory && viewMode === "calendar" && (
-          <CalendarView days={days} customColumns={customColumns} />
         )}
 
         {!categoriesLoading && !daysLoading && selectedCategory && (
