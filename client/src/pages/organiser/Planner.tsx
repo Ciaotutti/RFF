@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Loader2, Plus, Trash2, Grid3X3, CalendarDays, GripVertical, Pencil } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from "@/components/ui/textarea";
-import type { MarketCategory, MarketPlannerWeek, MarketPlannerSettings, PlannerCustomColumn, MarketPlannerNote } from "@shared/schema";
+import type { MarketCategory, MarketPlannerDay, MarketPlannerSettings, PlannerCustomColumn, MarketPlannerNote } from "@shared/schema";
 
 function pad2(n: number): string { return n < 10 ? `0${n}` : `${n}`; }
 
@@ -109,26 +109,17 @@ function getMonthFromDate(dateStr: string): number {
   return parseLocalDate(dateStr).getMonth();
 }
 
-function formatWeekRange(weekStart: string, weekEnd: string): string {
-  const start = parseLocalDate(weekStart);
-  const end = parseLocalDate(weekEnd);
-  return `${start.getDate()} to ${end.getDate()}`;
+const WEEKDAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+function formatDayLabel(dateStr: string): string {
+  const d = parseLocalDate(dateStr);
+  return `${d.getDate()} ${WEEKDAY_NAMES[d.getDay()]}`;
 }
 
-function isBankHolidayWeek(weekStart: string, weekEnd: string): string | null {
-  const start = parseLocalDate(weekStart);
-  const end = parseLocalDate(weekEnd);
-  const year = start.getFullYear();
-  const holidays = getBankHolidays(year);
-  const endYear = end.getFullYear();
-  const allHolidays = year === endYear ? holidays : { ...holidays, ...getBankHolidays(endYear) };
-  for (const [dateStr, name] of Object.entries(allHolidays)) {
-    const holiday = parseLocalDate(dateStr);
-    if (holiday >= start && holiday <= end) {
-      return name;
-    }
-  }
-  return null;
+function getBankHolidayForDate(dateStr: string): string | null {
+  const d = parseLocalDate(dateStr);
+  const holidays = getBankHolidays(d.getFullYear());
+  return holidays[dateStr] || null;
 }
 
 interface EditableCellProps {
@@ -171,56 +162,62 @@ function EditableCell({ value, onChange, testId, className = "" }: EditableCellP
   );
 }
 
-interface WeekRowProps {
-  week: MarketPlannerWeek;
+interface DayRowProps {
+  day: MarketPlannerDay;
   customColumns: PlannerCustomColumn[];
-  onUpdate: (updates: Partial<MarketPlannerWeek>) => void;
+  onUpdate: (updates: Partial<MarketPlannerDay>) => void;
 }
 
-function WeekRow({ week, customColumns, onUpdate }: WeekRowProps) {
-  const bankHoliday = isBankHolidayWeek(week.weekStart, week.weekEnd);
-  const colData = (week.customColumnData || {}) as Record<string, string>;
+function DayRow({ day, customColumns, onUpdate }: DayRowProps) {
+  const bankHoliday = getBankHolidayForDate(day.date);
+  const colData = (day.customColumnData || {}) as Record<string, string>;
 
   const handleCustomColumnChange = useCallback((columnId: string, value: string) => {
     const newData = { ...colData, [columnId]: value };
     onUpdate({ customColumnData: newData });
   }, [colData, onUpdate]);
 
-  const hasNotTrading = !!(week.notTrading && week.notTrading.trim());
+  const hasNotTrading = !!(day.notTrading && day.notTrading.trim());
 
   return (
-    <tr className={`border-b ${bankHoliday ? "bg-amber-50 dark:bg-amber-950/30" : "hover:bg-muted/30"} ${hasNotTrading ? "bg-red-50/50 dark:bg-red-950/20" : ""}`} data-testid={`planner-row-${week.weekStart}`}>
+    <tr className={`border-b ${bankHoliday ? "bg-amber-50 dark:bg-amber-950/30" : "hover:bg-muted/30"} ${hasNotTrading ? "bg-red-50/50 dark:bg-red-950/20" : ""}`} data-testid={`planner-row-${day.date}`}>
       <td className="px-2 py-1 text-xs whitespace-nowrap border-r min-w-[100px]">
         <div className="flex items-center gap-1">
-          <span className="font-medium">{formatWeekRange(week.weekStart, week.weekEnd)}</span>
+          <span className="font-medium">{formatDayLabel(day.date)}</span>
           {bankHoliday && (
-            <Badge variant="outline" className="text-[10px] px-1 py-0 bg-amber-100 dark:bg-amber-900 border-amber-300 dark:border-amber-700 whitespace-nowrap" data-testid={`badge-bank-holiday-${week.weekStart}`}>
+            <Badge variant="outline" className="text-[10px] px-1 py-0 bg-amber-100 dark:bg-amber-900 border-amber-300 dark:border-amber-700 whitespace-nowrap" data-testid={`badge-bank-holiday-${day.date}`}>
               {bankHoliday}
             </Badge>
           )}
         </div>
       </td>
       <td className="border-r p-0">
-        <EditableCell value={week.externalEvents || ""} onChange={(v) => onUpdate({ externalEvents: v })} testId={`input-external-events-${week.weekStart}`} />
+        <EditableCell value={day.externalEvents || ""} onChange={(v) => onUpdate({ externalEvents: v })} testId={`input-external-events-${day.date}`} />
       </td>
       <td className="border-r p-0">
-        <EditableCell value={week.marketEvents || ""} onChange={(v) => onUpdate({ marketEvents: v })} testId={`input-market-events-${week.weekStart}`} />
+        <EditableCell value={day.marketEvents || ""} onChange={(v) => onUpdate({ marketEvents: v })} testId={`input-market-events-${day.date}`} />
       </td>
       <td className="border-r p-0">
-        <EditableCell value={week.notes1 || ""} onChange={(v) => onUpdate({ notes1: v })} testId={`input-notes1-${week.weekStart}`} />
+        <EditableCell value={day.notes1 || ""} onChange={(v) => onUpdate({ notes1: v })} testId={`input-notes1-${day.date}`} />
       </td>
       <td className="border-r p-0">
-        <EditableCell value={week.notes2 || ""} onChange={(v) => onUpdate({ notes2: v })} testId={`input-notes2-${week.weekStart}`} />
+        <EditableCell value={day.notes2 || ""} onChange={(v) => onUpdate({ notes2: v })} testId={`input-notes2-${day.date}`} />
       </td>
       <td className="border-r p-0">
-        <EditableCell value={week.notTrading || ""} onChange={(v) => onUpdate({ notTrading: v })} testId={`input-not-trading-${week.weekStart}`} />
+        <EditableCell value={day.notTrading || ""} onChange={(v) => onUpdate({ notTrading: v })} testId={`input-not-trading-${day.date}`} />
+      </td>
+      <td className="border-r p-0">
+        <EditableCell value={day.ll1 || ""} onChange={(v) => onUpdate({ ll1: v })} testId={`input-ll1-${day.date}`} />
+      </td>
+      <td className="border-r p-0">
+        <EditableCell value={day.ll2 || ""} onChange={(v) => onUpdate({ ll2: v })} testId={`input-ll2-${day.date}`} />
       </td>
       {customColumns.map((col) => (
         <td key={col.id} className="border-r p-0">
           <EditableCell
             value={colData[col.id] || ""}
             onChange={(v) => handleCustomColumnChange(col.id, v)}
-            testId={`input-custom-${col.id}-${week.weekStart}`}
+            testId={`input-custom-${col.id}-${day.date}`}
           />
         </td>
       ))}
@@ -228,60 +225,68 @@ function WeekRow({ week, customColumns, onUpdate }: WeekRowProps) {
   );
 }
 
-function CalendarView({ weeks, customColumns }: { weeks: MarketPlannerWeek[]; customColumns: PlannerCustomColumn[] }) {
-  const weeksByMonth: Record<number, MarketPlannerWeek[]> = {};
-  weeks.forEach(week => {
-    const month = getMonthFromDate(week.weekStart);
-    if (!weeksByMonth[month]) weeksByMonth[month] = [];
-    weeksByMonth[month].push(week);
+function CalendarView({ days, customColumns }: { days: MarketPlannerDay[]; customColumns: PlannerCustomColumn[] }) {
+  const daysByMonth: Record<number, MarketPlannerDay[]> = {};
+  days.forEach(day => {
+    const month = getMonthFromDate(day.date);
+    if (!daysByMonth[month]) daysByMonth[month] = [];
+    daysByMonth[month].push(day);
   });
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="calendar-view">
-      {Object.entries(weeksByMonth).sort(([a], [b]) => Number(a) - Number(b)).map(([month, monthWeeks]) => (
-        <Card key={month} data-testid={`calendar-month-${month}`}>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-semibold">{MONTH_NAMES[Number(month)]}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {monthWeeks.map(week => {
-              const bankHoliday = isBankHolidayWeek(week.weekStart, week.weekEnd);
-              const colData = (week.customColumnData || {}) as Record<string, string>;
-              const customEntries = customColumns
-                .filter(c => colData[c.id]?.trim())
-                .map(c => ({ name: c.name, value: colData[c.id] }));
-              const hasNotTrading = !!(week.notTrading && week.notTrading.trim());
-              const hasContent = week.externalEvents || week.marketEvents || week.notes1 || week.notes2 || hasNotTrading || customEntries.length > 0;
+      {Object.entries(daysByMonth).sort(([a], [b]) => Number(a) - Number(b)).map(([month, monthDays]) => {
+        const populated = monthDays.filter(day => {
+          const colData = (day.customColumnData || {}) as Record<string, string>;
+          const hasCustom = customColumns.some(c => colData[c.id]?.trim());
+          return day.externalEvents || day.marketEvents || day.notes1 || day.notes2 || day.notTrading || day.ll1 || day.ll2 || hasCustom;
+        });
+        return (
+          <Card key={month} data-testid={`calendar-month-${month}`}>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-semibold">{MONTH_NAMES[Number(month)]}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {populated.length === 0 && (
+                <div className="text-muted-foreground italic text-xs">No details</div>
+              )}
+              {populated.map(day => {
+                const bankHoliday = getBankHolidayForDate(day.date);
+                const colData = (day.customColumnData || {}) as Record<string, string>;
+                const customEntries = customColumns
+                  .filter(c => colData[c.id]?.trim())
+                  .map(c => ({ name: c.name, value: colData[c.id] }));
+                const hasNotTrading = !!(day.notTrading && day.notTrading.trim());
 
-              return (
-                <div
-                  key={week.weekStart}
-                  className={`p-2 rounded border text-xs ${bankHoliday ? "border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-700" : "border-border"} ${hasNotTrading ? "border-red-200 bg-red-50/50 dark:bg-red-950/20 dark:border-red-800" : ""}`}
-                  data-testid={`calendar-week-${week.weekStart}`}
-                >
-                  <div className="font-medium flex items-center gap-1 mb-1">
-                    {formatWeekRange(week.weekStart, week.weekEnd)}
-                    {bankHoliday && <Badge variant="outline" className="text-[9px] px-1 py-0 bg-amber-100 dark:bg-amber-900">{bankHoliday}</Badge>}
-                  </div>
-                  {hasContent && (
+                return (
+                  <div
+                    key={day.date}
+                    className={`p-2 rounded border text-xs ${bankHoliday ? "border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-700" : "border-border"} ${hasNotTrading ? "border-red-200 bg-red-50/50 dark:bg-red-950/20 dark:border-red-800" : ""}`}
+                    data-testid={`calendar-day-${day.date}`}
+                  >
+                    <div className="font-medium flex items-center gap-1 mb-1">
+                      {formatDayLabel(day.date)}
+                      {bankHoliday && <Badge variant="outline" className="text-[9px] px-1 py-0 bg-amber-100 dark:bg-amber-900">{bankHoliday}</Badge>}
+                    </div>
                     <div className="space-y-0.5 text-muted-foreground">
-                      {week.externalEvents && <div><span className="font-medium text-foreground">External:</span> {week.externalEvents}</div>}
-                      {week.marketEvents && <div><span className="font-medium text-foreground">Market:</span> {week.marketEvents}</div>}
-                      {week.notes1 && <div><span className="font-medium text-foreground">Note 1:</span> {week.notes1}</div>}
-                      {week.notes2 && <div><span className="font-medium text-foreground">Note 2:</span> {week.notes2}</div>}
-                      {hasNotTrading && <div><span className="font-medium text-red-600">Not Trading:</span> {week.notTrading}</div>}
+                      {day.externalEvents && <div><span className="font-medium text-foreground">External:</span> {day.externalEvents}</div>}
+                      {day.marketEvents && <div><span className="font-medium text-foreground">Market:</span> {day.marketEvents}</div>}
+                      {day.notes1 && <div><span className="font-medium text-foreground">Note 1:</span> {day.notes1}</div>}
+                      {day.notes2 && <div><span className="font-medium text-foreground">Note 2:</span> {day.notes2}</div>}
+                      {hasNotTrading && <div><span className="font-medium text-red-600">Not Trading:</span> {day.notTrading}</div>}
+                      {day.ll1 && <div><span className="font-medium text-foreground">L&amp;L:</span> {day.ll1}</div>}
+                      {day.ll2 && <div><span className="font-medium text-foreground">L&amp;L:</span> {day.ll2}</div>}
                       {customEntries.map(e => (
                         <div key={e.name}><span className="font-medium text-foreground">{e.name}:</span> {e.value}</div>
                       ))}
                     </div>
-                  )}
-                  {!hasContent && <div className="text-muted-foreground italic">No details</div>}
-                </div>
-              );
-            })}
-          </CardContent>
-        </Card>
-      ))}
+                  </div>
+                );
+              })}
+            </CardContent>
+          </Card>
+        );
+      })}
     </div>
   );
 }
@@ -367,10 +372,10 @@ export default function Planner() {
     }
   }, [categories, selectedCategory]);
 
-  const { data: weeks = [], isLoading: weeksLoading } = useQuery<MarketPlannerWeek[]>({
-    queryKey: ["/api/planner/weeks", selectedCategory, selectedYear],
+  const { data: days = [], isLoading: daysLoading } = useQuery<MarketPlannerDay[]>({
+    queryKey: ["/api/planner/days", selectedCategory, selectedYear],
     queryFn: async () => {
-      const res = await fetch(`/api/planner/weeks?categoryId=${selectedCategory}&year=${selectedYear}`);
+      const res = await fetch(`/api/planner/days?categoryId=${selectedCategory}&year=${selectedYear}`);
       await throwIfFetchFailed(res);
       return res.json();
     },
@@ -391,30 +396,31 @@ export default function Planner() {
     .sort((a, b) => a.position - b.position);
 
   const upsertMutation = useMutation({
-    mutationFn: async (data: MarketPlannerWeek) => {
-      const res = await fetch("/api/planner/weeks", {
+    mutationFn: async (data: MarketPlannerDay) => {
+      const res = await fetch("/api/planner/days", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           categoryId: data.categoryId,
           year: data.year,
-          weekStart: data.weekStart,
-          weekEnd: data.weekEnd,
+          date: data.date,
           externalEvents: data.externalEvents,
           marketEvents: data.marketEvents,
           notes1: data.notes1,
           notes2: data.notes2,
           notTrading: data.notTrading,
+          ll1: data.ll1,
+          ll2: data.ll2,
           customColumnData: data.customColumnData,
         }),
       });
       await throwIfFetchFailed(res);
       return res.json();
     },
-    onSuccess: (updatedWeek) => {
-      queryClient.setQueryData<MarketPlannerWeek[]>(
-        ["/api/planner/weeks", selectedCategory, selectedYear],
-        (old) => old?.map(w => w.weekStart === updatedWeek.weekStart ? updatedWeek : w) || []
+    onSuccess: (updatedDay) => {
+      queryClient.setQueryData<MarketPlannerDay[]>(
+        ["/api/planner/days", selectedCategory, selectedYear],
+        (old) => old?.map(d => d.date === updatedDay.date ? updatedDay : d) || []
       );
     },
     onError: () => {
@@ -533,13 +539,13 @@ export default function Planner() {
     });
   }, [editingNote, editNoteSubject, editNoteBody, updateNoteMutation]);
 
-  const handleWeekUpdate = useCallback((week: MarketPlannerWeek, updates: Partial<MarketPlannerWeek>) => {
-    const updatedWeek = { ...week, ...updates };
-    queryClient.setQueryData<MarketPlannerWeek[]>(
-      ["/api/planner/weeks", selectedCategory, selectedYear],
-      (old) => old?.map(w => w.weekStart === week.weekStart ? updatedWeek : w) || []
+  const handleDayUpdate = useCallback((day: MarketPlannerDay, updates: Partial<MarketPlannerDay>) => {
+    const updatedDay = { ...day, ...updates };
+    queryClient.setQueryData<MarketPlannerDay[]>(
+      ["/api/planner/days", selectedCategory, selectedYear],
+      (old) => old?.map(d => d.date === day.date ? updatedDay : d) || []
     );
-    upsertMutation.mutate(updatedWeek);
+    upsertMutation.mutate(updatedDay);
   }, [selectedCategory, selectedYear, queryClient, upsertMutation]);
 
   const handleAddColumn = useCallback(() => {
@@ -567,14 +573,14 @@ export default function Planner() {
 
   const handleRemoveColumn = useCallback(() => {
     if (!removeDialog) return;
-    const hasData = weeks.some(w => {
-      const data = (w.customColumnData || {}) as Record<string, string>;
+    const hasData = days.some((d: MarketPlannerDay) => {
+      const data = (d.customColumnData || {}) as Record<string, string>;
       return data[removeDialog.id]?.trim();
     });
     if (hasData) {
       toast({
         title: "Cannot remove column",
-        description: `"${removeDialog.name}" still has data in some weeks. Clear all entries first.`,
+        description: `"${removeDialog.name}" still has data on some days. Clear all entries first.`,
         variant: "destructive",
       });
       setRemoveDialog(null);
@@ -585,7 +591,7 @@ export default function Planner() {
       .map((c, i) => ({ ...c, position: i }));
     settingsMutation.mutate(remaining);
     setRemoveDialog(null);
-  }, [removeDialog, customColumns, weeks, settingsMutation, toast]);
+  }, [removeDialog, customColumns, days, settingsMutation, toast]);
 
   const handleDragStart = useCallback((index: number) => {
     setDragIndex(index);
@@ -605,16 +611,17 @@ export default function Planner() {
     setDragIndex(null);
   }, [dragIndex, customColumns, settingsMutation]);
 
-  const weeksByMonth: Record<number, MarketPlannerWeek[]> = {};
-  weeks.forEach(week => {
-    const month = getMonthFromDate(week.weekStart);
-    if (!weeksByMonth[month]) weeksByMonth[month] = [];
-    weeksByMonth[month].push(week);
+  const daysByMonth: Record<number, MarketPlannerDay[]> = {};
+  days.forEach((day: MarketPlannerDay) => {
+    const month = getMonthFromDate(day.date);
+    if (!daysByMonth[month]) daysByMonth[month] = [];
+    daysByMonth[month].push(day);
   });
 
   const currentYear = new Date().getFullYear();
   const yearOptions = Array.from({ length: 7 }, (_, i) => currentYear - 2 + i);
-  const totalColumns = 7 + customColumns.length;
+  // Date + 5 existing standard cols + 2 L&L cols + custom cols
+  const totalColumns = 8 + customColumns.length;
 
   return (
     <OrganiserLayout>
@@ -665,23 +672,25 @@ export default function Planner() {
           </div>
         </div>
 
-        {(categoriesLoading || weeksLoading) && (
+        {(categoriesLoading || daysLoading) && (
           <div className="flex items-center justify-center py-20">
             <Loader2 className="h-8 w-8 animate-spin text-primary" data-testid="loader-planner" />
           </div>
         )}
 
-        {!categoriesLoading && !weeksLoading && selectedCategory && viewMode === "grid" && (
+        {!categoriesLoading && !daysLoading && selectedCategory && viewMode === "grid" && (
           <div className="border rounded-lg overflow-auto" data-testid="grid-view">
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-muted/50 border-b">
-                  <th className="px-2 py-2 text-left text-xs font-medium border-r min-w-[100px]">Week</th>
+                  <th className="px-2 py-2 text-left text-xs font-medium border-r min-w-[100px]">Date</th>
                   <th className="px-2 py-2 text-left text-xs font-medium border-r min-w-[140px]">External Events</th>
                   <th className="px-2 py-2 text-left text-xs font-medium border-r min-w-[140px]">Market Events</th>
                   <th className="px-2 py-2 text-left text-xs font-medium border-r min-w-[120px]">Notes 1</th>
                   <th className="px-2 py-2 text-left text-xs font-medium border-r min-w-[120px]">Notes 2</th>
                   <th className="px-2 py-2 text-left text-xs font-medium border-r min-w-[140px]">Not Trading</th>
+                  <th className="px-2 py-2 text-left text-xs font-medium border-r min-w-[100px]">L&amp;L</th>
+                  <th className="px-2 py-2 text-left text-xs font-medium border-r min-w-[100px]">L&amp;L</th>
                   {customColumns.map((col, i) => (
                     <DraggableColumnHeader
                       key={col.id}
@@ -710,21 +719,21 @@ export default function Planner() {
                 </tr>
               </thead>
               <tbody>
-                {Object.entries(weeksByMonth)
+                {Object.entries(daysByMonth)
                   .sort(([a], [b]) => Number(a) - Number(b))
-                  .map(([month, monthWeeks]) => (
+                  .map(([month, monthDays]) => (
                     <React.Fragment key={month}>
                       <tr className="bg-primary/10" data-testid={`month-header-${month}`}>
                         <td colSpan={totalColumns + 1} className="px-3 py-1.5 text-xs font-bold text-primary uppercase tracking-wide">
                           {MONTH_NAMES[Number(month)]}
                         </td>
                       </tr>
-                      {monthWeeks.map(week => (
-                        <WeekRow
-                          key={week.weekStart}
-                          week={week}
+                      {monthDays.map(day => (
+                        <DayRow
+                          key={day.date}
+                          day={day}
                           customColumns={customColumns}
-                          onUpdate={(updates) => handleWeekUpdate(week, updates)}
+                          onUpdate={(updates) => handleDayUpdate(day, updates)}
                         />
                       ))}
                     </React.Fragment>
@@ -734,11 +743,11 @@ export default function Planner() {
           </div>
         )}
 
-        {!categoriesLoading && !weeksLoading && selectedCategory && viewMode === "calendar" && (
-          <CalendarView weeks={weeks} customColumns={customColumns} />
+        {!categoriesLoading && !daysLoading && selectedCategory && viewMode === "calendar" && (
+          <CalendarView days={days} customColumns={customColumns} />
         )}
 
-        {!categoriesLoading && !weeksLoading && selectedCategory && (
+        {!categoriesLoading && !daysLoading && selectedCategory && (
           <div className="mt-8" data-testid="notes-section">
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-lg font-semibold">General Notes</h2>

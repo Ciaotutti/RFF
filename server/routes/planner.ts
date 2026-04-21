@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { storage } from "../storage";
 import { requireStaff } from "../auth";
-import { insertMarketPlannerWeekSchema, insertMarketPlannerNoteSchema, type PlannerCustomColumn } from "@shared/schema";
+import { insertMarketPlannerDaySchema, insertMarketPlannerNoteSchema, type MarketPlannerWeek } from "@shared/schema";
 import { z } from "zod";
 import { sanitizeObject, validateParams, validateQuery } from "../validation";
 
@@ -30,69 +30,129 @@ function localDateStr(d: Date): string {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
 
-function generateWeeksForYear(categoryId: string, year: number) {
-  const weeks: { categoryId: string; year: number; weekStart: string; weekEnd: string }[] = [];
-  const startDate = new Date(year, 0, 1);
-  const dayOfWeek = startDate.getDay();
-  const firstMonday = new Date(startDate);
-  if (dayOfWeek === 0) {
-    firstMonday.setDate(firstMonday.getDate() + 1);
-  } else if (dayOfWeek !== 1) {
-    firstMonday.setDate(firstMonday.getDate() + (8 - dayOfWeek));
+function generateDatesForYear(year: number): string[] {
+  const dates: string[] = [];
+  const current = new Date(year, 0, 1);
+  while (current.getFullYear() === year) {
+    dates.push(localDateStr(current));
+    current.setDate(current.getDate() + 1);
   }
-
-  const current = new Date(firstMonday);
-  while (current.getFullYear() <= year) {
-    const weekStart = localDateStr(current);
-    const weekEnd = new Date(current.getFullYear(), current.getMonth(), current.getDate() + 6);
-    const weekEndStr = localDateStr(weekEnd);
-
-    weeks.push({ categoryId, year, weekStart, weekEnd: weekEndStr });
-
-    current.setDate(current.getDate() + 7);
-    if (current.getFullYear() > year) break;
-  }
-
-  return weeks;
+  return dates;
 }
 
-export function registerPlannerRoutes(app: Express): void {
-  app.get("/api/planner/weeks", requireStaff, validateQuery(categoryYearQuerySchema), async (req, res) => {
-    try {
-      const { categoryId, year } = categoryYearQuerySchema.parse(req.query);
-      let weeks = await storage.getPlannerWeeks(categoryId, year);
+type DayBackfill = {
+  externalEvents: string;
+  marketEvents: string;
+  notes1: string;
+  notes2: string;
+  notTrading: string;
+  customColumnData: Record<string, string>;
+};
 
-      if (weeks.length === 0) {
-        const generatedWeeks = generateWeeksForYear(categoryId, year);
-        weeks = await storage.bulkUpsertPlannerWeeks(generatedWeeks.map(w => ({
-          ...w,
+function appendValue(existing: string, incoming: string | null | undefined): string {
+  const next = (incoming ?? "").trim();
+  if (!next) return existing;
+  if (!existing) return next;
+  if (existing === next || existing.includes(next)) return existing;
+  return `${existing} | ${next}`;
+}
+
+function mergeCustomColumns(existing: Record<string, string>, incoming: Record<string, string> | null | undefined): Record<string, string> {
+  if (!incoming) return existing;
+  const merged = { ...existing };
+  for (const [k, v] of Object.entries(incoming)) {
+    merged[k] = appendValue(existing[k] || "", v);
+  }
+  return merged;
+}
+
+// Backfill rule: each legacy week row's text values are copied onto every day
+// from weekStart through weekEnd (inclusive), constrained to the selected
+// year. When two legacy rows touch the same date, their non-empty values are
+// concatenated with " | " in chronological order so no organiser-entered text
+// is lost.
+function buildBackfillByDate(weeks: MarketPlannerWeek[], year: number): Map<string, DayBackfill> {
+  const map = new Map<string, DayBackfill>();
+  const sorted = [...weeks].sort((a, b) => a.weekStart.localeCompare(b.weekStart));
+  for (const w of sorted) {
+    const [sy, sm, sd] = w.weekStart.split("-").map(Number);
+    const [ey, em, ed] = w.weekEnd.split("-").map(Number);
+    const start = new Date(sy, sm - 1, sd);
+    const end = new Date(ey, em - 1, ed);
+    const cur = new Date(start);
+    while (cur <= end) {
+      if (cur.getFullYear() === year) {
+        const key = localDateStr(cur);
+        const prev = map.get(key) || {
           externalEvents: "",
           marketEvents: "",
           notes1: "",
           notes2: "",
           notTrading: "",
-          customColumnData: {},
-        })));
+          customColumnData: {} as Record<string, string>,
+        };
+        map.set(key, {
+          externalEvents: appendValue(prev.externalEvents, w.externalEvents),
+          marketEvents: appendValue(prev.marketEvents, w.marketEvents),
+          notes1: appendValue(prev.notes1, w.notes1),
+          notes2: appendValue(prev.notes2, w.notes2),
+          notTrading: appendValue(prev.notTrading, w.notTrading),
+          customColumnData: mergeCustomColumns(prev.customColumnData, w.customColumnData as Record<string, string> | null | undefined),
+        });
+      }
+      cur.setDate(cur.getDate() + 1);
+    }
+  }
+  return map;
+}
+
+export function registerPlannerRoutes(app: Express): void {
+  app.get("/api/planner/days", requireStaff, validateQuery(categoryYearQuerySchema), async (req, res) => {
+    try {
+      const { categoryId, year } = categoryYearQuerySchema.parse(req.query);
+      let days = await storage.getPlannerDays(categoryId, year);
+
+      if (days.length === 0) {
+        const existingWeeks = await storage.getPlannerWeeks(categoryId, year);
+        const backfill = buildBackfillByDate(existingWeeks, year);
+        const generated = generateDatesForYear(year).map(date => {
+          const b = backfill.get(date);
+          return {
+            categoryId,
+            year,
+            date,
+            externalEvents: b?.externalEvents || "",
+            marketEvents: b?.marketEvents || "",
+            notes1: b?.notes1 || "",
+            notes2: b?.notes2 || "",
+            notTrading: b?.notTrading || "",
+            ll1: "",
+            ll2: "",
+            customColumnData: b?.customColumnData || {},
+          };
+        });
+        await storage.bulkInsertPlannerDays(generated);
+        days = await storage.getPlannerDays(categoryId, year);
       }
 
-      res.json(weeks);
+      res.json(days);
     } catch (error) {
-      console.error("Error fetching planner weeks:", error);
-      res.status(500).json({ error: "Failed to fetch planner weeks" });
+      console.error("Error fetching planner days:", error);
+      res.status(500).json({ error: "Failed to fetch planner days" });
     }
   });
 
-  app.put("/api/planner/weeks", requireStaff, async (req, res) => {
+  app.put("/api/planner/days", requireStaff, async (req, res) => {
     try {
-      const validated = sanitizeObject(insertMarketPlannerWeekSchema.parse(req.body));
-      const week = await storage.upsertPlannerWeek(validated);
-      res.json(week);
+      const validated = sanitizeObject(insertMarketPlannerDaySchema.parse(req.body));
+      const day = await storage.upsertPlannerDay(validated);
+      res.json(day);
     } catch (error) {
-      console.error("Error upserting planner week:", error);
+      console.error("Error upserting planner day:", error);
       if (error instanceof z.ZodError) {
-        res.status(400).json({ error: "Invalid planner week data", details: error.errors });
+        res.status(400).json({ error: "Invalid planner day data", details: error.errors });
       } else {
-        res.status(500).json({ error: "Failed to update planner week" });
+        res.status(500).json({ error: "Failed to update planner day" });
       }
     }
   });

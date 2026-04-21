@@ -47,6 +47,7 @@ import type {
   SiteChecksTemplate,
   TraderListItem, TraderApplicationListItem,
   MarketPlannerWeek, InsertMarketPlannerWeek,
+  MarketPlannerDay, InsertMarketPlannerDay,
   MarketPlannerSettings, PlannerCustomColumn,
   MarketPlannerNote, InsertMarketPlannerNote,
 } from "@shared/schema";
@@ -419,6 +420,9 @@ export interface IStorage {
   getPlannerWeeks(categoryId: string, year: number): Promise<MarketPlannerWeek[]>;
   upsertPlannerWeek(data: InsertMarketPlannerWeek): Promise<MarketPlannerWeek>;
   bulkUpsertPlannerWeeks(weeks: InsertMarketPlannerWeek[]): Promise<MarketPlannerWeek[]>;
+  getPlannerDays(categoryId: string, year: number): Promise<MarketPlannerDay[]>;
+  upsertPlannerDay(data: InsertMarketPlannerDay): Promise<MarketPlannerDay>;
+  bulkInsertPlannerDays(days: InsertMarketPlannerDay[]): Promise<MarketPlannerDay[]>;
   getPlannerSettings(categoryId: string): Promise<MarketPlannerSettings | undefined>;
   upsertPlannerSettings(categoryId: string, guestColumnCount: number, customColumns?: PlannerCustomColumn[]): Promise<MarketPlannerSettings>;
   getPlannerNotes(categoryId: string, year: number): Promise<MarketPlannerNote[]>;
@@ -791,6 +795,9 @@ export class DatabaseStorage implements IStorage {
   getPlannerWeeks = plannerStorage.getPlannerWeeks;
   upsertPlannerWeek = plannerStorage.upsertPlannerWeek;
   bulkUpsertPlannerWeeks = plannerStorage.bulkUpsertPlannerWeeks;
+  getPlannerDays = plannerStorage.getPlannerDays;
+  upsertPlannerDay = plannerStorage.upsertPlannerDay;
+  bulkInsertPlannerDays = plannerStorage.bulkInsertPlannerDays;
   getPlannerSettings = plannerStorage.getPlannerSettings;
   upsertPlannerSettings = plannerStorage.upsertPlannerSettings;
   getPlannerNotes = plannerStorage.getPlannerNotes;

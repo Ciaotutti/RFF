@@ -1,6 +1,7 @@
 import {
-  marketPlannerWeeks, marketPlannerSettings, marketPlannerNotes,
+  marketPlannerWeeks, marketPlannerDays, marketPlannerSettings, marketPlannerNotes,
   type MarketPlannerWeek, type InsertMarketPlannerWeek,
+  type MarketPlannerDay, type InsertMarketPlannerDay,
   type MarketPlannerSettings, type PlannerCustomColumn,
   type MarketPlannerNote, type InsertMarketPlannerNote,
 } from "@shared/schema";
@@ -42,6 +43,45 @@ export async function bulkUpsertPlannerWeeks(weeks: InsertMarketPlannerWeek[]): 
     results.push(await upsertPlannerWeek(week));
   }
   return results;
+}
+
+export async function getPlannerDays(categoryId: string, year: number): Promise<MarketPlannerDay[]> {
+  return db()
+    .select()
+    .from(marketPlannerDays)
+    .where(and(eq(marketPlannerDays.categoryId, categoryId), eq(marketPlannerDays.year, year)))
+    .orderBy(marketPlannerDays.date);
+}
+
+export async function upsertPlannerDay(data: InsertMarketPlannerDay): Promise<MarketPlannerDay> {
+  const [result] = await db()
+    .insert(marketPlannerDays)
+    .values(data)
+    .onConflictDoUpdate({
+      target: [marketPlannerDays.categoryId, marketPlannerDays.date],
+      set: {
+        externalEvents: data.externalEvents,
+        marketEvents: data.marketEvents,
+        notes1: data.notes1,
+        notes2: data.notes2,
+        notTrading: data.notTrading,
+        ll1: data.ll1,
+        ll2: data.ll2,
+        customColumnData: data.customColumnData,
+      },
+    })
+    .returning();
+  return result;
+}
+
+export async function bulkInsertPlannerDays(days: InsertMarketPlannerDay[]): Promise<MarketPlannerDay[]> {
+  if (days.length === 0) return [];
+  const inserted = await db()
+    .insert(marketPlannerDays)
+    .values(days)
+    .onConflictDoNothing()
+    .returning();
+  return inserted;
 }
 
 export async function getPlannerSettings(categoryId: string): Promise<MarketPlannerSettings | undefined> {

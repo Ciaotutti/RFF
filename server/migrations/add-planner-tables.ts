@@ -60,6 +60,27 @@ export async function ensurePlannerTables(pool: pg.Pool): Promise<void> {
       await client.query(`ALTER TABLE market_planner_settings ADD COLUMN IF NOT EXISTS custom_columns JSONB DEFAULT '[]'::jsonb`);
     }
     await client.query(`
+      CREATE TABLE IF NOT EXISTS market_planner_days (
+        id VARCHAR PRIMARY KEY DEFAULT gen_random_uuid(),
+        category_id VARCHAR NOT NULL REFERENCES market_categories(id) ON DELETE CASCADE,
+        year INTEGER NOT NULL,
+        date TEXT NOT NULL,
+        external_events TEXT DEFAULT '',
+        market_events TEXT DEFAULT '',
+        notes1 TEXT DEFAULT '',
+        notes2 TEXT DEFAULT '',
+        not_trading TEXT DEFAULT '',
+        ll1 TEXT DEFAULT '',
+        ll2 TEXT DEFAULT '',
+        custom_column_data JSONB DEFAULT '{}'::jsonb
+      );
+      CREATE INDEX IF NOT EXISTS market_planner_days_category_year_idx ON market_planner_days(category_id, year);
+      CREATE UNIQUE INDEX IF NOT EXISTS market_planner_days_category_date_idx ON market_planner_days(category_id, date);
+      ALTER TABLE market_planner_days ADD COLUMN IF NOT EXISTS ll1 TEXT DEFAULT '';
+      ALTER TABLE market_planner_days ADD COLUMN IF NOT EXISTS ll2 TEXT DEFAULT '';
+    `);
+
+    await client.query(`
       CREATE TABLE IF NOT EXISTS market_planner_notes (
         id VARCHAR PRIMARY KEY DEFAULT gen_random_uuid(),
         category_id VARCHAR NOT NULL REFERENCES market_categories(id) ON DELETE CASCADE,

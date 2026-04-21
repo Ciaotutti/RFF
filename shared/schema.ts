@@ -2037,6 +2037,43 @@ export const insertMarketPlannerWeekSchema = createInsertSchema(marketPlannerWee
 export type InsertMarketPlannerWeek = z.infer<typeof insertMarketPlannerWeekSchema>;
 export type MarketPlannerWeek = typeof marketPlannerWeeks.$inferSelect;
 
+export const marketPlannerDays = pgTable("market_planner_days", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  categoryId: varchar("category_id").notNull().references(() => marketCategories.id, { onDelete: "cascade" }),
+  year: integer("year").notNull(),
+  date: text("date").notNull(),
+  externalEvents: text("external_events").default(""),
+  marketEvents: text("market_events").default(""),
+  notes1: text("notes1").default(""),
+  notes2: text("notes2").default(""),
+  notTrading: text("not_trading").default(""),
+  ll1: text("ll1").default(""),
+  ll2: text("ll2").default(""),
+  customColumnData: jsonb("custom_column_data").$type<Record<string, string>>().default(sql`'{}'::jsonb`),
+}, (table) => [
+  index("market_planner_days_category_year_idx").on(table.categoryId, table.year),
+  uniqueIndex("market_planner_days_category_date_idx").on(table.categoryId, table.date),
+]);
+
+export const insertMarketPlannerDaySchema = createInsertSchema(marketPlannerDays, {
+  categoryId: z.string().min(1),
+  year: z.number().int().min(2020).max(2050),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  externalEvents: z.string().max(2000).optional(),
+  marketEvents: z.string().max(2000).optional(),
+  notes1: z.string().max(2000).optional(),
+  notes2: z.string().max(2000).optional(),
+  notTrading: z.string().max(2000).optional(),
+  ll1: z.string().max(2000).optional(),
+  ll2: z.string().max(2000).optional(),
+  customColumnData: z.record(z.string(), z.string().max(2000)).optional(),
+}).omit({
+  id: true,
+});
+
+export type InsertMarketPlannerDay = z.infer<typeof insertMarketPlannerDaySchema>;
+export type MarketPlannerDay = typeof marketPlannerDays.$inferSelect;
+
 export interface PlannerCustomColumn {
   id: string;
   name: string;
