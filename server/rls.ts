@@ -34,6 +34,7 @@ export function rlsMiddleware(req: Request, res: Response, next: NextFunction) {
 
     client
       .query("BEGIN")
+      .then(() => client.query("SET LOCAL ROLE app_user"))
       .then(() =>
         client.query(
           `SELECT set_config('app.current_user_role', $1, true), set_config('app.current_user_id', $2, true)`,
@@ -80,6 +81,7 @@ export function serviceRlsContext<T>(fn: (db: DbWithSchema) => Promise<T>): Prom
   return pool.connect().then((client) => {
     return client
       .query("BEGIN")
+      .then(() => client.query("SET LOCAL ROLE app_user"))
       .then(() =>
         client.query(
           `SELECT set_config('app.current_user_role', 'service', true), set_config('app.current_user_id', '', true)`

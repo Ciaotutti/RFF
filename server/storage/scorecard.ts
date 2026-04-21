@@ -49,8 +49,7 @@ export type ScorecardSummaryRow = {
 
 export async function getScorecardSummaryData(): Promise<{ trader: Trader; data: ScorecardSummaryRow }[]> {
   const now = new Date().toISOString().split('T')[0];
-  const { pool } = await import("../db");
-  const result = await pool.query(`
+  const result = await db().execute(sql`
     WITH active AS (
       SELECT id FROM traders WHERE status = 'active'
     ),
@@ -70,7 +69,7 @@ export async function getScorecardSummaryData(): Promise<{ trader: Trader; data:
         trader_id,
         count(*)::int AS total,
         count(*) FILTER (WHERE status = 'approved')::int AS approved,
-        count(*) FILTER (WHERE expiry_date IS NOT NULL AND expiry_date < $1)::int AS expired
+        count(*) FILTER (WHERE expiry_date IS NOT NULL AND expiry_date < ${now})::int AS expired
       FROM compliance_documents
       WHERE trader_id IN (SELECT id FROM active)
       GROUP BY trader_id
@@ -117,7 +116,7 @@ export async function getScorecardSummaryData(): Promise<{ trader: Trader; data:
     LEFT JOIN att ON att.trader_id = a.id
     LEFT JOIN comp ON comp.trader_id = a.id
     LEFT JOIN fb ON fb.trader_id = a.id
-  `, [now]);
+  `);
 
   const traderIds = result.rows.map((r: Record<string, string>) => r.trader_id);
   if (traderIds.length === 0) return [];
@@ -333,8 +332,7 @@ export interface ScorecardSummaryRow {
 
 export async function getScorecardSummaries(): Promise<ScorecardSummaryRow[]> {
   const now = new Date().toISOString().split('T')[0];
-  const { pool } = await import("../db");
-  const result = await pool.query(`
+  const result = await db().execute(sql`
     WITH active AS (
       SELECT id FROM traders WHERE status = 'active'
     ),
@@ -354,7 +352,7 @@ export async function getScorecardSummaries(): Promise<ScorecardSummaryRow[]> {
         trader_id,
         count(*)::int AS total,
         count(*) FILTER (WHERE status = 'approved')::int AS approved,
-        count(*) FILTER (WHERE expiry_date IS NOT NULL AND expiry_date < $1)::int AS expired
+        count(*) FILTER (WHERE expiry_date IS NOT NULL AND expiry_date < ${now})::int AS expired
       FROM compliance_documents
       WHERE trader_id IN (SELECT id FROM active)
       GROUP BY trader_id
@@ -401,7 +399,7 @@ export async function getScorecardSummaries(): Promise<ScorecardSummaryRow[]> {
     LEFT JOIN att ON att.trader_id = a.id
     LEFT JOIN comp ON comp.trader_id = a.id
     LEFT JOIN fb ON fb.trader_id = a.id
-  `, [now]);
+  `);
 
   const traderIds = result.rows.map((r: Record<string, string>) => r.trader_id);
   if (traderIds.length === 0) return [];

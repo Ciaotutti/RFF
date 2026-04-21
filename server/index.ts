@@ -439,6 +439,7 @@ import { startDailySummaryAutoSubmitScheduler, stopDailySummaryAutoSubmitSchedul
             GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO app_user;
             ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app_user;
             ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO app_user;
+            GRANT app_user TO CURRENT_USER;
           `);
           log("[startup] app_user role ensured");
         } finally {
