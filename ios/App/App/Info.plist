@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>RFF Traders</string>
+	<string>RFF Traders</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -45,5 +45,44 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>UIStatusBarStyle</key>
+	<string>UIStatusBarStyleLightContent</string>
+
+	<!-- Permission strings shown to the user the first time RFF Traders asks for access.
+	     App Store reviewers reject vague copy, so each one explains why we need it. -->
+	<key>NSCameraUsageDescription</key>
+	<string>RFF Traders uses the camera so market managers can take photos for site diary entries and traders can capture compliance documents like insurance certificates without leaving the app.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>RFF Traders accesses your photo library so you can attach existing photos to site diary entries and upload compliance documents you have already saved on your phone.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>RFF Traders saves photos you capture in-app to your photo library so you have a personal copy of any site diary or document image you upload.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>RFF Traders only needs the microphone if you record a video for a site diary entry. Audio is never recorded otherwise.</string>
+
+	<!-- Push notifications: required by APNs registration -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
+
+	<!-- Universal links: route taps on app.realfoodfestival.co.uk into the app -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>uk.co.realfoodfestival.traders</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>rfftraders</string>
+			</array>
+		</dict>
+	</array>
+
+	<!-- App Transport Security: only allow HTTPS to the production host -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<false/>
+	</dict>
 </dict>
 </plist>

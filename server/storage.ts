@@ -37,6 +37,7 @@ import type {
   StaffMember, InsertStaffMember,
   ActivityLog, InsertActivityLog,
   PushSubscription, InsertPushSubscription,
+  DevicePushToken, InsertDevicePushToken,
   CalendarEvent, InsertCalendarEvent,
   BombCheck, InsertBombCheck,
   Equipment, InsertEquipment,
@@ -370,6 +371,12 @@ export interface IStorage {
   getAllStaffPushSubscriptions(): Promise<PushSubscription[]>;
   deletePushSubscription(endpoint: string): Promise<boolean>;
   deletePushSubscriptionForUser(endpoint: string, entityId: string, entityType: string): Promise<boolean>;
+
+  // Native device push token operations (Capacitor APNs / FCM)
+  saveDevicePushToken(data: InsertDevicePushToken): Promise<DevicePushToken>;
+  getDeviceTokensByTraderId(traderId: string): Promise<DevicePushToken[]>;
+  getAllStaffDeviceTokens(): Promise<DevicePushToken[]>;
+  deleteDeviceToken(token: string): Promise<boolean>;
 
   // Password reset token operations
   createPasswordResetToken(email: string, token: string, expiresAt: Date): Promise<PasswordResetToken>;
@@ -746,6 +753,12 @@ export class DatabaseStorage implements IStorage {
   getAllStaffPushSubscriptions = notificationStorage.getAllStaffPushSubscriptions;
   deletePushSubscription = notificationStorage.deletePushSubscription;
   deletePushSubscriptionForUser = notificationStorage.deletePushSubscriptionForUser;
+
+  // Native device push token operations
+  saveDevicePushToken = notificationStorage.saveDevicePushToken;
+  getDeviceTokensByTraderId = notificationStorage.getDeviceTokensByTraderId;
+  getAllStaffDeviceTokens = notificationStorage.getAllStaffDeviceTokens;
+  deleteDeviceToken = notificationStorage.deleteDeviceToken;
 
   // Password reset token operations
   createPasswordResetToken = systemStorage.createPasswordResetToken;

@@ -58,20 +58,25 @@ Preferred communication style: Simple, everyday language.
 - **Meta Tags**: Apple PWA meta tags and theme-color in `client/index.html`
 
 ### Capacitor (Native Mobile App)
-- **Config**: `capacitor.config.ts` — app ID `uk.co.realfoodfestival.traders`, web dir `dist/public`
-- **Platforms**: iOS (`ios/`) and Android (`android/`) native project scaffolding
-- **Plugins**: `@capacitor/preferences` (secure token storage), `@capacitor/status-bar`, `@capacitor/splash-screen`
-- **Platform Detection**: `client/src/lib/capacitor.ts` — `isNativePlatform()`, `getPlatform()`, `isIos()`, `isAndroid()`
+- **Config**: `capacitor.config.ts` — app ID `uk.co.realfoodfestival.traders`, web dir `dist/public`. Reads `CAP_SERVER_URL` / `CAP_ENV` at build time so the same codebase can target production (`https://app.realfoodfestival.co.uk`), staging, or a custom dev tunnel.
+- **Platforms**: iOS (`ios/`, marketing v1.1.0 build 2) and Android (`android/`, versionCode 2 / versionName 1.1.0)
+- **Plugins**: `@capacitor/preferences`, `@capacitor/status-bar`, `@capacitor/splash-screen`, `@capacitor/camera`, `@capacitor/push-notifications`, `@capacitor/keyboard`, `@capacitor/haptics`, `@capacitor/app`, `@capacitor/network`, `@capacitor/filesystem`, `@capacitor/share`
+- **Platform Detection**: `client/src/lib/capacitor.ts` — every native code path feature-detects via `isNativePlatform()` so the web app remains the source of truth
+- **Native Helpers**: `client/src/lib/nativeCamera.ts` (camera/gallery → `File`), `client/src/lib/nativeShare.ts` (share + haptics), `client/src/hooks/useCapacitorBridge.ts` (status bar / Android back button / keyboard insets), `client/src/hooks/useNativePush.ts` (APNs/FCM registration); mounted globally via `<NativeBridge />` in `App.tsx`
+- **Camera**: Document upload (`DocumentReviewDialog`) and Site Diary photo capture (create + edit) show "Take Photo" / "Choose from Gallery" buttons on native, fall back to file input on web
 - **Token Persistence**: `client/src/lib/capacitorStorage.ts` — saves/restores auth tokens via Capacitor Preferences so users stay logged in between app launches
 - **PWA Banner**: Automatically hidden when running inside Capacitor native shell (`usePwaInstall` hook checks `isNativePlatform()`)
 - **Service Worker**: Disabled inside Capacitor WebView (files served from local filesystem)
-- **Build Workflow**: `npm run build` then `npx cap sync` to sync web assets into native projects; `npx cap open ios` / `npx cap open android` to open in Xcode/Android Studio
+- **Permissions**: Camera/photo library/notifications declared with human-readable strings in `Info.plist` and `AndroidManifest.xml`; Android also enables `adjustResize` for keyboard and registers an HTTPS deep-link intent filter for `app.realfoodfestival.co.uk`
+- **Brand Assets**: Source artwork in `resources/icon.png` and `resources/splash.png`; regenerate per-platform assets with `npx capacitor-assets generate --assetPath resources`
+- **Build Workflow**: `npm run cap:build` (build + sync), `npm run cap:open:ios` / `npm run cap:open:android`. Full submission guide at `docs/mobile-app-build.md`.
 - **Status Bar**: Configured for dark content on `#1a3a2a` background; viewport already uses `viewport-fit=cover` for safe area insets
 - **Splash Screen**: Dark green background (#1a3a2a) with white spinner, full-screen immersive
 
-### Web Push Notifications
-- **VAPID Keys**: Stored as environment variables (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`)
-- **Schema**: `push_subscriptions` table stores endpoint, p256dh, auth keys for each trader or staff member
+### Push Notifications (Web + Native)
+- **Web (VAPID)**: Keys in `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT`; subscriptions stored in `push_subscriptions`
+- **Native (APNs/FCM)**: Capacitor `@capacitor/push-notifications` registers on app launch and POSTs the device token to `/api/push/native-register`; tokens stored in `device_push_tokens` (with `platform` ios/android). Server delivery via FCM HTTP send, gated on `FCM_SERVER_KEY` (no-op when unset). `sendPushToTrader` / `sendPushToAllStaff` fan out to both web and native subscribers in parallel.
+- **Schema**: `push_subscriptions` (web) + `device_push_tokens` (native)
 - **Push Service**: `server/services/pushNotifications.ts` — `sendPushToTrader(traderId, title, body, url?)` and `sendPushToAllStaff(title, body, url?)`
 - **Trader Push**: Fires on ALL trader notification types (messages, document approvals/rejections, market invitations, etc.) via `createTraderNotification` hook
 - **Organiser Push**: Fires ONLY for new messages from traders and new trader registrations via `createOrganiserNotification` hook

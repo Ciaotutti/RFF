@@ -1,10 +1,11 @@
 import {
   organiserNotifications, organiserNotificationRecipients, staffMembers,
-  traderNotifications, pushSubscriptions,
+  traderNotifications, pushSubscriptions, devicePushTokens,
   type OrganiserNotification, type InsertOrganiserNotification,
   type OrganiserNotificationWithRead,
   type TraderNotification, type InsertTraderNotification,
   type PushSubscription, type InsertPushSubscription,
+  type DevicePushToken, type InsertDevicePushToken,
 } from "@shared/schema";
 import { getDb } from "../db";
 import { eq, and, or, sql, desc } from "drizzle-orm";
@@ -290,5 +291,36 @@ export async function deletePushSubscriptionForUser(endpoint: string, entityId: 
   const result = await db().delete(pushSubscriptions)
     .where(and(eq(pushSubscriptions.endpoint, endpoint), eq(ownerCol, entityId)))
     .returning();
+  return result.length > 0;
+}
+
+// --- Native device push tokens (Capacitor APNs / FCM) ---
+
+export async function saveDevicePushToken(data: InsertDevicePushToken): Promise<DevicePushToken> {
+  const [result] = await db()
+    .insert(devicePushTokens)
+    .values(data)
+    .onConflictDoUpdate({
+      target: devicePushTokens.token,
+      set: {
+        platform: data.platform,
+        traderId: data.traderId,
+        staffMemberId: data.staffMemberId,
+      },
+    })
+    .returning();
+  return result;
+}
+
+export async function getDeviceTokensByTraderId(traderId: string): Promise<DevicePushToken[]> {
+  return await db().select().from(devicePushTokens).where(eq(devicePushTokens.traderId, traderId));
+}
+
+export async function getAllStaffDeviceTokens(): Promise<DevicePushToken[]> {
+  return await db().select().from(devicePushTokens).where(sql`${devicePushTokens.staffMemberId} IS NOT NULL`);
+}
+
+export async function deleteDeviceToken(token: string): Promise<boolean> {
+  const result = await db().delete(devicePushTokens).where(eq(devicePushTokens.token, token)).returning();
   return result.length > 0;
 }

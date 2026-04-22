@@ -4,6 +4,8 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/useAuth";
+import { useCapacitorBridge } from "@/hooks/useCapacitorBridge";
+import { useNativePush } from "@/hooks/useNativePush";
 import { Loader2 } from "lucide-react";
 import React, { useCallback, useEffect } from "react";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -210,6 +212,12 @@ function Router() {
   );
 }
 
+function NativeBridge() {
+  useCapacitorBridge();
+  useNativePush();
+  return null;
+}
+
 function App() {
   const handleRefresh = useCallback(async () => {
     await queryClient.invalidateQueries();
@@ -219,6 +227,7 @@ function App() {
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
+          <NativeBridge />
           <PwaInstallBanner />
           <Toaster />
           <PullToRefresh onRefresh={handleRefresh}>

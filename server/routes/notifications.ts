@@ -60,6 +60,51 @@ export function registerNotificationRoutes(app: Express): void {
     }
   });
 
+  app.post("/api/push/native-register", requiresAuth, async (req, res) => {
+    try {
+      const nativeSchema = z.object({
+        token: z.string().min(1).max(4096),
+        platform: z.enum(['ios', 'android']),
+      });
+      const parseResult = nativeSchema.safeParse(req.body);
+      if (!parseResult.success) {
+        return res.status(400).json({ error: "Invalid native push registration", details: parseResult.error.issues.map(i => ({ field: i.path.join('.'), message: i.message })) });
+      }
+      const user = req.session.user;
+      if (!user?.role || !user?.entityId) {
+        return res.status(400).json({ error: "Unable to determine user role" });
+      }
+      const data: any = {
+        token: sanitizeString(parseResult.data.token),
+        platform: parseResult.data.platform,
+      };
+      if (user.role === 'trader') data.traderId = user.entityId;
+      else if (user.role === 'organiser' || user.role === 'market_manager') data.staffMemberId = user.entityId;
+      else return res.status(400).json({ error: "Unable to determine user role" });
+
+      await storage.saveDevicePushToken(data);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error saving native push token:", error);
+      res.status(500).json({ error: "Failed to save native push token" });
+    }
+  });
+
+  app.delete("/api/push/native-unregister", requiresAuth, async (req, res) => {
+    try {
+      const schema = z.object({ token: z.string().min(1).max(4096) });
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Token required" });
+      }
+      await storage.deleteDeviceToken(parsed.data.token);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error removing native push token:", error);
+      res.status(500).json({ error: "Failed to remove native push token" });
+    }
+  });
+
   app.delete("/api/push/unsubscribe", requiresAuth, async (req, res) => {
     try {
       const unsubscribeSchema = z.object({

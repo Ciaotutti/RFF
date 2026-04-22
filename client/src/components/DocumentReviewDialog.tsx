@@ -14,9 +14,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, CheckCircle2, AlertTriangle, Sparkles, FileText, Upload } from "lucide-react";
+import { Loader2, CheckCircle2, AlertTriangle, Sparkles, FileText, Upload, Camera } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { isNativePlatform } from "@/lib/capacitor";
+import { takeNativePhoto } from "@/lib/nativeCamera";
 
 interface ComplianceDocument {
   id: string;
@@ -307,6 +309,42 @@ export default function DocumentReviewDialog({
                 className="max-w-xs mx-auto"
                 data-testid="file-input"
               />
+              {isNativePlatform() && (
+                <div className="flex justify-center gap-2 mt-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={async () => {
+                      try {
+                        const file = await takeNativePhoto({ source: 'camera' });
+                        if (file) { setSelectedFile(file); setFileName(file.name); }
+                      } catch {
+                        toast({ title: "Camera unavailable", description: "Please grant camera access in your phone's settings.", variant: "destructive" });
+                      }
+                    }}
+                    data-testid="button-take-photo"
+                  >
+                    <Camera className="h-4 w-4 mr-2" /> Take Photo
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={async () => {
+                      try {
+                        const file = await takeNativePhoto({ source: 'gallery' });
+                        if (file) { setSelectedFile(file); setFileName(file.name); }
+                      } catch {
+                        toast({ title: "Gallery unavailable", description: "Please grant photo library access in your phone's settings.", variant: "destructive" });
+                      }
+                    }}
+                    data-testid="button-pick-photo"
+                  >
+                    <Upload className="h-4 w-4 mr-2" /> Choose from Gallery
+                  </Button>
+                </div>
+              )}
               {fileName && (
                 <p className="text-sm text-foreground mt-2 font-medium">
                   Selected: {fileName}

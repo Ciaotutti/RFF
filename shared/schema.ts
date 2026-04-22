@@ -1819,6 +1819,32 @@ export const insertPushSubscriptionSchema = createInsertSchema(pushSubscriptions
 export type InsertPushSubscription = z.infer<typeof insertPushSubscriptionSchema>;
 export type PushSubscription = typeof pushSubscriptions.$inferSelect;
 
+// Native device push tokens (Capacitor mobile app — APNs / FCM).
+// Web push uses `pushSubscriptions` above; this is the native equivalent.
+export const devicePushTokens = pgTable("device_push_tokens", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  traderId: varchar("trader_id").references(() => traders.id, { onDelete: "cascade" }),
+  staffMemberId: varchar("staff_member_id").references(() => staffMembers.id, { onDelete: "cascade" }),
+  token: text("token").notNull().unique(),
+  platform: text("platform").notNull(), // 'ios' | 'android'
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => [
+  index("device_push_tokens_trader_id_idx").on(table.traderId),
+  index("device_push_tokens_staff_member_id_idx").on(table.staffMemberId),
+  index("device_push_tokens_token_idx").on(table.token),
+]);
+
+export const insertDevicePushTokenSchema = createInsertSchema(devicePushTokens, {
+  token: z.string().min(1).max(4096),
+  platform: z.enum(['ios', 'android']),
+}).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertDevicePushToken = z.infer<typeof insertDevicePushTokenSchema>;
+export type DevicePushToken = typeof devicePushTokens.$inferSelect;
+
 // Calendar events table (non-market events added by organisers)
 export const calendarEvents = pgTable("calendar_events", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

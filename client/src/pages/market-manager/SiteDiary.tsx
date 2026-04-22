@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { isNativePlatform } from "@/lib/capacitor";
+import { takeNativePhoto } from "@/lib/nativeCamera";
 import { 
   BookOpen,
   Plus,
@@ -462,7 +464,20 @@ export default function SiteDiary() {
                           variant="outline"
                           size="sm"
                           className="gap-2"
-                          onClick={() => photoInputRef.current?.click()}
+                          onClick={async () => {
+                            if (isNativePlatform()) {
+                              try {
+                                const file = await takeNativePhoto({ source: 'prompt' });
+                                if (file) {
+                                  if (photoPreview) URL.revokeObjectURL(photoPreview);
+                                  setPhotoFile(file);
+                                  setPhotoPreview(URL.createObjectURL(file));
+                                  return;
+                                }
+                              } catch { /* fall through to web input */ }
+                            }
+                            photoInputRef.current?.click();
+                          }}
                           data-testid="button-add-entry-photo"
                         >
                           <Camera className="h-4 w-4" />
@@ -608,7 +623,21 @@ export default function SiteDiary() {
                         variant="outline"
                         size="sm"
                         className="gap-2"
-                        onClick={() => editPhotoInputRef.current?.click()}
+                        onClick={async () => {
+                          if (isNativePlatform()) {
+                            try {
+                              const file = await takeNativePhoto({ source: 'prompt' });
+                              if (file) {
+                                if (editPhotoPreview) URL.revokeObjectURL(editPhotoPreview);
+                                setEditPhotoFile(file);
+                                setEditPhotoPreview(URL.createObjectURL(file));
+                                setRemoveExistingPhoto(false);
+                                return;
+                              }
+                            } catch { /* fall through to web input */ }
+                          }
+                          editPhotoInputRef.current?.click();
+                        }}
                         data-testid="button-add-edit-photo"
                       >
                         <Camera className="h-4 w-4" />
