@@ -42,6 +42,7 @@ const traderCheckBodySchema = z.object({
     label: z.string().max(500),
     response: z.enum(["yes", "no", "na"]).nullable(),
     notes: z.string().max(5000).default(""),
+    photoIds: z.array(z.string().max(200)).max(20).optional(),
   })),
   checkType: z.enum(["full", "visual"]).default("full"),
   visualCheckNotes: z.string().max(5000).optional(),

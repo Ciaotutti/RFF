@@ -11,6 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { apiRequest } from "@/lib/queryClient";
+import { submitOfflineFirst } from "@/lib/offline/submit";
+import { newTempId } from "@/lib/offline/outbox";
 import {
   LogIn,
   LogOut,
@@ -179,15 +181,51 @@ export default function ShiftSignInOutPage() {
 
   const signInMutation = useMutation({
     mutationFn: async (data: { personName: string; role: string; signInTime: string; lateNotes?: string }) => {
-      const res = await apiRequest("POST", `/api/markets/${marketId}/shift-sign-ins`, {
+      const tempId = newTempId("shift");
+      const optimistic: ShiftSignIn = {
+        id: tempId,
+        marketId: marketId!,
         personName: data.personName,
         role: data.role,
         signInTime: data.signInTime,
+        signOutTime: null,
         signedInBy: user?.name || "Unknown",
-        ...(isMultiDay && selectedDay ? { signInDate: selectedDay } : {}),
-        ...(data.lateNotes ? { lateNotes: data.lateNotes } : {}),
+        signedOutBy: null,
+        signInDate: (isMultiDay && selectedDay) ? selectedDay : (new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" })),
+        lateNotes: data.lateNotes ?? null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      } as unknown as ShiftSignIn;
+      queryClient.setQueryData<ShiftSignIn[]>(
+        [`/api/markets/${marketId}/shift-sign-ins`, selectedDay],
+        (prev = []) => [...prev, optimistic],
+      );
+      const result = await submitOfflineFirst({
+        kind: "shift:sign-in",
+        url: `/api/markets/${marketId}/shift-sign-ins`,
+        method: "POST",
+        marketId,
+        jsonBody: {
+          personName: data.personName,
+          role: data.role,
+          signInTime: data.signInTime,
+          signedInBy: user?.name || "Unknown",
+          ...(isMultiDay && selectedDay ? { signInDate: selectedDay } : {}),
+          ...(data.lateNotes ? { lateNotes: data.lateNotes } : {}),
+        },
+        description: `Sign in ${data.personName} (${data.role})`,
+        tempId,
       });
-      return res.json();
+      if (!result.ok) throw new Error(result.error || "Failed to sign in");
+      // If we got a real response, swap the temp entity for the saved one.
+      if (result.data && typeof result.data === "object" && "id" in (result.data as Record<string, unknown>)) {
+        const saved = result.data as ShiftSignIn;
+        queryClient.setQueryData<ShiftSignIn[]>(
+          [`/api/markets/${marketId}/shift-sign-ins`, selectedDay],
+          (prev = []) => prev.map((s) => s.id === tempId ? saved : s),
+        );
+      }
+      return result.data ?? optimistic;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/shift-sign-ins`] });
@@ -201,10 +239,16 @@ export default function ShiftSignInOutPage() {
 
   const signOutMutation = useMutation({
     mutationFn: async (data: { signInId: string; signOutTime: string }) => {
-      const res = await apiRequest("PATCH", `/api/markets/${marketId}/shift-sign-ins/${data.signInId}/sign-out`, {
-        signOutTime: data.signOutTime,
+      const result = await submitOfflineFirst({
+        kind: "shift:sign-out",
+        url: `/api/markets/${marketId}/shift-sign-ins/${data.signInId}/sign-out`,
+        method: "PATCH",
+        marketId,
+        jsonBody: { signOutTime: data.signOutTime },
+        description: `Sign out shift`,
       });
-      return res.json();
+      if (!result.ok) throw new Error(result.error || "Failed to sign out");
+      return result.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/shift-sign-ins`] });

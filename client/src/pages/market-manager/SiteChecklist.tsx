@@ -40,6 +40,8 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { useChecklistPersistence } from "@/hooks/usePersistedChecklistState";
+import { submitOfflineFirst } from "@/lib/offline/submit";
+import OfflineStatusPill from "@/components/OfflineStatusPill";
 import { ChecklistErrorBoundary } from "@/components/ChecklistErrorBoundary";
 import type { Market, MarketChecklist, BombCheck } from "@shared/schema";
 import {
@@ -838,44 +840,43 @@ function SiteChecklistInner() {
     }
 
     try {
-      let res: Response;
+      let result;
+      let returnedId: string;
+      const correlationId = `checklist:${marketId}:${selectedDay}:${type}`;
       if (existingId) {
-        res = await fetch(`/api/checklists/${existingId}`, {
+        result = await submitOfflineFirst({
+          kind: `checklist:${type}:update`,
+          url: `/api/checklists/${existingId}`,
           method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-          signal: saveController.signal,
+          marketId,
+          jsonBody: payload,
+          description: `${submit ? 'Submit' : 'Save draft'} ${type} checklist`,
+          tempId: correlationId,
         });
+        returnedId = existingId;
       } else {
-        res = await fetch(`/api/markets/${marketId}/checklists`, {
+        // Use the stable correlation id as both the optimistic local id and
+        // the outbox tempId. Subsequent PATCHes target /api/checklists/<correlationId>;
+        // once the create syncs, the outbox URL-rewrites that segment to the
+        // server id.
+        result = await submitOfflineFirst({
+          kind: `checklist:${type}:create`,
+          url: `/api/markets/${marketId}/checklists`,
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-          signal: saveController.signal,
+          marketId,
+          jsonBody: payload,
+          description: `${submit ? 'Submit' : 'Save draft'} ${type} checklist`,
+          tempId: correlationId,
         });
+        // If the request actually went through online, prefer the server id.
+        const serverId = (result.data && typeof result.data === 'object' && 'id' in (result.data as Record<string, unknown>))
+          ? String((result.data as Record<string, unknown>).id)
+          : null;
+        returnedId = serverId ?? correlationId;
       }
-
-      if (!res.ok) {
-        let errorMessage = "Failed to save checklist";
-        try {
-          const errorData: { error?: string; details?: Array<{ message?: string }> | string } = await res.json();
-          if (errorData.error) {
-            errorMessage = errorData.error;
-          }
-          if (errorData.details) {
-            const detailMessages = Array.isArray(errorData.details)
-              ? errorData.details.map((d) => d.message || String(d)).join("; ")
-              : String(errorData.details);
-            errorMessage += `: ${detailMessages}`;
-          }
-        } catch {
-          errorMessage = `Failed to save checklist (${res.status} ${res.statusText})`;
-        }
-        throw new Error(errorMessage);
-      }
-
-      const saved = await res.json();
-      return saved;
+      clearTimeout(saveTimeout);
+      if (!result.ok) throw new Error(result.error || "Failed to save checklist");
+      return (result.data ?? { id: returnedId, ...payload }) as MarketChecklist;
     } catch (error: unknown) {
       if (error instanceof DOMException && error.name === "AbortError") {
         toast({
@@ -1050,17 +1051,21 @@ function SiteChecklistInner() {
     clearPersistedBombCheckNote();
 
     try {
-      const res = await fetch(`/api/markets/${marketId}/bomb-checks`, {
+      const result = await submitOfflineFirst({
+        kind: "bomb-check:create",
+        url: `/api/markets/${marketId}/bomb-checks`,
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ checkDate, checkHour: hour, checkedBy, note }),
+        marketId,
+        jsonBody: { checkDate, checkHour: hour, checkedBy, note },
+        description: `Bomb check at ${hour}:00`,
+        tempId: `bombcheck:${marketId}:${checkDate}`,
       });
-      if (!res.ok) throw new Error("Failed to record bomb check");
-      const saved = await res.json();
+      if (!result.ok) throw new Error(result.error || "Failed to record bomb check");
+      const saved = (result.data ?? optimisticEntry) as BombCheck;
       setBombChecksList(prev => prev.map(c => c.id === optimisticEntry.id ? saved : c));
     } catch (error) {
       setBombChecksList(prev => prev.filter(c => c.id !== optimisticEntry.id));
-      toast({ title: "Error", description: "Failed to record bomb check", variant: "destructive" });
+      toast({ title: "Error", description: error instanceof Error ? error.message : "Failed to record bomb check", variant: "destructive" });
     } finally {
       pendingBombChecksRef.current.delete(hour);
     }
@@ -1104,8 +1109,12 @@ function SiteChecklistInner() {
     <MarketManagerLayout>
       <div className="space-y-8">
         <div>
-          <h1 className="text-3xl font-bold text-slate-900 tracking-tight" data-testid="text-page-title">
+          <h1 className="text-3xl font-bold text-slate-900 tracking-tight flex items-center gap-2" data-testid="text-page-title">
             Site Checklist
+            <OfflineStatusPill matcher={`checklist:${marketId}:${selectedDay}:opening`} />
+            <OfflineStatusPill matcher={`checklist:${marketId}:${selectedDay}:closing`} />
+            <OfflineStatusPill matcher={`checklist:${marketId}:${selectedDay}:packdown`} />
+            <OfflineStatusPill matcher={`bombcheck:${marketId}:${selectedDay}`} />
           </h1>
           <p className="text-slate-500 mt-1">Opening, closing and pack down checklists for {isMultiDay ? "each market day" : "today's market"}</p>
         </div>

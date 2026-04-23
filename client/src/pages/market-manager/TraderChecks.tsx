@@ -1,5 +1,7 @@
 import { useState, useMemo, useEffect } from "react";
 import { throwIfFetchFailed } from "@/lib/queryClient";
+import { submitOfflineFirst } from "@/lib/offline/submit";
+import OfflineStatusPill from "@/components/OfflineStatusPill";
 import MarketManagerLayout from "@/components/MarketManagerLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -162,22 +164,52 @@ export default function TraderChecks() {
     },
   });
 
+  const checkInsKey = [`/api/markets/${marketId}/check-ins`, selectedDay] as const;
+
+  function applyOptimisticCheckIn(traderId: string, status: string, notes: string | undefined, checkInId?: string) {
+    queryClient.setQueryData<TraderCheckInType[]>(checkInsKey, (prev = []) => {
+      const checkedInAt = status === "checked-in" || status === "late" ? new Date().toISOString() : null;
+      const idx = prev.findIndex((c) => (checkInId ? c.id === checkInId : c.traderId === traderId));
+      if (idx >= 0) {
+        const next = prev.slice();
+        next[idx] = { ...next[idx], status, checkedInAt: checkedInAt as never, notes: (notes ?? next[idx].notes) as never };
+        return next;
+      }
+      const synthetic: TraderCheckInType = {
+        id: `checkin:${traderId}`,
+        marketId: marketId!,
+        traderId,
+        status,
+        checkedInAt,
+        notes: notes ?? null,
+        stallNumber: null,
+        checkInDate: selectedDay || (market?.date ?? new Date().toISOString().split("T")[0]),
+      } as unknown as TraderCheckInType;
+      return [...prev, synthetic];
+    });
+  }
+
   const updateCheckInMutation = useMutation({
-    mutationFn: async ({ checkInId, status, notes }: { checkInId: string; status: string; notes?: string }) => {
-      const res = await fetch(`/api/check-ins/${checkInId}`, {
+    mutationFn: async ({ checkInId, status, notes, traderId }: { checkInId: string; status: string; notes?: string; traderId?: string }) => {
+      if (traderId) applyOptimisticCheckIn(traderId, status, notes, checkInId);
+      const result = await submitOfflineFirst({
+        kind: "check-in:update",
+        url: `/api/check-ins/${checkInId}`,
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        marketId,
+        jsonBody: {
           status,
           checkedInAt: status === "checked-in" || status === "late" ? new Date().toISOString() : null,
           notes,
-        }),
+        },
+        description: `Update check-in status to ${status}`,
+        tempId: traderId ? `checkin:${traderId}` : undefined,
       });
-      await throwIfFetchFailed(res, "Failed to update check-in");
-      return res.json();
+      if (!result.ok) throw new Error(result.error || "Failed to update check-in");
+      return result;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/check-ins`, selectedDay] });
+      queryClient.invalidateQueries({ queryKey: checkInsKey });
     },
     onError: (error: Error) => {
       toast({ variant: "destructive", title: "Error", description: error.message });
@@ -187,23 +219,28 @@ export default function TraderChecks() {
   const createCheckInMutation = useMutation({
     mutationFn: async ({ traderId, status, notes }: { traderId: string; status: string; notes?: string }) => {
       const checkInDate = selectedDay || market?.date || new Date().toISOString().split("T")[0];
-      const res = await fetch(`/api/markets/${marketId}/check-ins`, {
+      applyOptimisticCheckIn(traderId, status, notes);
+      const result = await submitOfflineFirst({
+        kind: "check-in:create",
+        url: `/api/markets/${marketId}/check-ins`,
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        marketId,
+        jsonBody: {
           marketId,
           traderId,
           status,
           checkedInAt: status === "checked-in" || status === "late" ? new Date().toISOString() : null,
           notes,
           checkInDate,
-        }),
+        },
+        description: `Check in trader as ${status}`,
+        tempId: `checkin:${traderId}`,
       });
-      await throwIfFetchFailed(res, "Failed to create check-in");
-      return res.json();
+      if (!result.ok) throw new Error(result.error || "Failed to create check-in");
+      return result;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/check-ins`, selectedDay] });
+      queryClient.invalidateQueries({ queryKey: checkInsKey });
     },
     onError: (error: Error) => {
       toast({ variant: "destructive", title: "Error", description: error.message });
@@ -344,7 +381,7 @@ export default function TraderChecks() {
     const trader = traderList.find(t => t.traderId === traderId);
     const onSuccess = () => toast({ title: "Signed In", description: `${trader?.business} is now checked in` });
     if (ci) {
-      updateCheckInMutation.mutate({ checkInId: ci.id, status: "checked-in" }, { onSuccess });
+      updateCheckInMutation.mutate({ checkInId: ci.id, status: "checked-in", traderId }, { onSuccess });
     } else {
       createCheckInMutation.mutate({ traderId, status: "checked-in" }, { onSuccess });
     }
@@ -357,7 +394,7 @@ export default function TraderChecks() {
     const trader = traderList.find(t => t.traderId === traderId);
     const onSuccess = () => toast({ title: "Marked Late", description: `${trader?.business} checked in late` });
     if (ci) {
-      updateCheckInMutation.mutate({ checkInId: ci.id, status: "late", notes: "Late arrival" }, { onSuccess });
+      updateCheckInMutation.mutate({ checkInId: ci.id, status: "late", notes: "Late arrival", traderId }, { onSuccess });
     } else {
       createCheckInMutation.mutate({ traderId, status: "late", notes: "Late arrival" }, { onSuccess });
     }
@@ -370,7 +407,7 @@ export default function TraderChecks() {
     const trader = traderList.find(t => t.traderId === traderId);
     const onSuccess = () => toast({ title: "No Show", description: `${trader?.business} marked as no show`, variant: "destructive" });
     if (ci) {
-      updateCheckInMutation.mutate({ checkInId: ci.id, status: "no-show" }, { onSuccess });
+      updateCheckInMutation.mutate({ checkInId: ci.id, status: "no-show", traderId }, { onSuccess });
     } else {
       createCheckInMutation.mutate({ traderId, status: "no-show" }, { onSuccess });
     }
@@ -388,7 +425,7 @@ export default function TraderChecks() {
     const traderBusiness = undoConfirmTrader.business;
     if (ci) {
       updateCheckInMutation.mutate(
-        { checkInId: ci.id, status: "expected" },
+        { checkInId: ci.id, status: "expected", traderId: undoConfirmTrader.traderId },
         { onSuccess: () => toast({ title: "Check-In Undone", description: `${traderBusiness} status reset to expected` }) }
       );
     }
@@ -614,9 +651,13 @@ export default function TraderChecks() {
                             </AvatarFallback>
                           </Avatar>
                           <div className="flex-1 min-w-0">
-                            <p className="font-medium truncate" data-testid={`text-business-${trader.traderId}`}>
-                              {trader.business}
-                            </p>
+                            <div className="flex items-center gap-2">
+                              <p className="font-medium truncate" data-testid={`text-business-${trader.traderId}`}>
+                                {trader.business}
+                              </p>
+                              <OfflineStatusPill matcher={`tradercheck:${trader.traderId}`} />
+                              <OfflineStatusPill matcher={`checkin:${trader.traderId}`} />
+                            </div>
                             <p className="text-sm text-muted-foreground truncate">
                               {trader.name} · Stall {trader.stall}
                             </p>

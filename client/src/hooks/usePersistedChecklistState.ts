@@ -1,4 +1,5 @@
 import { useCallback, useRef, useEffect } from "react";
+import { getDraft, putDraft, deleteDraft } from "@/lib/offline/db";
 
 type ItemStatus = "yes" | "no" | "unchecked";
 
@@ -64,6 +65,7 @@ function writeToStorage<T>(key: string, value: T): void {
     sessionStorage.setItem(key, JSON.stringify(value));
   } catch {
   }
+  void putDraft(key, value).catch(() => {});
 }
 
 function removeFromStorage(key: string): void {
@@ -71,9 +73,32 @@ function removeFromStorage(key: string): void {
     sessionStorage.removeItem(key);
   } catch {
   }
+  void deleteDraft(key).catch(() => {});
 }
 
 export function useChecklistPersistence(marketId: string | undefined, date: string) {
+  useEffect(() => {
+    if (!marketId || !date) return;
+    let cancelled = false;
+    const types: ChecklistType[] = ["opening", "closing", "packdown", "bombcheck"];
+    (async () => {
+      for (const type of types) {
+        const key = storageKey(marketId, date, type);
+        try {
+          if (sessionStorage.getItem(key)) continue;
+          const fromIdb = await getDraft(key);
+          if (cancelled) return;
+          if (fromIdb !== undefined) {
+            sessionStorage.setItem(key, JSON.stringify(fromIdb));
+          }
+        } catch {}
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [marketId, date]);
+
   const getPersistedChecklist = useCallback(
     (type: "opening" | "closing" | "packdown"): ChecklistPersistedState | null => {
       if (!marketId || !date) return null;

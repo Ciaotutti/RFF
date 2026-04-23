@@ -90,3 +90,12 @@ export const queryClient = new QueryClient({
     },
   },
 });
+
+// Wire up offline cache persistence and outbox bootstrapping. Imports are
+// lazy-side-effects so the offline subsystems initialise once at app start.
+import { attachQueryPersister, hydrateQueryCache } from "./offline/queryPersist";
+import { initOutbox } from "./offline/outbox";
+
+void hydrateQueryCache(queryClient);
+attachQueryPersister(queryClient);
+void initOutbox();

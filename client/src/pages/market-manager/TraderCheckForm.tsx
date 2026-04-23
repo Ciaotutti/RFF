@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { throwIfFetchFailed } from "@/lib/queryClient";
+import { submitOfflineFirst } from "@/lib/offline/submit";
+import OfflineStatusPill from "@/components/OfflineStatusPill";
 import MarketManagerLayout from "@/components/MarketManagerLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -35,6 +37,7 @@ interface CheckItem {
   label: string;
   response: "yes" | "no" | "na" | null;
   notes: string;
+  photoIds?: string[];
 }
 
 const CHECKLIST_TEMPLATE: { category: string; items: string[] }[] = [
@@ -579,41 +582,33 @@ function TraderCheckFormInner() {
 
   const saveMutation = useMutation({
     mutationFn: async (status: "draft" | "submitted") => {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 15000);
-      try {
-        const body = isVisualCheck
-          ? {
-              checkItems: [],
-              checkType: "visual" as const,
-              visualCheckNotes,
-              checkDate: dateParam,
-              status,
-              submittedBy: managerName,
-            }
-          : {
-              checkItems,
-              checkType: "full" as const,
-              checkDate: dateParam,
-              status,
-              submittedBy: managerName,
-            };
-        const res = await fetch(`/api/markets/${marketId}/trader-checks/${traderId}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-          signal: controller.signal,
-        });
-        await throwIfFetchFailed(res, "Failed to save");
-        return res.json();
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") {
-          throw new Error("Request timed out. Please check your connection and try again.");
-        }
-        throw error;
-      } finally {
-        clearTimeout(timeout);
-      }
+      const body = isVisualCheck
+        ? {
+            checkItems: [],
+            checkType: "visual" as const,
+            visualCheckNotes,
+            checkDate: dateParam,
+            status,
+            submittedBy: managerName,
+          }
+        : {
+            checkItems,
+            checkType: "full" as const,
+            checkDate: dateParam,
+            status,
+            submittedBy: managerName,
+          };
+      const result = await submitOfflineFirst({
+        kind: `trader-check:${status}`,
+        url: `/api/markets/${marketId}/trader-checks/${traderId}`,
+        method: "POST",
+        marketId,
+        jsonBody: body,
+        description: `${status === "submitted" ? "Submit" : "Save draft"} ${isVisualCheck ? "visual" : "H&S"} check`,
+        tempId: `tradercheck:${traderId}`,
+      });
+      if (!result.ok) throw new Error(result.error || "Failed to save");
+      return result.data ?? body;
     },
     onSuccess: (_, status) => {
       queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/trader-checks`] });
@@ -646,13 +641,16 @@ function TraderCheckFormInner() {
       if (notes) {
         body.notes = notes;
       }
-      const res = await fetch(`/api/markets/${marketId}/issues/${issueId}`, {
+      const result = await submitOfflineFirst({
+        kind: "issue:update",
+        url: `/api/markets/${marketId}/issues/${issueId}`,
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        marketId,
+        jsonBody: body,
+        description: `${status === "resolved" ? "Resolve" : "Escalate"} issue`,
       });
-      await throwIfFetchFailed(res, "Failed to update issue");
-      return res.json();
+      if (!result.ok) throw new Error(result.error || "Failed to update issue");
+      return result.data ?? body;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/issues`] });
@@ -738,6 +736,62 @@ function TraderCheckFormInner() {
 
   const togglePhotoMenu = (itemId: string) => {
     setOpenPhotoMenu((prev) => (prev === itemId ? null : itemId));
+  };
+
+  // Local photo blobs queued for save (keyed by checkId -> [{id, blob, url}])
+  const [pendingPhotos, setPendingPhotos] = useState<Record<string, { id: string; blob: Blob; previewUrl: string; fileName: string; type: string }[]>>({});
+
+  const triggerPhotoInput = (itemId: string, source: "camera" | "gallery") => {
+    setOpenPhotoMenu(null);
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/*";
+    if (source === "camera") {
+      input.setAttribute("capture", "environment");
+    }
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      try {
+        const { putPhoto } = await import("@/lib/offline/db");
+        const id = `tcphoto_${itemId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        await putPhoto({
+          id,
+          blob: file,
+          fileName: file.name || `${id}.jpg`,
+          type: file.type || "image/jpeg",
+          createdAt: Date.now(),
+        });
+        const previewUrl = URL.createObjectURL(file);
+        setPendingPhotos((prev) => ({
+          ...prev,
+          [itemId]: [...(prev[itemId] || []), { id, blob: file, previewUrl, fileName: file.name || `${id}.jpg`, type: file.type || "image/jpeg" }],
+        }));
+        setCheckItems((prev) => prev.map((it) =>
+          it.checkId === itemId ? { ...it, photoIds: [...(it.photoIds || []), id] } : it
+        ));
+        toast({ title: "Photo attached", description: "It will be saved with the check." });
+      } catch (e) {
+        toast({ title: "Couldn't attach photo", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+      }
+    };
+    input.click();
+  };
+
+  const removePendingPhoto = (itemId: string, photoId: string) => {
+    setPendingPhotos((prev) => {
+      const arr = (prev[itemId] || []).filter((p) => {
+        if (p.id === photoId) {
+          try { URL.revokeObjectURL(p.previewUrl); } catch { /* ignore */ }
+          return false;
+        }
+        return true;
+      });
+      return { ...prev, [itemId]: arr };
+    });
+    setCheckItems((prev) => prev.map((it) =>
+      it.checkId === itemId ? { ...it, photoIds: (it.photoIds || []).filter((p) => p !== photoId) } : it
+    ));
   };
 
   const isSubmitted = existingCheck?.status === "submitted";
@@ -839,8 +893,9 @@ function TraderCheckFormInner() {
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <div>
-            <h1 className="text-2xl font-bold" data-testid="text-page-title">
+            <h1 className="text-2xl font-bold flex items-center gap-2" data-testid="text-page-title">
               {isVisualCheck ? "Visual Check" : "Trader Check"}
+              <OfflineStatusPill matcher={`tradercheck:${traderId}`} />
             </h1>
             <p className="text-muted-foreground text-sm">{formattedDate}</p>
           </div>
@@ -1314,7 +1369,7 @@ function TraderCheckFormInner() {
                                           <button
                                             data-testid={`button-take-photo-${item.checkId}`}
                                             className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-medium transition-colors text-left hover:bg-accent"
-                                            onClick={() => setOpenPhotoMenu(null)}
+                                            onClick={() => triggerPhotoInput(item.checkId, "camera")}
                                           >
                                             <Camera className="w-3.5 h-3.5 text-primary" />
                                             Take Photo
@@ -1322,13 +1377,32 @@ function TraderCheckFormInner() {
                                           <button
                                             data-testid={`button-upload-photo-${item.checkId}`}
                                             className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-medium transition-colors text-left hover:bg-accent"
-                                            onClick={() => setOpenPhotoMenu(null)}
+                                            onClick={() => triggerPhotoInput(item.checkId, "gallery")}
                                           >
                                             <ImageIcon className="w-3.5 h-3.5 text-secondary" />
                                             Upload from Gallery
                                           </button>
                                         </div>
                                       )}
+                                    </div>
+                                  )}
+                                  {(pendingPhotos[item.checkId]?.length || 0) > 0 && (
+                                    <div className="mt-2 flex flex-wrap gap-2" data-testid={`photo-list-${item.checkId}`}>
+                                      {pendingPhotos[item.checkId].map((p) => (
+                                        <div key={p.id} className="relative w-16 h-16 rounded-md overflow-hidden border bg-slate-50">
+                                          <img src={p.previewUrl} alt="attached" className="w-full h-full object-cover" data-testid={`img-photo-${p.id}`} />
+                                          {!isFormLocked && (
+                                            <button
+                                              type="button"
+                                              data-testid={`button-remove-photo-${p.id}`}
+                                              onClick={() => removePendingPhoto(item.checkId, p.id)}
+                                              className="absolute top-0 right-0 bg-black/60 text-white text-[10px] px-1 rounded-bl"
+                                            >
+                                              ×
+                                            </button>
+                                          )}
+                                        </div>
+                                      ))}
                                     </div>
                                   )}
                                 </div>

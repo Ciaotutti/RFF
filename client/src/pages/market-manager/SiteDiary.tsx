@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { isNativePlatform } from "@/lib/capacitor";
 import { takeNativePhoto } from "@/lib/nativeCamera";
+import OfflineStatusPill from "@/components/OfflineStatusPill";
 import { 
   BookOpen,
   Plus,
@@ -51,6 +52,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { apiRequest } from "@/lib/queryClient";
+import { submitOfflineFirst } from "@/lib/offline/submit";
 import { cn } from "@/lib/utils";
 import type { SiteDiaryEntry } from "@shared/schema";
 
@@ -138,27 +140,37 @@ export default function SiteDiary() {
 
   const createMutation = useMutation({
     mutationFn: async ({ data, photo }: { data: DiaryEntryPayload; photo: File | null }) => {
-      const formData = new FormData();
+      const formFields: Record<string, string> = {};
       Object.entries(data).forEach(([key, value]) => {
         if (value === null) {
-          formData.append(key, '');
+          formFields[key] = '';
         } else if (value !== undefined) {
-          formData.append(key, String(value));
+          formFields[key] = String(value);
         }
       });
-      if (photo) {
-        formData.append('photo', photo);
-      }
-      const res = await fetch(`/api/markets/${marketId}/diary`, {
+      // Optimistic local entry so the diary list shows it immediately offline.
+      const tempId = `diary_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const localPhotoUrl = photo ? URL.createObjectURL(photo) : null;
+      const optimistic = {
+        id: tempId,
+        marketId,
+        ...data,
+        photoUrl: localPhotoUrl,
+        createdAt: new Date().toISOString(),
+      } as unknown as SiteDiaryEntry;
+      queryClient.setQueryData<SiteDiaryEntry[]>(queryKey, (prev = []) => [optimistic, ...prev]);
+      const result = await submitOfflineFirst({
+        kind: 'diary:create',
+        url: `/api/markets/${marketId}/diary`,
         method: 'POST',
-        body: formData,
-        credentials: 'include',
+        marketId,
+        formFields,
+        photos: photo ? [{ field: 'photo', file: photo }] : undefined,
+        description: `Diary: ${data.title || data.content.slice(0, 40)}`,
+        tempId,
       });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({ error: 'Failed to create entry' }));
-        throw new Error(err.error || 'Failed to create entry');
-      }
-      return res.json();
+      if (!result.ok) throw new Error(result.error || 'Failed to create entry');
+      return result.data ?? optimistic;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey });
@@ -176,30 +188,26 @@ export default function SiteDiary() {
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, data, photo, removePhoto }: { id: string; data: Partial<DiaryEntryPayload>; photo?: File | null; removePhoto?: boolean }) => {
-      const formData = new FormData();
+      const formFields: Record<string, string> = {};
       Object.entries(data).forEach(([key, value]) => {
         if (value === null) {
-          formData.append(key, '');
+          formFields[key] = '';
         } else if (value !== undefined) {
-          formData.append(key, String(value));
+          formFields[key] = String(value);
         }
       });
-      if (photo) {
-        formData.append('photo', photo);
-      }
-      if (removePhoto) {
-        formData.append('removePhoto', 'true');
-      }
-      const res = await fetch(`/api/markets/${marketId}/diary/${id}`, {
+      if (removePhoto) formFields.removePhoto = 'true';
+      const result = await submitOfflineFirst({
+        kind: 'diary:update',
+        url: `/api/markets/${marketId}/diary/${id}`,
         method: 'PUT',
-        body: formData,
-        credentials: 'include',
+        marketId,
+        formFields,
+        photos: photo ? [{ field: 'photo', file: photo }] : undefined,
+        description: `Update diary entry`,
       });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({ error: 'Failed to update entry' }));
-        throw new Error(err.error || 'Failed to update entry');
-      }
-      return res.json();
+      if (!result.ok) throw new Error(result.error || 'Failed to update entry');
+      return result.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey });
@@ -872,6 +880,7 @@ export default function SiteDiary() {
                                 <span className="text-sm text-slate-400 flex items-center gap-1">
                                   <Clock className="h-3 w-3" /> {formatTimestamp(entry.createdAt)}
                                 </span>
+                                <OfflineStatusPill matcher={entry.id} />
                               </div>
                               {entry.category === "incident" && entry.severity && (
                                 <Badge className={cn(

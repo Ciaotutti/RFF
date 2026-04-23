@@ -1,5 +1,6 @@
 import MarketManagerLayout from "@/components/MarketManagerLayout";
 import { throwIfFetchFailed } from "@/lib/queryClient";
+import { submitOfflineFirst } from "@/lib/offline/submit";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -291,17 +292,25 @@ export function IssuesView({ marketId }: { marketId: string }) {
 
   const updateIssueMutation = useMutation({
     mutationFn: async ({ issueId, status, notes }: { issueId: string; status: string; notes?: string }) => {
-      const res = await fetch(`/api/markets/${marketId}/issues/${issueId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          status,
-          resolvedBy: user?.name || "Market Manager",
-          notes,
-        }),
+      // Optimistically update the local issues list so the UI reflects offline.
+      queryClient.setQueryData<TraderCheckIssue[]>(["/api/markets", marketId, "issues"], (prev = []) => {
+        const idx = prev.findIndex((i) => i.id === issueId);
+        if (idx < 0) return prev;
+        const next = prev.slice();
+        const notesField = status === "escalated" ? "escalationNotes" : "resolutionNotes";
+        next[idx] = { ...next[idx], status: status as never, [notesField]: (notes ?? next[idx][notesField]) as never };
+        return next;
       });
-      await throwIfFetchFailed(res, "Failed to update issue");
-      return res.json();
+      const result = await submitOfflineFirst({
+        kind: "issue:update",
+        url: `/api/markets/${marketId}/issues/${issueId}`,
+        method: "PATCH",
+        marketId,
+        jsonBody: { status, resolvedBy: user?.name || "Market Manager", notes },
+        description: `Update issue to ${status}`,
+      });
+      if (!result.ok) throw new Error(result.error || "Failed to update issue");
+      return result;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/markets", marketId, "issues"] });

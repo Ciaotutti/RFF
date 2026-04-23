@@ -26,6 +26,7 @@ import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { useLiveSync } from "@/hooks/useLiveSync";
 import AppLayout from "@/components/AppLayout";
 import type { AppLayoutConfig } from "@/components/AppLayout";
+import OfflineBanner from "@/components/OfflineBanner";
 
 const OrganiserNotifications = lazy(() => import("@/components/OrganiserNotifications"));
 
@@ -126,7 +127,12 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
   };
 
   if (isCancelled) {
-    return <AppLayout config={config}>{cancelledContent}</AppLayout>;
+    return (
+      <AppLayout config={config}>
+        {cancelledContent}
+        <OfflineBanner />
+      </AppLayout>
+    );
   }
 
   const isOrganiser = user?.role === "organiser";
@@ -164,6 +170,7 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
       ) : (
         children
       )}
+      <OfflineBanner />
     </AppLayout>
   );
 }

@@ -20,7 +20,8 @@ import {
   Wrench,
   ShieldCheck,
   ShieldAlert,
-  ExternalLink
+  ExternalLink,
+  WifiOff
 } from "lucide-react";
 import { Link, useParams, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
@@ -227,6 +228,13 @@ export default function MarketManagerDashboard() {
               </div>
             )}
           </div>
+        </div>
+
+        <div className="rounded-lg border border-blue-200 bg-blue-50 dark:border-blue-900 dark:bg-blue-950/30 p-3 flex items-start gap-2.5" data-testid="note-offline-help">
+          <WifiOff className="h-4 w-4 text-blue-600 mt-0.5 shrink-0" />
+          <p className="text-xs text-blue-900 dark:text-blue-200 leading-relaxed">
+            <span className="font-semibold">Works offline:</span> Checklists, trader and H&amp;S checks, site diary photos, shift sign-in/out and issues all save on this device when you have no signal, then sync automatically when you're back online. A banner at the top shows pending items.
+          </p>
         </div>
 
         <Card data-testid="card-general-stats" className="overflow-hidden">
