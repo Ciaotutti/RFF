@@ -75,7 +75,7 @@ Preferred communication style: Simple, everyday language.
 
 ### Push Notifications (Web + Native)
 - **Web (VAPID)**: Keys in `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT`; subscriptions stored in `push_subscriptions`
-- **Native (APNs/FCM)**: Capacitor `@capacitor/push-notifications` registers on app launch and POSTs the device token to `/api/push/native-register`; tokens stored in `device_push_tokens` (with `platform` ios/android). Server delivery via FCM HTTP send, gated on `FCM_SERVER_KEY` (no-op when unset). `sendPushToTrader` / `sendPushToAllStaff` fan out to both web and native subscribers in parallel.
+- **Native (APNs/FCM)**: Capacitor `@capacitor/push-notifications` registers on app launch and POSTs the device token to `/api/push/native-register`; tokens stored in `device_push_tokens` (with `platform` ios/android). Server delivery uses the **FCM HTTP v1 API** authenticated via a Firebase service account, gated on `FIREBASE_SERVICE_ACCOUNT_JSON` (or `FIREBASE_PROJECT_ID` + `FIREBASE_CLIENT_EMAIL` + `FIREBASE_PRIVATE_KEY`) — silent no-op with a single startup warning when unset. `sendPushToTrader` / `sendPushToAllStaff` fan out to both web and native subscribers in parallel.
 - **Schema**: `push_subscriptions` (web) + `device_push_tokens` (native)
 - **Push Service**: `server/services/pushNotifications.ts` — `sendPushToTrader(traderId, title, body, url?)` and `sendPushToAllStaff(title, body, url?)`
 - **Trader Push**: Fires on ALL trader notification types (messages, document approvals/rejections, market invitations, etc.) via `createTraderNotification` hook
