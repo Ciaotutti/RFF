@@ -3,6 +3,7 @@ import { throwIfFetchFailed } from "@/lib/queryClient";
 import { submitOfflineFirst } from "@/lib/offline/submit";
 import OfflineStatusPill from "@/components/OfflineStatusPill";
 import MarketManagerLayout from "@/components/MarketManagerLayout";
+import { useWriteDisabled } from "@/hooks/useMarketStartGate";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -65,6 +66,7 @@ export default function TraderChecks() {
   const [, navigate] = useLocation();
   const searchString = useSearch();
   const queryClient = useQueryClient();
+  const writeDisabled = useWriteDisabled();
   const { toast } = useToast();
   const urlParams = new URLSearchParams(searchString);
   const initialView = urlParams.get("view") === "issues" ? "issues" : "checklist";
@@ -732,7 +734,8 @@ export default function TraderChecks() {
                                 variant="default"
                                 className="h-8 px-3 text-xs bg-emerald-600 hover:bg-emerald-700 min-w-[44px]"
                                 onClick={(e) => handleSignIn(trader.traderId, e)}
-                                disabled={updateCheckInMutation.isPending || createCheckInMutation.isPending}
+                                disabled={updateCheckInMutation.isPending || createCheckInMutation.isPending || writeDisabled}
+                                title={writeDisabled ? "Start the market to sign traders in" : undefined}
                                 data-testid={`button-signin-${trader.traderId}`}
                               >
                                 <UserCheck className="h-3.5 w-3.5 mr-1" />
@@ -743,7 +746,8 @@ export default function TraderChecks() {
                                 variant="outline"
                                 className="h-8 px-3 text-xs border-amber-300 text-amber-700 hover:bg-amber-50 min-w-[44px]"
                                 onClick={(e) => handleLate(trader.traderId, e)}
-                                disabled={updateCheckInMutation.isPending || createCheckInMutation.isPending}
+                                disabled={updateCheckInMutation.isPending || createCheckInMutation.isPending || writeDisabled}
+                                title={writeDisabled ? "Start the market to update trader status" : undefined}
                                 data-testid={`button-late-${trader.traderId}`}
                               >
                                 <Clock className="h-3.5 w-3.5 mr-1" />
@@ -755,7 +759,8 @@ export default function TraderChecks() {
                                   variant="outline"
                                   className="h-8 px-3 text-xs border-red-300 text-red-700 hover:bg-red-50 min-w-[44px]"
                                   onClick={(e) => handleNoShow(trader.traderId, e)}
-                                  disabled={updateCheckInMutation.isPending || createCheckInMutation.isPending}
+                                  disabled={updateCheckInMutation.isPending || createCheckInMutation.isPending || writeDisabled}
+                                  title={writeDisabled ? "Start the market to update trader status" : undefined}
                                   data-testid={`button-noshow-${trader.traderId}`}
                                 >
                                   <XCircle className="h-3.5 w-3.5 mr-1" />
@@ -774,7 +779,8 @@ export default function TraderChecks() {
                                 variant="outline"
                                 className="h-8 px-3 text-xs border-slate-300 text-slate-600 hover:bg-slate-50 min-w-[44px]"
                                 onClick={(e) => handleUndoCheckIn(trader, e)}
-                                disabled={updateCheckInMutation.isPending}
+                                disabled={updateCheckInMutation.isPending || writeDisabled}
+                                title={writeDisabled ? "Start the market to update trader status" : undefined}
                                 data-testid={`button-undo-checkin-${trader.traderId}`}
                               >
                                 <Undo2 className="h-3.5 w-3.5 mr-1" />

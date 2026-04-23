@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
-import type { SiteDiaryEntry, MarketChecklist, Trader, TraderCheckIn, TraderCheck, ShiftSignIn, BombCheck } from "@shared/schema";
+import type { SiteDiaryEntry, MarketChecklist, Trader, TraderCheckIn, TraderCheck, BombCheck } from "@shared/schema";
 
 interface DailySummaryWithMarket {
   id: string;
@@ -57,12 +57,20 @@ interface MarketSummaryData {
   incidents: SiteDiaryEntry[];
   diaryEntries: SiteDiaryEntry[];
   checklists: MarketChecklist[];
-  shiftSignIns: ShiftSignIn[];
   bombChecks: BombCheck[];
+  marketStart?: { startedAt: string | null; startedBy: string | null } | null;
   existingSummary?: {
     weatherConditions?: string | null;
     temperature?: string | null;
   } | null;
+}
+
+function formatMarketStartLine(marketStart?: { startedAt: string | null; startedBy: string | null } | null): string {
+  if (!marketStart?.startedAt) return "Market not started.";
+  const t = new Date(marketStart.startedAt).toLocaleTimeString("en-GB", {
+    hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Europe/London",
+  });
+  return `Market opened at ${t}${marketStart.startedBy ? ` by ${marketStart.startedBy}` : ""}.`;
 }
 
 function safeParse(json: string | null): string[] {
@@ -143,6 +151,10 @@ function ExpandedSummaryView({ summary, fullData, isLoadingData }: { summary: Da
         ) : (
           <p className="text-sm text-muted-foreground">No trader attendance data available.</p>
         )}
+      </div>
+
+      <div className="rounded-lg border bg-muted/30 px-3 py-2 text-sm" data-testid="text-organiser-market-start">
+        {formatMarketStartLine(fullData?.marketStart)}
       </div>
 
       <div className="space-y-3">
@@ -873,6 +885,10 @@ async function downloadFullSummaryPDF(summary: DailySummaryWithMarket, fullData?
   y += 2;
   addGoldDivider();
 
+  addText(formatMarketStartLine(fullData?.marketStart), 9, true, CHARCOAL, 2);
+  y += 2;
+  addGoldDivider();
+
   addSectionHeader("Checklists");
   const openIcon = summary.openingChecklistComplete ? "PASS" : "FAIL";
   const closeIcon = summary.closingChecklistComplete ? "PASS" : "FAIL";
@@ -1012,44 +1028,6 @@ async function downloadFullSummaryPDF(summary: DailySummaryWithMarket, fullData?
       y += 5;
     }
     y += 3;
-    addGoldDivider();
-  }
-
-  const shiftSignIns = fullData?.shiftSignIns || [];
-  if (shiftSignIns.length > 0) {
-    addSectionHeader("Staff & Security Sign In/Out");
-    const sColWidths = [contentWidth * 0.3, contentWidth * 0.25, contentWidth * 0.22, contentWidth * 0.23];
-    const sColX = [margin, margin + sColWidths[0], margin + sColWidths[0] + sColWidths[1], margin + sColWidths[0] + sColWidths[1] + sColWidths[2]];
-
-    checkPage(15);
-    doc.setFillColor(GREEN.r, GREEN.g, GREEN.b);
-    doc.rect(margin, y - 4, contentWidth, 7, "F");
-    doc.setFontSize(7.5);
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(WHITE.r, WHITE.g, WHITE.b);
-    doc.text("Name", sColX[0] + 3, y);
-    doc.text("Role", sColX[1] + 3, y);
-    doc.text("Signed In", sColX[2] + 3, y);
-    doc.text("Signed Out", sColX[3] + 3, y);
-    y += 6;
-
-    shiftSignIns.forEach((entry, idx) => {
-      checkPage(8);
-      if (idx % 2 === 0) {
-        doc.setFillColor(248, 250, 248);
-        doc.rect(margin, y - 4, contentWidth, 7, "F");
-      }
-      doc.setFontSize(8);
-      doc.setFont("helvetica", "normal");
-      doc.setTextColor(CHARCOAL.r, CHARCOAL.g, CHARCOAL.b);
-      doc.text((entry.personName || "").substring(0, 25), sColX[0] + 3, y);
-      doc.text((entry.role || "").substring(0, 20), sColX[1] + 3, y);
-      doc.setTextColor(GREY.r, GREY.g, GREY.b);
-      doc.text(entry.signInTime || "-", sColX[2] + 3, y);
-      doc.text(entry.signOutTime || "-", sColX[3] + 3, y);
-      y += 7;
-    });
-    y += 2;
     addGoldDivider();
   }
 

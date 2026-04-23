@@ -2,6 +2,7 @@ import { useState, useRef } from "react";
 import { useParams } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import MarketManagerLayout from "@/components/MarketManagerLayout";
+import { useWriteDisabled } from "@/hooks/useMarketStartGate";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -94,6 +95,7 @@ export default function SiteDiary() {
   const { user } = useAuth();
   const { marketId } = useParams<{ marketId: string }>();
   const queryClient = useQueryClient();
+  const writeDisabled = useWriteDisabled();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -508,7 +510,8 @@ export default function SiteDiary() {
                 <Button
                   className="w-full bg-gradient-to-r from-blue-500 to-indigo-600"
                   onClick={handleAddEntry}
-                  disabled={!newEntry.title || !newEntry.content || createMutation.isPending}
+                  disabled={!newEntry.title || !newEntry.content || createMutation.isPending || writeDisabled}
+                  title={writeDisabled ? "Start the market to save diary entries" : undefined}
                   data-testid="button-save-entry"
                 >
                   <CheckCircle2 className="h-4 w-4 mr-2" />
@@ -668,7 +671,8 @@ export default function SiteDiary() {
               <Button
                 className="w-full bg-gradient-to-r from-blue-500 to-indigo-600"
                 onClick={handleSaveEdit}
-                disabled={!editForm.content || updateMutation.isPending}
+                disabled={!editForm.content || updateMutation.isPending || writeDisabled}
+                title={writeDisabled ? "Start the market to edit diary entries" : undefined}
                 data-testid="button-save-edit"
               >
                 <CheckCircle2 className="h-4 w-4 mr-2" />
@@ -949,7 +953,8 @@ export default function SiteDiary() {
                                 aria-label="Delete entry"
                                 className="text-slate-400 hover:text-red-600"
                                 onClick={() => handleDeleteEntry(entry.id)}
-                                disabled={deleteMutation.isPending}
+                                disabled={deleteMutation.isPending || writeDisabled}
+                                title={writeDisabled ? "Start the market to delete entries" : undefined}
                                 data-testid={`button-delete-${entry.id}`}
                               >
                                 <Trash2 className="h-4 w-4" />

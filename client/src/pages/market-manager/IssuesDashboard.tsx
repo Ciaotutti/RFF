@@ -1,4 +1,5 @@
 import MarketManagerLayout from "@/components/MarketManagerLayout";
+import { useWriteDisabled } from "@/hooks/useMarketStartGate";
 import { throwIfFetchFailed } from "@/lib/queryClient";
 import { submitOfflineFirst } from "@/lib/offline/submit";
 import { Card, CardContent } from "@/components/ui/card";
@@ -48,6 +49,7 @@ function TraderIssueGroup({
   setActionIssueId,
   setActionType,
   allTraderIssues,
+  writeDisabled,
 }: {
   trader: Trader | undefined;
   traderId: string;
@@ -68,6 +70,7 @@ function TraderIssueGroup({
   setActionIssueId: (id: string | null) => void;
   setActionType: (type: "resolve" | "escalate" | null) => void;
   allTraderIssues: TraderCheckIssue[];
+  writeDisabled: boolean;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -181,6 +184,8 @@ function TraderIssueGroup({
                           variant="default"
                           className="bg-green-600 hover:bg-green-700"
                           onClick={() => handleAction(issue.id, "resolve")}
+                          disabled={writeDisabled}
+                          title={writeDisabled ? "Start the market to resolve issues" : undefined}
                           data-testid={`button-resolve-${issue.id}`}
                         >
                           <CheckCircle2 className="h-4 w-4 mr-1" />
@@ -192,6 +197,8 @@ function TraderIssueGroup({
                             variant="outline"
                             className="border-orange-300 text-orange-700 hover:bg-orange-50"
                             onClick={() => handleAction(issue.id, "escalate")}
+                            disabled={writeDisabled}
+                            title={writeDisabled ? "Start the market to escalate issues" : undefined}
                             data-testid={`button-escalate-${issue.id}`}
                           >
                             <ArrowUpCircle className="h-4 w-4 mr-1" />
@@ -221,7 +228,8 @@ function TraderIssueGroup({
                         <Button
                           size="sm"
                           onClick={submitAction}
-                          disabled={updateIssueMutation.isPending}
+                          disabled={updateIssueMutation.isPending || writeDisabled}
+                          title={writeDisabled ? "Start the market to update issues" : undefined}
                           className={
                             actionType === "resolve"
                               ? "bg-green-600 hover:bg-green-700"
@@ -265,6 +273,7 @@ export function IssuesView({ marketId }: { marketId: string }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { user } = useAuth();
+  const writeDisabled = useWriteDisabled();
 
   const [statusFilter, setStatusFilter] = useState<IssueStatus>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -583,6 +592,7 @@ export function IssuesView({ marketId }: { marketId: string }) {
                   setActionNotes={setActionNotes}
                   handleAction={handleAction}
                   submitAction={submitAction}
+                  writeDisabled={writeDisabled}
                   updateIssueMutation={updateIssueMutation}
                   setActionIssueId={setActionIssueId}
                   setActionType={setActionType}

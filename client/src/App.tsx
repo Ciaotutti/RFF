@@ -65,7 +65,6 @@ import DailySummary from "@/pages/market-manager/DailySummary";
 import EmergencyProcedures from "@/pages/market-manager/EmergencyProcedures";
 import TraderChecks from "@/pages/market-manager/TraderChecks";
 import TraderCheckForm from "@/pages/market-manager/TraderCheckForm";
-import ShiftSignInOut from "@/pages/market-manager/ShiftSignInOut";
 import IssuesDashboard from "@/pages/market-manager/IssuesDashboard";
 import MMDocuments from "@/pages/market-manager/Documents";
 import MMEquipment from "@/pages/market-manager/Equipment";
@@ -195,7 +194,6 @@ function Router() {
       <Route path="/market-manager/:marketId/diary">{(params) => <ProtectedRoute path="/market-manager/:marketId/diary" component={SiteDiary} allowedRoles={["market_manager", "organiser"]} {...params} />}</Route>
       <Route path="/market-manager/:marketId/stall-map">{(params) => <Redirect to={`/market-manager/${(params as any).marketId}`} />}</Route>
       <Route path="/market-manager/:marketId/comms">{(params) => <ProtectedRoute path="/market-manager/:marketId/comms" component={QuickComms} allowedRoles={["market_manager", "organiser"]} {...params} />}</Route>
-      <Route path="/market-manager/:marketId/shift">{(params) => <ProtectedRoute path="/market-manager/:marketId/shift" component={ShiftSignInOut} allowedRoles={["market_manager", "organiser"]} {...params} />}</Route>
       <Route path="/market-manager/:marketId/summary">{(params) => <ProtectedRoute path="/market-manager/:marketId/summary" component={DailySummary} allowedRoles={["market_manager", "organiser"]} {...params} />}</Route>
       <Route path="/market-manager/:marketId/emergency">{(params) => <ProtectedRoute path="/market-manager/:marketId/emergency" component={EmergencyProcedures} allowedRoles={["market_manager", "organiser"]} {...params} />}</Route>
       <Route path="/market-manager/:marketId/trader-checks">{(params) => <ProtectedRoute path="/market-manager/:marketId/trader-checks" component={TraderChecks} allowedRoles={["market_manager", "organiser"]} {...params} />}</Route>

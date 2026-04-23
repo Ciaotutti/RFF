@@ -472,6 +472,20 @@ import { startDailySummaryAutoSubmitScheduler, stopDailySummaryAutoSubmitSchedul
       }
 
       try {
+        const { pool: dbPool } = await import("./db");
+        const migClient = await dbPool.connect();
+        try {
+          await migClient.query(`ALTER TABLE market_checklists ADD COLUMN IF NOT EXISTS started_at timestamp`);
+          await migClient.query(`ALTER TABLE market_checklists ADD COLUMN IF NOT EXISTS started_by text`);
+          log("[migration] market checklist start columns ensured");
+        } finally {
+          migClient.release();
+        }
+      } catch (err) {
+        console.error("[migration] market checklist start columns migration failed:", err);
+      }
+
+      try {
         await runTokenHashMigration(defaultDb);
       } catch (err) {
         console.error("[migration] Token hash migration failed:", err);

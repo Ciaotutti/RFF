@@ -1042,6 +1042,8 @@ export const marketChecklists = pgTable("market_checklists", {
   items: text("items").notNull().default("[]"), // JSON array of checklist items with status
   completedAt: timestamp("completed_at"),
   completedBy: text("completed_by"),
+  startedAt: timestamp("started_at"),
+  startedBy: text("started_by"),
 }, (table) => [
   index("market_checklists_market_id_idx").on(table.marketId),
   uniqueIndex("market_checklists_market_date_idx").on(table.marketId, table.type, table.checkDate),
@@ -1053,6 +1055,8 @@ export const insertMarketChecklistSchema = createInsertSchema(marketChecklists, 
   items: z.string().max(50000),
   completedBy: z.string().max(200).optional(),
   completedAt: z.coerce.date().optional(),
+  startedBy: z.string().max(200).optional(),
+  startedAt: z.coerce.date().optional(),
 }).omit({
   id: true,
 });

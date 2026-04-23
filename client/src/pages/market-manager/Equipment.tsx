@@ -1,5 +1,6 @@
 import { useState } from "react";
 import MarketManagerLayout from "@/components/MarketManagerLayout";
+import { useWriteDisabled } from "@/hooks/useMarketStartGate";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,6 +23,7 @@ export default function EquipmentPage() {
   const params = useParams<{ marketId: string }>();
   const marketId = params.marketId || "1";
   const queryClient = useQueryClient();
+  const writeDisabled = useWriteDisabled();
   const [newItemName, setNewItemName] = useState("");
   const [editingNotes, setEditingNotes] = useState<Record<string, string>>({});
   const [newRequestName, setNewRequestName] = useState("");
@@ -213,7 +215,7 @@ export default function EquipmentPage() {
             className="flex-1"
             data-testid="input-equipment-name"
           />
-          <Button type="submit" disabled={!newItemName.trim() || addMutation.isPending} data-testid="button-add-equipment">
+          <Button type="submit" disabled={!newItemName.trim() || addMutation.isPending || writeDisabled} title={writeDisabled ? "Start the market to add equipment" : undefined} data-testid="button-add-equipment">
             <Plus className="h-4 w-4 mr-1" />
             Add
           </Button>
@@ -246,8 +248,9 @@ export default function EquipmentPage() {
                           <Badge
                             key={opt.value}
                             variant="outline"
-                            className={`cursor-pointer transition-all text-xs px-2 py-1 ${isActive ? opt.color + " border-2 font-semibold" : "opacity-50 hover:opacity-80"}`}
-                            onClick={() => handleStatusChange(item, opt.value)}
+                            className={`cursor-pointer transition-all text-xs px-2 py-1 ${isActive ? opt.color + " border-2 font-semibold" : "opacity-50 hover:opacity-80"} ${writeDisabled ? "pointer-events-none opacity-40" : ""}`}
+                            onClick={() => { if (!writeDisabled) handleStatusChange(item, opt.value); }}
+                            title={writeDisabled ? "Start the market to update equipment status" : undefined}
                             data-testid={`button-status-${opt.value}-${item.id}`}
                           >
                             <Icon className="h-3 w-3 mr-1" />
@@ -261,7 +264,9 @@ export default function EquipmentPage() {
                       placeholder="Notes..."
                       value={editingNotes[item.id] ?? item.notes ?? ""}
                       onChange={(e) => handleNotesChange(item.id, e.target.value)}
-                      onBlur={() => handleNotesBlur(item)}
+                      onBlur={() => { if (!writeDisabled) handleNotesBlur(item); }}
+                      disabled={writeDisabled}
+                      title={writeDisabled ? "Start the market to update equipment notes" : undefined}
                       className="sm:w-48 text-sm"
                       data-testid={`input-notes-${item.id}`}
                     />
@@ -271,7 +276,8 @@ export default function EquipmentPage() {
                       size="icon"
                       className="text-destructive hover:text-destructive flex-shrink-0"
                       onClick={() => deleteMutation.mutate(item.id)}
-                      disabled={deleteMutation.isPending}
+                      disabled={deleteMutation.isPending || writeDisabled}
+                      title={writeDisabled ? "Start the market to delete equipment" : undefined}
                       data-testid={`button-delete-${item.id}`}
                     >
                       <Trash2 className="h-4 w-4" />
@@ -301,7 +307,7 @@ export default function EquipmentPage() {
                   className="flex-1"
                   data-testid="input-gear-request-name"
                 />
-                <Button type="submit" disabled={!newRequestName.trim() || addGearRequestMutation.isPending} data-testid="button-submit-gear-request">
+                <Button type="submit" disabled={!newRequestName.trim() || addGearRequestMutation.isPending || writeDisabled} title={writeDisabled ? "Start the market to submit a gear request" : undefined} data-testid="button-submit-gear-request">
                   <Plus className="h-4 w-4 mr-1" />
                   Request
                 </Button>
@@ -344,7 +350,8 @@ export default function EquipmentPage() {
                             size="sm"
                             className="text-green-700 border-green-300 hover:bg-green-50"
                             onClick={() => fulfillGearRequestMutation.mutate(request.id)}
-                            disabled={fulfillGearRequestMutation.isPending}
+                            disabled={fulfillGearRequestMutation.isPending || writeDisabled}
+                            title={writeDisabled ? "Start the market to fulfill requests" : undefined}
                             data-testid={`button-fulfill-${request.id}`}
                           >
                             <Check className="h-3.5 w-3.5 mr-1" />
@@ -355,7 +362,8 @@ export default function EquipmentPage() {
                             size="icon"
                             className="text-destructive hover:text-destructive h-8 w-8"
                             onClick={() => deleteGearRequestMutation.mutate(request.id)}
-                            disabled={deleteGearRequestMutation.isPending}
+                            disabled={deleteGearRequestMutation.isPending || writeDisabled}
+                            title={writeDisabled ? "Start the market to delete requests" : undefined}
                             data-testid={`button-delete-gear-request-${request.id}`}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -390,7 +398,8 @@ export default function EquipmentPage() {
                           size="icon"
                           className="text-destructive hover:text-destructive h-8 w-8 flex-shrink-0"
                           onClick={() => deleteGearRequestMutation.mutate(request.id)}
-                          disabled={deleteGearRequestMutation.isPending}
+                          disabled={deleteGearRequestMutation.isPending || writeDisabled}
+                          title={writeDisabled ? "Start the market to delete requests" : undefined}
                           data-testid={`button-delete-gear-request-${request.id}`}
                         >
                           <Trash2 className="h-3.5 w-3.5" />

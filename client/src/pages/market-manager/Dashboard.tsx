@@ -13,7 +13,6 @@ import {
   UserCheck,
   BookOpen,
   Phone,
-  LogIn,
   MessageSquare,
   MapPin,
   FileText,
@@ -503,16 +502,6 @@ export default function MarketManagerDashboard() {
             </Card>
           </Link>
 
-
-          <Link href={`${basePath}/shift`} className="block">
-            <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-teal-600 text-white h-full" data-testid="card-quick-shift">
-              <CardContent className="p-6">
-                <LogIn className="h-8 w-8 opacity-90 mb-3" />
-                <p className="font-semibold">Staff Sign In</p>
-                <p className="text-sm opacity-80 mt-1">Shift sign in & out</p>
-              </CardContent>
-            </Card>
-          </Link>
 
           <Link href={`${basePath}/comms`} className="block">
             <Card className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-indigo-600 text-white h-full" data-testid="card-quick-messaging">

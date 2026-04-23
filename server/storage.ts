@@ -30,7 +30,6 @@ import type {
   ScorecardNote, InsertScorecardNote,
   TraderCheck, InsertTraderCheck,
   TraderCheckIssue, InsertTraderCheckIssue,
-  ShiftSignIn, InsertShiftSignIn,
   ApplicationMessage, InsertApplicationMessage,
   ConversationThread, InsertConversationThread,
   ConversationMessage, InsertConversationMessage,
@@ -344,11 +343,6 @@ export interface IStorage {
   getTraderCheckIssueById(id: string): Promise<TraderCheckIssue | undefined>;
   updateIssueStatus(id: string, status: string, resolvedBy?: string, notes?: string): Promise<TraderCheckIssue | undefined>;
   getOpenIssueCountsByMarket(marketId: string): Promise<{ traderId: string; open: number; escalated: number; resolved: number }[]>;
-
-  getShiftSignInsByMarketId(marketId: string, date?: string): Promise<ShiftSignIn[]>;
-  createShiftSignIn(data: InsertShiftSignIn): Promise<ShiftSignIn>;
-  updateShiftSignOut(id: string, signOutTime: string): Promise<ShiftSignIn | undefined>;
-  updateShiftSignInName(id: string, marketId: string, personName: string): Promise<ShiftSignIn | undefined>;
 
   // Site diary entry operations
   getDiaryEntryById(id: string, marketId: string): Promise<SiteDiaryEntry | undefined>;
@@ -715,12 +709,6 @@ export class DatabaseStorage implements IStorage {
   getTraderCheckIssueById = scorecardStorage.getTraderCheckIssueById;
   updateIssueStatus = scorecardStorage.updateIssueStatus;
   getOpenIssueCountsByMarket = scorecardStorage.getOpenIssueCountsByMarket;
-
-  // Shift sign-in operations
-  getShiftSignInsByMarketId = operationsStorage.getShiftSignInsByMarketId;
-  createShiftSignIn = operationsStorage.createShiftSignIn;
-  updateShiftSignOut = operationsStorage.updateShiftSignOut;
-  updateShiftSignInName = operationsStorage.updateShiftSignInName;
 
   // Site diary entry operations
   getDiaryEntryById = operationsStorage.getDiaryEntryById;

@@ -3,6 +3,7 @@ import { throwIfFetchFailed } from "@/lib/queryClient";
 import { submitOfflineFirst } from "@/lib/offline/submit";
 import OfflineStatusPill from "@/components/OfflineStatusPill";
 import MarketManagerLayout from "@/components/MarketManagerLayout";
+import { useWriteDisabled } from "@/hooks/useMarketStartGate";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -271,6 +272,7 @@ function TraderCheckFormInner() {
   const [, navigate] = useLocation();
   const searchString = useSearch();
   const { toast } = useToast();
+  const writeDisabled = useWriteDisabled();
   const { user } = useAuth();
   const managerName = user?.name || user?.email || "Market Manager";
   const queryClient = useQueryClient();
@@ -1113,7 +1115,8 @@ function TraderCheckFormInner() {
                   variant="outline"
                   className="flex-1"
                   onClick={() => saveMutation.mutate("draft")}
-                  disabled={saveMutation.isPending}
+                  disabled={saveMutation.isPending || writeDisabled}
+                  title={writeDisabled ? "Start the market to save drafts" : undefined}
                   data-testid="button-save-draft"
                 >
                   {saveMutation.isPending ? (
@@ -1126,7 +1129,8 @@ function TraderCheckFormInner() {
                 <Button
                   className="flex-1"
                   onClick={() => saveMutation.mutate("submitted")}
-                  disabled={saveMutation.isPending || !visualCheckConfirmed}
+                  disabled={saveMutation.isPending || !visualCheckConfirmed || writeDisabled}
+                  title={writeDisabled ? "Start the market to submit checks" : undefined}
                   data-testid="button-submit"
                 >
                   {saveMutation.isPending ? (
@@ -1434,7 +1438,8 @@ function TraderCheckFormInner() {
                   variant="outline"
                   className="flex-1"
                   onClick={() => handleSaveDraft()}
-                  disabled={saveMutation.isPending}
+                  disabled={saveMutation.isPending || writeDisabled}
+                  title={writeDisabled ? "Start the market to save drafts" : undefined}
                   data-testid="button-save-draft"
                 >
                   {saveMutation.isPending ? (
@@ -1447,7 +1452,8 @@ function TraderCheckFormInner() {
                 <Button
                   className="flex-1"
                   onClick={() => handleSubmit()}
-                  disabled={saveMutation.isPending}
+                  disabled={saveMutation.isPending || writeDisabled}
+                  title={writeDisabled ? "Start the market to submit checks" : undefined}
                   data-testid="button-submit"
                 >
                   {saveMutation.isPending ? (

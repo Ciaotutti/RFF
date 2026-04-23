@@ -30,11 +30,6 @@ const issueIdParamsSchema = z.object({
   issueId: z.string().regex(new RegExp(UUID_REGEX.source)),
 });
 
-const signInIdParamsSchema = z.object({
-  marketId: z.string().regex(new RegExp(UUID_REGEX.source)),
-  signInId: z.string().regex(new RegExp(UUID_REGEX.source)),
-});
-
 const traderCheckBodySchema = z.object({
   checkItems: z.array(z.object({
     checkId: z.string().max(100),
@@ -55,23 +50,6 @@ const updateIssueBodySchema = z.object({
   status: z.enum(["resolved", "escalated", "open"]),
   resolvedBy: z.string().max(200).optional(),
   notes: z.string().max(5000).optional(),
-});
-
-const shiftSignInBodySchema = z.object({
-  personName: z.string().min(1).max(200),
-  role: z.string().min(1).max(100),
-  signInTime: z.string().min(1).max(10),
-  signedInBy: z.string().min(1).max(200),
-  signInDate: z.string().max(20).optional(),
-  lateNotes: z.string().max(2000).optional(),
-});
-
-const shiftSignOutBodySchema = z.object({
-  signOutTime: z.string().min(1).max(10),
-});
-
-const shiftUpdateNameBodySchema = z.object({
-  personName: z.string().min(1).max(200),
 });
 
 export function registerScorecardRoutes(app: Express): void {
@@ -456,74 +434,4 @@ export function registerScorecardRoutes(app: Express): void {
     }
   });
 
-  app.get("/api/markets/:marketId/shift-sign-ins", requireStaff, validateParams(marketIdParamsSchema), validateQuery(dateQuerySchema), async (req, res) => {
-    try {
-      const date = typeof req.query.date === "string" ? req.query.date : undefined;
-      const signIns = await storage.getShiftSignInsByMarketId(req.params.marketId, date);
-      res.json(signIns);
-    } catch (error) {
-      console.error("Error fetching shift sign-ins:", error);
-      res.status(500).json({ error: "Failed to fetch shift sign-ins" });
-    }
-  });
-
-  app.post("/api/markets/:marketId/shift-sign-ins", requireStaff, validateParams(marketIdParamsSchema), validateBody(shiftSignInBodySchema), async (req, res) => {
-    try {
-      const now = new Date();
-      const currentHours = now.getHours();
-      const currentMinutes = now.getMinutes();
-      const [signInH, signInM] = req.body.signInTime.split(":").map(Number);
-
-      if (!isNaN(signInH) && !isNaN(signInM)) {
-        const signInTotalMinutes = signInH * 60 + signInM;
-        const currentTotalMinutes = currentHours * 60 + currentMinutes;
-        if (signInTotalMinutes < currentTotalMinutes) {
-          return res.status(400).json({ error: "Sign-in time cannot be in the past" });
-        }
-      }
-
-      const signIn = await storage.createShiftSignIn({
-        marketId: req.params.marketId,
-        personName: req.body.personName,
-        role: req.body.role,
-        signInTime: req.body.signInTime,
-        signedInBy: req.body.signedInBy,
-        ...(req.body.signInDate ? { signInDate: req.body.signInDate } : {}),
-        ...(req.body.lateNotes ? { lateNotes: req.body.lateNotes } : {}),
-      });
-      io.to(`market_${req.params.marketId}`).to("staff").emit("shift:created", { marketId: req.params.marketId });
-      res.status(201).json(signIn);
-    } catch (error) {
-      console.error("Error creating shift sign-in:", error);
-      res.status(500).json({ error: "Failed to create shift sign-in" });
-    }
-  });
-
-  app.patch("/api/markets/:marketId/shift-sign-ins/:signInId/sign-out", requireStaff, validateParams(signInIdParamsSchema), validateBody(shiftSignOutBodySchema), async (req, res) => {
-    try {
-      const result = await storage.updateShiftSignOut(req.params.signInId, req.body.signOutTime);
-      if (!result) {
-        return res.status(404).json({ error: "Shift sign-in not found" });
-      }
-      io.to(`market_${req.params.marketId}`).to("staff").emit("shift:updated", { marketId: req.params.marketId });
-      res.json(result);
-    } catch (error) {
-      console.error("Error signing out:", error);
-      res.status(500).json({ error: "Failed to sign out" });
-    }
-  });
-
-  app.patch("/api/markets/:marketId/shift-sign-ins/:signInId/name", requireStaff, validateParams(signInIdParamsSchema), validateBody(shiftUpdateNameBodySchema), async (req, res) => {
-    try {
-      const result = await storage.updateShiftSignInName(req.params.signInId, req.params.marketId, req.body.personName);
-      if (!result) {
-        return res.status(404).json({ error: "Shift sign-in not found" });
-      }
-      io.to(`market_${req.params.marketId}`).to("staff").emit("shift:updated", { marketId: req.params.marketId });
-      res.json(result);
-    } catch (error) {
-      console.error("Error updating shift sign-in name:", error);
-      res.status(500).json({ error: "Failed to update name" });
-    }
-  });
 }

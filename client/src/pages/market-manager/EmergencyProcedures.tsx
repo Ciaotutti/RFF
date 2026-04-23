@@ -1,4 +1,5 @@
 import MarketManagerLayout from "@/components/MarketManagerLayout";
+import { useWriteDisabled } from "@/hooks/useMarketStartGate";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -95,6 +96,7 @@ export default function EmergencyProcedures() {
   const params = useParams<{ marketId: string }>();
   const marketId = params.marketId;
   const queryClient = useQueryClient();
+  const writeDisabled = useWriteDisabled();
 
   const [incidentDialogOpen, setIncidentDialogOpen] = useState(false);
   const [incidentForm, setIncidentForm] = useState(EMPTY_INCIDENT_FORM);
@@ -351,7 +353,8 @@ export default function EmergencyProcedures() {
                       type="submit"
                       variant="destructive"
                       className="flex-1 gap-2"
-                      disabled={!incidentForm.content.trim() || submitIncidentMutation.isPending}
+                      disabled={!incidentForm.content.trim() || submitIncidentMutation.isPending || writeDisabled}
+                      title={writeDisabled ? "Start the market to report an incident" : undefined}
                       data-testid="button-incident-submit"
                     >
                       {submitIncidentMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}

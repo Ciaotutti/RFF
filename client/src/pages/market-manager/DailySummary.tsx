@@ -31,7 +31,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { apiRequest } from "@/lib/queryClient";
-import type { Market, MarketCategory, TraderCheckIn, SiteDiaryEntry, MarketChecklist, DailySummary, Trader, ShiftSignIn, BombCheck } from "@shared/schema";
+import type { Market, MarketCategory, TraderCheckIn, SiteDiaryEntry, MarketChecklist, DailySummary, Trader, BombCheck } from "@shared/schema";
 
 interface CheckInWithTrader extends TraderCheckIn {
   trader: Trader | null;
@@ -59,8 +59,8 @@ interface SummaryData {
   diaryEntries: SiteDiaryEntry[];
   checklists: MarketChecklist[];
   existingSummary: DailySummary | null;
-  shiftSignIns: ShiftSignIn[];
   bombChecks: BombCheck[];
+  marketStart: { startedAt: string | null; startedBy: string | null } | null;
   marketDays: MarketDay[];
 }
 
@@ -246,7 +246,12 @@ export default function DailySummaryPage() {
     );
   }
 
-  const { market, category, checkIns, attendanceList = [], incidents, diaryEntries, checklists, existingSummary, shiftSignIns = [], bombChecks = [], marketDays: serverMarketDays = [] } = summaryData;
+  const { market, category, checkIns, attendanceList = [], incidents, diaryEntries, checklists, existingSummary, bombChecks = [], marketStart = null, marketDays: serverMarketDays = [] } = summaryData;
+  const marketStartedAt = marketStart?.startedAt ? new Date(marketStart.startedAt) : null;
+  const marketStartedBy = marketStart?.startedBy || null;
+  const marketStartLine = marketStartedAt
+    ? `Market opened at ${marketStartedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Europe/London" })}${marketStartedBy ? ` by ${marketStartedBy}` : ""}.`
+    : "Market not started.";
 
   const attendance = attendanceList;
   const totalTraders = attendance.length;
@@ -465,7 +470,9 @@ export default function DailySummaryPage() {
 
     checkPageBreak(30);
     drawSectionHeader("OPERATIONS STATUS");
-    
+
+    drawInfoRow("Market Start:", marketStartLine);
+
     drawInfoRow("Opening Checks:", openingChecklist?.completedAt ? "✓ Complete" : "○ Pending");
     if (openingChecklist?.completedAt) {
       drawInfoRow("  Completed At:", new Date(openingChecklist.completedAt).toLocaleTimeString("en-GB"));
@@ -483,55 +490,6 @@ export default function DailySummaryPage() {
       drawInfoRow("Weather:", `${temperature}${temperature && weatherConditions ? ", " : ""}${weatherConditions}`);
     }
     y += 8;
-
-    if (shiftSignIns.length > 0) {
-      checkPageBreak(30);
-      drawSectionHeader("STAFF & SECURITY SIGN IN/OUT");
-
-      doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-      doc.rect(margin, y - 2, contentWidth, 8, "F");
-      doc.setTextColor(255, 255, 255);
-      doc.setFontSize(9);
-      doc.setFont("helvetica", "bold");
-      doc.text("Name", margin + 4, y + 4);
-      doc.text("Role", margin + 60, y + 4);
-      doc.text("Signed In", margin + 110, y + 4);
-      doc.text("Signed Out", margin + 140, y + 4);
-      y += 12;
-
-      doc.setTextColor(0, 0, 0);
-      doc.setFont("helvetica", "normal");
-
-      shiftSignIns.forEach((entry, index) => {
-        if (checkPageBreak(8)) {
-          doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-          doc.rect(margin, y - 2, contentWidth, 8, "F");
-          doc.setTextColor(255, 255, 255);
-          doc.setFontSize(9);
-          doc.setFont("helvetica", "bold");
-          doc.text("Name", margin + 4, y + 4);
-          doc.text("Role", margin + 60, y + 4);
-          doc.text("Signed In", margin + 110, y + 4);
-          doc.text("Signed Out", margin + 140, y + 4);
-          y += 12;
-          doc.setTextColor(0, 0, 0);
-          doc.setFont("helvetica", "normal");
-        }
-
-        if (index % 2 === 0) {
-          doc.setFillColor(248, 250, 252);
-          doc.rect(margin, y - 4, contentWidth, 7, "F");
-        }
-
-        doc.setFontSize(9);
-        doc.text(entry.personName.substring(0, 25), margin + 4, y);
-        doc.text(entry.role.substring(0, 20), margin + 60, y);
-        doc.text(entry.signInTime || "-", margin + 110, y);
-        doc.text(entry.signOutTime || "-", margin + 140, y);
-        y += 7;
-      });
-      y += 8;
-    }
 
     if (diaryEntries.length > 0) {
       checkPageBreak(30);
@@ -856,6 +814,10 @@ export default function DailySummaryPage() {
                   Operations
                 </h3>
                 <div className="space-y-3">
+                  <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30" data-testid="summary-market-start">
+                    <span className="text-sm">Market Start</span>
+                    <span className="font-medium text-right">{marketStartLine}</span>
+                  </div>
                   <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
                     <span className="text-sm">Scheduled Start</span>
                     <span className="font-medium">{market.startTime}</span>
@@ -996,45 +958,6 @@ export default function DailySummaryPage() {
                       </div>
                     </div>
                   ))}
-                </div>
-              </div>
-            )}
-
-            {shiftSignIns.length > 0 && (
-              <div className="space-y-4" data-testid="section-shift-sign-ins">
-                <h3 className="font-semibold flex items-center gap-2">
-                  <Users className="h-5 w-5 text-primary" />
-                  Staff & Security Sign In/Out
-                </h3>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b">
-                        <th className="text-left py-2 pr-4 font-medium">Name</th>
-                        <th className="text-left py-2 pr-4 font-medium">Role</th>
-                        <th className="text-left py-2 pr-4 font-medium">Signed In</th>
-                        <th className="text-left py-2 pr-4 font-medium">Signed Out</th>
-                        <th className="text-left py-2 font-medium">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {shiftSignIns.map((entry) => (
-                        <tr key={entry.id} className="border-b last:border-0" data-testid={`summary-shift-${entry.id}`}>
-                          <td className="py-2 pr-4 font-medium">{entry.personName}</td>
-                          <td className="py-2 pr-4">{entry.role}</td>
-                          <td className="py-2 pr-4">{entry.signInTime || "—"}</td>
-                          <td className="py-2 pr-4">{entry.signOutTime || "—"}</td>
-                          <td className="py-2">
-                            <Badge variant={entry.signOutTime ? "outline" : "default"} className={cn(
-                              entry.signOutTime ? "text-muted-foreground" : "bg-green-600"
-                            )}>
-                              {entry.signOutTime ? "Completed" : "On Shift"}
-                            </Badge>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
                 </div>
               </div>
             )}

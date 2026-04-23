@@ -8,7 +8,7 @@ import {
   insertEquipmentSchema, insertGearRequestSchema,
   DOCUMENT_TYPES,
   type TraderCheckIn, type SiteDiaryEntry,
-  type MarketChecklist, type DailySummary, type ShiftSignIn, type BombCheck,
+  type MarketChecklist, type DailySummary, type BombCheck,
   type MarketCategory, type Market, type TraderMarketInvitation, type Trader,
   type InsertEquipment,
 } from "@shared/schema";
@@ -311,6 +311,10 @@ export function registerMarketManagerRoutes(app: Express): void {
         const resolvedCompletedBy = resolveManagerName(req, body.completedBy);
         if (resolvedCompletedBy) body.completedBy = resolvedCompletedBy;
       }
+      if (body.startedAt) {
+        const resolvedStartedBy = resolveManagerName(req, body.startedBy);
+        if (resolvedStartedBy) body.startedBy = resolvedStartedBy;
+      }
       const validatedData = insertMarketChecklistSchema.parse(body);
       const checklist = await storage.createChecklist(validatedData);
       io.to(`market_${req.params.marketId}`).to("staff").emit("checklist:created", { marketId: req.params.marketId });
@@ -339,6 +343,10 @@ export function registerMarketManagerRoutes(app: Express): void {
       if (incoming.completedAt) {
         const resolvedCompletedBy = resolveManagerName(req, incoming.completedBy);
         if (resolvedCompletedBy) incoming.completedBy = resolvedCompletedBy;
+      }
+      if (incoming.startedAt) {
+        const resolvedStartedBy = resolveManagerName(req, incoming.startedBy);
+        if (resolvedStartedBy) incoming.startedBy = resolvedStartedBy;
       }
       const validatedData = sanitizeObject(insertMarketChecklistSchema.partial().parse(incoming));
       if (!existing.checkDate) {
@@ -484,13 +492,12 @@ export function registerMarketManagerRoutes(app: Express): void {
         );
       }
 
-      const [checkIns, diaryEntries, allDiaryEntries, checklists, existingSummary, shiftSignIns, bombChecksList] = await Promise.all([
+      const [checkIns, diaryEntries, allDiaryEntries, checklists, existingSummary, bombChecksList] = await Promise.all([
         safeQuery(() => storage.getCheckInsByMarketId(marketId, effectiveDate), [] as TraderCheckIn[], "check-ins"),
         safeQuery(() => storage.getDiaryEntriesByMarketId(marketId, effectiveDate), [] as SiteDiaryEntry[], "diary entries"),
         safeQuery(() => storage.getDiaryEntriesByMarketId(marketId), [] as SiteDiaryEntry[], "all diary entries"),
         safeQuery(() => storage.getChecklistsByMarketId(marketId, effectiveDate), [] as MarketChecklist[], "checklists"),
         safeQuery(() => storage.getDailySummaryByMarketId(marketId, effectiveDate), null as DailySummary | null, "existing summary"),
-        safeQuery(() => storage.getShiftSignInsByMarketId(marketId), [] as ShiftSignIn[], "shift sign-ins"),
         safeQuery(() => storage.getBombChecksByMarketId(marketId, effectiveDate), [] as BombCheck[], "bomb checks")
       ]);
 
@@ -540,6 +547,11 @@ export function registerMarketManagerRoutes(app: Express): void {
 
       const incidentEntries = allDiaryEntries.filter((e: SiteDiaryEntry) => e.category === "incident");
 
+      const openingWithStart = checklists.find((c: MarketChecklist) => c.type === "opening" && c.startedAt);
+      const marketStart = openingWithStart
+        ? { startedAt: openingWithStart.startedAt, startedBy: openingWithStart.startedBy }
+        : null;
+
       res.json({
         market,
         category,
@@ -549,8 +561,8 @@ export function registerMarketManagerRoutes(app: Express): void {
         diaryEntries,
         checklists,
         existingSummary,
-        shiftSignIns,
         bombChecks: bombChecksList,
+        marketStart,
         marketDays
       });
     } catch (error) {

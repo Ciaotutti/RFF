@@ -2,7 +2,6 @@ import { Link, useParams, useLocation } from "wouter";
 import {
   ClipboardCheck,
   ClipboardList,
-  UserCheck,
   BookOpen,
   LayoutDashboard,
   MessageSquare,
@@ -13,20 +12,22 @@ import {
   Home,
   Bell,
   XCircle,
-  LogIn,
-  AlertTriangle,
+  PlayCircle,
 } from "lucide-react";
-import { lazy, Suspense } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { lazy, Suspense, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import type { Market } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
-import { useShiftStatus } from "@/hooks/useShiftStatus";
+import { useMarketStartStatus } from "@/hooks/useMarketStartStatus";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { useLiveSync } from "@/hooks/useLiveSync";
 import AppLayout from "@/components/AppLayout";
 import type { AppLayoutConfig } from "@/components/AppLayout";
 import OfflineBanner from "@/components/OfflineBanner";
+import { submitOfflineFirst } from "@/lib/offline/submit";
+import { useToast } from "@/hooks/use-toast";
+import { MarketStartGateProvider } from "@/hooks/useMarketStartGate";
 
 const OrganiserNotifications = lazy(() => import("@/components/OrganiserNotifications"));
 
@@ -34,15 +35,32 @@ interface LayoutProps {
   children: React.ReactNode;
 }
 
+function formatLondonTime(d: Date): string {
+  return d.toLocaleTimeString("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "Europe/London",
+  });
+}
+
 export default function MarketManagerLayout({ children }: LayoutProps) {
   const params = useParams<{ marketId: string }>();
   const marketId = params.marketId || "1";
   const { user } = useAuth();
   const [location] = useLocation();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
   useLiveSync({ isOrganiser: true, marketId });
   usePushNotifications();
 
-  const { isSignedIn, isLoading: shiftLoading } = useShiftStatus(marketId);
+  const { isStarted: isStartedRemote, startedAt: startedAtRemote, startedBy: startedByRemote, openingChecklistId, isLoading: startLoading, refetch, checkDate } = useMarketStartStatus(marketId);
+  const [starting, setStarting] = useState(false);
+  const [optimisticStart, setOptimisticStart] = useState<{ at: Date; by: string } | null>(null);
+
+  const isStarted = isStartedRemote || !!optimisticStart;
+  const startedAt = startedAtRemote || optimisticStart?.at || null;
+  const startedBy = startedByRemote || optimisticStart?.by || null;
 
   const { data: market, isLoading: marketLoading } = useQuery<Market>({
     queryKey: ["/api/markets", marketId],
@@ -55,7 +73,6 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
 
   const basePath = `/market-manager/${marketId}`;
   const isCancelled = market?.status === 'cancelled';
-  const isShiftPage = location === `${basePath}/shift`;
 
   const cancelledContent = (
     <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-4">
@@ -105,7 +122,6 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
       ? [{ icon: LayoutDashboard, label: "Dashboard", href: basePath }]
       : [
           { icon: LayoutDashboard, label: "Dashboard", href: basePath },
-          { icon: UserCheck, label: "Shift Sign In/Out", href: `${basePath}/shift` },
           { icon: ClipboardList, label: "Trader Checks", href: `${basePath}/trader-checks` },
           { icon: ClipboardCheck, label: "Site Checklist", href: `${basePath}/checklist` },
           { icon: BookOpen, label: "Site Diary", href: `${basePath}/diary` },
@@ -121,7 +137,7 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
       : [
           { icon: Home, label: "Home", href: basePath },
           { icon: ClipboardList, label: "Traders", href: `${basePath}/trader-checks` },
-          { icon: UserCheck, label: "Shifts", href: `${basePath}/shift` },
+          { icon: ClipboardCheck, label: "Checklist", href: `${basePath}/checklist` },
           { icon: BookOpen, label: "Diary", href: `${basePath}/diary` },
         ],
   };
@@ -135,41 +151,106 @@ export default function MarketManagerLayout({ children }: LayoutProps) {
     );
   }
 
-  const isOrganiser = user?.role === "organiser";
-  const showShiftGate = !isOrganiser && !shiftLoading && !isSignedIn && !isShiftPage;
+  const isChecklistPage = location === `${basePath}/checklist`;
+  const showStartGate = !startLoading && !isStarted;
+
+  async function handleStartMarket() {
+    if (starting) return;
+    setStarting(true);
+    const startedByName = user?.name || user?.email || "Market Manager";
+    const nowIso = new Date().toISOString();
+    const isPatch = !!openingChecklistId;
+    const correlationId = `checklist:${marketId}:${checkDate}:opening`;
+
+    setOptimisticStart({ at: new Date(nowIso), by: startedByName });
+
+    try {
+      const result = await submitOfflineFirst({
+        kind: isPatch ? `checklist:opening:start` : `checklist:opening:create`,
+        url: isPatch
+          ? `/api/checklists/${openingChecklistId}`
+          : `/api/markets/${marketId}/checklists`,
+        method: isPatch ? "PATCH" : "POST",
+        marketId,
+        jsonBody: isPatch
+          ? { startedAt: nowIso, startedBy: startedByName }
+          : {
+              type: "opening",
+              items: JSON.stringify({ checkedItems: [], itemStatuses: {}, notes: {}, generalNotes: "" }),
+              marketId,
+              checkDate,
+              startedAt: nowIso,
+              startedBy: startedByName,
+            },
+        description: "Start market",
+        tempId: correlationId,
+      });
+      if (!result.ok) throw new Error(result.error || "Failed to start market");
+      toast({
+        title: result.queued ? "Market start saved" : "Market started",
+        description: result.queued
+          ? "Saved locally — will sync when back online."
+          : `Opened at ${formatLondonTime(new Date(nowIso))} by ${startedByName}.`,
+      });
+      if (!result.queued) {
+        await queryClient.invalidateQueries({ queryKey: [`/api/markets/${marketId}/checklists/opening`] });
+        await refetch();
+      }
+    } catch (err) {
+      await refetch();
+      toast({
+        title: "Couldn't start market",
+        description: err instanceof Error ? err.message : "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setStarting(false);
+    }
+  }
+
+  const startBanner = showStartGate ? (
+    <div className="border-b border-amber-300 bg-amber-50 dark:bg-amber-950/30" data-testid="banner-start-market">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 max-w-7xl mx-auto">
+        <div className="flex items-start gap-3">
+          <div className="h-10 w-10 rounded-full bg-amber-200 dark:bg-amber-800 flex items-center justify-center shrink-0">
+            <PlayCircle className="h-5 w-5 text-amber-800 dark:text-amber-100" />
+          </div>
+          <div>
+            <p className="font-semibold text-amber-900 dark:text-amber-100" data-testid="text-start-banner-title">
+              Market not started yet
+            </p>
+            <p className="text-sm text-amber-800/80 dark:text-amber-100/80">
+              Tap Start Market to record who opened the market today. Write actions are disabled until then.
+            </p>
+          </div>
+        </div>
+        <Button
+          size="lg"
+          onClick={handleStartMarket}
+          disabled={starting}
+          className="gap-2 bg-amber-600 hover:bg-amber-700 text-white shrink-0"
+          data-testid="button-start-market"
+        >
+          <PlayCircle className="h-5 w-5" />
+          {starting ? "Starting…" : "Start Market"}
+        </Button>
+      </div>
+    </div>
+  ) : null;
+
+  const startedLine = isStarted && startedAt ? (
+    <div className="px-4 py-2 text-sm text-muted-foreground border-b border-border bg-muted/30" data-testid="text-market-started">
+      Market opened at {formatLondonTime(startedAt)}{startedBy ? ` by ${startedBy}` : ""}.
+    </div>
+  ) : null;
 
   return (
     <AppLayout config={config}>
-      {showShiftGate ? (
-        <div className="relative">
-          <div className="pointer-events-none opacity-30 select-none" aria-hidden="true">
-            {children}
-          </div>
-          <div className="absolute inset-0 flex items-start justify-center pt-16 z-10" data-testid="overlay-shift-gate">
-            <div className="bg-white dark:bg-gray-900 border-2 border-amber-400 rounded-2xl shadow-2xl p-8 max-w-md mx-4 text-center">
-              <div className="flex justify-center mb-4">
-                <div className="h-16 w-16 rounded-full bg-amber-100 dark:bg-amber-900/50 flex items-center justify-center">
-                  <AlertTriangle className="h-8 w-8 text-amber-600" />
-                </div>
-              </div>
-              <h2 className="text-xl font-bold text-foreground mb-2" data-testid="text-shift-gate-title">
-                Shift Sign-In Required
-              </h2>
-              <p className="text-muted-foreground mb-6">
-                You must sign in for your shift before you can access the market manager portal. Please sign in to record your presence on-site.
-              </p>
-              <Link href={`${basePath}/shift`}>
-                <Button size="lg" className="w-full gap-2" data-testid="button-go-to-shift-signin">
-                  <LogIn className="h-5 w-5" />
-                  Go to Shift Sign-In
-                </Button>
-              </Link>
-            </div>
-          </div>
-        </div>
-      ) : (
-        children
-      )}
+      {startBanner}
+      {startedLine}
+      <MarketStartGateProvider value={{ isStarted, isLoading: startLoading }}>
+        {children}
+      </MarketStartGateProvider>
       <OfflineBanner />
     </AppLayout>
   );

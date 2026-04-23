@@ -1,4 +1,5 @@
 import MarketManagerLayout from "@/components/MarketManagerLayout";
+import { useWriteDisabled } from "@/hooks/useMarketStartGate";
 import { throwIfFetchFailed } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -88,6 +89,7 @@ export default function QuickComms() {
   const { marketId } = useParams<{ marketId: string }>();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const writeDisabled = useWriteDisabled();
   
   const [selectedMessage, setSelectedMessage] = useState<QuickMessage | null>(null);
   const [customMessage, setCustomMessage] = useState("");
@@ -407,7 +409,8 @@ export default function QuickComms() {
                 <Button 
                   className="w-full gap-2" 
                   size="lg"
-                  disabled={!messageToSend.trim() || noneSelected || sendBroadcastMutation.isPending}
+                  disabled={!messageToSend.trim() || noneSelected || sendBroadcastMutation.isPending || writeDisabled}
+                  title={writeDisabled ? "Start the market to send messages" : undefined}
                   onClick={handleSend}
                   data-testid="button-send-message"
                 >

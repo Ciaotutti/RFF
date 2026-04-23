@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useParams } from "wouter";
 import MarketManagerLayout from "@/components/MarketManagerLayout";
+import { useMarketStartStatus } from "@/hooks/useMarketStartStatus";
+import { useMarketStartGate } from "@/hooks/useMarketStartGate";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -464,6 +466,9 @@ function SiteChecklistInner() {
   const { marketId } = useParams<{ marketId: string }>();
   const { toast } = useToast();
   const { user } = useAuth();
+  const { isStarted: marketStartedRemote } = useMarketStartStatus(marketId);
+  const { isStarted: marketStartedGate } = useMarketStartGate();
+  const marketStarted = marketStartedRemote || marketStartedGate;
 
   const [selectedDay, setSelectedDay] = useState<string>("");
   const [selectedDayInitialized, setSelectedDayInitialized] = useState(false);
@@ -1167,7 +1172,7 @@ function SiteChecklistInner() {
           submitLabel="Submit Opening Checks"
           isSubmitted={openingSubmitted}
           isSaving={isSavingOpening}
-          isReadOnly={!isCurrentDay}
+          isReadOnly={!isCurrentDay || !marketStarted}
           colorScheme={{
             gradient: "bg-gradient-to-r from-emerald-500 to-teal-600",
             hoverGradient: "hover:from-emerald-600 hover:to-teal-700",
@@ -1252,7 +1257,7 @@ function SiteChecklistInner() {
                               <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200">
                                 <CheckCircle2 className="h-3 w-3 mr-1" /> Done
                               </Badge>
-                            ) : isCurrentDay ? (
+                            ) : isCurrentDay && marketStarted ? (
                               <Button
                                 size="sm"
                                 className="gap-1.5 bg-red-600 hover:bg-red-700 text-white"
@@ -1282,6 +1287,7 @@ function SiteChecklistInner() {
                         placeholder="Optional note to include with the next bomb check..."
                         value={bombCheckNote}
                         onChange={(e) => setBombCheckNote(e.target.value)}
+                        disabled={!marketStarted}
                         className="text-sm min-h-[60px] resize-none"
                         data-testid="textarea-bomb-check-note"
                       />
@@ -1309,7 +1315,7 @@ function SiteChecklistInner() {
           submitLabel="Close Market"
           isSubmitted={closingSubmitted}
           isSaving={isSavingClosing}
-          isReadOnly={!isCurrentDay}
+          isReadOnly={!isCurrentDay || !marketStarted}
           requireNotesForNo={true}
           colorScheme={{
             gradient: "bg-gradient-to-r from-indigo-500 to-purple-600",
@@ -1342,7 +1348,7 @@ function SiteChecklistInner() {
           submitLabel="Submit Pack Down"
           isSubmitted={packdownSubmitted}
           isSaving={isSavingPackdown}
-          isReadOnly={!isCurrentDay}
+          isReadOnly={!isCurrentDay || !marketStarted}
           colorScheme={{
             gradient: "bg-gradient-to-r from-orange-500 to-amber-600",
             hoverGradient: "hover:from-orange-600 hover:to-amber-700",

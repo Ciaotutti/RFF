@@ -348,22 +348,6 @@ export function useLiveSync(options: LiveSyncOptions = {}) {
         );
       });
 
-      socket.on("shift:created", (data: { marketId: string }) => {
-        invalidate(
-          `/api/markets/${data.marketId}/shift-sign-ins`,
-          ['/api/markets', data.marketId, 'shift-sign-ins'],
-          `/api/markets/${data.marketId}/summary-data`
-        );
-      });
-
-      socket.on("shift:updated", (data: { marketId: string }) => {
-        invalidate(
-          `/api/markets/${data.marketId}/shift-sign-ins`,
-          ['/api/markets', data.marketId, 'shift-sign-ins'],
-          `/api/markets/${data.marketId}/summary-data`
-        );
-      });
-
       socket.on("market:created", () => {
         invalidate('/api/markets');
       });

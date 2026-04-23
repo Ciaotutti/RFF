@@ -337,6 +337,8 @@ export async function getAllChecklistsWithMarketInfo(categoryId?: string): Promi
       items: marketChecklists.items,
       completedAt: marketChecklists.completedAt,
       completedBy: marketChecklists.completedBy,
+      startedAt: marketChecklists.startedAt,
+      startedBy: marketChecklists.startedBy,
       marketName: markets.name,
       marketDate: markets.date,
       marketCategoryId: markets.categoryId,
@@ -408,35 +410,6 @@ export async function getBombChecksByMarketId(marketId: string, checkDate?: stri
 export async function createBombCheck(data: InsertBombCheck): Promise<BombCheck> {
   const [created] = await db().insert(bombChecks).values(data).returning();
   return created;
-}
-
-export async function getShiftSignInsByMarketId(marketId: string, date?: string): Promise<ShiftSignIn[]> {
-  const conditions = [eq(shiftSignIns.marketId, marketId)];
-  if (date) {
-    conditions.push(eq(shiftSignIns.signInDate, date));
-  }
-  return await db().select().from(shiftSignIns).where(and(...conditions)).orderBy(desc(shiftSignIns.createdAt));
-}
-
-export async function createShiftSignIn(data: InsertShiftSignIn): Promise<ShiftSignIn> {
-  const [result] = await db().insert(shiftSignIns).values(data).returning();
-  return result;
-}
-
-export async function updateShiftSignOut(id: string, signOutTime: string): Promise<ShiftSignIn | undefined> {
-  const [result] = await db().update(shiftSignIns)
-    .set({ signOutTime })
-    .where(eq(shiftSignIns.id, id))
-    .returning();
-  return result || undefined;
-}
-
-export async function updateShiftSignInName(id: string, marketId: string, personName: string): Promise<ShiftSignIn | undefined> {
-  const [result] = await db().update(shiftSignIns)
-    .set({ personName })
-    .where(and(eq(shiftSignIns.id, id), eq(shiftSignIns.marketId, marketId)))
-    .returning();
-  return result || undefined;
 }
 
 export async function getEquipmentByMarketId(marketId: string): Promise<EquipmentType[]> {
