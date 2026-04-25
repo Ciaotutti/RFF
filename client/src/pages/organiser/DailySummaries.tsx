@@ -37,6 +37,8 @@ interface DailySummaryWithMarket {
   submittedAt: string;
   marketName: string;
   marketDate: string;
+  marketEndDate: string | null;
+  summaryDate: string;
 }
 
 interface AttendanceEntry {
@@ -106,6 +108,16 @@ function ExpandedSummaryView({ summary, fullData, isLoadingData }: { summary: Da
   const openingChecklist = checklists.find(c => c.type === "opening");
   const closingChecklist = checklists.find(c => c.type === "closing");
   const packdownChecklist = checklists.find(c => c.type === "packdown");
+
+  // Multi-day markets show "Closing Checks" on every day except the final
+  // day, and "Packdown Checks" only on the final day. Single-day markets
+  // show both.
+  const reportDate = summary.summaryDate || summary.marketDate;
+  const marketEndDate = summary.marketEndDate || summary.marketDate;
+  const isMultiDay = !!summary.marketEndDate && summary.marketEndDate !== summary.marketDate;
+  const isFinalDay = reportDate === marketEndDate;
+  const showClosingCard = !isMultiDay || !isFinalDay;
+  const showPackdownCard = !isMultiDay || isFinalDay;
 
   return (
     <div className="mt-4 ml-7 space-y-6 pb-2">
@@ -193,63 +205,67 @@ function ExpandedSummaryView({ summary, fullData, isLoadingData }: { summary: Da
               ) : null;
             })()}
           </div>
-          <div className="rounded-lg border p-3">
-            <div className="flex items-center gap-2 mb-2">
-              {summary.closingChecklistComplete ? (
-                <CheckCircle2 className="h-4 w-4 text-green-600" />
-              ) : (
-                <XCircle className="h-4 w-4 text-red-500" />
+          {showClosingCard && (
+            <div className="rounded-lg border p-3" data-testid="card-closing-checks">
+              <div className="flex items-center gap-2 mb-2">
+                {summary.closingChecklistComplete ? (
+                  <CheckCircle2 className="h-4 w-4 text-green-600" />
+                ) : (
+                  <XCircle className="h-4 w-4 text-red-500" />
+                )}
+                <span className="text-sm font-medium">Closing Checks</span>
+              </div>
+              {summary.closingTime && (
+                <p className="text-xs text-muted-foreground mb-2">Completed at {summary.closingTime}</p>
               )}
-              <span className="text-sm font-medium">Closing Checks</span>
+              {closingChecklist && (() => {
+                const items = safeParse(closingChecklist.items);
+                return items.length > 0 ? (
+                  <ul className="space-y-1">
+                    {items.map((item: any, i: number) => (
+                      <li key={i} className="flex items-center gap-1.5 text-xs">
+                        {(typeof item === "object" && item.completed) ? (
+                          <CheckCircle2 className="h-3 w-3 text-green-500 shrink-0" />
+                        ) : (
+                          <XCircle className="h-3 w-3 text-red-400 shrink-0" />
+                        )}
+                        <span>{typeof item === "object" ? item.label || item.text || item.name : item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null;
+              })()}
             </div>
-            {summary.closingTime && (
-              <p className="text-xs text-muted-foreground mb-2">Completed at {summary.closingTime}</p>
-            )}
-            {closingChecklist && (() => {
-              const items = safeParse(closingChecklist.items);
-              return items.length > 0 ? (
-                <ul className="space-y-1">
-                  {items.map((item: any, i: number) => (
-                    <li key={i} className="flex items-center gap-1.5 text-xs">
-                      {(typeof item === "object" && item.completed) ? (
-                        <CheckCircle2 className="h-3 w-3 text-green-500 shrink-0" />
-                      ) : (
-                        <XCircle className="h-3 w-3 text-red-400 shrink-0" />
-                      )}
-                      <span>{typeof item === "object" ? item.label || item.text || item.name : item}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : null;
-            })()}
-          </div>
-          <div className="rounded-lg border p-3">
-            <div className="flex items-center gap-2 mb-2">
-              {summary.packdownChecklistComplete ? (
-                <CheckCircle2 className="h-4 w-4 text-green-600" />
-              ) : (
-                <XCircle className="h-4 w-4 text-red-500" />
-              )}
-              <span className="text-sm font-medium">Pack Down Checks</span>
+          )}
+          {showPackdownCard && (
+            <div className="rounded-lg border p-3" data-testid="card-packdown-checks">
+              <div className="flex items-center gap-2 mb-2">
+                {summary.packdownChecklistComplete ? (
+                  <CheckCircle2 className="h-4 w-4 text-green-600" />
+                ) : (
+                  <XCircle className="h-4 w-4 text-red-500" />
+                )}
+                <span className="text-sm font-medium">Pack Down Checks</span>
+              </div>
+              {packdownChecklist && (() => {
+                const items = safeParse(packdownChecklist.items);
+                return items.length > 0 ? (
+                  <ul className="space-y-1">
+                    {items.map((item: any, i: number) => (
+                      <li key={i} className="flex items-center gap-1.5 text-xs">
+                        {(typeof item === "object" && item.completed) ? (
+                          <CheckCircle2 className="h-3 w-3 text-green-500 shrink-0" />
+                        ) : (
+                          <XCircle className="h-3 w-3 text-red-400 shrink-0" />
+                        )}
+                        <span>{typeof item === "object" ? item.label || item.text || item.name : item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null;
+              })()}
             </div>
-            {packdownChecklist && (() => {
-              const items = safeParse(packdownChecklist.items);
-              return items.length > 0 ? (
-                <ul className="space-y-1">
-                  {items.map((item: any, i: number) => (
-                    <li key={i} className="flex items-center gap-1.5 text-xs">
-                      {(typeof item === "object" && item.completed) ? (
-                        <CheckCircle2 className="h-3 w-3 text-green-500 shrink-0" />
-                      ) : (
-                        <XCircle className="h-3 w-3 text-red-400 shrink-0" />
-                      )}
-                      <span>{typeof item === "object" ? item.label || item.text || item.name : item}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : null;
-            })()}
-          </div>
+          )}
         </div>
         {summary.bombCheckCount > 0 && (
           <div className="rounded-lg border p-3 mt-3">
@@ -745,7 +761,8 @@ async function downloadFullSummaryPDF(summary: DailySummaryWithMarket, fullData?
   doc.setTextColor(WHITE.r, WHITE.g, WHITE.b);
   doc.text(summary.marketName, margin, 43);
 
-  const dateStr = summary.marketDate ? format(new Date(summary.marketDate), "EEEE, d MMMM yyyy") : "Unknown Date";
+  const headerDate = summary.summaryDate || summary.marketDate;
+  const dateStr = headerDate ? format(new Date(headerDate), "EEEE, d MMMM yyyy") : "Unknown Date";
   doc.setFontSize(9);
   doc.setTextColor(200, 220, 200);
   doc.text(dateStr, margin, 49);
@@ -890,6 +907,16 @@ async function downloadFullSummaryPDF(summary: DailySummaryWithMarket, fullData?
   addGoldDivider();
 
   addSectionHeader("Checklists");
+  // Multi-day markets show "Closing Checks" on every day except the final
+  // day, and "Packdown Checks" only on the final day. Single-day markets
+  // show both.
+  const pdfReportDate = summary.summaryDate || summary.marketDate;
+  const pdfMarketEndDate = summary.marketEndDate || summary.marketDate;
+  const pdfIsMultiDay = !!summary.marketEndDate && summary.marketEndDate !== summary.marketDate;
+  const pdfIsFinalDay = pdfReportDate === pdfMarketEndDate;
+  const pdfShowClosing = !pdfIsMultiDay || !pdfIsFinalDay;
+  const pdfShowPackdown = !pdfIsMultiDay || pdfIsFinalDay;
+
   const openIcon = summary.openingChecklistComplete ? "PASS" : "FAIL";
   const closeIcon = summary.closingChecklistComplete ? "PASS" : "FAIL";
   const packdownIcon = summary.packdownChecklistComplete ? "PASS" : "FAIL";
@@ -906,21 +933,25 @@ async function downloadFullSummaryPDF(summary: DailySummaryWithMarket, fullData?
   doc.text(`  Opening Checks${summary.openingTime ? ` — ${summary.openingTime}` : ""}`, margin + 16, y);
   y += lineHeight;
 
-  doc.setFont("helvetica", "bold");
-  doc.setTextColor(closeColor.r, closeColor.g, closeColor.b);
-  doc.text(`[${closeIcon}]`, margin + 2, y);
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(CHARCOAL.r, CHARCOAL.g, CHARCOAL.b);
-  doc.text(`  Closing Checks${summary.closingTime ? ` — ${summary.closingTime}` : ""}`, margin + 16, y);
-  y += lineHeight;
+  if (pdfShowClosing) {
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(closeColor.r, closeColor.g, closeColor.b);
+    doc.text(`[${closeIcon}]`, margin + 2, y);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(CHARCOAL.r, CHARCOAL.g, CHARCOAL.b);
+    doc.text(`  Closing Checks${summary.closingTime ? ` — ${summary.closingTime}` : ""}`, margin + 16, y);
+    y += lineHeight;
+  }
 
-  doc.setFont("helvetica", "bold");
-  doc.setTextColor(packdownColor.r, packdownColor.g, packdownColor.b);
-  doc.text(`[${packdownIcon}]`, margin + 2, y);
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(CHARCOAL.r, CHARCOAL.g, CHARCOAL.b);
-  doc.text(`  Pack Down Checks`, margin + 16, y);
-  y += lineHeight;
+  if (pdfShowPackdown) {
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(packdownColor.r, packdownColor.g, packdownColor.b);
+    doc.text(`[${packdownIcon}]`, margin + 2, y);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(CHARCOAL.r, CHARCOAL.g, CHARCOAL.b);
+    doc.text(`  Pack Down Checks`, margin + 16, y);
+    y += lineHeight;
+  }
 
   if (summary.bombCheckCount > 0) {
     doc.setFont("helvetica", "normal");
@@ -1046,7 +1077,7 @@ async function downloadFullSummaryPDF(summary: DailySummaryWithMarket, fullData?
 
   addFooter();
 
-  const fileName = `daily-summary-${summary.marketName.replace(/\s+/g, "-").toLowerCase()}-${summary.marketDate || "unknown"}.pdf`;
+  const fileName = `daily-summary-${summary.marketName.replace(/\s+/g, "-").toLowerCase()}-${pdfReportDate || "unknown"}.pdf`;
   doc.save(fileName);
 }
 
@@ -1055,8 +1086,11 @@ function SummaryRow({ summary }: { summary: DailySummaryWithMarket }) {
   const [isDownloading, setIsDownloading] = useState(false);
   const queryClient = useQueryClient();
 
-  const summaryDate = summary.marketDate || "";
-  const summaryDataUrl = `/api/markets/${summary.marketId}/summary-data${summaryDate ? `?date=${summaryDate}` : ""}`;
+  // For multi-day markets, each row is keyed by the report's actual day
+  // (`summaryDate`), not the market's start date. Falling back to start
+  // date keeps things working for legacy single-day records.
+  const reportDate = summary.summaryDate || summary.marketDate || "";
+  const summaryDataUrl = `/api/markets/${summary.marketId}/summary-data${reportDate ? `?date=${reportDate}` : ""}`;
 
   const { data: fullData, isLoading: isLoadingData } = useQuery<MarketSummaryData>({
     queryKey: [summaryDataUrl],
@@ -1089,8 +1123,8 @@ function SummaryRow({ summary }: { summary: DailySummaryWithMarket }) {
     await downloadFullSummaryPDF(summary, data);
   };
 
-  const dateStr = summary.marketDate
-    ? format(new Date(summary.marketDate), "EEEE, d MMM yyyy")
+  const dateStr = reportDate
+    ? format(new Date(reportDate), "EEEE, d MMM yyyy")
     : "Unknown Date";
 
   return (

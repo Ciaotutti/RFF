@@ -1,4 +1,5 @@
 import { storage } from "../storage";
+import { isWithinUkDay } from "./ukDay";
 import type {
   Market,
   TraderCheckIn,
@@ -44,7 +45,8 @@ function formatChecklistTime(date: Date | string | null | undefined): string | n
  *   - client/src/pages/market-manager/DailySummary.tsx (handleSaveSummary)
  *
  * Notes on parity with the manager form:
- *   - `incidentCount` is taken from ALL diary entries (not date-filtered),
+ *   - `incidentCount` is taken from incidents whose `createdAt` OR
+ *     `resolvedAt` falls on the report date (Europe/London day boundary),
  *     matching the form which uses `summaryData.incidents.length`.
  *   - `photoCount` is hardcoded to 0, matching the form's payload.
  *   - `diaryEntryCount` is date-filtered, matching `summaryData.diaryEntries.length`.
@@ -77,7 +79,11 @@ export async function computeDailySummaryAggregates(
   const closing = checklists.find((c) => c.type === "closing");
   const packdown = checklists.find((c) => c.type === "packdown");
 
-  const incidents = allDiaryEntries.filter((e) => e.category === "incident");
+  const incidents = allDiaryEntries.filter((e) => {
+    if (e.category !== "incident") return false;
+    return isWithinUkDay(e.createdAt, dateStr)
+      || isWithinUkDay(e.resolvedAt, dateStr);
+  });
 
   return {
     totalTraders,

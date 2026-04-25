@@ -118,6 +118,14 @@ export default function DailySummaryPage() {
 
   const isMultiDay = marketDays.length > 1;
 
+  // For multi-day markets the closing checks happen on every day except the
+  // final day, and the packdown checks happen only on the final day. For
+  // single-day markets both are shown.
+  const marketEndDate = marketInfo?.endDate || marketInfo?.date || "";
+  const isFinalDay = !!selectedDay && selectedDay === marketEndDate;
+  const showClosingRow = !isMultiDay || !isFinalDay;
+  const showPackdownRow = !isMultiDay || isFinalDay;
+
   const { data: summaryData, isLoading, error } = useQuery<SummaryData>({
     queryKey: [`/api/markets/${marketId}/summary-data`, selectedDay],
     queryFn: async () => {
@@ -262,6 +270,7 @@ export default function DailySummaryPage() {
 
   const openingChecklist = checklists.find(c => c.type === "opening");
   const closingChecklist = checklists.find(c => c.type === "closing");
+  const packdownChecklist = checklists.find(c => c.type === "packdown");
 
   const formatDate = (dateStr: string) => {
     const date = new Date(dateStr);
@@ -477,9 +486,17 @@ export default function DailySummaryPage() {
     if (openingChecklist?.completedAt) {
       drawInfoRow("  Completed At:", new Date(openingChecklist.completedAt).toLocaleTimeString("en-GB"));
     }
-    drawInfoRow("Closing Checks:", closingChecklist?.completedAt ? "✓ Complete" : "○ Pending");
-    if (closingChecklist?.completedAt) {
-      drawInfoRow("  Completed At:", new Date(closingChecklist.completedAt).toLocaleTimeString("en-GB"));
+    if (showClosingRow) {
+      drawInfoRow("Closing Checks:", closingChecklist?.completedAt ? "✓ Complete" : "○ Pending");
+      if (closingChecklist?.completedAt) {
+        drawInfoRow("  Completed At:", new Date(closingChecklist.completedAt).toLocaleTimeString("en-GB"));
+      }
+    }
+    if (showPackdownRow) {
+      drawInfoRow("Packdown Checks:", packdownChecklist?.completedAt ? "✓ Complete" : "○ Pending");
+      if (packdownChecklist?.completedAt) {
+        drawInfoRow("  Completed At:", new Date(packdownChecklist.completedAt).toLocaleTimeString("en-GB"));
+      }
     }
     
     if (bombChecks.length > 0) {
@@ -832,12 +849,22 @@ export default function DailySummaryPage() {
                       {openingChecklist?.completedAt ? "Complete" : "Pending"}
                     </Badge>
                   </div>
-                  <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
-                    <span className="text-sm">Closing Checks</span>
-                    <Badge className={closingChecklist?.completedAt ? "bg-green-100 text-green-700 hover:bg-green-100" : "bg-amber-100 text-amber-700 hover:bg-amber-100"}>
-                      {closingChecklist?.completedAt ? "Complete" : "Pending"}
-                    </Badge>
-                  </div>
+                  {showClosingRow && (
+                    <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30" data-testid="row-closing-checks">
+                      <span className="text-sm">Closing Checks</span>
+                      <Badge className={closingChecklist?.completedAt ? "bg-green-100 text-green-700 hover:bg-green-100" : "bg-amber-100 text-amber-700 hover:bg-amber-100"}>
+                        {closingChecklist?.completedAt ? "Complete" : "Pending"}
+                      </Badge>
+                    </div>
+                  )}
+                  {showPackdownRow && (
+                    <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30" data-testid="row-packdown-checks">
+                      <span className="text-sm">Packdown Checks</span>
+                      <Badge className={packdownChecklist?.completedAt ? "bg-green-100 text-green-700 hover:bg-green-100" : "bg-amber-100 text-amber-700 hover:bg-amber-100"}>
+                        {packdownChecklist?.completedAt ? "Complete" : "Pending"}
+                      </Badge>
+                    </div>
+                  )}
                   {bombChecks.length > 0 && (
                     <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30" data-testid="summary-bomb-checks">
                       <span className="text-sm">Hourly Bomb Checks</span>

@@ -353,12 +353,13 @@ export async function getAllChecklistsWithMarketInfo(categoryId?: string): Promi
   return await query;
 }
 
-export async function getAllDailySummaries(): Promise<(DailySummary & { marketName: string; marketDate: string })[]> {
+export async function getAllDailySummaries(): Promise<(DailySummary & { marketName: string; marketDate: string; marketEndDate: string | null })[]> {
   const results = await db()
     .select({
       summary: dailySummaries,
       marketName: markets.name,
       marketDate: markets.date,
+      marketEndDate: markets.endDate,
     })
     .from(dailySummaries)
     .innerJoin(markets, eq(dailySummaries.marketId, markets.id))
@@ -367,6 +368,7 @@ export async function getAllDailySummaries(): Promise<(DailySummary & { marketNa
     ...r.summary,
     marketName: r.marketName,
     marketDate: r.marketDate,
+    marketEndDate: r.marketEndDate,
   }));
 }
 

@@ -18,6 +18,7 @@ import { uploadFromDisk, deleteObject, UploadValidationError } from "../objectSt
 import { uploadLimiter } from "../rateLimit";
 import { z } from "zod";
 import { sanitizeLogValue } from "../utils/sanitizeLog";
+import { isWithinUkDay } from "../services/ukDay";
 
 const dateQuerySchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be in YYYY-MM-DD format").optional(),
@@ -545,7 +546,16 @@ export function registerMarketManagerRoutes(app: Express): void {
         };
       });
 
-      const incidentEntries = allDiaryEntries.filter((e: SiteDiaryEntry) => e.category === "incident");
+      // Incidents shown for this report date = incidents whose `createdAt`
+      // OR `resolvedAt` falls on the report date (Europe/London day boundary).
+      // This means an incident logged on day 1 and resolved on day 3 of a
+      // multi-day market shows up on day 1's report (logged) and on day 3's
+      // (resolved), and not on the days in between.
+      const incidentEntries = allDiaryEntries.filter((e: SiteDiaryEntry) => {
+        if (e.category !== "incident") return false;
+        return isWithinUkDay(e.createdAt, effectiveDate)
+          || isWithinUkDay(e.resolvedAt, effectiveDate);
+      });
 
       const openingWithStart = checklists.find((c: MarketChecklist) => c.type === "opening" && c.startedAt);
       const marketStart = openingWithStart
