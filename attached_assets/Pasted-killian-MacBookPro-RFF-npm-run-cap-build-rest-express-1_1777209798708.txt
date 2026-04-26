@@ -1,0 +1,77 @@
+killian@MacBookPro RFF % npm run cap:build
+
+> rest-express@1.1.0 cap:build
+> npm run build && npx cap sync
+
+
+> rest-express@1.1.0 build
+> tsx script/build.ts
+
+building client...
+vite v7.3.2 building client environment for production...
+✓ 4180 modules transformed.
+rendering chunks (24)...[meta-images] no Replit deployment domain found, skipping meta tag updates
+../dist/public/index.html                                   2.11 kB │ gzip:   0.79 kB
+../dist/public/assets/index-T5mcTHnH.css                  131.36 kB │ gzip:  20.11 kB
+../dist/public/assets/index-BVk-1Txt.js                     0.11 kB │ gzip:   0.11 kB
+../dist/public/assets/web-CFwizf4u.js                       0.12 kB │ gzip:   0.13 kB
+../dist/public/assets/index-BNG7A5Md.js                     0.30 kB │ gzip:   0.23 kB
+../dist/public/assets/index-BBvNMahL.js                     0.32 kB │ gzip:   0.24 kB
+../dist/public/assets/index-DzRT-9CY.js                     0.33 kB │ gzip:   0.24 kB
+../dist/public/assets/index-DyGHxKD9.js                     0.34 kB │ gzip:   0.24 kB
+../dist/public/assets/index-Cslt8hqn.js                     0.35 kB │ gzip:   0.24 kB
+../dist/public/assets/web-CHgzJmnA.js                       0.76 kB │ gzip:   0.35 kB
+../dist/public/assets/web-BhsA-IXY.js                       1.15 kB │ gzip:   0.55 kB
+../dist/public/assets/OrganiserNotifications-Dm0VWfa-.js    1.18 kB │ gzip:   0.58 kB
+../dist/public/assets/web-CHBv5Y0p.js                       1.25 kB │ gzip:   0.59 kB
+../dist/public/assets/nativeCamera-DrfwFFlF.js              3.88 kB │ gzip:   1.76 kB
+../dist/public/assets/index-DcnQH_HI.js                     4.46 kB │ gzip:   1.69 kB
+../dist/public/assets/StallTooltipWrapper-Bmk4NINU.js       7.09 kB │ gzip:   2.87 kB
+../dist/public/assets/NotificationPopover-CSpx8aBU.js      16.47 kB │ gzip:   5.39 kB
+../dist/public/assets/purify.es-OpeaODd9.js                24.10 kB │ gzip:   9.02 kB
+../dist/public/assets/trader-portal-B-Ly0MHu.js           148.31 kB │ gzip:  32.12 kB
+../dist/public/assets/index.es-COTSBNnU.js                158.86 kB │ gzip:  52.94 kB
+../dist/public/assets/html2canvas.esm-DXEQVQnt.js         201.04 kB │ gzip:  47.07 kB
+../dist/public/assets/avatar-BjDlw5Tq.js                  215.54 kB │ gzip:  62.31 kB
+../dist/public/assets/market-manager-portal-CKGzqMkI.js   275.38 kB │ gzip:  65.89 kB
+../dist/public/assets/index-BkWXcN4J.js                   492.13 kB │ gzip: 148.07 kB
+../dist/public/assets/tagConstants-CpIUxbVp.js            553.36 kB │ gzip: 165.11 kB
+../dist/public/assets/organiser-portal-DwfVAkht.js        616.96 kB │ gzip: 135.96 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 7.87s
+building server...
+
+  dist/index.cjs  2.6mb ⚠️
+
+⚡ Done in 470ms
+✔ Copying web assets from public to android/app/src/main/assets/public in 8.98ms
+✔ Creating capacitor.config.json in android/app/src/main/assets in 682.50μs
+✔ copy android in 47.99ms
+✔ Updating Android plugins in 26.82ms
+[info] Found 11 Capacitor plugins for android:
+       @capacitor/app@7.1.2
+       @capacitor/camera@7.0.5
+       @capacitor/filesystem@7.1.8
+       @capacitor/haptics@7.0.5
+       @capacitor/keyboard@7.0.6
+       @capacitor/network@7.0.4
+       @capacitor/preferences@7.0.4
+       @capacitor/push-notifications@7.0.6
+       @capacitor/share@7.0.4
+       @capacitor/splash-screen@7.0.5
+       @capacitor/status-bar@7.0.6
+✔ update android in 144.82ms
+✔ Copying web assets from public to ios/App/App/public in 9.65ms
+✔ Creating capacitor.config.json in ios/App/App in 455.96μs
+✔ copy ios in 90.14ms
+✔ Updating iOS plugins in 14.01ms
+✖ Updating iOS native dependencies with pod install - failed!
+✖ update ios - failed!
+[error] Analyzing dependencies
+        [!] Unable to find a target named `App` in project `App.xcodeproj`, did find `RFF`.
+        
+killian@MacBookPro RFF % 
