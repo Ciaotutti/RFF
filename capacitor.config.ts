@@ -11,8 +11,8 @@ import type { CapacitorConfig } from '@capacitor/cli';
 //   CAP_SERVER_URL=https://my-tunnel.example.com npm run cap:build   # custom
 //   CAP_ENV=bundled npm run cap:build                                # offline / bundled
 const SERVER_URLS: Record<string, string> = {
-  production: 'https://app.realfoodfestival.co.uk',
-  staging: 'https://staging-app.realfoodfestival.co.uk',
+  production: 'https://realfoodfestival.app',
+  staging: 'https://staging.realfoodfestival.app',
 };
 
 const explicitUrl = process.env.CAP_SERVER_URL;

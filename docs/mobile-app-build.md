@@ -1,7 +1,7 @@
 # RFF Traders Mobile App — Build & Submission Guide
 
 The mobile app is a Capacitor wrapper around the existing web app at
-`https://app.realfoodfestival.co.uk`. The web app is the single source of
+`https://realfoodfestival.app`. The web app is the single source of
 truth — every native code path feature-detects at runtime and falls back to
 the web equivalent.
 
@@ -18,8 +18,8 @@ the web equivalent.
 
 | `CAP_ENV`        | Server                                       |
 |------------------|----------------------------------------------|
-| `production` (default) | `https://app.realfoodfestival.co.uk`     |
-| `staging`        | `https://staging-app.realfoodfestival.co.uk` |
+| `production` (default) | `https://realfoodfestival.app`           |
+| `staging`        | `https://staging.realfoodfestival.app`       |
 | _custom_         | Whatever you pass via `CAP_SERVER_URL`       |
 | `bundled`        | No remote URL — ships `dist/public` directly |
 
@@ -158,7 +158,7 @@ running in a normal browser.
   - `CAMERA`, `READ_MEDIA_IMAGES`, `POST_NOTIFICATIONS`, `INTERNET`,
     `ACCESS_NETWORK_STATE`
   - `android:windowSoftInputMode="adjustResize"`
-  - HTTPS deep-link intent filter for `app.realfoodfestival.co.uk`
+  - HTTPS deep-link intent filter for `realfoodfestival.app`
 
 ---
 
@@ -234,7 +234,7 @@ npm run cap:open:ios
       `PrivacyInfo.xcprivacy` (account info collected, linked to the
       user, not used for tracking).
 - [ ] Privacy policy URL set to
-      `https://app.realfoodfestival.co.uk/privacy`.
+      `https://realfoodfestival.app/privacy`.
 - [ ] Demo account credentials provided to the App Review team in the
       *App Review Information* section so they can sign in.
 - [ ] Push notification capability + APNs key uploaded to Firebase.
@@ -254,8 +254,8 @@ npm run cap:open:ios
 - **Short description**: "Manage your Real Food Festival market trading
   from your phone — applications, documents, schedules, and on-site
   updates."
-- **Privacy policy**: <https://app.realfoodfestival.co.uk/privacy>
-- **Support URL**: <https://app.realfoodfestival.co.uk/support>
+- **Privacy policy**: <https://realfoodfestival.app/privacy>
+- **Support URL**: <https://realfoodfestival.app/support>
 
 ---
 
@@ -276,5 +276,5 @@ Run through this checklist on a real device before each release:
 - [ ] Hardware back button (Android) navigates back, exits at root
 - [ ] Keyboard does not cover input fields on long forms
 - [ ] Offline banner appears when airplane mode is toggled
-- [ ] Deep link `https://app.realfoodfestival.co.uk/trader/dashboard`
+- [ ] Deep link `https://realfoodfestival.app/trader/dashboard`
       opens inside the app
