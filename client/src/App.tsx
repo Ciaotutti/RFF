@@ -7,68 +7,78 @@ import { useAuth } from "@/hooks/useAuth";
 import { useCapacitorBridge } from "@/hooks/useCapacitorBridge";
 import { useNativePush } from "@/hooks/useNativePush";
 import { Loader2 } from "lucide-react";
-import React, { useCallback, useEffect } from "react";
+import React, { Suspense, useCallback, useEffect } from "react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import PwaInstallBanner from "@/components/PwaInstallBanner";
 import PullToRefresh from "@/components/PullToRefresh";
+import { lazyTrader, lazyMarketManager, lazyOrganiser, preloadForRole } from "@/lib/roleBundles";
 
+// Public pages — eagerly imported so unauthenticated visitors don't pay
+// to download any role-specific portal code.
 import NotFound from "@/pages/not-found";
 import Login from "@/pages/trader/Login";
 import Setup from "@/pages/Setup";
 import Register from "@/pages/trader/Register";
 import CraftRegister from "@/pages/trader/CraftRegister";
-import Dashboard from "@/pages/trader/Dashboard";
-import Profile from "@/pages/trader/Profile";
-import StaffInductions from "@/pages/trader/StaffInductions";
-import Schedule from "@/pages/trader/Schedule";
-import MarketDetails from "@/pages/trader/MarketDetails";
-import TraderStallMap from "@/pages/trader/TraderStallMap";
-import Documents from "@/pages/trader/Documents";
-import Messages from "@/pages/trader/Messages";
-import Booking from "@/pages/trader/Booking";
-import Notifications from "@/pages/trader/Notifications";
-import OrganiserDashboard from "@/pages/organiser/OrganiserDashboard";
-import OrganiserTraders from "@/pages/organiser/OrganiserTraders";
-import TraderImport from "@/pages/organiser/TraderImport";
-import OrganiserEvents from "@/pages/organiser/OrganiserEvents";
-import Markets from "@/pages/organiser/Markets";
-import OrganiserTraderDetail from "@/pages/organiser/OrganiserTraderDetail";
-import ManageMarket from "@/pages/organiser/ManageMarket";
-import StallMap from "@/pages/organiser/StallMap";
-import StallMapSelection from "@/pages/organiser/StallMapSelection";
-import Waitlist from "@/pages/organiser/Waitlist";
-import BulkMessaging from "@/pages/organiser/BulkMessaging";
-import OrganiserInterestRequests from "@/pages/organiser/OrganiserInterestRequests";
-import OrganiserApprovals from "@/pages/organiser/OrganiserApprovals";
-import OrganiserDocumentTypes from "@/pages/organiser/OrganiserDocumentTypes";
-import Staffing from "@/pages/organiser/Staffing";
-import Planner from "@/pages/organiser/Planner";
-import DailySummaries from "@/pages/organiser/DailySummaries";
-import ChecklistHistory from "@/pages/organiser/ChecklistHistory";
-import ManagerActivity from "@/pages/organiser/ManagerActivity";
-import Checklists from "@/pages/organiser/Checklists";
-import TraderScorecards from "@/pages/organiser/TraderScorecards";
-import TraderScorecardDetail from "@/pages/organiser/TraderScorecardDetail";
 import StaffInvite from "@/pages/StaffInvite";
 import TraderInvite from "@/pages/TraderInvite";
 import ResetPassword from "@/pages/ResetPassword";
-import StaffMyProfile from "@/pages/StaffMyProfile";
-import OrganiserLayout from "@/components/OrganiserLayout";
-import MarketManagerLayout from "@/components/MarketManagerLayout";
-import MarketSelect from "@/pages/market-manager/MarketSelect";
-import MarketManagerDashboard from "@/pages/market-manager/Dashboard";
-import SiteChecklist from "@/pages/market-manager/SiteChecklist";
-import SiteDiary from "@/pages/market-manager/SiteDiary";
-import MMStallMap from "@/pages/market-manager/StallMap";
-import QuickComms from "@/pages/market-manager/QuickComms";
-import DailySummary from "@/pages/market-manager/DailySummary";
-import EmergencyProcedures from "@/pages/market-manager/EmergencyProcedures";
-import TraderChecks from "@/pages/market-manager/TraderChecks";
-import TraderCheckForm from "@/pages/market-manager/TraderCheckForm";
-import IssuesDashboard from "@/pages/market-manager/IssuesDashboard";
-import MMDocuments from "@/pages/market-manager/Documents";
-import MMEquipment from "@/pages/market-manager/Equipment";
-import MMTraderProfile from "@/pages/market-manager/MMTraderProfile";
+
+// Trader bundle — single chunk, downloaded once per session.
+const Dashboard = lazyTrader("Dashboard");
+const Profile = lazyTrader("Profile");
+const StaffInductions = lazyTrader("StaffInductions");
+const Schedule = lazyTrader("Schedule");
+const MarketDetails = lazyTrader("MarketDetails");
+const TraderStallMap = lazyTrader("TraderStallMap");
+const Documents = lazyTrader("Documents");
+const Messages = lazyTrader("Messages");
+const Booking = lazyTrader("Booking");
+const Notifications = lazyTrader("Notifications");
+
+// Market Manager bundle — single chunk, also downloaded by organisers.
+const MarketSelect = lazyMarketManager("MarketSelect");
+const MarketManagerDashboard = lazyMarketManager("MarketManagerDashboard");
+const SiteChecklist = lazyMarketManager("SiteChecklist");
+const SiteDiary = lazyMarketManager("SiteDiary");
+const QuickComms = lazyMarketManager("QuickComms");
+const DailySummary = lazyMarketManager("DailySummary");
+const EmergencyProcedures = lazyMarketManager("EmergencyProcedures");
+const TraderChecks = lazyMarketManager("TraderChecks");
+const TraderCheckForm = lazyMarketManager("TraderCheckForm");
+const IssuesDashboard = lazyMarketManager("IssuesDashboard");
+const MMDocuments = lazyMarketManager("MMDocuments");
+const MMEquipment = lazyMarketManager("MMEquipment");
+const MMTraderProfile = lazyMarketManager("MMTraderProfile");
+// StaffMyProfile is shared by organiser + market manager but lives in the
+// market-manager bundle (lower-permission role). Organisers inherit it
+// automatically by also downloading the MM bundle.
+const MarketManagerStaffProfile = lazyMarketManager("MarketManagerStaffProfile");
+
+// Organiser bundle — single chunk for organiser-only pages.
+const OrganiserDashboard = lazyOrganiser("OrganiserDashboard");
+const OrganiserTraders = lazyOrganiser("OrganiserTraders");
+const TraderImport = lazyOrganiser("TraderImport");
+const OrganiserEvents = lazyOrganiser("OrganiserEvents");
+const Markets = lazyOrganiser("Markets");
+const OrganiserTraderDetail = lazyOrganiser("OrganiserTraderDetail");
+const ManageMarket = lazyOrganiser("ManageMarket");
+const StallMap = lazyOrganiser("StallMap");
+const StallMapSelection = lazyOrganiser("StallMapSelection");
+const Waitlist = lazyOrganiser("Waitlist");
+const BulkMessaging = lazyOrganiser("BulkMessaging");
+const OrganiserInterestRequests = lazyOrganiser("OrganiserInterestRequests");
+const OrganiserApprovals = lazyOrganiser("OrganiserApprovals");
+const OrganiserDocumentTypes = lazyOrganiser("OrganiserDocumentTypes");
+const Staffing = lazyOrganiser("Staffing");
+const Planner = lazyOrganiser("Planner");
+const DailySummaries = lazyOrganiser("DailySummaries");
+const ChecklistHistory = lazyOrganiser("ChecklistHistory");
+const ManagerActivity = lazyOrganiser("ManagerActivity");
+const Checklists = lazyOrganiser("Checklists");
+const TraderScorecards = lazyOrganiser("TraderScorecards");
+const TraderScorecardDetail = lazyOrganiser("TraderScorecardDetail");
+const OrganiserStaffProfile = lazyOrganiser("OrganiserStaffProfile");
 
 function ScrollToTop() {
   const [location] = useLocation();
@@ -84,30 +94,6 @@ function LoadingFallback() {
       <Loader2 className="h-8 w-8 animate-spin text-primary" />
     </div>
   );
-}
-
-function OrganiserStaffProfile() {
-  const { user } = useAuth();
-  if (!user?.entityId) {
-    return (
-      <OrganiserLayout>
-        <div className="text-center py-12 text-muted-foreground">No staff profile found. Please set up a staff member first.</div>
-      </OrganiserLayout>
-    );
-  }
-  return <StaffMyProfile staffId={user.entityId} layout={OrganiserLayout} />;
-}
-
-function MarketManagerStaffProfile({ marketId }: { marketId: string }) {
-  const { user } = useAuth();
-  if (!user?.entityId) {
-    return (
-      <MarketManagerLayout>
-        <div className="text-center py-12 text-muted-foreground">No staff profile found. Please set up a staff member first.</div>
-      </MarketManagerLayout>
-    );
-  }
-  return <StaffMyProfile staffId={user.entityId} layout={MarketManagerLayout} />;
 }
 
 type UserRole = "organiser" | "market_manager" | "trader";
@@ -136,6 +122,7 @@ function Router() {
   return (
     <>
     <ScrollToTop />
+    <Suspense fallback={<LoadingFallback />}>
     <Switch>
       <Route path="/" component={Login} />
       <Route path="/login" component={Login} />
@@ -206,6 +193,7 @@ function Router() {
 
       <Route component={NotFound} />
     </Switch>
+    </Suspense>
     </>
   );
 }
@@ -213,6 +201,20 @@ function Router() {
 function NativeBridge() {
   useCapacitorBridge();
   useNativePush();
+  return null;
+}
+
+function BundlePreloader() {
+  // Once an authenticated session is known, eagerly fetch the role bundle(s)
+  // so subsequent in-app navigation has zero JavaScript fetch latency.
+  // Dynamic imports are cached, so this is a no-op if already loaded
+  // (e.g. by useAuth.login() awaiting the same import).
+  const { role } = useAuth();
+  useEffect(() => {
+    if (role) {
+      void preloadForRole(role);
+    }
+  }, [role]);
   return null;
 }
 
@@ -226,6 +228,7 @@ function App() {
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
           <NativeBridge />
+          <BundlePreloader />
           <PwaInstallBanner />
           <Toaster />
           <PullToRefresh onRefresh={handleRefresh}>

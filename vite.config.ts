@@ -44,6 +44,31 @@ export default defineConfig({
   build: {
     outDir: path.resolve(import.meta.dirname, "dist/public"),
     emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        // Stable, predictable filenames per role bundle. Page grouping is
+        // achieved structurally — each `bundles/<role>.ts` file statically
+        // imports every page in that role, so Rollup naturally produces
+        // one chunk per dynamic-imported bundle, containing the bundle
+        // file plus all of its pages. Shared modules (UI primitives,
+        // hooks, layouts, vendor code) used by the main entry are
+        // hoisted by Rollup into the main entry chunk automatically, so
+        // role chunks do not statically import each other.
+        chunkFileNames(chunkInfo) {
+          const facade = chunkInfo.facadeModuleId ?? "";
+          if (facade.endsWith("/client/src/bundles/trader.ts")) {
+            return "assets/trader-portal-[hash].js";
+          }
+          if (facade.endsWith("/client/src/bundles/market-manager.ts")) {
+            return "assets/market-manager-portal-[hash].js";
+          }
+          if (facade.endsWith("/client/src/bundles/organiser.ts")) {
+            return "assets/organiser-portal-[hash].js";
+          }
+          return "assets/[name]-[hash].js";
+        },
+      },
+    },
   },
   server: {
     host: "0.0.0.0",

@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { setAuthToken, clearAuthToken } from "@/lib/authToken";
 import { clearCsrfToken } from "@/lib/queryClient";
+import { preloadForRole, roleFromRedirect } from "@/lib/roleBundles";
 
 interface AuthUser {
   sub: string;
@@ -50,6 +51,10 @@ export function useAuth(): AuthState {
       setAuthToken(data.authToken);
     }
     await queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
+    // Kick off the role bundle download (in parallel for organisers) and
+    // wait for it before returning so the caller can navigate without a
+    // chunk-fetch flash on first render.
+    await preloadForRole(roleFromRedirect(data.redirectTo));
     return { success: true, redirectTo: data.redirectTo };
   };
 
